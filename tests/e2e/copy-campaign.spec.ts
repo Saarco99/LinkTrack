@@ -129,7 +129,7 @@ test("copy from the list onto another track, picking people anew", async ({ page
   await expect(page.getByRole("status").filter({ hasText: "This is a new copy." })).toContainText(
     "Pick who gets it.",
   );
-  await expect(page.getByText("Morning Fog")).toBeVisible();
+  await expect(page.getByRole("definition").filter({ hasText: "Morning Fog" })).toBeVisible();
   const copies = await query<{ track_id: string; subject_template: string; people: string }>(
     `select c.track_id, c.subject_template,
        (select count(*) from campaign_recipient r where r.campaign_id = c.id) as people
