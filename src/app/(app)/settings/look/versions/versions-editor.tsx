@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import type { AboutArtist } from "@/components/listen/artist-about";
 import { FormField, TextareaField } from "@/components/form-field";
 import { HoldButton } from "@/components/hold-button";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -13,6 +14,7 @@ import { LINKTRACK_LOOK, shownLogoOf, type SavedLook } from "@/server/domain/lis
 import { artistBackdropPath, DEFAULT_STYLE } from "@/server/domain/listening-style";
 import {
   MAX_PAGE_VERSIONS,
+  PAGE_PARTS,
   PAGE_VERSION_NAME_MAX,
   PAGE_VERSION_ROLES,
   samePageVersion,
@@ -23,6 +25,7 @@ import {
   versionWordLimits,
   versionWordsSchema,
   wordsOfVersion,
+  type PagePart,
   type PageVersion,
   type PageVersionErrors,
   type PageVersionRole,
@@ -50,11 +53,14 @@ interface Draft {
   words: Record<VersionWordKey, string>;
   asksWillPlay: boolean;
   questions: readonly DraftQuestion[];
+  hides: readonly PagePart[];
   /** The saved version this began from; null for a new one. */
   base: PageVersion | null;
 }
 
 const NORMAL = "normal";
+/** The preview's track is made up, and so is its best moment. */
+const SAMPLE_MOMENT = "2:15";
 const NEW = "new";
 
 type SaveError =
@@ -72,14 +78,16 @@ const draftOf = (saved: PageVersion): Draft => ({
   words: { ...NO_WORDS, ...saved.words },
   asksWillPlay: saved.asksWillPlay,
   questions: saved.questions.map(draftQuestionOf),
+  hides: saved.hides,
   base: saved,
 });
-const inputOf = ({ name, roles, words, asksWillPlay, questions }: Draft) => ({
+const inputOf = ({ name, roles, words, asksWillPlay, questions, hides }: Draft) => ({
   name,
   roles: [...roles],
   words,
   asksWillPlay,
   questions: questions.map(questionInput),
+  hides: [...hides],
 });
 
 export function VersionsEditor({
@@ -88,6 +96,7 @@ export function VersionsEditor({
   look,
   included,
   artist,
+  about,
 }: {
   versions: readonly PageVersion[];
   /** The words of the normal page, whether or not the plan shows them. */
@@ -96,6 +105,8 @@ export function VersionsEditor({
   /** The artist's plan shows page versions. */
   included: boolean;
   artist: { name: string; pictureId: string | null };
+  /** The end of the page, which a version can leave out. */
+  about: AboutArtist;
 }) {
   const t = useTranslations("look.versions");
   const tRoles = useTranslations("contacts.roles");
@@ -311,6 +322,11 @@ export function VersionsEditor({
               disabled={busy}
               onChange={change}
             />
+            <PartsChoice
+              hides={draft.hides}
+              disabled={busy}
+              onChange={(hides) => change({ hides })}
+            />
             <div className="flex flex-col gap-4 border-t border-border pt-6">
               <div className="flex flex-wrap items-center gap-3">
                 {/* Without the plan nothing can be saved, so no button says it can. */}
@@ -421,6 +437,9 @@ export function VersionsEditor({
                   : normalWords,
                 asksWillPlay: draft?.asksWillPlay,
                 questions: draft ? passingQuestions(draft.questions.map(questionInput)) : [],
+                hides: draft?.hides,
+                about,
+                highlight: SAMPLE_MOMENT,
               }}
             />
           </section>
@@ -507,6 +526,7 @@ function VersionStarts({
                   words: wordsOf(id),
                   asksWillPlay,
                   questions: questions.map(({ text, kind }) => draftQuestion(kind, t(text))),
+                  hides: [],
                   base: null,
                 })
               }
@@ -525,6 +545,7 @@ function VersionStarts({
               words: NO_WORDS,
               asksWillPlay: true,
               questions: [],
+              hides: [],
               base: null,
             })
           }
@@ -599,6 +620,48 @@ function RoleChoice({
       <p role="status" className="text-sm text-muted-foreground empty:hidden">
         {roles.length === 0 ? t("nobody") : null}
       </p>
+    </fieldset>
+  );
+}
+
+/** What the page shows besides the words. Ticked is shown, as on the normal page. */
+function PartsChoice({
+  hides,
+  disabled,
+  onChange,
+}: {
+  hides: readonly PagePart[];
+  disabled: boolean;
+  onChange: (hides: PagePart[]) => void;
+}) {
+  const t = useTranslations("look.versions.parts");
+  return (
+    <fieldset
+      disabled={disabled}
+      aria-describedby="version-parts-hint"
+      className="flex min-w-0 flex-col gap-2"
+    >
+      <legend className="mb-1 font-pixel text-xl">{t("heading")}</legend>
+      <p id="version-parts-hint" className="text-sm text-muted-foreground">
+        {t("hint")}
+      </p>
+      {PAGE_PARTS.map((part) => (
+        <label key={part} className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
+          <input
+            type="checkbox"
+            checked={!hides.includes(part)}
+            onChange={(event) =>
+              onChange(
+                PAGE_PARTS.filter((own) =>
+                  own === part ? !event.target.checked : hides.includes(own),
+                ),
+              )
+            }
+            className="size-5 shrink-0 accent-primary-ink"
+          />
+          {t(part)}
+        </label>
+      ))}
     </fieldset>
   );
 }

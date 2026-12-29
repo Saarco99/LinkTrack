@@ -10,6 +10,8 @@ import { parseKnownMessages } from "@/server/domain/message-compose";
 import { recordManualReply } from "@/server/repositories/replies";
 import { MAX_PICKS } from "@/server/domain/campaign-recipients";
 import { approvalListSchema, sendDelaySchema } from "@/server/domain/campaign-review";
+import { pageChoiceSchema, type PageChoice } from "@/server/domain/page-versions";
+import { choosePage } from "@/server/services/page-versions";
 import {
   CAMPAIGN_FIELDS,
   campaignSettingsSchema,
@@ -357,6 +359,19 @@ export async function setDeliverInMorningAction(
   const choice = z.boolean().safeParse(deliverInMorning);
   if (!idSchema.safeParse(campaignId).success || !choice.success) return { ok: false };
   const ok = await setDeliverInMorning(membership.workspaceId, campaignId, choice.data);
+  if (ok) refresh();
+  return { ok };
+}
+
+/** Which listening page one person of a campaign gets. */
+export async function choosePageAction(
+  recipientId: string,
+  choice: PageChoice,
+): Promise<{ ok: boolean }> {
+  const { membership } = await requireMember();
+  const parsed = pageChoiceSchema.safeParse(choice);
+  if (!idSchema.safeParse(recipientId).success || !parsed.success) return { ok: false };
+  const ok = await choosePage(membership.workspaceId, recipientId, parsed.data);
   if (ok) refresh();
   return { ok };
 }

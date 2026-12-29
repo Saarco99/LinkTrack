@@ -15,7 +15,12 @@ import { env } from "@/lib/env";
 import { catalogLinesFor } from "@/server/services/catalog";
 import { emailButtonsFor, emailButtonsGoOut } from "@/server/services/email-buttons";
 import type { EmailButton } from "@/server/domain/email-buttons";
-import { catalogPageUrl, LISTEN_LINK_MASK, listenPageUrl } from "@/server/domain/merge-fields";
+import {
+  catalogPageUrl,
+  deriveFirstName,
+  LISTEN_LINK_MASK,
+  listenPageUrl,
+} from "@/server/domain/merge-fields";
 import { cn } from "@/lib/utils";
 import type { DeliveryFailureCode } from "@/server/channels/types";
 import { requireMember } from "@/server/auth/session";
@@ -69,11 +74,20 @@ import {
   type CampaignRecipientView,
   type RenderProblem,
 } from "@/server/repositories/campaigns";
+import { getArtistPictureId } from "@/server/repositories/artist-picture";
+import { getArtistProfile } from "@/server/repositories/artist-profile";
+import { listPageVersions } from "@/server/repositories/page-versions";
+import { getTrack } from "@/server/repositories/tracks";
+import { formatDuration } from "@/server/domain/track-length";
+import { shownLook } from "@/server/services/listening-look";
+import { shownWords } from "@/server/services/shown-words";
+import { hasBenefit } from "@/server/services/plans";
 import { listSilentTracks } from "@/server/repositories/releases";
 import {
   approveAllAction,
   approveMessagesAction,
   cancelMessageAction,
+  choosePageAction,
   markMessageSentAction,
   markRepliedAction,
   reopenMessageAction,
@@ -88,6 +102,7 @@ import { estimateDeliveryTimes } from "@/server/services/delivery-times";
 import { DeliveryTime } from "./delivery-time";
 import { MorningSwitch } from "./morning-switch";
 import { MessageEditor } from "./message-editor";
+import { CampaignPagesProvider, PersonPage, type CampaignPages } from "./person-page";
 import { SendLater, type LaterPerson } from "./send-later";
 import { SendToMyself } from "./send-to-myself";
 import { FollowUpScheduleForm } from "./follow-up-schedule-form";
@@ -200,6 +215,48 @@ async function loadReleaseHeatMaps(
   return new Map(maps.flatMap(([id, map]) => (map === null ? [] : [[id, map] as const])));
 }
 
+/** What "See or change" on a row shows; null while there is no page version to pick. */
+async function loadCampaignPages(
+  workspaceId: string,
+  campaign: CampaignDetails,
+): Promise<CampaignPages | null> {
+  // A release has one page for everybody, and the sample campaign is finished.
+  if (campaign.trackId === null || campaign.isSample) return null;
+  const versions = await listPageVersions(workspaceId);
+  if (versions.length === 0 || !(await hasBenefit(workspaceId, "pageVersions"))) return null;
+  const [normalWords, look, profile, pictureId, track] = await Promise.all([
+    shownWords(workspaceId),
+    shownLook(workspaceId),
+    getArtistProfile(workspaceId),
+    getArtistPictureId(workspaceId),
+    getTrack(workspaceId, campaign.trackId),
+  ]);
+  if (!track) return null;
+  const profileName = profile?.displayName ?? null;
+  const artistName = track.artistDisplay ?? profileName;
+  return {
+    versions,
+    normalWords,
+    look,
+    artist: { name: artistName ?? "", pictureId },
+    about: {
+      artistName,
+      artistBio: profile?.bio ?? null,
+      artistLinks: profile?.links ?? {},
+      profileName,
+      artistPictureId: pictureId,
+    },
+    track: {
+      title: track.title,
+      version: track.version,
+      bpm: track.bpm,
+      musicalKey: track.musicalKey,
+      genre: track.genre,
+    },
+    highlight: track.highlightSeconds === null ? null : formatDuration(track.highlightSeconds),
+  };
+}
+
 async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campaignId]/review">) {
   const [{ campaignId }, query, { user, membership }, t] = await Promise.all([
     params,
@@ -234,7 +291,10 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
     campaign.trackId === null
       ? null
       : await loadListeningHeatMap(workspaceId, campaign.trackId, campaignId);
-  const releaseHeatMaps = await loadReleaseHeatMaps(workspaceId, campaignId, report);
+  const [releaseHeatMaps, pages] = await Promise.all([
+    loadReleaseHeatMaps(workspaceId, campaignId, report),
+    loadCampaignPages(workspaceId, campaign),
+  ]);
 
   const appUrl = env().APP_URL;
   const inboxCheckSettings: InboxCheckSettings = {
@@ -488,7 +548,9 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
               recipient.state === "sending",
           )}
         />
-        <ReviewList rows={rows} />
+        <CampaignPagesProvider pages={pages}>
+          <ReviewList rows={rows} />
+        </CampaignPagesProvider>
         {campaign.isSample || !mayApprove ? null : (
           <ApproveBar
             action={approveAllAction.bind(null, campaignId)}
@@ -701,6 +763,17 @@ async function MessageBody({
         />
       ) : null}
 
+      {recipient.kind === "initial" &&
+      recipient.contactId !== null &&
+      recipient.state !== "cancelled" ? (
+        <PersonPage
+          name={name}
+          firstName={deriveFirstName(recipient)}
+          role={recipient.role}
+          choice={recipient.pageChoice}
+          action={choosePageAction.bind(null, recipient.recipientId)}
+        />
+      ) : null}
       {preview !== null ? (
         <MessagePaper
           channel={recipient.channel}

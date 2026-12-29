@@ -42,6 +42,10 @@ export type PageVersionRole = (typeof PAGE_VERSION_ROLES)[number];
 export const VERSION_WORD_KEYS = ["opening", "preferredVersion", "comment"] as const;
 export type VersionWordKey = (typeof VERSION_WORD_KEYS)[number];
 
+/** Parts of the page a version can leave out. The notice and the opt-out always stay. */
+export const PAGE_PARTS = ["highlight", "about", "links"] as const;
+export type PagePart = (typeof PAGE_PARTS)[number];
+
 /** Only what the artist wrote; anything missing is as on the normal page. */
 export type VersionWords = Partial<Record<VersionWordKey, string>>;
 
@@ -80,6 +84,12 @@ export const pageVersionInputSchema = z.strictObject({
   /** Whether the page asks "Will you play it?", in LinkTrack's own words. */
   asksWillPlay: z.boolean().default(true),
   questions: pageQuestionsSchema.default([]),
+  /** What this page does not show. */
+  hides: z
+    .array(z.enum(PAGE_PARTS))
+    .max(PAGE_PARTS.length)
+    .transform((parts) => PAGE_PARTS.filter((part) => parts.includes(part)))
+    .default([]),
 });
 export type PageVersionInput = z.output<typeof pageVersionInputSchema>;
 
@@ -89,6 +99,7 @@ export const samePageVersion = (one: PageVersionInput, other: PageVersionInput):
   PAGE_VERSION_ROLES.every((role) => one.roles.includes(role) === other.roles.includes(role)) &&
   VERSION_WORD_KEYS.every((key) => (one.words[key] ?? "") === (other.words[key] ?? "")) &&
   one.asksWillPlay === other.asksWillPlay &&
+  PAGE_PARTS.every((part) => one.hides.includes(part) === other.hides.includes(part)) &&
   sameQuestions(one.questions, other.questions);
 
 export interface PageVersion extends PageVersionInput {
@@ -138,6 +149,26 @@ export function versionForRole<Version extends Pick<PageVersion, "roles">>(
   return versions.find(({ roles }) => roles.some((own) => own === role)) ?? null;
 }
 
+/** The page picked for one person in one campaign; "role" follows their role, as for everybody. */
+export type PageChoice = { kind: "role" } | { kind: "normal" } | { kind: "version"; id: string };
+
+export const pageChoiceSchema = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("role") }),
+  z.strictObject({ kind: z.literal("normal") }),
+  z.strictObject({ kind: z.literal("version"), id: z.uuid() }),
+]);
+
+/** The version for one person; null: the normal page. What was picked for them wins. */
+export function versionForPerson<Version extends Pick<PageVersion, "id" | "roles">>(
+  versions: readonly Version[],
+  person: { role: ContactRole | null; choice: PageChoice },
+): Version | null {
+  const { choice, role } = person;
+  if (choice.kind === "normal") return null;
+  if (choice.kind === "version") return versions.find(({ id }) => id === choice.id) ?? null;
+  return versionForRole(versions, role);
+}
+
 export type PageVersionProblem = "too_many" | "role_taken";
 
 /** Why this version cannot be saved next to the others, or null. `id` is null for a new one. */
@@ -172,6 +203,7 @@ export interface ShownPage {
   words: ShownPageWords;
   asksWillPlay: boolean;
   questions: readonly PageQuestion[];
+  hides: readonly PagePart[];
 }
 
 /** The page without a version: it always asks "Will you play it?", and nothing of the artist's own. */
@@ -179,7 +211,18 @@ export const normalPage = (words: PageWords): ShownPage => ({
   words,
   asksWillPlay: true,
   questions: [],
+  hides: [],
 });
+
+/** The page somebody with this version gets; null: the normal page. */
+export function shownPageOf(
+  normal: PageWords,
+  version: Pick<PageVersion, "words" | "asksWillPlay" | "questions" | "hides"> | null,
+): ShownPage {
+  if (version === null) return normalPage(normal);
+  const { words, asksWillPlay, questions, hides } = version;
+  return { words: wordsOfVersion(normal, words), asksWillPlay, questions, hides };
+}
 
 /**
  * The ready-made starts. Their words and questions are in the messages, by

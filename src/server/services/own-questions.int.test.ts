@@ -53,6 +53,7 @@ const LABELS: PageVersionInput = {
     { kind: "short_text", text: CHANGE },
     { kind: "choose_one", text: WHEN, choices: ["This year", "Next year"] },
   ],
+  hides: [],
 };
 const DJS: PageVersionInput = {
   name: "DJs",
@@ -60,6 +61,7 @@ const DJS: PageVersionInput = {
   words: {},
   asksWillPlay: true,
   questions: [],
+  hides: [],
 };
 const refused = { ok: false, error: "questionChanged" };
 
@@ -130,6 +132,7 @@ describe("the questions a person gets", () => {
       words: LABELS.words,
       asksWillPlay: false,
       questions: LABELS.questions,
+      hides: [],
     });
     expect(await listPageVersions(label.workspaceId)).toEqual([{ id: label.versionId, ...LABELS }]);
   });

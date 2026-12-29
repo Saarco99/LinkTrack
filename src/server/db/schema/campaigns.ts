@@ -20,7 +20,7 @@ import { user } from "./auth";
 import { channelAccount } from "./channels";
 import { timestamps, workspaceIdColumn } from "./columns";
 import { contact, deliveryChannel } from "./contacts";
-import { release, track } from "./library";
+import { pageVersion, release, track } from "./library";
 
 export const campaignStatus = pgEnum("campaign_status", [
   "draft",
@@ -174,6 +174,12 @@ export const campaignRecipient = pgTable(
     displayNameSnapshot: text(),
     /** Optional workspace-local override; null uses sent time plus seven days. */
     followUpAt: timestamp({ withTimezone: true }),
+    /**
+     * The page version picked for this person here; it wins over their role.
+     * `normal_page` picks the page without a version. Neither: by role.
+     */
+    pageVersionId: uuid(),
+    normalPage: boolean().notNull().default(false),
     ...timestamps,
   },
   (table) => [
@@ -202,6 +208,19 @@ export const campaignRecipient = pgTable(
       columns: [table.workspaceId, table.mergedContactId],
       foreignColumns: [contact.workspaceId, contact.id],
     }),
+    // No cascade: deleting a version clears the choice first, in the same transaction.
+    foreignKey({
+      name: "campaign_recipient_page_version_fk",
+      columns: [table.workspaceId, table.pageVersionId],
+      foreignColumns: [pageVersion.workspaceId, pageVersion.id],
+    }),
+    index("campaign_recipient_page_version_idx")
+      .on(table.workspaceId, table.pageVersionId)
+      .where(sql`${table.pageVersionId} is not null`),
+    check(
+      "campaign_recipient_page_check",
+      sql`not (${table.normalPage} and ${table.pageVersionId} is not null)`,
+    ),
     index("campaign_recipient_workspace_id_campaign_id_idx").on(
       table.workspaceId,
       table.campaignId,

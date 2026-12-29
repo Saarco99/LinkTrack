@@ -1,5 +1,5 @@
 import "server-only";
-import { normalPage, wordsOfVersion, type ShownPage } from "@/server/domain/page-versions";
+import { shownPageOf, type ShownPage } from "@/server/domain/page-versions";
 import { shownWordsOf, type PageWords } from "@/server/domain/page-words";
 import { getListeningWords } from "@/server/repositories/listening-words";
 import { versionForLink } from "./page-versions";
@@ -32,7 +32,5 @@ export async function pageForLink(
     shownWords(workspaceId, now, plansOn),
     versionForLink(workspaceId, id, now, plansOn),
   ]);
-  if (version === null) return normalPage(normal);
-  const { words, asksWillPlay, questions } = version;
-  return { words: wordsOfVersion(normal, words), asksWillPlay, questions };
+  return shownPageOf(normal, version);
 }

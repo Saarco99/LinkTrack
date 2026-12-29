@@ -67,7 +67,9 @@ import {
 } from "@/server/domain/merge-fields";
 import { isOneOf } from "@/server/domain/message-compose";
 import { keptReason, templateForChannel, type KeptReason } from "@/server/domain/message-preview";
+import type { ContactRole } from "@/server/domain/contacts/contact-options";
 import { deliverySpread, planDelivery, sendAfterOf } from "@/server/domain/morning-delivery";
+import type { PageChoice } from "@/server/domain/page-versions";
 import {
   canRemoveRecipient,
   deliveryModeOf,
@@ -87,6 +89,7 @@ import { addressBounced } from "./bounces";
 import { followUpStillWanted } from "./follow-ups";
 import { insertDrafts, type NewDraft } from "./campaign-drafts";
 import { applyMessageTransition, applyMessageTransitions, type Executor } from "./messages";
+import { pageChoiceOf } from "./page-versions";
 import { numberSearch } from "./number-search";
 import { hasSoundCloudLinkSql, trackHasSoundCloudLink } from "./track-assets";
 import { releaseOfCampaign, subjectTitle, trackOfCampaign } from "./campaign-subject";
@@ -190,6 +193,9 @@ export interface CampaignRecipientView {
   approvedAt: Date | null;
   /** The contact's IANA time zone, as stored; null when unknown or erased. */
   timeZone: string | null;
+  /** The contact's role; null when erased. It picks their page, unless `pageChoice` does. */
+  role: ContactRole | null;
+  pageChoice: PageChoice;
   followUpAt: Date | null;
   firstViewedAt: Date | null;
   followUpExists: boolean;
@@ -1127,6 +1133,9 @@ export async function listCampaignRecipients(
       sendDelayMinutes: message.sendDelayMinutes,
       approvedAt: message.approvedAt,
       timeZone: contact.timezone,
+      role: contact.role,
+      pageVersionId: campaignRecipient.pageVersionId,
+      normalPage: campaignRecipient.normalPage,
       followUpAt: campaignRecipient.followUpAt,
       firstViewedAt: listenLink.firstViewedAt,
       linkAllowDownload: listenLink.allowDownload,
@@ -1182,12 +1191,22 @@ export async function listCampaignRecipients(
     rows.map((row) => row.messageId),
   );
   return rows.map(
-    ({ linkAllowDownload, linkPlayLimit, linkPlays, bouncedAt, bounceReason, ...row }) => {
+    ({
+      linkAllowDownload,
+      linkPlayLimit,
+      linkPlays,
+      bouncedAt,
+      bounceReason,
+      pageVersionId,
+      normalPage,
+      ...row
+    }) => {
       const notContactable = row.contactId
         ? (notContactableContacts.get(row.contactId) ?? null)
         : null;
       return {
         ...row,
+        pageChoice: pageChoiceOf({ pageVersionId, normalPage }),
         bounce: bouncedAt && bounceReason ? { at: bouncedAt, reason: bounceReason } : null,
         followUpExists: followUpRecipients.has(row.recipientId),
         removable: canRemoveRecipient(messagesOf.get(row.recipientId) ?? []),

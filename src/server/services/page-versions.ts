@@ -1,12 +1,14 @@
 import "server-only";
 import {
-  versionForRole,
+  versionForPerson,
+  type PageChoice,
   type PageVersionInput,
   type PageVersion,
 } from "@/server/domain/page-versions";
 import {
   listPageVersions,
-  roleOfTrackLink,
+  personOfTrackLink,
+  storePageChoice,
   storePageVersion,
   type KnownPageVersion,
   type StorePageVersionResult,
@@ -43,6 +45,20 @@ export async function versionForLink(
   const versions = await listPageVersions(workspaceId);
   if (versions.length === 0) return null;
   if (!(await hasBenefit(workspaceId, "pageVersions", now, plansOn))) return null;
-  const role = await roleOfTrackLink(workspaceId, listenLinkId);
-  return versionForRole(versions, role);
+  const person = await personOfTrackLink(workspaceId, listenLinkId);
+  return person && versionForPerson(versions, person);
+}
+
+/** Picks the page of one person in a campaign. Back to "by role" is open to every plan. */
+export async function choosePage(
+  workspaceId: string,
+  recipientId: string,
+  choice: PageChoice,
+  now?: Date,
+  plansOn?: boolean,
+): Promise<boolean> {
+  if (choice.kind !== "role" && !(await hasBenefit(workspaceId, "pageVersions", now, plansOn))) {
+    return false;
+  }
+  return storePageChoice(workspaceId, recipientId, choice);
 }
