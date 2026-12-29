@@ -15,7 +15,8 @@ const listener = {
 let page: Page;
 
 test.beforeAll(async ({ browser }) => {
-  page = await browser.newPage();
+  // Its own address: the sign-ins of other specs count towards the same limit.
+  page = await browser.newPage({ extraHTTPHeaders: { "X-Forwarded-For": "203.0.113.71" } });
 });
 test.afterAll(() => page.close());
 
