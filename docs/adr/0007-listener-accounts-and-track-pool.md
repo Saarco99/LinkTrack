@@ -1,0 +1,122 @@
+# ADR-0007: Listener accounts and a time-limited track pool
+
+- **Status:** Proposed
+- **Date:** 2026-12-29
+- **Deciders:** maintainer
+- **Adds to:** ADR-0001 (every account has a workspace) and ADR-0003 (every domain table is scoped by workspace)
+
+## Context
+
+LinkTrack sends a track to people the artist already knows. A **pool** of tracks by genre (#172) lets new DJs, producers and labels find an artist. It needs people who listen but have no music, contacts or campaigns: **listener accounts** (#171).
+
+Three things in the code stand in the way, and each is hard to undo:
+
+1. **Every account gets a workspace** in the sign-up hook (`src/server/auth/auth.ts`), and every page of the app asks for one (`requireMember`).
+2. **Every domain table is scoped by workspace.** What a listener does belongs to a person, not to a workspace.
+3. **Audio is private.** Today it is served only to the artist, or through a listening link made for one recipient. The pool plays a track to people the artist never picked.
+
+It also makes LinkTrack a place where people publish music for others, which brings new legal duties.
+
+## Decision
+
+### 1. One account, two sides
+
+- A listener signs in with the same account system as an artist (`user`, Better Auth: password, Google, two-step sign-in). There is no second account table and no "type" on the account.
+- **What an account can do follows from what it has:** a workspace opens the artist app, a `listener_profile` opens the pool. A person may have either or both, and may add the other one later.
+- `listener_profile` has the user id as its key, a public name, a role (DJ, producer, label, press, music lover), genres, and whether they want the weekly email (off).
+
+### 2. Accounts without a workspace
+
+- The sign-up form for listeners says so in the request, the way the sign-up time zone already travels (`signUpTimeZone`, also through Google). The hook then makes a `listener_profile` instead of a workspace. A request that says nothing gets a workspace, as today.
+- `requireMember` stays the only way into the artist app. For an account without a workspace it goes to `/pool` when there is a listener profile and to `/no-workspace` when there is not, before the page reads anything. Route handlers ask with `findMember` and answer 401; the two that Google and SoundCloud send the browser back to go to the sign-in page. `/admin` needs a workspace member first, so a listener never gets there.
+- `requireListener` is the matching boundary for `/pool`: a valid session, a confirmed email address and a listener profile.
+- **Two tests guard this.** One reads every page, action and route in the code and fails when one does not ask for a member; a new one has to ask, or be added to a list of public ones. It reads text, so it cannot tell whether the answer is used. The other opens every page of the app with an account that has no workspace.
+- Listener accounts count towards a licence's account limit (ADR-0005), and throwaway email addresses are refused.
+
+### 3. What belongs to whom
+
+This is the written exception to "every domain table has a `workspaceId`" (CLAUDE.md §4).
+
+| Table | Belongs to | Notes |
+|---|---|---|
+| `listener_profile` | the user | deleted with the account |
+| `pool_entry` | the workspace | track, genres, starts, ends, taken out (when and by whom), who confirmed the rights and when, and the totals of deleted listeners |
+| `pool_listen` | the user, for an entry | one row per listener, entry and day: seconds heard, how far, counted as a play |
+| `pool_reaction` | the user, for an entry | like, "I'd play it", comment, "Let this artist contact me" |
+| `pool_report` | the user, for an entry or a comment | reason, state, decision, dates |
+| `pool_chart` | nobody | worked out every hour, can be thrown away |
+
+- Rows of a listener also carry the entry's `workspace_id` in a composite key, so an artist's query is still scoped by workspace. A listener's own queries are scoped by user id.
+- **An artist sees numbers.** A name shows only with a comment, or when the listener pressed "Let this artist contact me". Only that button gives the artist the email address, and the text next to it says so. A listener never becomes a contact on their own.
+- **Deleting a listener** deletes their rows. In the same transaction their share is added to plain totals on `pool_entry`, so the artist's numbers do not go down and nothing about the person stays.
+
+### 4. Getting in and out of the pool
+
+- A track gets in only when the artist presses "Put in the pool" and confirms that they made it or have the right to share it. No campaign, release date or plan does it for them.
+- **Only uploaded files.** A SoundCloud player would show the track's private address. A file on Dropbox can be replaced or removed after the artist confirmed the rights, and LinkTrack would not notice.
+- **The written exception to private links** (CLAUDE.md §2, rule 3). A pool track has no link per person, because the artist chose to let every listener hear it. The rest of the rule stays: no public address, no downloads, an end date, and "Take out now" at any time.
+- 7, 14 or 30 days. The end is a time in the database, and **every request compares it with the database's clock**. No background job is needed for a track to end on time.
+- One transaction locks the workspace and checks the plan's number of tracks (Basic 1, Pro 3, Max 10) and the 30 days of rest after the last time. It closes entries that have ended, and a unique index allows one open entry per track.
+- Unreleased and released tracks may both be in the pool, and the page says which one it is.
+
+### 5. Listening
+
+- `/pool` has its own layout, needs a signed-in listener and tells search engines to stay away. Tracks have no public link.
+- Audio goes through its own route, which checks the session, the listener profile, the entry and the time **for every piece of the file**. The address holds only the entry's id and is useless without the session. It never leads to the stored file.
+- **No downloads.** The artist reads before they confirm: *"Everybody in the pool can hear this track, and anybody who can hear it can record it."*
+- A page that is already open stops playing when the time ends and gets no more audio. A few seconds the browser has already loaded cannot be called back by any website. The page throws them away.
+- A play is more than 5 seconds of real listening, the rule used everywhere else (ADR-0003, note of 2026-12-22). Pool numbers are never mixed with the results of private links.
+- Limits on traffic per listener and per entry are there from the first day, and the admin area shows the pool's traffic.
+
+### 6. Genres
+
+`track.genre` stays free text. The pool uses a fixed list in code, `src/server/domain/genres.ts`, with stable ids; names come from the translations. When a track is put in the pool, the closest genre is suggested and the artist confirms one main genre and up to two more. The list to start with:
+
+> Afro house, Ambient, Bass house, Breaks, Deep house, Disco and nu disco, Drum and bass, Dubstep, Electro, Electronica, Garage, Hard techno, Hardstyle, Hip-hop, House, Indie dance, Melodic techno, Minimal, Pop, Progressive house, Psytrance, R&B, Tech house, Techno, Trance, Other
+
+### 7. The Top 10
+
+Points per **listener**, not per play, over the last 7 days, as written in #172. The rules are pure functions in `src/server/domain`, with tests for replaying, several accounts of one mailbox and the artist's own account. `same-mailbox.ts` compares the owners of workspaces today; listeners need the same comparison between accounts. A plan never changes a place, and "How the Top 10 works" says so.
+
+### 8. Reports
+
+- Every track and comment has a **Report** button from the day the first track is in the pool. The admin area can take out, put back, and block an account from the pool.
+- The person who reported gets a confirmation and the decision. The artist gets the reason and how to object.
+- The EU's Digital Services Act asks this of every hosting service (Articles 16 and 17). The exception for small companies in Article 19 covers another section. This is our reading, not legal advice.
+
+### 9. Opening step by step
+
+- One setting, `POOL_MODE`: `off` (default), `testers` or `open`. While it is off, `/pool`, the listener sign-up and "Put in the pool" do not exist, so each step can be merged without artists seeing it.
+- `open` needs two things first: the published privacy page and terms cover listeners and the pool, and reports are being answered.
+
+## Decided by the maintainer (2026-12-26)
+
+1. Everybody with a free, confirmed listener account may listen.
+2. Tracks at a time: Basic 1, Pro 3, Max 10.
+3. Unreleased and released tracks, clearly labelled.
+4. The maintainer answers reports.
+
+On 2026-12-29 the maintainer decided that the pool opens without a lawyer reading the terms first.
+
+## Proposed here, for the maintainer to confirm before the pool opens
+
+1. Reports are answered within 3 working days, and the maintainer takes a track out at once when a report looks right.
+2. Minimum age 16.
+3. The genre list above.
+
+## Consequences
+
+- An artist notices nothing until the pool opens. Private links work without an account, as before.
+- "Has an account" no longer means "is an artist". Counts of artists and plans must ask for a workspace.
+- Two kinds of scope live side by side. A reader has to know which tables belong to a person; the table above and the test over all pages guard this.
+- Running a pool is daily work: reports, blocked accounts and traffic.
+- Anybody who hears a track can record it. LinkTrack says so instead of promising protection it cannot give.
+
+## Alternatives considered
+
+- **A separate account table for listeners.** A clean split, but a person who does both would need two passwords, and sign-in, two-step sign-in and password reset would exist twice.
+- **An empty workspace for every listener.** No change to `requireMember`, but every listener would open an artist app they do not need, count as an artist on a plan, and look like one in the admin area.
+- **A `type` on the account.** Simple to check, wrong for people who are both, and it can disagree with what the account really has.
+- **A pool without accounts.** The least effort for listeners, but likes and the Top 10 could not be trusted, and unreleased music would be open to anybody.
+- **Invited listeners only.** Safer, but the maintainer wants artists to be found by people they do not know. The `testers` setting keeps this way for the start.
+- **A background job that takes tracks out.** A late or stopped job would leave a track open after its time. The clock in the query cannot be late.
