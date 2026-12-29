@@ -16,6 +16,7 @@ import {
 import { db } from "@/server/db/client";
 import {
   artistProfile,
+  poolBlock,
   poolEntry,
   poolListen,
   track,
@@ -53,7 +54,11 @@ const today = sql`(now() at time zone 'utc')::date`;
  * transaction began, so one that waited for another's lock would not count
  * what the other just put in.
  */
-const isIn = and(isNull(poolEntry.closedAt), gt(poolEntry.endsAt, sql`now()`));
+const isIn = and(
+  isNull(poolEntry.closedAt),
+  isNull(poolEntry.removedAt),
+  gt(poolEntry.endsAt, sql`now()`),
+);
 
 /** The lighter copy, or an upload that is as light. The original of anything else stays private. */
 const hasPlayableFile = or(
@@ -61,27 +66,33 @@ const hasPlayableFile = or(
   eq(trackAudio.contentType, AUDIO_CONTENT_TYPES.mp3),
 );
 
-const ownerIsSuspended = sql`exists (
+/** The account behind the workspace is suspended, or may not use the pool. */
+const ownerIsShutOut = sql`exists (
   select 1 from ${workspaceMember} join ${user} on ${user.id} = ${workspaceMember.userId}
   where ${workspaceMember.workspaceId} = ${poolEntry.workspaceId}
-    and ${workspaceMember.role} = 'owner' and ${user.suspendedAt} is not null)`;
+    and ${workspaceMember.role} = 'owner'
+    and (${user.suspendedAt} is not null
+      or exists (select 1 from ${poolBlock} where ${poolBlock.userId} = ${user.id})))`;
 
-const canBeHeard = and(
+export const canBeHeard = and(
   isIn,
   isNull(track.archivedAt),
   hasPlayableFile,
-  sql`not ${ownerIsSuspended}`,
+  sql`not ${ownerIsShutOut}`,
 );
 
 const msLeft =
   sql<number>`greatest(0, extract(epoch from ${poolEntry.endsAt} - now()) * 1000)`.mapWith(Number);
 
-export type PoolProblem = "no_file" | "preparing" | "failed" | "archived" | "resting" | "full";
+export type PoolProblem =
+  "removed" | "blocked" | "no_file" | "preparing" | "failed" | "archived" | "resting" | "full";
 export type PoolStanding =
   | { state: "in"; genres: Genre[]; endsAt: Date }
   | {
       state: "out";
       problem: PoolProblem | null;
+      /** What an admin wrote about a track that was taken out, or about a blocked account. */
+      reason: string | null;
       /** When a resting track may come back. */
       restsUntil: Date | null;
       /** How many tracks the plan lets in at once. */
@@ -111,6 +122,16 @@ async function allowance(workspaceId: string) {
   return { allowed: poolTracksAllowed(plan), workspaceIds };
 }
 
+async function blockOfOwner(reader: Reader, workspaceId: string) {
+  const [row] = await reader
+    .select({ reason: poolBlock.reason })
+    .from(poolBlock)
+    .innerJoin(workspaceMember, eq(workspaceMember.userId, poolBlock.userId))
+    .where(and(eq(workspaceMember.workspaceId, workspaceId), eq(workspaceMember.role, "owner")))
+    .limit(1);
+  return row ?? null;
+}
+
 async function standing(
   reader: Reader,
   workspaceId: string,
@@ -137,6 +158,7 @@ async function standing(
     .select({
       genres: poolEntry.genres,
       endsAt: poolEntry.endsAt,
+      removedReason: poolEntry.removedReason,
       isIn: sql<boolean>`${isIn}`,
       restsUntil: sql<Date>`least(${poolEntry.closedAt}, ${poolEntry.endsAt})
         + make_interval(days => ${POOL_REST_DAYS})`.mapWith(poolEntry.endsAt),
@@ -147,15 +169,17 @@ async function standing(
     .where(and(eq(poolEntry.workspaceId, workspaceId), eq(poolEntry.trackId, trackId)))
     .orderBy(desc(poolEntry.startsAt), desc(poolEntry.createdAt))
     .limit(1);
-  if (last?.isIn) return { state: "in", genres: knownGenres(last.genres), endsAt: last.endsAt };
+  const blocked = await blockOfOwner(reader, workspaceId);
+  if (last?.isIn && !blocked)
+    return { state: "in", genres: knownGenres(last.genres), endsAt: last.endsAt };
 
-  const out = (problem: PoolProblem | null, restsUntil: Date | null = null): PoolStanding => ({
-    state: "out",
-    problem,
-    restsUntil,
-    allowed: room.allowed,
-  });
-  if (last?.rests) return out("resting", last.restsUntil);
+  const out = (
+    problem: PoolProblem | null,
+    { reason = null, restsUntil = null }: { reason?: string | null; restsUntil?: Date | null } = {},
+  ): PoolStanding => ({ state: "out", problem, reason, restsUntil, allowed: room.allowed });
+  if (blocked) return out("blocked", { reason: blocked.reason });
+  if (last?.removedReason) return out("removed", { reason: last.removedReason });
+  if (last?.rests) return out("resting", { restsUntil: last.restsUntil });
   if (found.archivedAt !== null) return out("archived");
   if (found.contentType === null) return out("no_file");
   if (!found.playable) return out(found.streamFailed ? "failed" : "preparing");

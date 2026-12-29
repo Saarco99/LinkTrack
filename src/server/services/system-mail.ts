@@ -58,7 +58,7 @@ export interface DailyDigestEmail {
 }
 
 export type SystemEmailKind =
-  AccountEmail["kind"] | "dailyDigest" | "ticketAnswered" | "serverAlert";
+  AccountEmail["kind"] | "dailyDigest" | "ticketAnswered" | "serverAlert" | "pool";
 
 const LOG_SUBJECT: Record<SystemEmailKind, string> = {
   verify: "account email",
@@ -67,6 +67,7 @@ const LOG_SUBJECT: Record<SystemEmailKind, string> = {
   dailyDigest: "daily digest email",
   ticketAnswered: "ticket answer email",
   serverAlert: "server alert email",
+  pool: "track pool email",
 };
 
 /** Plain text, like the promos: no HTML, images or tracking. */

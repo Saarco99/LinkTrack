@@ -62,6 +62,9 @@ export const poolEntry = pgTable(
     endsAt: timestamp({ withTimezone: true }).notNull(),
     /** Taken out, or tidied up after its end so that the track may come back. */
     closedAt: timestamp({ withTimezone: true }),
+    /** Taken out by an admin, with the reason the artist reads. Only an admin puts it back. */
+    removedAt: timestamp({ withTimezone: true }),
+    removedReason: text(),
     /** Who said "I made this or have the right to share it", at `starts_at`. */
     rightsConfirmedBy: uuid().references(() => user.id, { onDelete: "set null" }),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
@@ -80,6 +83,10 @@ export const poolEntry = pgTable(
       .on(table.endsAt)
       .where(sql`${table.closedAt} is null`),
     index("pool_entry_track_id_idx").on(table.trackId),
+    check(
+      "pool_entry_removed_check",
+      sql`(${table.removedAt} is null) = (${table.removedReason} is null)`,
+    ),
     check("pool_entry_genres_check", sql`cardinality(${table.genres}) between 1 and 3`),
     check("pool_entry_time_check", sql`${table.endsAt} > ${table.startsAt}`),
   ],
@@ -107,3 +114,60 @@ export const poolListen = pgTable(
     index("pool_listen_user_id_day_idx").on(table.userId, table.day),
   ],
 );
+
+export const poolReportReason = pgEnum("pool_report_reason", [
+  "not_theirs",
+  "illegal",
+  "misleading",
+  "other",
+]);
+export const poolReportDecision = pgEnum("pool_report_decision", ["taken_out", "kept"]);
+
+/**
+ * What a listener reported about a track in the pool. The artist never learns
+ * who it was. It outlives the reporter's account, without their name: the
+ * decision may still be asked about.
+ */
+export const poolReport = pgTable(
+  "pool_report",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    workspaceId: workspaceIdColumn(),
+    entryId: uuid().notNull(),
+    reporterUserId: uuid().references(() => user.id, { onDelete: "set null" }),
+    reason: poolReportReason().notNull(),
+    words: text(),
+    decision: poolReportDecision(),
+    decidedAt: timestamp({ withTimezone: true }),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    foreignKey({
+      name: "pool_report_entry_fk",
+      columns: [table.workspaceId, table.entryId],
+      foreignColumns: [poolEntry.workspaceId, poolEntry.id],
+    }).onDelete("cascade"),
+    uniqueIndex("pool_report_open_key")
+      .on(table.entryId, table.reporterUserId)
+      .where(sql`${table.decidedAt} is null`),
+    index("pool_report_entry_id_idx").on(table.entryId),
+    index("pool_report_reporter_idx").on(table.reporterUserId, table.createdAt),
+    check(
+      "pool_report_decided_check",
+      sql`(${table.decision} is null) = (${table.decidedAt} is null)`,
+    ),
+  ],
+);
+
+/**
+ * An account that may not use the pool, as an artist or as a listener. The
+ * rest of LinkTrack stays open to it.
+ */
+export const poolBlock = pgTable("pool_block", {
+  userId: uuid()
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  /** The person reads this. */
+  reason: text().notNull(),
+  createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+});

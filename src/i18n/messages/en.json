@@ -1747,6 +1747,34 @@
         "question": "Delete your listener profile and everything you did in the pool? Your artist account stays.",
         "button": "Leave the pool"
       }
+    },
+    "report": {
+      "button": "Report",
+      "title": "What is wrong with this track?",
+      "reasons": {
+        "not_theirs": "This is not their music",
+        "illegal": "It is hateful or illegal",
+        "misleading": "It is misleading or spam",
+        "other": "Something else"
+      },
+      "pick": "Choose one",
+      "reason": "What is wrong?",
+      "words": "Tell us more",
+      "wordsHint": "For example, whose music it is and where to find it. Needed for \"Something else\".",
+      "private": "The artist never sees who reported.",
+      "send": "Send report",
+      "cancel": "Cancel",
+      "sent": "Thank you, your report arrived. We will read it and email you what we decided.",
+      "errors": {
+        "gone": "This track has left the pool already.",
+        "already": "You reported this track already. We will email you what we decided.",
+        "too_many": "You sent many reports today. Try again tomorrow."
+      }
+    },
+    "blocked": {
+      "text": "Your account cannot use the pool. Your settings and your data are still under Settings.",
+      "why": "Why: {reason}",
+      "contact": "Do you think this is wrong? Write to {email}."
     }
   },
   "genres": {
@@ -2185,8 +2213,12 @@
         "archived": "This track is archived. Restore it first.",
         "resting": "This track was in the pool a short time ago, and rests for 30 days.",
         "full": "{count, plural, one {Your plan lets one track in the pool at a time, and one is in now. Take it out first, or wait until it leaves.} other {Your plan lets # tracks in the pool at a time, and they are all in use. Take one out first, or wait until one leaves.}}",
-        "not_found": "This track cannot go in the pool."
-      }
+        "not_found": "This track cannot go in the pool.",
+        "removed": "LinkTrack took this track out of the pool.",
+        "blocked": "Your account cannot use the pool."
+      },
+      "why": "Why: {reason}",
+      "disagree": "Do you think this is wrong? Tell us"
     }
   },
   "uploads": {
@@ -5235,7 +5267,12 @@
         "billing_cancel_failed": "Billing could not be stopped",
         "ticket_answered": "Problem report answered",
         "ticket_status_changed": "Problem report status changed",
-        "billing_connected": "Plans sent to Polar"
+        "billing_connected": "Plans sent to Polar",
+        "pool_track_taken_out": "Track taken out of the pool",
+        "pool_track_put_back": "Track put back in the pool",
+        "pool_reports_closed": "Pool reports closed, track stays",
+        "pool_blocked": "Blocked from the pool",
+        "pool_unblocked": "Pool block lifted"
       }
     },
     "twoFactor": {
@@ -5767,5 +5804,35 @@
   "phonePreview": {
     "show": "Show preview",
     "hide": "Hide preview"
+  },
+  "poolEmails": {
+    "reported": {
+      "subject": "Your report arrived",
+      "body": "Hi {name},\n\nthank you for your report about \"{track}\" in the LinkTrack pool. We will read it and email you what we decided.\n\nThe artist does not learn who reported it."
+    },
+    "decidedTakenOut": {
+      "subject": "We took out the track you reported",
+      "body": "Hi {name},\n\nyou reported \"{track}\" in the LinkTrack pool. We read your report and took the track out.\n\nThank you for telling us."
+    },
+    "decidedKept": {
+      "subject": "We read your report",
+      "body": "Hi {name},\n\nyou reported \"{track}\" in the LinkTrack pool. We read your report and decided that the track can stay.\n\nIf you know something we should look at again, write to us: {contact}"
+    },
+    "takenOut": {
+      "subject": "Your track was taken out of the pool",
+      "body": "Hi {name},\n\nwe took your track \"{track}\" out of the LinkTrack pool.\n\nWhy: {reason}\n\nNobody can hear it there anymore. Your private links and everything else keep working.\n\nIf you think this is wrong, tell us and we will look again: {contact}"
+    },
+    "back": {
+      "subject": "Your track may be in the pool again",
+      "body": "Hi {name},\n\nwe looked again at your track \"{track}\". It is back in the LinkTrack pool until the day you chose. If that day has passed, you can put it in again after its 30 days of rest."
+    },
+    "blocked": {
+      "subject": "Your account cannot use the track pool",
+      "body": "Hi {name},\n\nyour LinkTrack account cannot use the track pool from now on. Tracks you had in it are out.\n\nWhy: {reason}\n\nEverything else in LinkTrack keeps working.\n\nIf you think this is wrong, tell us and we will look again: {contact}"
+    },
+    "newReport": {
+      "subject": "A track in the pool was reported",
+      "body": "Hi {name},\n\na listener reported \"{track}\" in the track pool. Read it and decide here:\n\n{adminUrl}"
+    }
   }
 }
