@@ -3051,7 +3051,9 @@
       "plays": "Plays:",
       "noPlayLimit": "no limit",
       "playLimit": "up to {count, plural, one {# play} other {# plays}} each",
-      "release": "Release:"
+      "release": "Release:",
+      "days": "{count, plural, one {# day} other {# days}}",
+      "all": "All details"
     },
     "steps": {
       "label": "Campaign steps",
