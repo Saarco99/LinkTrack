@@ -1021,7 +1021,10 @@ test("the list leaves out who may not be messaged, and asks about a link that wa
     // Two can be sent, on Home, on Sent and on the list.
     for (const path of ["/dashboard", "/sent"]) {
       await page.goto(path);
-      await expect(page.getByText("2 WhatsApp messages: you send them yourself.")).toBeVisible();
+      // In the page itself: while it loads, its parts also stand hidden outside it.
+      await expect(
+        page.getByRole("main").getByText("2 WhatsApp messages: you send them yourself."),
+      ).toBeVisible();
     }
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/sent/queue");
