@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState } from "react";
 import { TextareaField } from "@/components/form-field";
+import { AnswerButton } from "@/components/listen/answer-button";
 import { Button } from "@/components/ui/button";
 import { COMMENT_MAX } from "@/server/domain/pool-reactions";
 import type { Answered, CommentState, ContactState } from "./actions";
@@ -126,15 +127,16 @@ export function WriteToArtist({
           </form>
         )}
         <form action={press} className="flex flex-col items-start gap-2">
-          <Button
-            type="submit"
-            variant="outline"
-            aria-pressed={contact.on}
-            aria-describedby={`${id}-contact`}
-            className={contact.on ? "border-success bg-success/15 text-success" : undefined}
-          >
-            {t("contact")}
-          </Button>
+          <AnswerButton
+            name="contact"
+            value={contact.on ? "off" : "on"}
+            label={t("contact")}
+            chosen={contact.on}
+            good
+            compact
+            disabled={false}
+            describedBy={`${id}-contact`}
+          />
           <p id={`${id}-contact`} className="text-xs text-muted-foreground">
             {t(contact.on ? "contactOnHint" : "contactHint")}
           </p>

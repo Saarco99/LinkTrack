@@ -12,6 +12,7 @@ export function AnswerButton({
   good = false,
   compact = false,
   disabled,
+  describedBy,
 }: {
   name: string;
   value: string;
@@ -21,6 +22,8 @@ export function AnswerButton({
   good?: boolean;
   compact?: boolean;
   disabled: boolean;
+  /** Id of a text that says what a press does. */
+  describedBy?: string;
 }) {
   return (
     <button
@@ -28,6 +31,7 @@ export function AnswerButton({
       name={name}
       value={value}
       aria-pressed={chosen}
+      aria-describedby={describedBy}
       disabled={disabled}
       className={cn(
         "pixel-box min-h-11 max-w-full border py-2 font-pixel text-sm wrap-anywhere transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-60",
