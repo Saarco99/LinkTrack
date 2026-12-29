@@ -256,7 +256,7 @@ test("a listener writes to the artist, who can answer or report it", async ({ br
   await fitsPhone(listener);
   await listener.setViewportSize(PHONE);
   await shot(listener, "shown");
-  await shown.getByRole("button", { name: /^Stop showing your email address/ }).click();
+  await shown.getByRole("button", { name: /^Stop showing my address/ }).click();
   await expect(shown.getByText("You let this artist see your name")).toHaveCount(0);
   // The pool page knows it, whichever way they go back to it.
   const contactIs = (pressed: boolean) =>
@@ -342,6 +342,56 @@ test("the Top 10 shows places, and says how they are worked out", async () => {
   await fitsPhone(artist);
   await artist.setViewportSize(PHONE);
   await shot(artist, "artist-places");
+});
+
+test("a listener finds their tracks again, and clears the history", async () => {
+  await listener.setViewportSize(PHONE);
+  await listener.goto("/pool");
+  await listener.getByRole("link", { name: "My tracks" }).click();
+  const liked = listener.getByRole("region", { name: "Liked" });
+  const played = listener.getByRole("region", { name: "Played" });
+  await expect(liked.getByText("I'd play it")).toBeVisible();
+  await expect(played.getByText(/heard to the end$/)).toBeVisible();
+  await fitsPhone(listener);
+  await listener.setViewportSize(PHONE);
+  await shot(listener, "mine");
+
+  await played.getByRole("link", { name: "Night Drive" }).click();
+  await expect(listener).toHaveURL(/\/pool\?track=/);
+  await expect(listener.getByRole("button", { name: "Play Night Drive" }).first()).toBeVisible();
+  await expect(listener.getByRole("navigation", { name: "Genre" })).toHaveCount(0);
+  await listener.getByRole("link", { name: "All tracks" }).click();
+  await expect(listener.getByRole("navigation", { name: "Genre" })).toBeVisible();
+
+  // A track that is gone, or never was: the same words.
+  await listener.goto("/pool?track=7f1d1c4e-2f43-4a59-9d0a-0f4b8a2d6c11");
+  await expect(listener.getByText("This track has left the pool.")).toBeVisible();
+  await listener.getByRole("link", { name: "All tracks" }).click();
+  await expect(listener.getByRole("navigation", { name: "Genre" })).toBeVisible();
+
+  await listener.getByRole("link", { name: "My tracks" }).click();
+  const clear = played.getByRole("button", { name: "Clear my history" });
+  await clear.click();
+  await expect(played.getByRole("status").getByText("Hold the button")).toBeVisible();
+  await clear.click({ delay: 1200 });
+  await expect(played.getByText("Nothing yet.")).toBeVisible();
+  await expect(played.getByRole("status").getByText("Your history is deleted.")).toBeVisible();
+  // The button went with the list, so the keyboard goes on from the heading.
+  await expect(played.getByRole("heading", { name: "Played" })).toBeFocused();
+  await liked.getByRole("button", { name: "Take back what you pressed on Night Drive" }).click();
+  await expect(liked.getByText("Nothing yet.")).toBeVisible();
+  await expect(liked.getByRole("status").getByText("Taken back: Night Drive")).toBeVisible();
+  await expect(liked.getByRole("heading", { name: "Liked" })).toBeFocused();
+  // Back shows the pool as it is now, not as Next.js kept it.
+  await listener.goBack();
+  const wouldPlay = listener.getByRole("button", { name: /I'd play it/ }).first();
+  await expect(wouldPlay).toHaveAttribute("aria-pressed", "false");
+  // The artist's page keeps the plays, and the like that was taken back is gone.
+  await artist.reload();
+  const number = (name: string) =>
+    artist.locator("dl > div").filter({ hasText: name }).locator("dd");
+  await expect(number("People who played it")).toHaveText("1");
+  await expect(number("I'd play it")).toHaveText("0");
 });
 
 test("only a listener gets the sound", async ({ browser }) => {

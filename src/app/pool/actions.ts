@@ -13,6 +13,7 @@ import { commentSchema } from "@/server/domain/pool-comment";
 import { COMMENT_MAX, POOL_REACTIONS } from "@/server/domain/pool-reactions";
 import { REPORT_FIELDS, reportSchema } from "@/server/domain/pool-reports";
 import { leavePool, saveListenerProfile, type LeavePoolResult } from "@/server/services/listeners";
+import { clearHistory } from "@/server/services/pool-history";
 import { sendPoolEmails } from "@/server/services/pool-emails";
 import { reportTrack } from "@/server/services/pool-reports";
 import { reactInPool, writeToArtist } from "@/server/services/pool-results";
@@ -174,14 +175,28 @@ export async function writeToArtistAction(
   return answered({ comment, typed: null, answer: comment === null ? "deleted" : "saved" });
 }
 
-/** The same from the listener's settings, where every track is that gave an artist something. */
-export async function takeBackAction(entryId: string, what: "contact" | "comment"): Promise<void> {
+const TAKEN_BACK = ["contact", "comment", "likes"] as const;
+
+/** The same from the listener's settings and their own list, also for tracks that left the pool. */
+export async function takeBackAction(
+  entryId: string,
+  what: (typeof TAKEN_BACK)[number],
+): Promise<void> {
   const { user } = await requireListener();
-  const input = z.object({ entryId: z.uuid(), what: z.enum(["contact", "comment"]) });
+  const input = z.object({ entryId: z.uuid(), what: z.enum(TAKEN_BACK) });
   const parsed = input.safeParse({ entryId, what });
   if (!parsed.success) return;
   const key = { userId: user.id, entryId: parsed.data.entryId };
   if (parsed.data.what === "comment") await writeToArtist({ ...key, comment: null });
-  else await reactInPool({ ...key, reaction: "contact", on: false });
+  else {
+    const reactions = parsed.data.what === "likes" ? POOL_REACTIONS : (["contact"] as const);
+    for (const reaction of reactions) await reactInPool({ ...key, reaction, on: false });
+  }
+  refresh();
+}
+
+export async function clearHistoryAction(): Promise<void> {
+  const { user } = await requireListener();
+  await clearHistory(user.id);
   refresh();
 }

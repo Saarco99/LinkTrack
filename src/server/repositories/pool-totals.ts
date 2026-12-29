@@ -8,11 +8,16 @@ type Transaction = Parameters<Parameters<ReturnType<typeof db>["transaction"]>[0
 
 /**
  * Adds what one listener did to the plain totals of each stay, just before
- * their rows go (ADR-0007 section 3). The caller holds their listener side and
- * deletes the rows in the same transaction. The stays are locked by id, so two
- * people who leave at once cannot wait for each other.
+ * their rows go (ADR-0007 section 3): everything, or only what they heard. The
+ * caller holds their listener side and deletes the rows in the same
+ * transaction. The stays are locked by id, so two people who leave at once
+ * cannot wait for each other.
  */
-export async function keepTotalsOf(tx: Transaction, userId: string): Promise<void> {
+export async function keepTotalsOf(
+  tx: Transaction,
+  userId: string,
+  what: "everything" | "heard" = "everything",
+): Promise<void> {
   await tx.execute(sql`
     with theirs as (
       select entry_id,
@@ -27,12 +32,12 @@ export async function keepTotalsOf(tx: Transaction, userId: string): Promise<voi
           0 as likes,
           0 as would_play
         from ${poolListen}
-        where user_id = ${userId} and played
+        where user_id = ${userId} and played and not counted
         group by entry_id
         union all
         select entry_id, 0, 0, (liked_at is not null)::int, (would_play_at is not null)::int
         from ${poolReaction}
-        where user_id = ${userId}
+        where user_id = ${userId} and ${what === "everything"}
       ) as rows
       group by entry_id
     ), stays as (

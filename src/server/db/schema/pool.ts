@@ -121,6 +121,8 @@ export const poolListen = pgTable(
     played: boolean().notNull().default(false),
     /** The furthest milestone in percent: 0, 25, 50, 75 or 100. */
     depth: smallint().notNull().default(0),
+    /** This day's play is in the totals of `pool_entry`: the listener cleared their history since. */
+    counted: boolean().notNull().default(false),
   },
   (table) => [
     primaryKey({ columns: [table.entryId, table.userId, table.day] }),
@@ -131,6 +133,9 @@ export const poolListen = pgTable(
     }).onDelete("cascade"),
     index("pool_listen_entry_id_day_idx").on(table.entryId, table.day),
     index("pool_listen_user_id_day_idx").on(table.userId, table.day),
+    index("pool_listen_unplayed_day_idx")
+      .on(table.day)
+      .where(sql`not ${table.played}`),
   ],
 );
 

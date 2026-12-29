@@ -52,7 +52,7 @@ import { audioResponse } from "./track-audio";
  * the database's clock.
  */
 
-const today = sql`(now() at time zone 'utc')::date`;
+export const today = sql`(now() at time zone 'utc')::date`;
 
 /** Neither over nor taken out by the artist, whatever an admin decided. */
 export const stayGoesOn = and(isNull(poolEntry.closedAt), gt(poolEntry.endsAt, sql`now()`));
@@ -85,6 +85,29 @@ export const canBeHeard = and(
   hasPlayableFile,
   sql`not ${ownerIsShutOut}`,
 );
+
+/**
+ * An admin's decision may be about the title or the name, so neither shows any
+ * more. It is about the track: earlier stays of it are withheld too.
+ */
+const isWithheld = sql`(${ownerIsShutOut} or exists (
+  select 1 from ${poolEntry} as stay
+  where stay.track_id = ${track.id} and stay.removed_at is not null))`;
+
+/**
+ * What a listener's own lists call a track: as in the pool while it is in, and
+ * by its title there once it has left. Null when it is withheld.
+ */
+export const titleForListener = sql<string | null>`case
+  when ${canBeHeard} then ${track.title}
+  when ${isWithheld} then null
+  else ${poolEntry.title} end`;
+
+/** Once a track has left, only the profile's name: the track's own may name a release nobody knows of yet. */
+export const artistForListener = sql<string | null>`case
+  when ${canBeHeard} then coalesce(${track.artistDisplay}, ${artistProfile.displayName})
+  when ${isWithheld} then null
+  else ${artistProfile.displayName} end`;
 
 const msLeft =
   sql<number>`greatest(0, extract(epoch from ${poolEntry.endsAt} - now()) * 1000)`.mapWith(Number);
@@ -345,6 +368,8 @@ export async function listPool(options: {
   genre: Genre | null;
   order: PoolOrder;
   page: number;
+  /** Only this one, for somebody who comes from their own list. */
+  entryId?: string | null;
 }): Promise<{ tracks: PoolTrack[]; hasMore: boolean; workedOutAt: Date | null }> {
   const top = options.order === "top";
   const size = top ? CHART_SIZE : POOL_PAGE_SIZE;
@@ -380,6 +405,7 @@ export async function listPool(options: {
       and(
         canBeHeard,
         options.genre ? inGenre(options.genre) : undefined,
+        options.entryId ? eq(poolEntry.id, options.entryId) : undefined,
         top ? isNotNull(poolChart.points) : undefined,
       ),
     )

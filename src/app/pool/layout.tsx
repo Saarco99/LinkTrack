@@ -37,6 +37,9 @@ export default async function PoolLayout({ children }: LayoutProps<"/pool">) {
                 {t("artist")}
               </Link>
             ) : null}
+            <Link href="/pool/mine" className={LINK}>
+              {t("mine")}
+            </Link>
             <Link href="/pool/settings" className={LINK}>
               {t("settings")}
             </Link>

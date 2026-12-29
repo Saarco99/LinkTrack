@@ -24,6 +24,7 @@ import {
 } from "@/server/services/leak-checks";
 import { leakFiles } from "@/server/storage/leak-files";
 import { workOutPoolChart } from "@/server/services/pool-chart";
+import { tidyPoolListens } from "@/server/services/pool-history";
 import { switchDueReleases } from "@/server/services/release-day";
 import { systemMailEnabled } from "@/server/services/system-mail";
 import {
@@ -142,12 +143,13 @@ export async function registerJobs(boss: PgBoss, deps: JobDeps): Promise<void> {
       logger: deps.logger.child({ job: CONTACT_PICTURE_QUEUE, jobId: job.id }),
     });
   });
-  // While the pool is off, a run only clears old points.
+  // While the pool is off, a run only deletes old points and old days.
   await boss.createQueue(POOL_CHART_QUEUE, { policy: "stately" });
   await boss.schedule(POOL_CHART_QUEUE, POOL_CHART_SCHEDULE, {});
   await boss.work(POOL_CHART_QUEUE, async ([job]) => {
     if (!job) return;
     await runPoolChart({
+      tidy: tidyPoolListens,
       workOut: workOutPoolChart,
       logger: deps.logger.child({ job: POOL_CHART_QUEUE, jobId: job.id }),
     });

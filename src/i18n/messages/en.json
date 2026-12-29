@@ -1689,6 +1689,7 @@
     "nav": {
       "label": "Pool",
       "artist": "My music",
+      "mine": "My tracks",
       "settings": "Settings",
       "signOut": "Sign out"
     },
@@ -1842,9 +1843,43 @@
       "none": "Nothing. No artist has your name or your email address from the pool.",
       "contact": "You let this artist see your name and your email address.",
       "stop": "Stop showing my address",
-      "stopLabel": "Stop showing your email address to the artist of {track}",
+      "stopLabel": "Stop showing my address to the artist of {track}",
+      "stopped": "The artist does not see your address any more: {track}",
       "delete": "Delete the comment",
-      "deleteLabel": "Delete your comment on {track}"
+      "deleteLabel": "Delete the comment on {track}",
+      "deleted": "Comment deleted: {track}",
+      "withheld": "A track that is not available any more"
+    },
+    "mine": {
+      "title": "My tracks",
+      "liked": "Liked",
+      "noneLiked": "Nothing yet. Press \"Like\" or \"I'd play it\" on a track in the pool, and you find it here.",
+      "like": "Like",
+      "wouldPlay": "I'd play it",
+      "takeBack": "Take back",
+      "takeBackLabel": "Take back what you pressed on {track}",
+      "takenBack": "Taken back: {track}",
+      "takeBackQuestion": "Take back what you pressed? You cannot open this track now, so you cannot press it again.",
+      "played": "Played",
+      "nonePlayed": "Nothing yet. Tracks you play for more than 5 seconds show here.",
+      "heard": "{day}, heard {percent}% or more",
+      "heardStart": "{day}, heard the start",
+      "heardEnd": "{day}, heard to the end",
+      "left": "This track has left the pool.",
+      "over": "Its time in the pool is over.",
+      "withheld": "A track that is not available any more",
+      "newest": "The newest {count}.",
+      "allTracks": "All tracks",
+      "clear": {
+        "button": "Clear my history",
+        "text": "This deletes what you played and how far, and the points your plays gave to the Top 10. Artists keep their numbers, without anything about you. Your likes stay. How much sound you got today is kept for up to two days, for the daily limit.",
+        "question": "Delete what you played and how far? This cannot be undone.",
+        "done": "Your history is deleted."
+      }
+    },
+    "takeBack": {
+      "hint": "Hold the button until the bar is full.",
+      "failed": "That did not work. Try again."
     }
   },
   "genres": {
@@ -4953,7 +4988,8 @@
     "report": "tell us what broke..",
     "catalog": "more from the vault..",
     "notFound": "lost the signal..",
-    "pageVersions": "right words for each ear.."
+    "pageVersions": "right words for each ear..",
+    "poolMine": "the ones that stayed with you.."
   },
   "accountEmails": {
     "verify": {
