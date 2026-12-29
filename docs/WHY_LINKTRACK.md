@@ -67,7 +67,7 @@ This protects your reputation with the people who matter most to your career.
 - Fill in a track from its SoundCloud link.
 - A message editor with coloured tags and a live preview of what each person gets.
 - Message templates, and a Copy button that starts a new campaign from an old one.
-- Emails that arrive in each person's morning, when you turn it on and know their time zone.
+- Emails that wait as long as you say after you approve them, for everyone or one person.
 - EPs and albums: 2 to 20 of your tracks behind one private link, with results for each track.
 - Sample data, to look around before adding a track.
 - Contact lists and saved "one-click" sends.

@@ -31,7 +31,6 @@ export type ContactFormValues = Record<
   | "whatsappCountry"
   | "whatsappCodeTaken"
   | "country"
-  | "timezone"
   | "preferredChannel"
   | "genres"
   | "tags"
@@ -54,7 +53,6 @@ export const emptyContactValues: ContactFormValues = {
   whatsappCountry: "",
   whatsappCodeTaken: "",
   country: "",
-  timezone: "",
   preferredChannel: "",
   genres: "",
   tags: "",
@@ -65,7 +63,6 @@ export const emptyContactValues: ContactFormValues = {
 
 export interface ContactFormOptions {
   countries: { value: string; label: string }[];
-  timezones: { value: string; label: string }[];
   /** With the country code of their phone numbers. */
   phoneCountries: PhoneCountry[];
 }
@@ -210,23 +207,6 @@ export function ContactForm({
             label={label("country")}
             options={[{ value: "", label: label("countryNone") }, ...options.countries]}
           />
-          {/* About 400 zones: a text field with suggestions lets the artist
-              type a city instead of scrolling. The server checks the name. */}
-          <FormField
-            {...field("timezone")}
-            label={label("timezone")}
-            hint={label("timezoneHint")}
-            list="timezone-choices"
-            placeholder={label("timezonePlaceholder")}
-            autoComplete="off"
-            spellCheck={false}
-            maxLength={100}
-          />
-          <datalist id="timezone-choices">
-            {options.timezones.map((zone) => (
-              <option key={zone.value} value={zone.value} label={zone.label} />
-            ))}
-          </datalist>
           <FormField
             {...field("genres")}
             label={label("genres")}

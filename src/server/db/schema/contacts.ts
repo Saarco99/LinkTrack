@@ -51,6 +51,7 @@ export const contact = pgTable(
     whatsappNumber: text(),
     /** ISO 3166-1 alpha-2. */
     country: text(),
+    /** Not used since 2026-12-29: time zones left the app. */
     timezone: text(),
     genres: text()
       .array()

@@ -25,7 +25,7 @@ const SECTIONS = [
   "message",
   "templates",
   "review",
-  "morning",
+  "later",
   "sending",
   "byHand",
   "copy",

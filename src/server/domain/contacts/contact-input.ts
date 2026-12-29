@@ -16,7 +16,6 @@ import {
   normalizeMultilineText,
   normalizeSingleLineText,
   normalizeSoundCloudUrl,
-  normalizeTimezone,
   normalizeTrackstackInboxUrl,
   splitLabelList,
   type Normalized,
@@ -33,7 +32,6 @@ export const contactFields = [
   "instagramHandle",
   "whatsappNumber",
   "country",
-  "timezone",
   "genres",
   "tags",
   "tier",
@@ -73,7 +71,6 @@ export const contactErrorCodes = [
   "phone_needs_country",
   "phone_other_country",
   "invalid_country",
-  "invalid_timezone",
   "no_channel",
   "channel_address_missing",
 ] as const;
@@ -96,7 +93,6 @@ export type ContactInput = {
   /** E.164. */
   whatsappNumber: string | null;
   country: string | null;
-  timezone: string | null;
   genres: string[];
   tags: string[];
   tier: ContactTier | null;
@@ -216,7 +212,6 @@ const contactFieldsSchema = z.object({
   }),
   whatsappCodeTaken: text.transform((value) => value === "on"),
   country: normalized(normalizeCountry),
-  timezone: normalized(normalizeTimezone),
   genres: labels(contactLimits.genres),
   tags: labels(contactLimits.tags),
   tier: option(contactTiers),
@@ -269,7 +264,6 @@ export const contactInputSchema = contactFieldsSchema
     instagramHandle: fields.instagramHandle,
     whatsappNumber: checkedNumber(fields),
     country: fields.country,
-    timezone: fields.timezone,
     genres: fields.genres,
     tags: fields.tags,
     tier: fields.tier,

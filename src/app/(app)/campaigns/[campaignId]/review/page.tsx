@@ -9,6 +9,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
 import { Button } from "@/components/ui/button";
 import { AutoRefresh } from "@/components/auto-refresh";
+import { DeviceTime } from "@/components/device-time";
 import { BounceReasonText } from "@/components/bounce-notice";
 import { PixelEqualizer } from "@/components/pixel/equalizer";
 import { env } from "@/lib/env";
@@ -45,7 +46,6 @@ import { NOTHING_TO_PLAY } from "@/server/domain/message-state";
 import { mayStillSayUnreleased, thanksMayGo } from "@/server/domain/release-day";
 import type { ReceivedWarning } from "@/server/domain/campaigns";
 import { followUpSentAfter } from "@/server/domain/follow-ups";
-import { isKnownTimeZone } from "@/server/domain/morning-delivery";
 import { delayText } from "@/server/domain/send-delay";
 import { normalizeLineBreaks } from "@/server/domain/message-compose";
 import {
@@ -95,12 +95,10 @@ import {
   saveFollowUpScheduleAction,
   saveMessageTextAction,
   sendMessageToSelfAction,
-  setDeliverInMorningAction,
   setSendDelayAction,
 } from "../../actions";
 import { estimateDeliveryTimes } from "@/server/services/delivery-times";
 import { DeliveryTime } from "./delivery-time";
-import { MorningSwitch } from "./morning-switch";
 import { MessageEditor } from "./message-editor";
 import { CampaignPagesProvider, PersonPage, type CampaignPages } from "./person-page";
 import { SendLater, type LaterPerson } from "./send-later";
@@ -159,10 +157,6 @@ const WAITS: ReadonlySet<CampaignRecipientView["state"]> = new Set([
   "awaiting_manual",
 ]);
 
-/** "UTC" is the column's default, not a choice: then the device's zone is used. */
-const chosenTimeZone = (timeZone: string) =>
-  timeZone !== "UTC" && isKnownTimeZone(timeZone) ? timeZone : null;
-
 /** An email that has not gone out can be sent later. */
 function laterPeople(recipients: readonly CampaignRecipientView[], erased: string): LaterPerson[] {
   return recipients
@@ -175,7 +169,6 @@ function laterPeople(recipients: readonly CampaignRecipientView[], erased: strin
       name: recipient.name || erased,
       delayMinutes: recipient.sendDelayMinutes,
       approved: recipient.state === "queued",
-      timeZone: isKnownTimeZone(recipient.timeZone) ? recipient.timeZone : null,
     }));
 }
 
@@ -284,7 +277,6 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
       ? await estimateDeliveryTimes({
           workspaceId,
           channelAccountId: campaign.channelAccountId,
-          deliverInMorning: campaign.deliverInMorning,
           recipients,
         })
       : new Map<string, Date>();
@@ -474,7 +466,6 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
           from={campaign.accountFromName ?? campaign.accountFromEmail ?? ""}
           timeZone={campaign.timeZone}
           deliveryAt={deliveryTimes.get(recipient.messageId) ?? null}
-          deliverInMorning={campaign.deliverInMorning}
           template={template}
           inboxCheckSettings={inboxCheckSettings}
           soundcloudLink={campaign.trackHasSoundCloudLink}
@@ -506,21 +497,10 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
                 approved={!facts.some((message) => message.state === "draft")}
               />
             ) : null}
-            {/* Without a time zone there is no morning to aim for. */}
-            {recipients.some(
-              (recipient) => recipient.channel === "email" && isKnownTimeZone(recipient.timeZone),
-            ) ? (
-              <MorningSwitch
-                checked={campaign.deliverInMorning}
-                action={setDeliverInMorningAction.bind(null, campaignId)}
-              />
-            ) : null}
             <SendLater
               people={laterPeople(recipients, t("erased"))}
               action={setSendDelayAction.bind(null, campaignId)}
-              artistTimeZone={chosenTimeZone(campaign.timeZone)}
               hasByHand={recipients.some((recipient) => recipient.channel !== "email")}
-              morningOn={campaign.deliverInMorning}
             />
             <SendingStatus campaign={campaign} recipients={recipients} />
             <SendByHandStatus
@@ -558,7 +538,6 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
             messageIds={ready.map((item) => item.recipient.messageId)}
             summary={approvalSummary(facts)}
             from={campaign.accountFromEmail ?? ""}
-            deliverInMorning={campaign.deliverInMorning}
             later={ready.filter(({ recipient }) => recipient.sendDelayMinutes !== null).length}
             sendingWorks={campaign.accountStatus === "active"}
             queueHref={`/sent/queue?campaign=${campaignId}`}
@@ -663,7 +642,6 @@ async function MessageBody({
   from,
   timeZone,
   deliveryAt,
-  deliverInMorning,
   template,
   inboxCheckSettings,
   soundcloudLink,
@@ -679,7 +657,6 @@ async function MessageBody({
   timeZone: string;
   /** About when the email goes out (or would, if approved now); null when nothing is planned. */
   deliveryAt: Date | null;
-  deliverInMorning: boolean;
   /** The shared message, as the editor's start for a draft that has no text. */
   template: { subject: string; body: string };
   inboxCheckSettings: InboxCheckSettings;
@@ -694,7 +671,8 @@ async function MessageBody({
   const { recipient, preview, problem } = item;
   const name = recipient.name || t("erased");
   const isDraft = recipient.state === "draft";
-  const artistTimeZone = chosenTimeZone(timeZone);
+  const { sentAt } = recipient;
+  const repliedAt = recipient.reply?.receivedAt;
   // Older messages no longer get a follow-up draft, so there is nothing to schedule.
   const followUpsSentAfter = followUpSentAfter(new Date());
 
@@ -703,26 +681,16 @@ async function MessageBody({
       {recipient.toAddress || recipient.sentAt ? (
         <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm break-all text-muted-foreground">
           {recipient.toAddress ? <span>{recipient.toAddress}</span> : null}
-          {recipient.sentAt ? (
-            <span>
-              {t("sentAt", {
-                date: format.dateTime(recipient.sentAt, {
-                  dateStyle: "medium",
-                  timeStyle: "short",
-                }),
-              })}
-            </span>
+          {sentAt ? (
+            <span>{t.rich("sentAt", { date: () => <DeviceTime at={sentAt} /> })}</span>
           ) : null}
         </p>
       ) : null}
-      {recipient.reply ? (
+      {recipient.reply && repliedAt ? (
         <div className="flex flex-col gap-1 border-s-2 border-success ps-3">
           <p className="font-pixel text-sm text-success">
-            {t(recipient.reply.source === "manual" ? "repliedByHand" : "replied", {
-              date: format.dateTime(recipient.reply.receivedAt, {
-                dateStyle: "medium",
-                timeStyle: "short",
-              }),
+            {t.rich(recipient.reply.source === "manual" ? "repliedByHand" : "replied", {
+              date: () => <DeviceTime at={repliedAt} />,
             })}
           </p>
           {recipient.reply.snippet ? (
@@ -736,31 +704,14 @@ async function MessageBody({
         <DeliveryTime
           at={deliveryAt}
           draft={isDraft}
-          artistTimeZone={artistTimeZone}
           serverText={format.dateTime(deliveryAt, {
             weekday: "short",
             day: "numeric",
             month: "short",
             hour: "2-digit",
             minute: "2-digit",
-            timeZoneName: "short",
-            timeZone: artistTimeZone ?? "UTC",
+            timeZone,
           })}
-          theirs={
-            isKnownTimeZone(recipient.timeZone)
-              ? format.dateTime(deliveryAt, {
-                  weekday: "short",
-                  hour: "2-digit",
-                  minute: "2-digit",
-                  timeZone: recipient.timeZone,
-                })
-              : null
-          }
-          mentionMissingZone={
-            deliverInMorning &&
-            recipient.sendDelayMinutes === null &&
-            !isKnownTimeZone(recipient.timeZone)
-          }
         />
       ) : null}
 
@@ -801,8 +752,6 @@ async function MessageBody({
             one
             people={laterPeople([recipient], name)}
             action={setSendDelayAction.bind(null, campaignId)}
-            artistTimeZone={artistTimeZone}
-            morningOn={deliverInMorning}
           />
         )}
         {recipient.state === "awaiting_manual" ? (
@@ -1025,7 +974,8 @@ async function SendingStatus({
       recipient.state === "queued" && recipient.sendAfter !== null && recipient.sendAfter > now,
   );
   const later = held.filter((recipient) => recipient.sendDelayMinutes !== null).length;
-  const forMorning = held.length - later;
+  // Approved for a morning while the app still offered that; they keep their time.
+  const planned = held.length - later;
   // "paused" is a Gmail the artist disconnected: emails wait there too.
   const paused = campaign.accountStatus === "error" || campaign.accountStatus === "paused";
   return (
@@ -1042,8 +992,8 @@ async function SendingStatus({
       <p role="status" className="font-pixel text-success">
         {t("progress", { sent, waiting })}
       </p>
-      {forMorning > 0 ? (
-        <p className="text-sm text-muted-foreground">{t("morning", { count: forMorning })}</p>
+      {planned > 0 ? (
+        <p className="text-sm text-muted-foreground">{t("planned", { count: planned })}</p>
       ) : null}
       {later > 0 ? (
         <p className="text-sm text-muted-foreground">{t("later", { count: later })}</p>

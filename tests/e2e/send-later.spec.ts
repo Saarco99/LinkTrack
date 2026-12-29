@@ -4,7 +4,6 @@ import { Pool } from "pg";
 import { E2E_DATABASE_URL } from "./config";
 import { approveAll, openMessage } from "./support/campaign-review";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
-import { openDisclosure } from "./support/disclosure";
 import { giveTracksAudio } from "./support/campaign-message";
 
 test.skip(
@@ -18,30 +17,7 @@ test.skip(
 // The artist's own device: times on the review step follow it.
 test.use({ timezoneId: "Asia/Dubai" });
 
-/** A zone where it is now afternoon or evening: its morning window is tomorrow. */
-function zoneOutsideTheMorning(): string {
-  const zones = [
-    "Pacific/Honolulu",
-    "America/Los_Angeles",
-    "America/New_York",
-    "Europe/Berlin",
-    "Asia/Kolkata",
-    "Asia/Tokyo",
-    "Australia/Sydney",
-  ];
-  const zone = zones.find((timeZone) => {
-    const hour = Number(
-      new Intl.DateTimeFormat("en-US", { timeZone, hour: "numeric", hourCycle: "h23" }).format(
-        new Date(),
-      ),
-    );
-    return hour >= 12 && hour < 22;
-  });
-  if (!zone) throw new Error("no zone in the afternoon");
-  return zone;
-}
-
-async function seed(workspaceId: string, timeZone: string | null) {
+async function seed(workspaceId: string) {
   const suffix = randomBytes(4).toString("hex");
   const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 1 });
   try {
@@ -73,19 +49,16 @@ async function seed(workspaceId: string, timeZone: string | null) {
          body_template, link_expiry_days)
        values ($1, $2, $3, $4, 'A track for {{first_name}}',
          'Hi {{first_name}},\n\n{{listen_link}}\n\nNova', 30) returning id`,
-      [workspaceId, trackRow?.id, `Morning ${suffix}`, account?.id],
+      [workspaceId, trackRow?.id, `Later ${suffix}`, account?.id],
     );
-    for (const [name, zone] of [
-      ["Wren", timeZone],
-      ["Juno", null],
-    ] as const) {
+    for (const name of ["Wren", "Juno"]) {
       const email = `${name.toLowerCase()}-${suffix}@example.com`;
       const {
         rows: [person],
       } = await pool.query<{ id: string }>(
-        `insert into contact (workspace_id, name, email, email_normalized, timezone)
-         values ($1, $2, $3, $3, $4) returning id`,
-        [workspaceId, `${name} Sample ${suffix}`, email, zone],
+        `insert into contact (workspace_id, name, email, email_normalized)
+         values ($1, $2, $3, $3) returning id`,
+        [workspaceId, `${name} Sample ${suffix}`, email],
       );
       const {
         rows: [recipient],
@@ -115,106 +88,6 @@ async function seed(workspaceId: string, timeZone: string | null) {
   }
 }
 
-test("an artist can have approved emails wait for each person's morning", async ({
-  page,
-}, testInfo) => {
-  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
-  const zone = zoneOutsideTheMorning();
-  const { suffix, campaignId } = await seed(workspaceId, zone);
-
-  await page.goto(`/campaigns/${campaignId}/review`);
-  const morning = page.getByLabel("Deliver in each person’s morning");
-  await expect(morning).not.toBeChecked();
-  await morning.check();
-  await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
-
-  const wren = await openMessage(page, `Wren Sample ${suffix}`);
-  const juno = await openMessage(page, `Juno Sample ${suffix}`);
-  await expect(wren).toContainText(/If you approve now: goes out about .+ GMT\+4 · .+ their time/);
-  await expect(juno).toContainText(/If you approve now: goes out about .+ · no time zone/);
-  await page.screenshot({
-    path: testInfo.outputPath("review-before-approval.png"),
-    fullPage: true,
-  });
-
-  await approveAll(page, 2);
-  await expect(wren.getByText("Waiting to send", { exact: true })).toBeVisible();
-  await expect(wren).toContainText(/Goes out about .+ GMT\+4 · .+ their time/);
-  const sending = page.getByRole("region", { name: "Sending" });
-  await expect(sending).toContainText("1 email waits for that person’s morning.");
-  await page.screenshot({ path: testInfo.outputPath("review-approved.png"), fullPage: true });
-
-  // Turning it off lets Wren's email go as soon as the pace allows.
-  await morning.uncheck();
-  await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
-  await expect(sending).not.toContainText("morning");
-  await expect(morning).not.toBeChecked();
-  await page.reload();
-  await expect(morning).not.toBeChecked();
-
-  const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 1 });
-  try {
-    const { rows } = await pool.query<{ send_after: Date | null }>(
-      `select m.send_after from message m
-       join campaign_recipient cr on cr.id = m.campaign_recipient_id
-       where cr.campaign_id = $1`,
-      [campaignId],
-    );
-    expect(rows.map((row) => row.send_after)).toEqual([null, null]);
-  } finally {
-    await pool.end();
-  }
-
-  // On a phone the switch and the times still fit.
-  await morning.check();
-  await expect(sending).toContainText("1 email waits for that person’s morning.");
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.screenshot({ path: testInfo.outputPath("review-phone.png"), fullPage: true });
-});
-
-test("the morning choice is hidden when nobody has a time zone", async ({ page }) => {
-  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
-  const { campaignId } = await seed(workspaceId, null);
-  await page.goto(`/campaigns/${campaignId}/review`);
-  await expect(page.getByRole("button", { name: "Approve and send 2 messages" })).toBeVisible();
-  await expect(page.getByLabel("Deliver in each person’s morning")).toHaveCount(0);
-});
-
-test("an artist types a city to set a contact's time zone", async ({ page }, testInfo) => {
-  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
-  const suffix = randomBytes(4).toString("hex");
-  const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 1 });
-  let contactId: string | undefined;
-  try {
-    const { rows } = await pool.query<{ id: string }>(
-      `insert into contact (workspace_id, name, email, email_normalized)
-       values ($1, $2, $3, $3) returning id`,
-      [workspaceId, `Ines Sample ${suffix}`, `ines-${suffix}@example.com`],
-    );
-    contactId = rows[0]?.id;
-  } finally {
-    await pool.end();
-  }
-
-  await page.goto(`/contacts/${contactId}`);
-  await openDisclosure(page, "Edit details");
-  const field = page.getByLabel("Time zone");
-  await expect(field).toHaveAttribute("list", "timezone-choices");
-  await expect(page.locator('#timezone-choices option[value="Europe/Berlin"]')).toHaveCount(1);
-  await field.fill("Nowhere/Atlantis");
-  await page.getByRole("button", { name: "Save changes" }).click();
-  await expect(page.getByText("Use a time zone name, like Europe/Berlin.")).toBeVisible();
-  await field.scrollIntoViewIfNeeded();
-  await page.screenshot({ path: testInfo.outputPath("contact-time-zone-error.png") });
-
-  await field.fill("europe/berlin");
-  await page.getByRole("button", { name: "Save changes" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
-  await page.reload();
-  await openDisclosure(page, "Edit details");
-  await expect(page.getByLabel("Time zone")).toHaveValue("Europe/Berlin");
-});
-
 const openLater = async (page: Page, button: string, title: string) => {
   // A press before the page is ready does nothing, so it is repeated.
   await expect(async () => {
@@ -228,7 +101,7 @@ test("an artist sends to one person later, changes it while it waits and takes i
   page,
 }, testInfo) => {
   const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
-  const { suffix, campaignId } = await seed(workspaceId, zoneOutsideTheMorning());
+  const { suffix, campaignId } = await seed(workspaceId);
   await page.goto(`/campaigns/${campaignId}/review`);
 
   let later = await openLater(page, "Send later", "Send later");
@@ -236,7 +109,6 @@ test("an artist sends to one person later, changes it while it waits and takes i
   // Nobody picked yet, so there is nothing to set.
   await expect(later.getByRole("button", { name: "Send 1 h later" })).toBeDisabled();
   await later.getByLabel(`Wren Sample ${suffix}`).check();
-  await expect(later).toContainText(/Wren Sample .+ their time/);
   await later.getByRole("slider", { name: "Hours" }).fill("7");
   await later.getByRole("slider", { name: "Minutes" }).focus();
   await page.keyboard.type("30");
@@ -261,7 +133,9 @@ test("an artist sends to one person later, changes it while it waits and takes i
   await approveAll(page, 2);
   const sending = page.getByRole("region", { name: "Sending" });
   await expect(sending).toContainText("1 email waits until the time you set.");
-  await expect(wren).toContainText(/Goes out about .+ GMT\+4 · .+ their time/);
+  await expect(wren).toContainText(/Goes out about \w+, \w+ \d+, \d+:\d+ [AP]M/);
+  // Nobody has to think about time zones.
+  await expect(page.getByRole("main")).not.toContainText(/time zone|GMT|UTC|their time/i);
 
   const waits = async () => {
     const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 1 });
@@ -301,7 +175,7 @@ test.describe("send later on a small phone", () => {
 
   test("the window fits, also right-to-left", async ({ page }, testInfo) => {
     const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
-    const { campaignId } = await seed(workspaceId, zoneOutsideTheMorning());
+    const { campaignId } = await seed(workspaceId);
     await page.goto(`/campaigns/${campaignId}/review`);
     const later = await openLater(page, "Send later", "Send later");
     await later.getByLabel("Only some people").check();
@@ -318,4 +192,55 @@ test.describe("send later on a small phone", () => {
     await later.getByRole("button", { name: "Send 3 h later" }).tap();
     await expect(page.getByText("2 emails go out later.")).toBeVisible();
   });
+});
+
+test("hours are those of the device, also when LinkTrack keeps another clock for a release", async ({
+  page,
+}) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  const { suffix, campaignId } = await seed(workspaceId);
+  const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 1 });
+  try {
+    await pool.query("update workspace set timezone = 'Europe/Berlin' where id = $1", [
+      workspaceId,
+    ]);
+    await pool.query(
+      `insert into track (workspace_id, title, status, release_date, release_day_set_at)
+       values ($1, 'Night Drive', 'scheduled', current_date + 30, now())`,
+      [workspaceId],
+    );
+    const {
+      rows: [sent],
+    } = await pool.query<{ sent_at: Date }>(
+      `update message m set state = 'sent', sent_at = now() - interval '1 day'
+       from campaign_recipient cr
+       where cr.id = m.campaign_recipient_id and cr.campaign_id = $1 and m.subject like '%Wren'
+       returning m.sent_at`,
+      [campaignId],
+    );
+    await pool.query("update campaign set status = 'active' where id = $1", [campaignId]);
+    if (!sent) throw new Error("nothing was marked as sent");
+    const inDubai = (at: Date) =>
+      new Intl.DateTimeFormat("en-US", { timeStyle: "short", timeZone: "Asia/Dubai" }).format(at);
+
+    await page.goto(`/campaigns/${campaignId}/review`);
+    const wren = await openMessage(page, `Wren Sample ${suffix}`);
+    await expect(wren).toContainText(new RegExp(`Sent .*${inDubai(sent.sent_at)}`));
+
+    const day = new Date(sent.sent_at.getTime() + 14 * 24 * 60 * 60 * 1000);
+    const picked = `${day.toISOString().slice(0, 10)}T09:00`;
+    await wren.locator('input[type="datetime-local"]').fill(picked);
+    await wren.getByRole("form").getByRole("button").click();
+    await expect(wren.getByRole("status")).toBeVisible();
+    const {
+      rows: [saved],
+    } = await pool.query<{ at: Date }>(
+      `select follow_up_at as at from campaign_recipient
+       where campaign_id = $1 and follow_up_at is not null`,
+      [campaignId],
+    );
+    expect(saved?.at.toISOString()).toBe(new Date(`${picked}:00+04:00`).toISOString());
+  } finally {
+    await pool.end();
+  }
 });

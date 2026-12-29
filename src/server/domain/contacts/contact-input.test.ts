@@ -45,7 +45,6 @@ describe("parseContactInput", () => {
         instagramHandle: null,
         whatsappNumber: null,
         country: null,
-        timezone: null,
         genres: [],
         tags: [],
         tier: null,
@@ -68,7 +67,6 @@ describe("parseContactInput", () => {
       instagramHandle: "@Kai.Rivers",
       whatsappNumber: "+31 6 1234 5678",
       country: "nl",
-      timezone: "europe/amsterdam",
       genres: "Techno, Minimal;techno",
       tags: ["Promo List", "promo list", "A&R"],
       tier: "a",
@@ -92,7 +90,6 @@ describe("parseContactInput", () => {
         instagramHandle: "kai.rivers",
         whatsappNumber: "+31612345678",
         country: "NL",
-        timezone: "Europe/Amsterdam",
         genres: ["techno", "minimal"],
         tags: ["promo list", "a&r"],
         tier: "A",
@@ -198,13 +195,11 @@ describe("parseContactInput", () => {
         soundcloudUrl: "https://on.soundcloud.com/AbC123",
         trackstackInboxUrl: "https://tstack.link/t/nova/track",
         instagramHandle: "https://www.instagram.com/p/AbC123/",
-        timezone: "EST",
       }),
     ).toEqual([
       { field: "soundcloudUrl", code: "short_link" },
       { field: "trackstackInboxUrl", code: "not_an_inbox" },
       { field: "instagramHandle", code: "not_a_profile" },
-      { field: "timezone", code: "invalid_timezone" },
     ]);
   });
 

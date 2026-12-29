@@ -27,7 +27,6 @@ const mergeColumns = {
   instagramHandle: contact.instagramHandle,
   whatsappNumber: contact.whatsappNumber,
   country: contact.country,
-  timezone: contact.timezone,
   genres: contact.genres,
   tags: contact.tags,
   tier: contact.tier,

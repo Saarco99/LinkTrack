@@ -300,28 +300,6 @@ export function normalizeCountry(input: string): Normalized<string, "invalid_cou
   return countryCodes.has(canonical) ? ok(canonical) : fail("invalid_country");
 }
 
-/**
- * An IANA zone in `Area/Location` form (or `UTC`), returned in the runtime's
- * canonical spelling, so "europe/berlin" and "US/Eastern" become
- * "Europe/Berlin" and "America/New_York".
- *
- * Abbreviations and offsets are refused even where `Intl` accepts them. "EST"
- * resolves to America/Panama and "+01:00" is fixed, so neither follows daylight
- * saving time, and emails scheduled in the recipient's timezone would land an
- * hour off for half of the year.
- */
-export function normalizeTimezone(input: string): Normalized<string, "invalid_timezone"> {
-  const name = input.trim();
-  if (!/^[A-Za-z]+(?:\/[A-Za-z0-9_+-]+)+$/.test(name) && name.toUpperCase() !== "UTC") {
-    return fail("invalid_timezone");
-  }
-  try {
-    return ok(new Intl.DateTimeFormat("en-US", { timeZone: name }).resolvedOptions().timeZone);
-  } catch {
-    return fail("invalid_timezone");
-  }
-}
-
 export type LabelListError = "too_many" | "too_long";
 
 /** Splits one text cell or input into tags or genres. */

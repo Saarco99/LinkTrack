@@ -48,10 +48,7 @@ export const campaign = pgTable(
     feedbackBeforeDownload: boolean().notNull().default(false),
     /** Default play limit for new recipients' links; null means no limit. */
     playLimit: integer(),
-    /**
-     * Approved emails wait for 09:00–11:00 in the recipient's time zone, when
-     * the contact has one (`src/server/domain/morning-delivery.ts`).
-     */
+    /** Not used since 2026-12-29: time zones left the app ("Send later" replaced them). */
     deliverInMorning: boolean().notNull().default(false),
     status: campaignStatus().notNull().default("draft"),
     /** Null when LinkTrack drafted it by itself, for a new track, from a preset. */
@@ -270,8 +267,8 @@ export const message = pgTable(
     approvedBy: uuid().references(() => user.id, { onDelete: "set null" }),
     queuedAt: timestamp({ withTimezone: true }),
     /**
-     * A queued email is not sent before this moment: the recipient's morning,
-     * or the end of its own delay, set at approval. Null sends as soon as pace
+     * A queued email is not sent before this moment: the end of its delay, or
+     * a morning for one approved until 2026-12-29. Null sends as soon as pace
      * and daily cap allow.
      */
     sendAfter: timestamp({ withTimezone: true }),

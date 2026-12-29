@@ -8,7 +8,6 @@ import {
   normalizeMultilineText,
   normalizeSingleLineText,
   normalizeSoundCloudUrl,
-  normalizeTimezone,
   normalizeTrackstackInboxUrl,
   splitLabelList,
 } from "./normalize";
@@ -272,27 +271,6 @@ describe("normalizeCountry", () => {
     expect(countryCodes.size).toBe(250);
     for (const code of countryCodes) expect(code).toMatch(/^[A-Z]{2}$/);
   });
-});
-
-describe("normalizeTimezone", () => {
-  it.each([
-    ["Europe/Berlin", "Europe/Berlin"],
-    [" europe/berlin ", "Europe/Berlin"],
-    ["America/Argentina/Buenos_Aires", "America/Buenos_Aires"],
-    ["US/Eastern", "America/New_York"],
-    ["UTC", "UTC"],
-    ["utc", "UTC"],
-    ["Etc/UTC", "UTC"],
-  ])("accepts %j as %s", (input, zone) => {
-    expect(normalizeTimezone(input)).toEqual({ ok: true, value: zone });
-  });
-
-  it.each(["Europe/Atlantis", "EST", "CET", "+01:00", "GMT+1", "Berlin", "", "Europe/Berlin/"])(
-    "refuses %j",
-    (input) => {
-      expect(normalizeTimezone(input)).toEqual({ ok: false, error: "invalid_timezone" });
-    },
-  );
 });
 
 describe("splitLabelList", () => {

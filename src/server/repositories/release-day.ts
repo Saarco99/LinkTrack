@@ -177,10 +177,16 @@ export async function storeReleaseDay(
   input: { releaseDate: string; links: readonly ReleaseLinkInput[] },
   now: Date,
 ): Promise<SaveReleaseDayRow> {
+  // Before the track, and until the day is stored: the artist's clock
+  // (followDeviceClock) must not change between reading it and using it.
+  const [artist] = await tx
+    .select({ timeZone: workspace.timezone })
+    .from(workspace)
+    .where(eq(workspace.id, workspaceId))
+    .for("share");
   const [row] = await tx
-    .select({ title: track.title, version: track.version, timeZone: workspace.timezone })
+    .select({ title: track.title, version: track.version })
     .from(track)
-    .innerJoin(workspace, eq(workspace.id, track.workspaceId))
     .where(
       and(
         eq(track.workspaceId, workspaceId),
@@ -189,9 +195,9 @@ export async function storeReleaseDay(
         isNull(track.archivedAt),
       ),
     )
-    .for("update", { of: track });
-  if (!row) return { ok: false };
-  const out = isOutBy(input.releaseDate, row.timeZone, now);
+    .for("update");
+  if (!artist || !row) return { ok: false };
+  const out = isOutBy(input.releaseDate, artist.timeZone, now);
   await tx
     .delete(trackReleaseLink)
     .where(
@@ -596,7 +602,7 @@ async function accountFor(tx: Executor, workspaceId: string, trackId: string) {
 
 /**
  * A new, empty thank-you draft campaign with this text; the caller adds the
- * recipients. "Deliver in each person's morning" starts on (design, call 5).
+ * recipients.
  */
 export async function createThanksCampaign(
   tx: Executor,
@@ -619,7 +625,6 @@ export async function createThanksCampaign(
       subjectTemplate: text.subject,
       bodyTemplate: text.body,
       linkExpiryDays: settings?.linkExpiryDays ?? 30,
-      deliverInMorning: true,
       releaseThanks: true,
       createdBy,
     })

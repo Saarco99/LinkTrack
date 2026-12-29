@@ -70,43 +70,11 @@ test("a bio with text waits until the page is ready, so nothing typed is lost", 
   await expect(bio).toHaveValue("Deep house and disco from the coast.");
 });
 
-test.describe("the artist's time zone", () => {
+test.describe("the artist's clock", () => {
   test.use({ timezoneId: "America/New_York" });
 
-  test("is suggested from the browser and saved only when the artist presses save", async ({
-    page,
-  }) => {
-    await signInAsNewMember(page, { ownWorkspace: true });
-    await page.goto("/settings/profile");
-    const zone = page.getByLabel("Your time zone");
-    const suggestion = page.getByText("This device is set to America/New York.");
-    await expect(suggestion).toBeVisible();
-    await expect(zone).toHaveValue("America/New_York");
-
-    // Looking at it, and saving the rest of the profile, changes nothing.
-    await page.getByRole("button", { name: "Save profile" }).click();
-    await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
-    await page.reload();
-    await expect(suggestion).toBeVisible();
-
-    await zone.selectOption({ label: "Berlin" });
-    await page.getByRole("button", { name: "Save time zone" }).click();
-    await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
-    await expect(zone).toHaveValue("Europe/Berlin");
-    await expect(suggestion).toHaveCount(0);
-
-    await page.reload();
-    await expect(zone).toHaveValue("Europe/Berlin");
-    await expect(suggestion).toHaveCount(0);
-  });
-
-  test("asks before it puts a track out", async ({ page }) => {
+  test("follows the device by itself, and no release day moves with it", async ({ page }) => {
     const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
-    // Kiritimati is 25 hours ahead of Pago Pago, so its today never has begun there.
-    const today = new Intl.DateTimeFormat("en-CA", {
-      timeZone: "Pacific/Kiritimati",
-      dateStyle: "short",
-    }).format(new Date());
     const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 1 });
     const savedZone = async () =>
       (
@@ -114,40 +82,33 @@ test.describe("the artist's time zone", () => {
           workspaceId,
         ])
       ).rows[0]?.timezone;
+    const setZone = (zone: string) =>
+      pool.query("update workspace set timezone = $2 where id = $1", [workspaceId, zone]);
     try {
-      await pool.query("update workspace set timezone = 'Pacific/Pago_Pago' where id = $1", [
-        workspaceId,
-      ]);
+      await expect.poll(savedZone).toBe("America/New_York");
+      await page.goto("/settings/profile");
+      await expect(page.getByLabel("Signature")).toBeVisible();
+      await expect(page.getByRole("main")).not.toContainText(/time zone|UTC|New York/i);
+
+      // A trip: the clock moves along.
+      await setZone("Europe/Berlin");
+      await page.reload();
+      await expect.poll(savedZone).toBe("America/New_York");
+
+      // While a release day waits, it keeps the clock the day was set with.
+      await setZone("Europe/Berlin");
       await pool.query(
         `insert into track (workspace_id, title, status, release_date, release_day_set_at)
-         values ($1, 'Night Drive', 'scheduled', $2, now())`,
-        [workspaceId, today],
+         values ($1, 'Night Drive', 'scheduled', current_date + 30, now())`,
+        [workspaceId],
       );
-      await page.goto("/settings/profile");
-      const zone = page.getByLabel("Your time zone");
-      const save = page.getByRole("button", { name: "Save time zone" });
-      const question = page.getByRole("group", { name: /This puts Night Drive out now/ });
-      await zone.selectOption("Pacific/Kiritimati");
-      await save.click();
-      await expect(question).toContainText("has already begun in Pacific/Kiritimati");
-      await expect(question.getByRole("button", { name: "Not yet" })).toBeInViewport({ ratio: 1 });
-      await expect(save).toBeDisabled();
-      await question.getByRole("button", { name: "Not yet" }).click();
-      await expect(question).toHaveCount(0);
-      expect(await savedZone()).toBe("Pacific/Pago_Pago");
-
-      // Picking another zone takes the question away too.
-      await save.click();
-      await expect(question).toBeVisible();
-      await zone.selectOption("Pacific/Honolulu");
-      await expect(question).toHaveCount(0);
-
-      await zone.selectOption("Pacific/Kiritimati");
-      await save.click();
-      await question.getByRole("button", { name: "Yes, change it" }).click();
-      await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
-      await expect(zone).toHaveValue("Pacific/Kiritimati");
-      expect(await savedZone()).toBe("Pacific/Kiritimati");
+      const told = page.waitForResponse(
+        (response) =>
+          response.request().method() === "POST" && response.url().endsWith("/settings/profile"),
+      );
+      await page.reload();
+      await told;
+      expect(await savedZone()).toBe("Europe/Berlin");
     } finally {
       await pool.end();
     }

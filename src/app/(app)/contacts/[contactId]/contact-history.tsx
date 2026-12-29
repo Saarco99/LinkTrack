@@ -1,4 +1,5 @@
 import { getFormatter, getTranslations } from "next-intl/server";
+import { DeviceTime } from "@/components/device-time";
 import { Disclosure } from "@/components/disclosure";
 import { FeedbackWords } from "@/components/tracking/feedback-words";
 import { OwnAnswers } from "@/components/tracking/own-answers";
@@ -96,9 +97,7 @@ export async function ContactHistory({
       className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3"
     >
       <p className="min-w-0 flex-1 font-medium text-destructive">{t("optedOut")}</p>
-      <time className="text-xs text-muted-foreground">
-        {format.dateTime(happenedAt, { dateStyle: "medium", timeStyle: "short" })}
-      </time>
+      <DeviceTime at={happenedAt} className="text-xs text-muted-foreground" />
     </li>
   );
   const catalogEntry = (item: CatalogTimelineEntry) => (
@@ -113,9 +112,7 @@ export async function ContactHistory({
           {item.trackName ? ` · ${item.trackName}` : ""}
         </p>
       </div>
-      <time className="text-xs text-muted-foreground">
-        {format.dateTime(item.happenedAt, { dateStyle: "medium", timeStyle: "short" })}
-      </time>
+      <DeviceTime at={item.happenedAt} className="text-xs text-muted-foreground" />
     </li>
   );
   const campaignEntry = (item: ContactTimelineEntry) => (
@@ -159,12 +156,7 @@ export async function ContactHistory({
           <blockquote className="mt-1 text-sm text-muted-foreground">“{item.snippet}”</blockquote>
         ) : null}
       </div>
-      <time className="text-xs text-muted-foreground">
-        {format.dateTime(item.happenedAt, {
-          dateStyle: "medium",
-          timeStyle: "short",
-        })}
-      </time>
+      <DeviceTime at={item.happenedAt} className="text-xs text-muted-foreground" />
     </li>
   );
   const latest = items.find(isFromThem);
