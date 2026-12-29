@@ -1,19 +1,22 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useActionState, useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { TextareaField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
 import { COMMENT_MAX } from "@/server/domain/pool-reactions";
 import type { CommentState, ContactState } from "./actions";
+import { useDoing } from "./pool-visit";
 
 /** A comment for the artist and "Let this artist contact me", closed until somebody wants it. */
 export function WriteToArtist({
+  entryId,
   writeAction,
   contactAction,
   title,
   initial,
 }: {
+  entryId: string;
   writeAction: (state: CommentState, formData: FormData) => Promise<CommentState>;
   contactAction: (state: ContactState) => Promise<ContactState>;
   title: string;
@@ -22,12 +25,12 @@ export function WriteToArtist({
   const t = useTranslations("pool.write");
   const id = useId();
   const [open, setOpen] = useState(false);
-  const [words, write, writing] = useActionState(writeAction, {
+  const [words, write, writing] = useDoing("comment", entryId, writeAction, {
     comment: initial.comment,
     typed: null,
     answer: initial.commentRemoved ? "removed" : null,
   });
-  const [contact, press, pressing] = useActionState(contactAction, {
+  const [contact, press] = useDoing("contact", entryId, contactAction, {
     on: initial.contact,
     gone: false,
   });
@@ -90,7 +93,7 @@ export function WriteToArtist({
             <Button type="submit" pending={writing} className="self-start">
               {t("save")}
             </Button>
-            <p role="status" className="text-sm empty:hidden">
+            <p role="status" className="text-sm empty:-mt-2">
               {words.answer === null || wrong ? null : t(`answers.${words.answer}`)}
             </p>
           </form>
@@ -101,7 +104,6 @@ export function WriteToArtist({
             variant="outline"
             aria-pressed={contact.on}
             aria-describedby={`${id}-contact`}
-            pending={pressing}
             className={contact.on ? "border-success bg-success/15 text-success" : undefined}
           >
             {t("contact")}
@@ -109,7 +111,7 @@ export function WriteToArtist({
           <p id={`${id}-contact`} className="text-xs text-muted-foreground">
             {t(contact.on ? "contactOnHint" : "contactHint")}
           </p>
-          <p role="status" className="text-sm empty:hidden">
+          <p role="status" className="text-sm empty:-mt-2">
             {contact.gone ? t("answers.gone") : null}
           </p>
         </form>

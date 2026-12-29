@@ -44,13 +44,14 @@ export async function PoolTracks({ view, userId }: { view: PoolView; userId: str
     listPoolGenres(),
   ]);
   if (genres.length === 0) return <p className="max-w-xl text-muted-foreground">{t("empty")}</p>;
+  const now = new Date();
   const entryIds = tracks.map((track) => track.entryId);
   const [reported, marks] = await Promise.all([
     openReportsOf(userId, entryIds),
     marksOf(userId, entryIds),
   ]);
   return (
-    <PoolVisit sessionId={signListenSession(userId)}>
+    <PoolVisit sessionId={signListenSession(userId, now)} day={now.toISOString().slice(0, 10)}>
       <nav aria-label={t("browse.genres")}>
         <ul className="flex flex-wrap gap-2">
           {[{ genre: null, tracks: null }, ...genres].map((one) => (
@@ -119,11 +120,13 @@ export async function PoolTracks({ view, userId }: { view: PoolView; userId: str
                 ) : (
                   <>
                     <Reactions
+                      entryId={track.entryId}
                       action={reactAction.bind(null, track.entryId)}
                       initial={{ like: mark.like, wouldPlay: mark.wouldPlay }}
                       title={track.title}
                     />
                     <WriteToArtist
+                      entryId={track.entryId}
                       writeAction={writeToArtistAction.bind(null, track.entryId)}
                       contactAction={contactAction.bind(null, track.entryId)}
                       title={track.title}

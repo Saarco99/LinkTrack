@@ -173,7 +173,7 @@ async function PoolNumbers({ results, running }: { results: PoolResults; running
 async function PoolNotes({ notes }: { notes: ListenerNote[] }) {
   const [t, tRoles] = await Promise.all([
     getTranslations("tracks.pool.notes"),
-    getTranslations("pool.profile.roles"),
+    getTranslations("pool.roles"),
   ]);
   return (
     <div className="flex flex-col gap-3 border-t pt-4">

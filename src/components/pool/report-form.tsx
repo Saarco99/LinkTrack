@@ -60,10 +60,17 @@ export function ReportForm({
   const failed = state.status === "error" ? state : null;
   const waits = reported || state.status === "sent" || failed?.problem === "already";
   const values = failed?.values ?? {};
+  const problem = failed?.problem ?? null;
+  const problemText =
+    problem === null
+      ? null
+      : problem === "gone"
+        ? t(`errors.gone.${about}`)
+        : t(`errors.${problem}`);
   return (
     <div className="flex flex-col gap-3">
       <p ref={answer} role="status" tabIndex={-1} className="text-sm outline-none empty:hidden">
-        {state.status === "sent" ? t("sent") : waits ? t(`errors.already`) : null}
+        {state.status === "sent" ? t("sent") : waits ? t("errors.already") : null}
       </p>
       {waits ? null : open ? (
         <form
@@ -103,13 +110,7 @@ export function ReportForm({
             error={errorText(failed?.fieldErrors.words)}
           />
           <p className="text-xs text-muted-foreground">{t(`private.${about}`)}</p>
-          <FormError
-            message={
-              failed?.problem
-                ? t(`errors.${failed.problem === "gone" ? `gone.${about}` : failed.problem}`)
-                : null
-            }
-          />
+          <FormError message={problemText} />
           <div className="flex flex-wrap gap-3">
             <Button type="submit" pending={pending}>
               {t("send")}
