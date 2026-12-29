@@ -173,7 +173,7 @@ test.describe("launch video", () => {
 
     const main = page.getByRole("main");
     const video = main.locator("video");
-    await expect(video).toHaveAccessibleName("LinkTrack in 37 seconds. Music, no voice.");
+    await expect(video).toHaveAccessibleName("LinkTrack in 40 seconds. Music, no voice.");
     await expect(video).toHaveAttribute("preload", "none");
     await expect(video).toHaveAttribute("poster", "/launch/linktrack-launch-poster.jpg");
     const play = page.getByRole("button", { name: "Play the video" });

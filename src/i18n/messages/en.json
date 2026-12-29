@@ -18,10 +18,10 @@
     "signIn": "Sign in",
     "signUp": "Create a free account",
     "video": {
-      "label": "LinkTrack in 37 seconds. Music, no voice.",
-      "caption": "See it in 37 seconds",
+      "label": "LinkTrack in 40 seconds. Music, no voice.",
+      "caption": "See it in 40 seconds",
       "play": "Play the video",
-      "description": "A short tour on a phone: pick DJs and labels, send each one a private link from your own email, see who played it and what they thought, and find out whose copy leaked.",
+      "description": "A short tour on a phone: approve your emails once and they go out one by one. For WhatsApp, Instagram and SoundCloud, one button copies the message and opens the chat, and you paste and send it. Everything goes out from your own accounts. Then see who opened and played your track, which part they replayed, and whose copy leaked.",
       "unsupported": "Your browser can’t play this video."
     }
   },

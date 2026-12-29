@@ -107,6 +107,8 @@ export default defineConfig({
   use: {
     baseURL: external ?? E2E_BASE_URL,
     trace: "retain-on-failure",
+    // As in CI, so a run after midnight or in another country tests the same thing.
+    timezoneId: "UTC",
   },
   projects: [
     {
