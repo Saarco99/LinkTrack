@@ -9,6 +9,7 @@ import { requireMember } from "@/server/auth/session";
 import { parseKnownMessages } from "@/server/domain/message-compose";
 import { recordManualReply } from "@/server/repositories/replies";
 import { MAX_PICKS } from "@/server/domain/campaign-recipients";
+import { approvalListSchema } from "@/server/domain/campaign-review";
 import {
   CAMPAIGN_FIELDS,
   campaignSettingsSchema,
@@ -56,7 +57,6 @@ import type { TemplateState } from "./template-state";
 // Bound ids come back from the browser, so they are checked like any input.
 // The repositories scope every query to the member's workspace on top of this.
 const idSchema = z.uuid();
-const idListSchema = z.array(z.uuid()).max(1_000);
 const pickListSchema = z.array(recipientPickSchema).max(MAX_PICKS);
 const TEMPLATE_FIELDS = ["subject", "body"] as const;
 
@@ -323,9 +323,8 @@ export async function resetMessageTextAction(messageId: string): Promise<void> {
  */
 export async function approveMessagesAction(campaignId: string, formData: FormData): Promise<void> {
   const { user, membership } = await requireMember();
-  const messageIds = idListSchema.safeParse(formData.getAll("messageId"));
+  const messageIds = approvalListSchema.safeParse(formData.getAll("messageId"));
   if (!idSchema.safeParse(campaignId).success || !messageIds.success) return;
-  if (messageIds.data.length === 0) return;
   await approveMessages(membership.workspaceId, campaignId, messageIds.data, user.id);
   refresh();
 }
@@ -336,8 +335,8 @@ export async function approveAllAction(
   messageIds: readonly string[],
 ): Promise<{ approved: number }> {
   const { user, membership } = await requireMember();
-  const ids = idListSchema.safeParse(messageIds);
-  if (!idSchema.safeParse(campaignId).success || !ids.success || ids.data.length === 0) {
+  const ids = approvalListSchema.safeParse(messageIds);
+  if (!idSchema.safeParse(campaignId).success || !ids.success) {
     return { approved: 0 };
   }
   const result = await approveMessages(membership.workspaceId, campaignId, ids.data, user.id);

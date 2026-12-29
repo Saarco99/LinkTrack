@@ -20,7 +20,7 @@ export async function approveAll(
   { byHand = false }: { byHand?: boolean } = {},
 ): Promise<void> {
   const verb = byHand ? "Approve" : "Approve and send";
-  const messages = `${count} message${count === 1 ? "" : "s"}`;
+  const messages = `${count.toLocaleString("en")} message${count === 1 ? "" : "s"}`;
   await page.getByRole("button", { name: `${verb} ${messages}` }).click();
   await page
     .getByRole("alertdialog")

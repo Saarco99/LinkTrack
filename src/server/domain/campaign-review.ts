@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { DeliveryChannel } from "@/server/db/schema/contacts";
 import { ASSISTED_CHANNELS, type AssistedChannel } from "./assisted-queue";
 import { NOTHING_TO_PLAY, type MessageState } from "./message-state";
@@ -18,6 +19,15 @@ const CANCEL_REASONS = [
   "follow_up_not_needed",
 ] as const;
 export type CancelReason = (typeof CANCEL_REASONS)[number];
+
+/**
+ * Messages approved in one go. Above what a campaign holds: 1,500 people can
+ * be picked at once, each on several channels, and more can join later.
+ */
+export const MAX_APPROVALS = 10_000;
+
+/** The messages the artist was shown and approves, as the review page sends them. */
+export const approvalListSchema = z.array(z.uuid()).min(1).max(MAX_APPROVALS);
 
 /** What the review step needs to know about one message. */
 export interface ReviewMessage {
