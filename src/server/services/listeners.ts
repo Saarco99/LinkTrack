@@ -2,14 +2,7 @@ import "server-only";
 import { and, asc, eq } from "drizzle-orm";
 import { env } from "@/lib/env";
 import { db } from "@/server/db/client";
-import {
-  listenerProfile,
-  poolEntry,
-  poolListen,
-  track,
-  user,
-  workspaceMember,
-} from "@/server/db/schema";
+import { listenerProfile, poolEntry, poolListen, user, workspaceMember } from "@/server/db/schema";
 import { knownGenres, type Genre } from "@/server/domain/genres";
 import type { ListenerProfileInput, ListenerRole } from "@/server/domain/listener-profile";
 import { poolOpenTo } from "@/server/domain/pool-access";
@@ -33,7 +26,7 @@ export function poolIsOpenTo(email: string): boolean {
   return poolOpenTo(email, { mode, testers });
 }
 
-/** The pool as an artist meets it: "Put in the pool" on a track. Google may sign in an unconfirmed address. */
+/** Whether the pool is there for this account. Google may sign in an address that it has not confirmed. */
 export const poolIsThereFor = (account: { email: string; emailVerified: boolean }): boolean =>
   account.emailVerified && poolIsOpenTo(account.email);
 
@@ -86,18 +79,14 @@ export async function listenerData(userId: string) {
     .where(eq(user.id, userId));
   if (!row) return null;
   const heard = await db()
-    .select({ day: poolListen.day, track: track.title, bytesReceived: poolListen.bytesServed })
+    .select({ day: poolListen.day, track: poolEntry.title, bytesReceived: poolListen.bytesServed })
     .from(poolListen)
     .innerJoin(
       poolEntry,
       and(eq(poolEntry.workspaceId, poolListen.workspaceId), eq(poolEntry.id, poolListen.entryId)),
     )
-    .innerJoin(
-      track,
-      and(eq(track.workspaceId, poolEntry.workspaceId), eq(track.id, poolEntry.trackId)),
-    )
     .where(eq(poolListen.userId, userId))
-    .orderBy(asc(poolListen.day), asc(track.title));
+    .orderBy(asc(poolListen.day), asc(poolEntry.title));
   return { ...row, heard };
 }
 

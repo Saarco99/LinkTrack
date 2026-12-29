@@ -1669,7 +1669,7 @@
       "order": "Order",
       "new": "New",
       "ending": "Ending soon",
-      "none": "No track in this genre right now.",
+      "none": "No track here right now.",
       "pages": "Pages",
       "previous": "Previous",
       "next": "More tracks"
@@ -2159,7 +2159,8 @@
       "title": "Track pool",
       "note": {
         "in": "In the pool now",
-        "out": "Let everybody hear it for a few days"
+        "out": "Let everybody hear it for a few days",
+        "silent": "In the pool, but nobody can hear it now"
       },
       "intro": "In the pool, everybody with a listener account can hear this track for a few days, by genre. Nobody can download it, and it leaves by itself when the time is over.",
       "mainGenre": "Main genre",
@@ -2175,7 +2176,7 @@
       "restNote": "Afterwards the track rests for 30 days before it can go in again.",
       "inUntil": "Everybody in the pool can hear this track until <date></date>.",
       "takeOut": "Take it out now",
-      "takeOutNote": "It stops for everybody at once. The track can go in again after 30 days.",
+      "takeOutNote": "Nobody can start it anymore from that moment. Somebody who is listening right now may still hear the part that is already on their phone or computer. The track can go in again after 30 days.",
       "openPool": "See the pool",
       "restsUntil": "You can put it in again from <date></date>.",
       "problem": {
@@ -2186,7 +2187,16 @@
         "resting": "This track was in the pool a short time ago, and rests for 30 days.",
         "full": "{count, plural, one {Your plan lets one track in the pool at a time, and one is in now. Take it out first, or wait until it leaves.} other {Your plan lets # tracks in the pool at a time, and they are all in use. Take one out first, or wait until one leaves.}}",
         "not_found": "This track cannot go in the pool."
-      }
+      },
+      "placeUntil": "This track has its place in the pool until <date></date>.",
+      "silent": {
+        "no_file": "Nobody can hear it now, because its audio file is gone. As soon as you upload one, everybody in the pool can hear that file.",
+        "preparing": "Nobody can hear it for a moment: the new file is still being prepared.",
+        "failed": "Nobody can hear it now, because its file could not be prepared. Upload it again, or upload an MP3.",
+        "archived": "Nobody can hear it now, because the track is archived."
+      },
+      "takeOutHint": "Hold the button until the bar is full.",
+      "takeOutQuestion": "Take this track out of the pool? It can go in again after 30 days."
     }
   },
   "uploads": {

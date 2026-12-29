@@ -129,6 +129,13 @@ test("a listener finds it by genre and hears it", async () => {
   await expect
     .poll(() => card.locator("audio").evaluate((audio: HTMLAudioElement) => audio.currentTime))
     .toBeGreaterThan(0.3);
+  // Another page of the pool: the sound stops with the page, and does not start by itself.
+  const sound = await card.locator("audio").elementHandle();
+  await listener.getByRole("link", { name: "Settings" }).click();
+  await expect(listener.getByRole("heading", { name: "Listener settings" })).toBeVisible();
+  expect(await sound!.evaluate((audio: HTMLAudioElement) => audio.paused)).toBe(true);
+  await listener.goBack();
+  await expect(card).toBeVisible();
   await shot(listener, "pool-phone");
   await fitsPhone(listener);
   await listener.setViewportSize({ width: 1280, height: 900 });
@@ -173,7 +180,10 @@ test("the player goes when the time ends, and after Take it out now", async () =
   );
   await artist.reload();
   const row = await openDisclosure(artist, "Track pool");
-  await row.getByRole("button", { name: "Take it out now" }).click();
+  const takeOut = row.getByRole("button", { name: "Take it out now" });
+  await takeOut.click();
+  await expect(row.getByRole("status").getByText("Hold the button")).toBeVisible();
+  await takeOut.click({ delay: 1200 });
   await expect(row.getByText(/rests for 30 days/)).toBeVisible();
   await expect(row.getByText(/You can put it in again from/)).toBeVisible();
   await listener.reload();

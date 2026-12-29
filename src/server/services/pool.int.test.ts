@@ -10,6 +10,7 @@ import {
 import { quietWav } from "@tests/support/fake-marking";
 import { db } from "@/server/db/client";
 import {
+  artistProfile,
   poolEntry,
   poolListen,
   track,
@@ -22,6 +23,7 @@ import { newStorageKey, writeUpload } from "@/server/storage/uploads";
 import { leavePool, listenerData, saveListenerProfile } from "./listeners";
 import {
   getPoolStanding,
+  isInPool,
   listPool,
   listPoolGenres,
   putInPool,
@@ -38,12 +40,13 @@ const input: PutInPoolInput = { genres: ["techno", "minimal"], days: 14 };
 
 /** An artist's account with its own workspace. */
 async function createArtist(email = `artist-${randomUUID()}@example.com`) {
-  const workspaceId = await createWorkspace("Nova Lights");
+  const workspaceId = await createWorkspace("Account name");
   const [owner] = await db()
     .insert(user)
     .values({ name: "Nova Lights", email, emailVerified: true })
     .returning({ id: user.id });
   await db().insert(workspaceMember).values({ workspaceId, userId: owner!.id, role: "owner" });
+  await db().insert(artistProfile).values({ workspaceId, displayName: "Nova Lights" });
   return { workspaceId, userId: owner!.id };
 }
 
@@ -57,7 +60,11 @@ async function createListener() {
 }
 
 /** A track with a WAV upload, and the lighter copy that listeners get. */
-async function createUploaded(workspaceId: string, title = "Night Drive", copy = true) {
+async function createUploaded(
+  workspaceId: string,
+  title = "Night Drive",
+  copy: Buffer | null = FILE,
+) {
   const trackId = await createTrack(workspaceId, title);
   const write = async (extension: "wav" | "mp3", bytes: Buffer) => {
     const written = await writeUpload(new Blob([new Uint8Array(bytes)]).stream(), {
@@ -76,7 +83,7 @@ async function createUploaded(workspaceId: string, title = "Night Drive", copy =
       originalName: "master.wav",
       contentType: "audio/wav",
       sizeBytes: 100,
-      ...(copy ? { streamKey: await write("mp3", FILE), streamSizeBytes: FILE.length } : {}),
+      ...(copy ? { streamKey: await write("mp3", copy), streamSizeBytes: copy.length } : {}),
     });
   return trackId;
 }
@@ -148,7 +155,7 @@ describe("putting a track in the pool", () => {
     expect(tracks[0]!.msLeft).toBeLessThanOrEqual(14 * day);
     // Nothing that names the workspace, the account or a file.
     expect(JSON.stringify(tracks)).not.toMatch(
-      new RegExp(`${artist.workspaceId}|${artist.userId}|${trackId}|master|mp3`),
+      new RegExp(`${artist.workspaceId}|Account name|${artist.userId}|${trackId}|master|mp3`),
     );
 
     await daysPass(trackId, 14);
@@ -219,7 +226,7 @@ describe("putting a track in the pool", () => {
     const { workspaceId } = artist;
     expect(await put(artist, await createTrack(workspaceId))).toMatchObject({ code: "no_file" });
 
-    const fresh = await createUploaded(workspaceId, "Fresh", false);
+    const fresh = await createUploaded(workspaceId, "Fresh", null);
     expect(await put(artist, fresh)).toMatchObject({ code: "preparing" });
     await db()
       .update(trackAudio)
@@ -231,6 +238,22 @@ describe("putting a track in the pool", () => {
     await db().update(track).set({ archivedAt: new Date() }).where(eq(track.id, archived));
     expect(await put(artist, archived)).toMatchObject({ code: "archived" });
     expect(await db().select().from(poolEntry)).toEqual([]);
+  });
+
+  it("says when a track that is in cannot be heard, and why", async () => {
+    const artist = await createArtist();
+    const { workspaceId } = artist;
+    const trackId = await createUploaded(workspaceId);
+    await put(artist, trackId);
+    const standing = () => getPoolStanding(workspaceId, trackId);
+    expect(await standing()).toMatchObject({ state: "in", silent: null });
+    await db().update(track).set({ archivedAt: new Date() }).where(eq(track.id, trackId));
+    expect(await standing()).toMatchObject({ state: "in", silent: "archived" });
+    await db().update(track).set({ archivedAt: null }).where(eq(track.id, trackId));
+    await db().delete(trackAudio).where(eq(trackAudio.trackId, trackId));
+    expect(await standing()).toMatchObject({ state: "in", silent: "no_file" });
+    expect(await inPool(trackId)).toBe(false);
+    expect(await isInPool(workspaceId, trackId)).toBe(true);
   });
 
   it("leaves another artist's track alone", async () => {
@@ -289,6 +312,8 @@ describe("listening", () => {
     await expect
       .poll(async () => (await db().select().from(poolListen))[0]?.bytesServed)
       .toBe(FILE.length + 10);
+    // The name it had in the pool: a later, private one is nobody's business.
+    await db().update(track).set({ title: "Secret" }).where(eq(track.id, trackId));
     expect(await listenerData(userId)).toMatchObject({
       heard: [{ track: "Night Drive", bytesReceived: FILE.length + 10 }],
     });
@@ -303,7 +328,7 @@ describe("listening", () => {
       const response = await stream(entryId, userId);
       await response.body?.cancel();
       const shown = (await pool()).tracks.length > 0;
-      const art = (await streamPoolArtwork(entryId)).status;
+      const art = (await streamPoolArtwork(entryId, userId)).status;
       return [response.status, shown, art];
     };
     // No artwork on this track: the answer for "none" and "not yours" is the same.
@@ -325,6 +350,37 @@ describe("listening", () => {
     await takeOutOfPool(artist.workspaceId, trackId);
     expect(await status()).toEqual([404, false, 404]);
     expect((await stream(randomUUID(), userId)).status).toBe(404);
+  });
+
+  it("breaks off an answer that is running when the track is taken out", async () => {
+    const artist = await createArtist();
+    const trackId = await createUploaded(artist.workspaceId, "Long", Buffer.alloc(4_000_000, 7));
+    await put(artist, trackId);
+    const userId = await createListener();
+    const reader = (await stream(await entryOf(trackId), userId)).body!.getReader();
+    expect((await reader.read()).done).toBe(false);
+    await takeOutOfPool(artist.workspaceId, trackId);
+    await new Promise((resolve) => setTimeout(resolve, 2_100));
+    await expect(reader.read()).rejects.toThrow("no longer allowed");
+    // What was sent until then is counted.
+    await expect
+      .poll(async () => (await db().select().from(poolListen))[0]?.bytesServed ?? 0)
+      .toBeGreaterThan(0);
+  });
+
+  it("lets one listener have only a few answers open at once", async () => {
+    const artist = await createArtist();
+    const trackId = await createUploaded(artist.workspaceId);
+    await put(artist, trackId);
+    const [entryId, userId] = [await entryOf(trackId), await createListener()];
+    const open = [];
+    for (let index = 0; index < 6; index += 1) open.push(await stream(entryId, userId));
+    expect(open.map((response) => response.status)).toEqual([200, 200, 200, 200, 200, 200]);
+    expect((await stream(entryId, userId)).status).toBe(429);
+    await Promise.all(open.map((response) => response.body?.cancel()));
+    const again = await stream(entryId, userId);
+    expect(again.status).toBe(200);
+    await again.body?.cancel();
   });
 
   it("stops for one listener, or for one track, after far too much in a day", async () => {

@@ -1,5 +1,5 @@
 {
-  "id": "ff8e7894-d159-465c-a232-107d25e87162",
+  "id": "919da79d-7e54-44d3-a9a4-5752fbfa0e71",
   "prevId": "56c891fd-c582-4f44-b22b-4baafe2b9613",
   "version": "7",
   "dialect": "postgresql",
@@ -9958,6 +9958,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
         "genres": {
           "name": "genres",
           "type": "text[]",
@@ -10150,6 +10156,27 @@
         }
       },
       "indexes": {
+        "pool_listen_entry_id_day_idx": {
+          "name": "pool_listen_entry_id_day_idx",
+          "columns": [
+            {
+              "expression": "entry_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "day",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "pool_listen_user_id_day_idx": {
           "name": "pool_listen_user_id_day_idx",
           "columns": [

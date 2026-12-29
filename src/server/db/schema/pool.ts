@@ -56,6 +56,8 @@ export const poolEntry = pgTable(
     id: uuid().primaryKey().defaultRandom(),
     workspaceId: workspaceIdColumn(),
     trackId: uuid().notNull(),
+    /** The track's title on the day it went in: what listeners saw, whatever it is called later. */
+    title: text().notNull(),
     /** Ids from domain/genres.ts: the main one first, then up to two more. */
     genres: text().array().notNull(),
     startsAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
@@ -104,6 +106,7 @@ export const poolListen = pgTable(
       columns: [table.workspaceId, table.entryId],
       foreignColumns: [poolEntry.workspaceId, poolEntry.id],
     }).onDelete("cascade"),
+    index("pool_listen_entry_id_day_idx").on(table.entryId, table.day),
     index("pool_listen_user_id_day_idx").on(table.userId, table.day),
   ],
 );

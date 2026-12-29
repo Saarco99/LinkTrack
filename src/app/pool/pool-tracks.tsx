@@ -85,7 +85,9 @@ export async function PoolTracks({ view }: { view: PoolView }) {
                         <span className="text-muted-foreground"> · {track.version}</span>
                       ) : null}
                     </h2>
-                    <p className="text-sm wrap-anywhere text-muted-foreground">{track.artist}</p>
+                    {track.artist ? (
+                      <p className="text-sm wrap-anywhere text-muted-foreground">{track.artist}</p>
+                    ) : null}
                   </div>
                   <Badge variant="outline">
                     {t(track.released ? "track.released" : "track.unreleased")}

@@ -235,6 +235,7 @@ export async function createFullTree(workspaceId: string) {
       .values({
         workspaceId,
         trackId,
+        title: "Night Drive",
         genres: ["techno"],
         endsAt: new Date(Date.now() + 14 * 86_400_000),
         rightsConfirmedBy: ownerId,
