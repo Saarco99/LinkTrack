@@ -6,6 +6,9 @@ import type { PlayerPosition } from "./player-position";
 
 export type { PlayerQueueTrack } from "@/server/domain/audio-queue";
 
+/** What a jump starts: a paused track too, only a track that is not in the player yet, or nothing. */
+export type StartOnJump = "always" | "other" | "never";
+
 export interface AppPlayer {
   track: PlayerQueueTrack | null;
   queue: readonly PlayerQueueTrack[];
@@ -23,7 +26,7 @@ export interface AppPlayer {
     queue: readonly PlayerQueueTrack[],
     index: number,
     positionMs: number,
-    playAfterSeek: boolean,
+    start: StartOnJump,
   ): void;
   togglePlayback(): void;
   skipBy(deltaMs: number): void;
