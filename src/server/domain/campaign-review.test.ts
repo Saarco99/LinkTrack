@@ -30,7 +30,7 @@ const message = (changes: Partial<ReviewMessage> = {}): ReviewMessage => ({
 });
 
 describe("approvalListSchema", () => {
-  it("takes everybody who can be picked at once, also on more than one channel", () => {
+  it("takes a campaign that people were added to three times, as many as fit each time", () => {
     const ids = Array.from({ length: MAX_PICKS * 3 }, () => randomUUID());
     expect(approvalListSchema.safeParse(ids).success).toBe(true);
   });

@@ -21,8 +21,8 @@ const CANCEL_REASONS = [
 export type CancelReason = (typeof CANCEL_REASONS)[number];
 
 /**
- * Messages approved in one go. Above what a campaign holds: 1,500 people can
- * be picked at once, each on several channels, and more can join later.
+ * Messages approved in one go. A guard against an altered request, far above
+ * real campaigns: up to 1,500 messages are added at once, and more can follow.
  */
 export const MAX_APPROVALS = 10_000;
 
