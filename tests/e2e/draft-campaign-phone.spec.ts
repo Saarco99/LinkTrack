@@ -37,7 +37,7 @@ test.describe("a draft campaign on a phone", () => {
     const campaignId = await draft(page);
     for (const [step, thing] of [
       ["recipients", page.getByLabel("Mara", { exact: true })],
-      ["message", page.getByRole("group", { name: "Start from" })],
+      ["message", page.getByRole("textbox", { name: "Message" })],
       ["review", page.getByRole("article").first()],
     ] as const) {
       await page.goto(`/campaigns/${campaignId}/${step}`);
@@ -69,6 +69,54 @@ test.describe("a draft campaign on a phone", () => {
       await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
     ).toBeLessThanOrEqual(0);
     await page.screenshot({ path: testInfo.outputPath("small-right-to-left.png") });
+  });
+});
+
+test.describe("the texts to start from on a phone", () => {
+  test.use({ viewport: PHONE, hasTouch: true, isMobile: true });
+
+  test("stay open for a first message, and take one line after that", async ({
+    page,
+  }, testInfo) => {
+    const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+    const campaignId = await seedCampaign(workspaceId, [{ name: "Mara" }]);
+    const starts = page.getByRole("group", { name: "Start from" });
+    const line = page.getByRole("button", { name: "Start from another text" });
+
+    await query("update campaign set subject_template = null, body_template = '' where id = $1", [
+      campaignId,
+    ]);
+    await page.goto(`/campaigns/${campaignId}/message`);
+    await expect(starts).toBeVisible();
+    await expect(line).toHaveCount(0);
+
+    await query(
+      `update campaign set subject_template = 'A track for you',
+         body_template = E'Hi {{first_name}}, my own words.\n\n{{listen_link}}' where id = $1`,
+      [campaignId],
+    );
+    await page.goto(`/campaigns/${campaignId}/message`);
+    await expect(line).toHaveAttribute("aria-expanded", "false");
+    await expect(starts).toBeHidden();
+    await line.tap();
+    await expect(starts).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Your templates" })).toBeVisible();
+
+    // The artist's own words are still asked about first.
+    await starts.getByRole("button", { name: "A label" }).tap();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Keep my text" }).tap();
+    await expect(page.getByRole("textbox", { name: "Message" })).toContainText("my own words");
+
+    // The keyboard closes it, on the smallest phone and right-to-left.
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.evaluate(() => document.documentElement.setAttribute("dir", "rtl"));
+    await page.screenshot({ path: testInfo.outputPath("open-right-to-left.png"), fullPage: true });
+    await line.press("Enter");
+    await expect(starts).toBeHidden();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+    ).toBeLessThanOrEqual(0);
+    await page.screenshot({ path: testInfo.outputPath("closed-right-to-left.png") });
   });
 });
 

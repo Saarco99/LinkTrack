@@ -12,6 +12,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { PixelIcon } from "@/components/pixel/icons";
 import { PreviewPane, ShowPreview, usePhonePreview } from "@/components/phone-preview";
 import { Button } from "@/components/ui/button";
 import { useErrorText } from "@/components/use-error-text";
@@ -47,6 +48,8 @@ import { MessagePreviewPanel } from "./message-preview";
 import { SavedTemplates, type TemplateChoice } from "./saved-templates";
 import { StartFrom } from "./start-from";
 
+const STARTS_ID = "texts-to-start-from";
+
 export function ComposeForm({
   campaignId,
   action,
@@ -75,6 +78,10 @@ export function ComposeForm({
   const tStarts = useTranslations("campaigns.message.starts");
   const errorText = useErrorText();
   const phonePreview = usePhonePreview();
+  // On a phone, somebody who comes back to change a word wants the message, not
+  // the texts to start from. Decided once: a first save moves nothing.
+  const [foldsStarts] = useState(saved !== null);
+  const [startsOpen, setStartsOpen] = useState(false);
   const [previewed, setPreviewed] = useState(0);
   const text = useTemplateText();
   const starts = useMemo(() => startTexts(tStarts), [tStarts]);
@@ -275,7 +282,7 @@ export function ComposeForm({
     >
       <input type="hidden" name="known" value={known} />
       <div className="grid gap-8 lg:grid-cols-2">
-        <div className="flex min-w-0 flex-col gap-6">
+        <div className="flex min-w-0 flex-col gap-6 max-sm:gap-4">
           {unsaved && !conflict && (moved || current.putBack) ? (
             <div
               role="status"
@@ -287,14 +294,31 @@ export function ComposeForm({
               </Button>
             </div>
           ) : null}
-          <StartFrom values={values} starts={starts} templates={templates} onPick={pickText} />
-          <SavedTemplates
-            values={values}
-            starts={starts}
-            templates={templates}
-            canSave={valid}
-            onPick={pickText}
-          />
+          {foldsStarts ? (
+            <button
+              type="button"
+              aria-expanded={startsOpen}
+              aria-controls={STARTS_ID}
+              onClick={() => setStartsOpen(!startsOpen)}
+              className="group -mt-4 flex min-h-11 items-center gap-3 border-b border-border py-2 text-start text-sm hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none sm:hidden"
+            >
+              <PixelIcon name="down" className="size-3 shrink-0 group-aria-expanded:rotate-180" />
+              {t("startOver")}
+            </button>
+          ) : null}
+          <div
+            id={STARTS_ID}
+            className={cn("flex flex-col gap-6", foldsStarts && !startsOpen && "max-sm:hidden")}
+          >
+            <StartFrom values={values} starts={starts} templates={templates} onPick={pickText} />
+            <SavedTemplates
+              values={values}
+              starts={starts}
+              templates={templates}
+              canSave={valid}
+              onPick={pickText}
+            />
+          </div>
           <MessageFields
             values={values}
             onChange={setValues}
