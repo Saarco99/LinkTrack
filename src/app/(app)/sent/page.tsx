@@ -409,7 +409,7 @@ async function SentMessageCard({
   /** False when the link never allowed downloads: the count could only be 0. */
   showDownloads: boolean;
 }) {
-  const [t, format] = await Promise.all([getTranslations("sent"), getFormatter()]);
+  const t = await getTranslations("sent");
   const label = messageLabel({
     ...row,
     replied: row.replyReceivedAt !== null,
@@ -481,9 +481,7 @@ async function SentMessageCard({
 
       <dl className="grid grid-cols-2 gap-x-4 gap-y-2 border-t border-border pt-3 text-sm sm:grid-cols-3 lg:grid-cols-6">
         <Result label={t("outcomes.opened")}>
-          {row.firstViewedAt
-            ? format.dateTime(row.firstViewedAt, { dateStyle: "medium" })
-            : t("outcomes.no")}
+          {row.firstViewedAt ? <DeviceTime at={row.firstViewedAt} dayOnly /> : t("outcomes.no")}
           {row.soundcloudOpenedAt ? (
             <Badge
               variant="secondary"

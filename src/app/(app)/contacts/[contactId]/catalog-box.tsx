@@ -96,6 +96,8 @@ export function CatalogBox({
             id="catalog-ends-on"
             name="endsOn"
             type="date"
+            min="2000-01-01"
+            max="2999-12-31"
             defaultValue={endsOnValue}
             className="w-auto"
           />

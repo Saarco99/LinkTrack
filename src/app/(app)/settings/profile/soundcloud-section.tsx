@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { getFormatter, getTranslations } from "next-intl/server";
+import { getTranslations } from "next-intl/server";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { SoundCloudCredit } from "@/components/soundcloud/soundcloud-credit";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { getArtistFormatter } from "@/i18n/artist-formatter";
 import { checkAllowedAt } from "@/server/domain/soundcloud-signals";
 import {
   getSoundCloudCheck,
@@ -46,7 +47,7 @@ export async function SoundCloudSection({
   if (!soundCloudEnabled()) return null;
   const [t, format, connection, check, coverage] = await Promise.all([
     getTranslations("soundcloud"),
-    getFormatter(),
+    getArtistFormatter(),
     getSoundCloudConnection(workspaceId),
     getSoundCloudCheck(workspaceId, sessionId, now),
     soundCloudProfileCoverage(workspaceId),

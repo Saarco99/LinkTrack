@@ -3,6 +3,7 @@ import {
   countStorePresses,
   isOutBy,
   localDateIn,
+  localMinute,
   MAX_RELEASE_LINKS,
   releaseDayInputSchema,
   releaseIsDue,
@@ -137,6 +138,19 @@ describe("localDateIn", () => {
 
   it("falls back to UTC for a zone the runtime does not know", () => {
     expect(localDateIn(lateEvening, "Not/AZone")).toBe("2026-12-22");
+  });
+});
+
+describe("localMinute", () => {
+  it("is the date and the time on the zone's clock", () => {
+    expect(localMinute(new Date("2026-03-10T05:30:59Z"), "America/Los_Angeles")).toBe(
+      "2026-03-09 22:30",
+    );
+    expect(localMinute(new Date("2026-12-22T23:05:00Z"), "Europe/Berlin")).toBe("2026-12-23 00:05");
+  });
+
+  it("falls back to UTC for a zone the runtime does not know", () => {
+    expect(localMinute(new Date("2026-12-22T23:05:00Z"), "Not/AZone")).toBe("2026-12-22 23:05");
   });
 });
 
