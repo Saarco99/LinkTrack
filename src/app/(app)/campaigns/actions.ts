@@ -6,6 +6,7 @@ import { getTranslations } from "next-intl/server";
 import { z } from "zod";
 import { fieldErrorsOf, readForm, type FormState } from "@/lib/form";
 import { requireMember } from "@/server/auth/session";
+import { wordsPrint } from "@/server/crypto/message-words";
 import { parseKnownMessages } from "@/server/domain/message-compose";
 import { recordManualReply } from "@/server/repositories/replies";
 import { MAX_PICKS } from "@/server/domain/campaign-recipients";
@@ -254,8 +255,14 @@ export async function saveTemplateAction(
   return { status: "saved", rendered, personal, unrendered, missing };
 }
 
+/**
+ * Saves one person's text. `shownAddress` is the address the page showed: the
+ * print of the saved message is made with it, so a message that moved to
+ * another address since is not approved together with the edit.
+ */
 export async function saveMessageTextAction(
   messageId: string,
+  shownAddress: string | null,
   _previous: TemplateState,
   formData: FormData,
 ): Promise<TemplateState> {
@@ -285,7 +292,10 @@ export async function saveMessageTextAction(
     personal: 1,
     unrendered: 0,
     missing: [],
-    words: saved.words,
+    words: wordsPrint({
+      ...saved.text,
+      toAddress: typeof shownAddress === "string" ? shownAddress : null,
+    }),
   };
 }
 

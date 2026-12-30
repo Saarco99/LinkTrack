@@ -59,6 +59,43 @@ test("“Approve all” leaves messages that changed in another tab", async ({ p
   await expect(maya.getByTestId("message-preview")).toContainText("other words");
   await approveAll(page, 2);
   expect(await states()).toEqual(["queued", "queued"]);
+  await expect(page.getByText("changed after you opened the page")).toHaveCount(0);
+});
+
+test("a change behind the open question is not approved", async ({ page }) => {
+  const { share, states } = await review(page);
+  const maya = await openMessage(page, "Maya Stone");
+  await maya.getByRole("button", { name: "Approve and send the message to Maya Stone" }).click();
+  await expect.poll(states).toEqual(["draft", "queued"]);
+
+  // Her email waits, so the page reads itself again every few seconds.
+  const theo = await openMessage(page, "Theo Sample");
+  await page.getByRole("button", { name: "Approve and send 1 message", exact: true }).click();
+  await share("Hi {{first_name}}, other words\n{{listen_link}}");
+  await expect(theo.getByTestId("message-preview")).toContainText("other words", {
+    timeout: 20_000,
+  });
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Hold to send 1 message" })
+    .click({ delay: 2300 });
+  await expect(
+    page.getByText("The message to Theo Sample changed after you opened the page"),
+  ).toBeVisible();
+  expect(await states()).toEqual(["draft", "queued"]);
+});
+
+test("a text put back to the shared message is approved with the others", async ({ page }) => {
+  const { states } = await review(page);
+  const maya = await openMessage(page, "Maya Stone");
+  await maya.getByText("Edit this message").click();
+  await maya.getByRole("textbox", { name: "Message" }).fill("Only for Maya\n{{listen_link}}");
+  await maya.getByRole("button", { name: "Save this message" }).click();
+  await expect(maya.getByTestId("message-preview")).toContainText("Only for Maya");
+  await maya.getByRole("button", { name: "Use the shared message" }).click();
+  await expect(maya.getByTestId("message-preview")).toContainText("first words");
+  await approveAll(page, 2);
+  expect(await states()).toEqual(["queued", "queued"]);
 });
 
 test("one message is approved with the words on the page, also right after an edit", async ({

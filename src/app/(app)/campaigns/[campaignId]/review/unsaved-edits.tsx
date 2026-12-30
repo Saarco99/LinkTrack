@@ -37,6 +37,8 @@ interface UnsavedEdits {
    * of the saved text, although the page may still hold the one before.
    */
   wordsOf: (messageId: string, shown: string) => string;
+  /** Tells what the page shows now: once it caught up with a save, only that counts. */
+  saw: (messageId: string, shown: string) => void;
 }
 
 const UnsavedEditsContext = createContext<UnsavedEdits | null>(null);
@@ -88,9 +90,13 @@ export function UnsavedEditsProvider({
     const last = saves.current.get(messageId);
     return last?.shown === shown ? last.words : shown;
   }, []);
+  const saw = useCallback((messageId: string, shown: string) => {
+    const last = saves.current.get(messageId);
+    if (last && last.shown !== shown) saves.current.delete(messageId);
+  }, []);
   const value = useMemo(
-    () => ({ ids, mark, register, save, saveAll, saidNow, wordsOf }),
-    [ids, mark, register, save, saveAll, saidNow, wordsOf],
+    () => ({ ids, mark, register, save, saveAll, saidNow, wordsOf, saw }),
+    [ids, mark, register, save, saveAll, saidNow, wordsOf, saw],
   );
   // Another step in the step bar saves the edits first, like the main button.
   const guard = useCallback(

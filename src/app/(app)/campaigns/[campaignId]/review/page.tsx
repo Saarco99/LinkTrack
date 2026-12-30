@@ -823,7 +823,7 @@ async function MessageBody({
         <MessageEditor
           // Remounts with the stored text after a save or a reset elsewhere.
           key={`${recipient.subject ?? ""}\n${recipient.body ?? ""}`}
-          action={saveMessageTextAction.bind(null, recipient.messageId)}
+          action={saveMessageTextAction.bind(null, recipient.messageId, recipient.toAddress)}
           messageId={recipient.messageId}
           words={wordsPrint(recipient)}
           template={template}

@@ -131,7 +131,17 @@ describe("approving what Review showed", () => {
       body: "{{first_name}}, this one is yours\n{{listen_link}}",
     });
     if (!saved.ok) throw new Error(saved.error);
-    expect(await approve([{ messageId: ana, words: saved.words }])).toEqual({
+    const [row] = await db()
+      .select({ toAddress: message.toAddress })
+      .from(message)
+      .where(eq(message.id, ana));
+    const words = (toAddress: string | null) => wordsPrint({ ...saved.text, toAddress });
+    // Moved to another address in the meantime: the page showed the old one.
+    expect(await approve([{ messageId: ana, words: words("old@example.com") }])).toEqual({
+      approved: 0,
+      changed: [ana],
+    });
+    expect(await approve([{ messageId: ana, words: words(row?.toAddress ?? null) }])).toEqual({
       approved: 1,
       changed: [],
     });

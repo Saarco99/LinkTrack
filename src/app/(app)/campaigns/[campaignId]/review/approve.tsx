@@ -3,7 +3,7 @@
 import { AlertDialog } from "@base-ui/react/alert-dialog";
 import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
-import { useActionState, useCallback, useRef, useState, useTransition } from "react";
+import { useActionState, useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { flushSync } from "react-dom";
 import { HoldButton } from "@/components/hold-button";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -23,6 +23,13 @@ const NAMED_CHANGES = 3;
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** A message as this page shows it: the print of its words, and who it is for. */
+interface ShownMessage {
+  messageId: string;
+  words: string;
+  name: string;
+}
+
 /** Approves the one message it belongs to. */
 export function ApproveOne({
   action,
@@ -40,11 +47,12 @@ export function ApproveOne({
   byHand: boolean;
 }) {
   const t = useTranslations("campaigns.review");
-  const { ids, save, wordsOf } = useUnsavedEdits();
+  const { ids, save, wordsOf, saw } = useUnsavedEdits();
   const [state, formAction] = useActionState<ApproveOneState, FormData>(action, { status: "idle" });
   const [saving, setSaving] = useState(false);
   const saved = useRef(false);
   const print = useRef<HTMLInputElement>(null);
+  useEffect(() => saw(messageId, words), [saw, messageId, words]);
   return (
     <form
       action={formAction}
@@ -53,6 +61,8 @@ export function ApproveOne({
         // The second submit, after the save, goes through as it is.
         if (saved.current || !ids.has(messageId)) {
           saved.current = false;
+          // Right after a save the page may not have the new text yet.
+          if (print.current) print.current.value = wordsOf(messageId, print.current.value);
           return;
         }
         // The edits are saved first, so the text approved is the one on screen.
@@ -63,8 +73,6 @@ export function ApproveOne({
           setSaving(false);
           if (!ok) return;
           saved.current = true;
-          // The page may not have the saved text yet.
-          if (print.current) print.current.value = wordsOf(messageId, words);
           form.requestSubmit();
         });
       }}
@@ -105,7 +113,7 @@ export function ApproveBar({
     messages: readonly { messageId: string; words: string }[],
   ) => Promise<{ approved: number; changed: string[] }>;
   /** The messages shown on this page that are ready, never drafts added since. */
-  messages: readonly { messageId: string; words: string; name: string }[];
+  messages: readonly ShownMessage[];
   summary: ApprovalSummary;
   from: string;
   /** How many of the emails have a delay of their own ("Send later"). */
@@ -124,19 +132,26 @@ export function ApproveBar({
   const t = useTranslations("campaigns.review.approveAll");
   const tChannels = useTranslations("sent.channels");
   const format = useFormatter();
-  const { ids, saveAll, wordsOf } = useUnsavedEdits();
+  const { ids, saveAll, wordsOf, saw } = useUnsavedEdits();
   const unsaved = ids.size;
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [notSaved, setNotSaved] = useState(false);
   const [approved, setApproved] = useState<number | null>(null);
-  /** Who has a message that said something else by the time it was approved. */
-  const [changed, setChanged] = useState<readonly string[]>([]);
+  /** The messages that said something else by the time they were approved. */
+  const [refused, setRefused] = useState<ReadonlySet<string>>(new Set());
+  const latest = useRef(messages);
+  useEffect(() => {
+    latest.current = messages;
+    for (const { messageId, words } of messages) saw(messageId, words);
+  }, [messages, saw]);
+  /** What the page showed when the question opened: it can change behind it. */
+  const asked = useRef<{ messageId: string; words: string }[]>([]);
   /** Whether the hold was let go too soon: just now, or before the hold under way. */
   const [letGo, setLetGo] = useState<"no" | "now" | "before">("no");
   const [held, setHeld] = useState(false);
   const [pending, startApproving] = useTransition();
-  const result = useRef<HTMLParagraphElement>(null);
+  const result = useRef<HTMLDivElement>(null);
   const { total, emails, byHand, byHandChannels, leftOut, alreadyReceived } = summary;
   // No button says "send" while the artist sends one of them: the question says what happens to each.
   const group = byHand > 0 ? "approving" : "sending";
@@ -161,14 +176,9 @@ export function ApproveBar({
     setHeld(true);
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     startApproving(async () => {
-      const shown = messages.map(({ messageId, words }) => ({
-        messageId,
-        words: wordsOf(messageId, words),
-      }));
-      const [outcome] = await Promise.all([action(shown), wait(calm ? 0 : BURST_MS)]);
-      const others = new Set(outcome.changed);
+      const [outcome] = await Promise.all([action(asked.current), wait(calm ? 0 : BURST_MS)]);
       setApproved(outcome.approved);
-      setChanged(messages.filter((item) => others.has(item.messageId)).map((item) => item.name));
+      setRefused(new Set(outcome.changed));
       setOpen(false);
       setHeld(false);
     });
@@ -186,6 +196,10 @@ export function ApproveBar({
         return;
       }
     }
+    asked.current = latest.current.map(({ messageId, words }) => ({
+      messageId,
+      words: wordsOf(messageId, words),
+    }));
     changeOpen(true);
   }
 
@@ -204,6 +218,15 @@ export function ApproveBar({
           : approved !== null || offersPreset || presetOffer === "never"
             ? t("allDone")
             : null;
+  // Gone from the note as soon as the artist has approved it after all.
+  const changed = messages.filter(({ messageId }) => refused.has(messageId));
+  const changedNames = [...new Set(changed.map(({ name }) => name))];
+  const resultLine =
+    presetOffer === "never"
+      ? t("noMoreOffers")
+      : approved !== null && (approved > 0 || refused.size === 0)
+        ? t("done", { count: approved })
+        : null;
   // A campaign that is done has nothing left to press.
   if (note === null && approved === null) return null;
 
@@ -220,34 +243,30 @@ export function ApproveBar({
                 {t("notSaved")}
               </p>
             ) : null}
-            <p
+            <div
               ref={result}
               tabIndex={-1}
               role="status"
-              className="text-sm text-success outline-none empty:hidden"
+              className="flex flex-col gap-1 text-sm outline-none empty:hidden"
             >
-              {presetOffer === "never"
-                ? t("noMoreOffers")
-                : approved !== null && (approved > 0 || changed.length === 0)
-                  ? t("done", { count: approved })
-                  : null}
-            </p>
-            <p role="status" className="text-sm text-signal empty:hidden">
-              {changed.length > 0
-                ? t("changedSince", {
+              {resultLine ? <p className="text-success">{resultLine}</p> : null}
+              {changed.length > 0 ? (
+                <p className="text-signal">
+                  {t("changedSince", {
                     count: changed.length,
                     names: format.list(
-                      changed.length > NAMED_CHANGES
+                      changedNames.length > NAMED_CHANGES
                         ? [
-                            ...changed.slice(0, NAMED_CHANGES),
-                            t("more", { count: changed.length - NAMED_CHANGES }),
+                            ...changedNames.slice(0, NAMED_CHANGES),
+                            t("more", { count: changedNames.length - NAMED_CHANGES }),
                           ]
-                        : changed,
+                        : changedNames,
                       { type: "conjunction" },
                     ),
-                  })
-                : null}
-            </p>
+                  })}
+                </p>
+              ) : null}
+            </div>
             {offersPreset ? (
               <PresetOffer
                 campaignId={presetFrom.campaignId}

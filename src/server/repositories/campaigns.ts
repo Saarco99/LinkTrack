@@ -1781,8 +1781,8 @@ async function draftWithContext(executor: Executor, workspaceId: string, message
 }
 
 export type MessageTextResult =
-  /** `words`: the print of what the message says now (`wordsPrint`). */
-  | { ok: true; words: string }
+  /** `text`: what the message says now, its fields filled in. */
+  | { ok: true; text: { subject: string | null; body: string | null } }
   | { ok: false; error: "not_found" | "not_a_draft" }
   | { ok: false; error: "render"; problem: RenderProblem };
 
@@ -1820,9 +1820,9 @@ export async function saveMessageText(
       .where(
         and(eq(message.workspaceId, workspaceId), eq(message.id, messageId), stillHasContact(tx)),
       )
-      .returning({ subject: message.subject, body: message.body, toAddress: message.toAddress });
+      .returning({ subject: message.subject, body: message.body });
     const [now] = saved;
-    return now ? { ok: true, words: wordsPrint(now) } : { ok: false, error: "not_found" };
+    return now ? { ok: true, text: now } : { ok: false, error: "not_found" };
   });
 }
 
