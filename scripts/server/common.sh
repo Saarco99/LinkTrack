@@ -64,6 +64,16 @@ compose() {
     "$@"
 }
 
+# Stops when LinkTrack would refuse its settings. Run it after the build and
+# before a restart: a restart takes the running site down first, and only then
+# finds out. Names the setting, never its value.
+check_settings() {
+  say "Checking the settings"
+  compose config --format json |
+    compose run --rm --no-deps -T migrate node dist/check-settings.cjs ||
+    fail "the settings check did not pass, see above. Nothing was restarted. If it names a setting, correct it in $REPO_DIR/.env and run this again."
+}
+
 # Reads one value from .env without running it as shell code.
 env_value() {
   local key="$1"
