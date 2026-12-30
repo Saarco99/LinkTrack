@@ -61,11 +61,20 @@ test("every page shows the day it was on the artist's own clock", async ({ page 
     "insert into track (workspace_id, title) values ($1, 'Night Drive')",
     [workspaceId],
   );
+  // Without an email account, the people step offers nobody by email.
+  const accountId = await insert(
+    `insert into channel_account (workspace_id, label, from_name, from_email, smtp_host, smtp_port,
+       smtp_security, smtp_username, credentials_encrypted)
+     values ($1, 'Studio', 'Nova Lights', 'nova@example.com', 'smtp.example.com', 587, 'starttls',
+       'nova@example.com', 'not-used-by-this-spec')`,
+    [workspaceId],
+  );
   const campaign = (name: string) =>
     insert(
-      `insert into campaign (workspace_id, track_id, name, link_expiry_days, created_at)
-       values ($1, $2, $3, 30, $4)`,
-      [workspaceId, trackId, name, EVENING],
+      `insert into campaign (workspace_id, track_id, channel_account_id, name, link_expiry_days,
+         created_at)
+       values ($1, $2, $3, $4, 30, $5)`,
+      [workspaceId, trackId, accountId, name, EVENING],
     );
   const sentId = await campaign("Night Drive promo");
   const nextId = await campaign("Night Drive again");
