@@ -496,7 +496,11 @@ describe("sending approved email", () => {
   });
 
   describe("when the contact's address changed after approval", () => {
-    /** An approved email to an old address whose contact has a new one since. */
+    /**
+     * An approved email to an old address whose contact has a new one since.
+     * Saving a contact moves their emails along (message-address.int.test.ts),
+     * so this writes only the contact, as versions before that did.
+     */
     async function movedAfterApproval() {
       const context = await setup();
       const { workspaceId, campaignId, userId, contactIds } = context;
@@ -504,21 +508,35 @@ describe("sending approved email", () => {
       const [before] = await db().select().from(contact).where(eq(contact.id, contactId));
       const oldAddress = before?.email ?? "";
       await approveMessages(workspaceId, campaignId, null, userId);
-      const parsed = parseContactInput({
-        name: "Mara Example",
-        email: `mara-new-${randomUUID()}@example.com`,
-      });
-      if (!parsed.ok) throw new Error(JSON.stringify(parsed.errors));
-      expect(await updateContact(workspaceId, contactId, parsed.contact, userId)).toMatchObject({
-        ok: true,
-      });
+      const newAddress = `mara-new-${randomUUID()}@example.com`;
+      await db()
+        .update(contact)
+        .set({ email: newAddress, emailNormalized: newAddress })
+        .where(eq(contact.id, contactId));
       const [recipient] = await listCampaignRecipients(workspaceId, campaignId);
       const messageId = recipient?.messageId ?? "";
       expect(await messageRow(messageId)).toMatchObject({
         state: "queued",
         toAddress: oldAddress,
       });
-      return { ...context, oldAddress, messageId };
+      return { ...context, oldAddress, newAddress, messageId };
+    }
+
+    /** Not cancelled, and not sent either: the artist approves the new address first. */
+    async function expectHeldBack({
+      workspaceId,
+      accountId,
+      newAddress,
+      messageId,
+    }: Awaited<ReturnType<typeof movedAfterApproval>>) {
+      const { deps, sent } = fakeDeps(delivered, new Date("2026-12-16T09:00:00Z"));
+      expect(await sendNextEmail(workspaceId, accountId, deps)).toEqual({ kind: "continue" });
+      expect(sent).toHaveLength(0);
+      expect(await messageRow(messageId)).toMatchObject({
+        state: "draft",
+        toAddress: newAddress,
+        errorCode: "address_changed",
+      });
     }
 
     it("cancels the email when the address it goes to opted out", async () => {
@@ -618,12 +636,6 @@ describe("sending approved email", () => {
         });
       }
 
-      async function expectSent({ workspaceId, accountId, oldAddress }: Context) {
-        const { deps, sent } = fakeDeps(delivered, new Date("2026-12-16T09:00:00Z"));
-        await sendNextEmail(workspaceId, accountId, deps);
-        expect(sent.map((email) => email.to.address)).toEqual([oldAddress]);
-      }
-
       it("cancels the email", async () => {
         await expectCancelled(await addressAddedLater());
       });
@@ -642,17 +654,17 @@ describe("sending approved email", () => {
         await expectCancelled(context);
       });
 
-      it("still sends when that contact never opted out and is edited", async () => {
+      it("does not cancel it when that contact never opted out and is edited", async () => {
         const context = await addressAddedLater({ optedOut: false });
         const { workspaceId, userId, oldAddress, oliveId } = context;
         await updateContact(workspaceId, oliveId, oliveWith({ email: oldAddress }), userId);
-        await expectSent(context);
+        await expectHeldBack(context);
       });
 
-      it("still sends when that contact never opted out and is erased", async () => {
+      it("does not cancel it when that contact never opted out and is erased", async () => {
         const context = await addressAddedLater({ optedOut: false });
         await eraseContact(context.workspaceId, context.oliveId, context.userId);
-        await expectSent(context);
+        await expectHeldBack(context);
       });
     });
 
@@ -673,12 +685,13 @@ describe("sending approved email", () => {
         addressBlock: "address_do_not_contact",
       });
 
+      // Opened again, it goes to the contact's address of today, which nobody blocked.
       expect(await reopenMessage(workspaceId, messageId, userId)).toBe(true);
-      expect(await view()).toMatchObject({
-        state: "draft",
-        errorCode: null,
-        addressBlock: "address_do_not_contact",
-      });
+      expect(await view()).toMatchObject({ state: "draft", errorCode: null, addressBlock: null });
+
+      // A draft from before emails followed the contact still has the old one.
+      await db().update(message).set({ toAddress: oldAddress }).where(eq(message.id, messageId));
+      expect((await view())?.addressBlock).toBe("address_do_not_contact");
       expect(await approveMessages(workspaceId, campaignId, null, userId)).toEqual({ approved: 0 });
       expect(await approveMessages(workspaceId, campaignId, [messageId], userId)).toEqual({
         approved: 0,
@@ -692,17 +705,15 @@ describe("sending approved email", () => {
     });
 
     it("ignores an opt-out from the same address in another workspace", async () => {
-      const { workspaceId, accountId, oldAddress } = await movedAfterApproval();
+      const context = await movedAfterApproval();
       const elsewhere = await createWorkspace();
-      const other = await contactIn(elsewhere, "Olive Example", oldAddress);
+      const other = await contactIn(elsewhere, "Olive Example", context.oldAddress);
       await recordOptOut(elsewhere, other, {
         source: "unsubscribe_link",
         actor: { kind: "recipient" },
       });
 
-      const { deps, sent } = fakeDeps(delivered, new Date("2026-12-16T09:00:00Z"));
-      expect(await sendNextEmail(workspaceId, accountId, deps)).toMatchObject({ kind: "sent" });
-      expect(sent.map((outgoing) => outgoing.to.address)).toEqual([oldAddress]);
+      await expectHeldBack(context);
     });
 
     it("does not blame an earlier attempt when the contact opted out or the artist cancels", async () => {
@@ -728,14 +739,10 @@ describe("sending approved email", () => {
       });
     });
 
-    it("still sends to the approved address when nobody objected", async () => {
-      const { workspaceId, accountId, oldAddress, messageId } = await movedAfterApproval();
-      await contactIn(workspaceId, "Olive Example", oldAddress);
-
-      const { deps, sent } = fakeDeps(delivered, new Date("2026-12-16T09:00:00Z"));
-      expect(await sendNextEmail(workspaceId, accountId, deps)).toMatchObject({ kind: "sent" });
-      expect(sent.map((outgoing) => outgoing.to.address)).toEqual([oldAddress]);
-      expect(await messageRow(messageId)).toMatchObject({ state: "sent" });
+    it("asks for a new approval when nobody objected", async () => {
+      const context = await movedAfterApproval();
+      await contactIn(context.workspaceId, "Olive Example", context.oldAddress);
+      await expectHeldBack(context);
     });
   });
 

@@ -91,15 +91,16 @@ export function deliveredIdentifier(
 
 /**
  * Where a message went, as far as the message itself knows. An email goes to
- * the address written on it. An assisted message goes to the profile the
+ * the address written on it, and an earlier try may have reached another one. An assisted message goes to the profile the
  * artist opened, whatever is written on it, and nowhere before that.
  */
 export function deliveredIdentifiers(
   channel: DeliveryChannel,
   written: { toAddress: string | null; openedAddresses: readonly string[] | null },
 ): SuppressionIdentifier[] {
+  const earlier = written.openedAddresses ?? [];
   const addresses =
-    deliveryModeOf(channel) === "assisted" ? (written.openedAddresses ?? []) : [written.toAddress];
+    deliveryModeOf(channel) === "assisted" ? earlier : [written.toAddress, ...earlier];
   return addresses.flatMap((address) => {
     const identifier = address === null ? null : deliveredIdentifier(channel, address);
     return identifier ? [identifier] : [];
