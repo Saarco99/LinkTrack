@@ -1,7 +1,7 @@
 import { PageTitle } from "@/components/page-title";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getFormatter, getTranslations } from "next-intl/server";
+import { getTranslations } from "next-intl/server";
 import { io } from "next/cache";
 import { Suspense } from "react";
 import { z } from "zod";
@@ -12,9 +12,11 @@ import { PageLoading } from "@/components/pixel/page-loading";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { getArtistFormatter } from "@/i18n/artist-formatter";
 import { requireMember } from "@/server/auth/session";
 import { NO_WARMTH } from "@/server/domain/contacts/warmth";
 import { splitWhatsAppNumber } from "@/server/domain/contacts/whatsapp-number";
+import { localDateIn } from "@/server/domain/release-day";
 import { getContactTimeline } from "@/server/repositories/contact-timeline";
 import { contactWarmth } from "@/server/repositories/contact-warmth";
 import { getCatalogTimeline } from "@/server/repositories/catalog-results";
@@ -24,6 +26,7 @@ import { isPersonalCopy } from "@/server/services/licence";
 import { planNames } from "@/server/services/plan-names";
 import { contactOptedOutAt, findNotContactable } from "@/server/services/suppression";
 import { getContact, type ContactDetails } from "@/server/repositories/contacts";
+import { getWorkspaceTimeZone } from "@/server/repositories/workspace-time-zone";
 import {
   copyCatalogLinkAction,
   eraseContactAction,
@@ -88,7 +91,7 @@ async function ContactDetail({
     searchParams,
     requireMember(),
     getTranslations("contacts"),
-    getFormatter(),
+    getArtistFormatter(),
   ]);
   if (!z.uuid().safeParse(contactId).success) notFound();
   const [contact, warmth, timeline, catalogTimeline, optedOutAt, reasons] = await Promise.all([
@@ -244,11 +247,12 @@ async function ContactCatalog({
   workspaceId: string;
   contactId: string;
 }) {
-  const [status, names, t, format] = await Promise.all([
+  const [status, names, t, format, timeZone] = await Promise.all([
     catalogStatusOf(workspaceId, contactId),
     planNames(),
     getTranslations("contacts.catalog"),
-    getFormatter(),
+    getArtistFormatter(),
+    getWorkspaceTimeZone(workspaceId),
   ]);
   if (!status) return null;
   const date = status.endsAt ? format.dateTime(status.endsAt, { dateStyle: "medium" }) : null;
@@ -269,7 +273,7 @@ async function ContactCatalog({
         turnedOff: status.turnedOff,
       }}
       endedOn={reason === null && date ? t("endsOn", { date }) : null}
-      endsOnValue={status.endsAt ? status.endsAt.toISOString().slice(0, 10) : ""}
+      endsOnValue={status.endsAt ? localDateIn(status.endsAt, timeZone) : ""}
       turnOff={setCatalogTurnedOffAction.bind(null, contactId, true)}
       turnOn={setCatalogTurnedOffAction.bind(null, contactId, false)}
       saveEnd={setCatalogEndAction.bind(null, contactId)}

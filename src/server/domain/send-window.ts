@@ -77,6 +77,11 @@ export function startOfLocalDay(date: string, timeZone: string, addDays = 0): Da
   return new Date(offsetAt === null ? midnight : instantOf(midnight, offsetAt));
 }
 
+/** The last instant of a day (`YYYY-MM-DD`) in `timeZone`. */
+export function endOfLocalDay(date: string, timeZone: string): Date {
+  return new Date(startOfLocalDay(date, timeZone, 1).getTime() - 1);
+}
+
 /** Milliseconds the zone's clock is ahead of UTC at an instant, or null for an unknown zone. */
 function offsetReader(timeZone: string): ((instant: number) => number) | null {
   let format: Intl.DateTimeFormat;

@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { getFormatter, getTranslations } from "next-intl/server";
+import { getTranslations } from "next-intl/server";
+import { getArtistFormatter } from "@/i18n/artist-formatter";
 import { othersCount, type SoundCloudSignalKind } from "@/server/domain/soundcloud-signals";
 import {
   contactSoundCloudFacts,
@@ -57,7 +58,10 @@ async function NotChecked() {
 }
 
 async function Honest({ checkedAt, credit }: { checkedAt: Date; credit: string }) {
-  const [t, format] = await Promise.all([getTranslations("soundcloud.signal"), getFormatter()]);
+  const [t, format] = await Promise.all([
+    getTranslations("soundcloud.signal"),
+    getArtistFormatter(),
+  ]);
   return (
     <>
       <p className="text-xs text-muted-foreground">

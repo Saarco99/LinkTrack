@@ -5,7 +5,9 @@ import { writeCsv } from "@/server/domain/csv";
 import { questionToShow, type WillPlay } from "@/server/domain/listening/feedback";
 import { heardCell } from "@/server/domain/listening/heard";
 import { reportTrackName } from "@/server/domain/release-report";
+import { localMinute } from "@/server/domain/release-day";
 import { getCampaignReport } from "@/server/repositories/campaign-report";
+import { getWorkspaceTimeZone } from "@/server/repositories/workspace-time-zone";
 
 function answer(status: number): Response {
   return new Response(null, {
@@ -22,7 +24,11 @@ export async function GET(
   if (!member) return answer(401);
   const parsed = z.uuid().safeParse((await context.params).campaignId);
   if (!parsed.success) return answer(404);
-  const report = await getCampaignReport(member.membership.workspaceId, parsed.data);
+  const { workspaceId } = member.membership;
+  const [report, timeZone] = await Promise.all([
+    getCampaignReport(workspaceId, parsed.data),
+    getWorkspaceTimeZone(workspaceId),
+  ]);
   if (!report) return answer(404);
 
   const [t, tStates, tChannels, tBounces, tForm, tAnswers] = await Promise.all([
@@ -78,7 +84,7 @@ export async function GET(
     `${report.trackTitle}${report.trackVersion ? ` (${report.trackVersion})` : ""}`,
     message.recipientName,
     tStates(message.state),
-    message.sentAt?.toISOString() ?? "",
+    message.sentAt ? localMinute(message.sentAt, timeZone) : "",
     message.opened ? t("yes") : t("no"),
     String(message.plays),
     heardCell(message.plays, message.maxDepthPercent),

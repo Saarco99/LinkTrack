@@ -3,6 +3,7 @@
 import { useFormatter, useTranslations } from "next-intl";
 import { useId } from "react";
 import { cn } from "cn";
+import { useDeviceTimeZone } from "@/components/device-time";
 import { useHydrated } from "@/components/use-hydrated";
 import { WarmBadge } from "@/components/warm-badge";
 import {
@@ -144,6 +145,7 @@ function useNote(person: RecipientCandidate): string | null {
   const t = useTranslations("campaigns.recipients");
   const tChannels = useTranslations("sent.channels");
   const format = useFormatter();
+  const timeZone = useDeviceTimeZone() ?? undefined;
   const note = noteFor(person);
   const inCampaign = (channels: readonly RecipientChannel[]) =>
     t("notes.inCampaign", {
@@ -161,7 +163,9 @@ function useNote(person: RecipientCandidate): string | null {
     case "received": {
       const { what, sentAt } = note.received;
       const received = sentAt
-        ? t(`notes.${what}.sent`, { date: format.dateTime(sentAt, { dateStyle: "medium" }) })
+        ? t(`notes.${what}.sent`, {
+            date: format.dateTime(sentAt, { dateStyle: "medium", timeZone }),
+          })
         : t(`notes.${what}.onItsWay`);
       return note.inCampaign.length > 0
         ? t("notes.both", { inCampaign: inCampaign(note.inCampaign), received })

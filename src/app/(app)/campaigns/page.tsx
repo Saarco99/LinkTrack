@@ -1,11 +1,12 @@
 import { PageTitle } from "@/components/page-title";
 import { ListPager } from "@/components/list-pager";
 import { ListSearch } from "@/components/list-search";
+import { getArtistFormatter } from "@/i18n/artist-formatter";
 import { firstParam, listAddress } from "@/lib/list-address";
 import { EmptyState } from "@/components/pixel/empty-state";
 import { PageLoading } from "@/components/pixel/page-loading";
 import Link from "next/link";
-import { getFormatter, getTranslations } from "next-intl/server";
+import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -47,7 +48,7 @@ async function CampaignList({ searchParams }: Pick<PageProps<"/campaigns">, "sea
     searchParams,
     requireMember(),
     getTranslations("campaigns"),
-    getFormatter(),
+    getArtistFormatter(),
   ]);
   const query = firstParam(params.q)?.trim().slice(0, 200) ?? "";
   const { campaigns, pages } = await listCampaigns(membership.workspaceId, {

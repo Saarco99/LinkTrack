@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { getFormatter, getTranslations } from "next-intl/server";
+import { getTranslations } from "next-intl/server";
 import { Disclosure } from "@/components/disclosure";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { getArtistFormatter } from "@/i18n/artist-formatter";
 import type { FormValues } from "@/lib/form";
 import {
   listContactChoices,
@@ -50,7 +51,7 @@ export async function SupportSection({
 }) {
   const [t, format, entries, suggestions, contacts] = await Promise.all([
     getTranslations("tracks.support"),
-    getFormatter(),
+    getArtistFormatter(),
     listSupportEntries(workspaceId, trackId),
     listWillPlaySuggestions(workspaceId, trackId),
     listContactChoices(workspaceId),
@@ -217,7 +218,7 @@ export async function ReportLinksSection({
 }) {
   const [t, format, links] = await Promise.all([
     getTranslations("tracks.reports"),
-    getFormatter(),
+    getArtistFormatter(),
     listReportLinks(workspaceId, trackId),
   ]);
   const date = (value: Date) => format.dateTime(value, { dateStyle: "medium" });

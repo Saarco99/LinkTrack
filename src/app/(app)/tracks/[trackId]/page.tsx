@@ -15,6 +15,7 @@ import { TrackSoundCloudSignals } from "@/components/soundcloud/soundcloud-signa
 import { Button, buttonVariants } from "@/components/ui/button";
 import { answersPlainPost } from "@/lib/plain-post";
 import { requireMember } from "@/server/auth/session";
+import { localDateIn } from "@/server/domain/release-day";
 import { playbackOf } from "@/server/domain/stream-copy";
 import { isAiffLink } from "@/server/domain/track-assets";
 import { formatDuration, trackLengthSeconds } from "@/server/domain/track-length";
@@ -24,6 +25,7 @@ import { getTrackAudio } from "@/server/repositories/track-audio";
 import { loadListeningHeatMap } from "@/server/services/heat-map";
 import { storageUsage } from "@/server/services/track-audio";
 import { getTrack, type TrackDetails } from "@/server/repositories/tracks";
+import { getWorkspaceTimeZone } from "@/server/repositories/workspace-time-zone";
 import { getReleaseDay } from "@/server/services/release-day";
 import {
   addTrackAssetAction,
@@ -81,7 +83,7 @@ async function TrackDetail({
     getTranslations("tracks"),
   ]);
   if (!z.uuid().safeParse(trackId).success) notFound();
-  const [track, assets, presets, audio, storage, heatMap, heatT, releaseDay, marksOn] =
+  const [track, assets, presets, audio, storage, heatMap, heatT, releaseDay, marksOn, timeZone] =
     await Promise.all([
       getTrack(membership.workspaceId, trackId),
       listTrackAssets(membership.workspaceId, trackId),
@@ -92,6 +94,7 @@ async function TrackDetail({
       getTranslations("heatMap"),
       getReleaseDay(membership.workspaceId, trackId),
       marksAreOn(),
+      getWorkspaceTimeZone(membership.workspaceId),
     ]);
   const drafted = Number(query.drafted);
   if (!track) notFound();
@@ -293,7 +296,7 @@ async function TrackDetail({
         fromContactId={queryId(query.supportFrom)}
         saved={query.support === "saved"}
         answered={answered}
-        today={now.toISOString().slice(0, 10)}
+        today={localDateIn(now, timeZone)}
       />
 
       <ReportLinksSection

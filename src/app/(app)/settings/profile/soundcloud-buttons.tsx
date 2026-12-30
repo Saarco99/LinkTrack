@@ -2,6 +2,7 @@
 
 import { useFormatter, useTranslations } from "next-intl";
 import { useActionState } from "react";
+import { useDeviceTimeZone } from "@/components/device-time";
 import { FormError } from "@/components/form-error";
 import { Button } from "@/components/ui/button";
 import {
@@ -35,6 +36,7 @@ export function SoundCloudConnectButton() {
 export function SoundCloudCheckButton({ allowedAt }: { allowedAt: string | null }) {
   const t = useTranslations("soundcloud");
   const format = useFormatter();
+  const timeZone = useDeviceTimeZone() ?? undefined;
   const [state, action, pending] = useActionState(checkSoundCloudNowAction, idle);
   const waitUntil = state.status === "cooldown" ? state.allowedAt : allowedAt;
   return (
@@ -45,7 +47,7 @@ export function SoundCloudCheckButton({ allowedAt }: { allowedAt: string | null 
       <div role="status" className="text-sm text-muted-foreground">
         {waitUntil
           ? t("checkAgainAt", {
-              time: format.dateTime(new Date(waitUntil), { timeStyle: "short" }),
+              time: format.dateTime(new Date(waitUntil), { timeStyle: "short", timeZone }),
             })
           : null}
       </div>

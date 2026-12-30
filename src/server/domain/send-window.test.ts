@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type SendWindow, nextSendWindow } from "./send-window";
+import { type SendWindow, endOfLocalDay, nextSendWindow } from "./send-window";
 
 // Monday to Friday, 09:00–12:00 local time. Real zones, fictional moments.
 const mornings: SendWindow = { days: [1, 2, 3, 4, 5], startHour: 9, endHour: 12 };
@@ -127,5 +127,18 @@ describe("nextSendWindow", () => {
 
   it("refuses an unknown zone", () => {
     expect(bounds("2026-12-15T09:00:00.000Z", "Europe/Nowhere")).toBe("invalid_time_zone");
+  });
+});
+
+describe("the last instant of a day", () => {
+  it.each([
+    ["America/Los_Angeles", "2030-07-04", "2030-07-05T06:59:59.999Z"],
+    ["Asia/Jerusalem", "2030-07-04", "2030-07-04T20:59:59.999Z"],
+    ["UTC", "2030-07-04", "2030-07-04T23:59:59.999Z"],
+    // The day the clocks go back is 25 hours long.
+    ["America/Los_Angeles", "2030-11-03", "2030-11-04T07:59:59.999Z"],
+    ["Not/AZone", "2030-07-04", "2030-07-04T23:59:59.999Z"],
+  ])("in %s for %s", (timeZone, date, instant) => {
+    expect(endOfLocalDay(date, timeZone).toISOString()).toBe(instant);
   });
 });

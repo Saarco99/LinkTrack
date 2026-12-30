@@ -228,6 +228,22 @@ export function localDateIn(now: Date, timeZone: string): string {
   return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
+/** The date and the minute at `at` in the zone, as spreadsheets read it: `2026-03-09 22:30`. */
+export function localMinute(at: Date, timeZone: string): string {
+  let time = at.toISOString().slice(11, 16);
+  try {
+    time = new Intl.DateTimeFormat("en-GB", {
+      timeZone,
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).format(at);
+  } catch {
+    // An unknown zone: UTC, like the date.
+  }
+  return `${localDateIn(at, timeZone)} ${time}`;
+}
+
 /** Whether the release date has begun in the artist's zone (a past date counts as out). */
 export function isOutBy(releaseDate: string, timeZone: string, now: Date): boolean {
   return releaseDate <= localDateIn(now, timeZone);
