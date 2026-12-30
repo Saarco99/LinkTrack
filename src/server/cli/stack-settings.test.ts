@@ -37,6 +37,12 @@ describe("settingsProblems", () => {
     ]);
   });
 
+  it("counts a dollar sign once, although Docker writes it twice", () => {
+    const secret = `${"a".repeat(30)}$$`;
+    expect(settingsProblems(stack({ AUTH_SECRET: secret }))).toHaveLength(1);
+    expect(settingsProblems(stack({ AUTH_SECRET: `${secret}b` }))).toEqual([]);
+  });
+
   it("never repeats a value, which may be a secret", () => {
     const problems = settingsProblems(stack({ AUTH_SECRET: "too-short", ENCRYPTION_KEY: "k3y" }));
     expect(problems).toHaveLength(2);
@@ -44,8 +50,10 @@ describe("settingsProblems", () => {
   });
 
   it("does not call a stack fine when a part is missing or the text is something else", () => {
-    const { worker: _worker, ...services } = stack().services;
-    expect(settingsProblems({ services })).toEqual(["the Docker stack has no worker"]);
+    const { migrate, web } = stack().services;
+    expect(settingsProblems({ services: { migrate, web } })).toEqual([
+      "the Docker stack has no worker",
+    ]);
     expect(settingsProblems("nothing")).toEqual(["the Docker stack could not be read"]);
   });
 });

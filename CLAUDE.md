@@ -135,6 +135,7 @@ bash tests/server/offsite.test.sh              # off-site backup and restore che
 bash tests/server/disk.test.sh                 # which local backups are kept and how the Docker build cache is capped, with a fake docker (Linux, bash 4+)
 bash tests/server/public-ip.test.sh            # how install.sh finds the server's public IP, with fake ip, hostname and curl (bash 4+)
 bash tests/server/update.test.sh               # update.sh stops before a restart when a setting is wrong, with fake docker and git
+bash tests/server/settings.test.sh             # the settings check of the server scripts with the real compose files (Docker, after pnpm worker:build)
 sudo ./scripts/server/move-domain.sh <address>  # move a running server to a new web address; links already sent keep working
 pnpm keys:rotate                               # re-encrypt stored secrets after changing ENCRYPTION_KEY (see SECURITY.md)
 docker compose run --rm migrate node dist/keys-rotate.cjs  # same, in the Docker stack

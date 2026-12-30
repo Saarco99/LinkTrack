@@ -158,7 +158,9 @@ fi
 
 # --- Start ------------------------------------------------------------------
 say "Building and starting LinkTrack (the first build takes 5 to 15 minutes)"
-compose up -d --build --remove-orphans
+compose build
+check_settings
+compose up -d --remove-orphans
 
 # --- Nightly backups --------------------------------------------------------
 say "Scheduling nightly backups at 03:30"

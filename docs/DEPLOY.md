@@ -163,9 +163,10 @@ sudo ./scripts/server/update.sh
 It backs up, pulls the newest code, rebuilds, checks the settings and
 restarts. Database changes are applied automatically.
 
-If a setting in `.env` is missing or wrong, the update says which one and stops
-before the restart: the site keeps running as before. Correct it with
-`nano ~/LinkTrack/.env` and run the update again.
+If LinkTrack cannot start with the settings in `.env`, the update says which one
+is the reason and stops before the restart: the site keeps running as before.
+Correct it with `nano ~/LinkTrack/.env` and run the update again. The update
+cannot tell whether a password is right.
 
 ### Backups
 

@@ -66,6 +66,12 @@ SH
 chmod +x "$bin"/* "$repo/scripts/server"/*.sh
 export PATH="$bin:$PATH" FAKE_CALLS="$tmp/calls" FAKE_STDIN="$tmp/stdin"
 
+# A pull that brings another update.sh: what follows it must be the new one.
+cat >"$tmp/newer-update.sh" <<'SH'
+#!/usr/bin/env bash
+echo "the newer script $*" >>"$FAKE_CALLS"
+SH
+
 update() { # update [what fails]: the exit status goes to $status
   : >"$tmp/calls"
   : >"$tmp/stdin"
@@ -91,12 +97,24 @@ update settings
 check "an update with a wrong setting fails" [ "$status" -ne 0 ]
 check "nothing is restarted" eval '! restarted'
 check "it names the setting" grep -q 'SUPPORT_EMAIL: must be an email address' "$tmp/out"
-check "it says that the site still runs" grep -q 'still runs as before' "$tmp/out"
+check "it says that nothing was restarted" grep -q 'Nothing was restarted' "$tmp/out"
 
 for failure in config build; do
   update "$failure"
   check "a failed $failure stops the update" [ "$status" -ne 0 ]
   check "nothing is restarted after a failed $failure" eval '! restarted'
 done
+
+# --- A new version of update.sh itself ----------------------------------------
+cat >"$bin/git" <<'SH'
+#!/usr/bin/env bash
+# As git does: a new file in place of the old one.
+case "$*" in *pull*) mv "$NEWER" "$TARGET" ;; esac
+SH
+export NEWER="$tmp/newer-update.sh" TARGET="$repo/scripts/server/update.sh"
+update
+check "after the pull, the new script takes over" grep -q '^the newer script --pulled$' "$tmp/calls"
+went_on() { grep -qE '^(build|run|up)' "$tmp/calls"; }
+check "the old one does nothing more" eval '! went_on'
 
 echo "ok: $passed checks"

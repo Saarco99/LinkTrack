@@ -8,7 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 
 - **A new launch video.** The home page and the README show LinkTrack as it is today: emails that go out by themselves after you approve them, one button that copies each WhatsApp, Instagram and SoundCloud message and opens the chat for you to send it, the heat map and the leak finder.
-- **An update checks the settings first.** When a setting in `.env` is missing or wrong, the update now says which one and stops, and the site keeps running as before. Until now it found out after it had stopped the site.
+- **An update checks the settings first.** When LinkTrack could not start with the settings in `.env`, the update now says which one is the reason and stops, and the site keeps running as before. Until now it found out after it had stopped the site.
 
 ### Fixed
 

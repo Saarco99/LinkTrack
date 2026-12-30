@@ -8,13 +8,19 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 require_root
 
-say "Backing up before the update"
-backup_now
-
-say "Getting the newest code"
-# The checkout belongs to the user who cloned it; pull as them.
+# The checkout belongs to the user who cloned it; use git as them.
 owner="$(stat -c %U "$REPO_DIR")"
-sudo -u "$owner" git -C "$REPO_DIR" pull --ff-only
+
+if [ "${1:-}" != --pulled ]; then
+  say "Backing up before the update"
+  backup_now
+
+  say "Getting the newest code"
+  sudo -u "$owner" git -C "$REPO_DIR" pull --ff-only
+  # Bash would go on with this script as it was before the pull, which may not
+  # fit the new code.
+  exec "$BASH" "${BASH_SOURCE[0]}" --pulled
+fi
 
 say "Rebuilding"
 # The admin health screen shows which code is running.

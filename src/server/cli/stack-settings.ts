@@ -35,7 +35,8 @@ export function settingsProblems(stack: unknown): string[] {
     }
     const settings = Object.entries(service.environment ?? {}).map(([name, value]) => [
       name,
-      value === null ? undefined : String(value),
+      // Compose writes each dollar sign of a value twice.
+      value === null ? undefined : String(value).replaceAll("$$", () => "$"),
     ]);
     try {
       parseEnv(Object.fromEntries(settings));

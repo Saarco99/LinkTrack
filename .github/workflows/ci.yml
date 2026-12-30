@@ -35,6 +35,9 @@ jobs:
       # No runtime env on purpose: the build must not need secrets.
       - run: pnpm build
       - run: pnpm worker:build
+      # With the real compose files, so that an update cannot be stopped by the
+      # check itself, nor by a part that gets one setting without another.
+      - run: bash tests/server/settings.test.sh
 
   integration:
     name: Integration (Postgres)
