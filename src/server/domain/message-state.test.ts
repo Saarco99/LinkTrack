@@ -40,6 +40,7 @@ const TABLE: Record<MessageState, Record<MessageEvent, readonly [Expected, Expec
     reopen: [X, X],
     hold_for_release: [X, X],
     hold_for_audio: [X, X],
+    hold_for_address: [X, X],
   },
   approved: {
     approve: [X, X],
@@ -55,6 +56,7 @@ const TABLE: Record<MessageState, Record<MessageEvent, readonly [Expected, Expec
     reopen: [X, X],
     hold_for_release: ["draft", "draft"],
     hold_for_audio: [X, X],
+    hold_for_address: ["draft", C],
   },
   queued: {
     approve: [X, X],
@@ -70,6 +72,7 @@ const TABLE: Record<MessageState, Record<MessageEvent, readonly [Expected, Expec
     reopen: [X, X],
     hold_for_release: ["draft", C],
     hold_for_audio: ["draft", C],
+    hold_for_address: ["draft", C],
   },
   sending: {
     approve: [X, X],
@@ -85,6 +88,7 @@ const TABLE: Record<MessageState, Record<MessageEvent, readonly [Expected, Expec
     reopen: [X, X],
     hold_for_release: [X, X],
     hold_for_audio: [X, X],
+    hold_for_address: [X, X],
   },
   sent: {
     approve: [X, X],
@@ -100,6 +104,7 @@ const TABLE: Record<MessageState, Record<MessageEvent, readonly [Expected, Expec
     reopen: [X, X],
     hold_for_release: [X, X],
     hold_for_audio: [X, X],
+    hold_for_address: [X, X],
   },
   failed: {
     approve: [X, X],
@@ -115,6 +120,7 @@ const TABLE: Record<MessageState, Record<MessageEvent, readonly [Expected, Expec
     reopen: ["draft", C],
     hold_for_release: [X, X],
     hold_for_audio: [X, X],
+    hold_for_address: [X, X],
   },
   cancelled: {
     approve: [X, X],
@@ -130,6 +136,7 @@ const TABLE: Record<MessageState, Record<MessageEvent, readonly [Expected, Expec
     reopen: ["draft", "draft"],
     hold_for_release: [X, X],
     hold_for_audio: [X, X],
+    hold_for_address: [X, X],
   },
   awaiting_manual: {
     approve: [X, X],
@@ -145,6 +152,7 @@ const TABLE: Record<MessageState, Record<MessageEvent, readonly [Expected, Expec
     reopen: [X, X],
     hold_for_release: [C, "draft"],
     hold_for_audio: [C, "draft"],
+    hold_for_address: [X, X],
   },
 };
 
@@ -162,6 +170,7 @@ const ACTORS: Record<MessageEvent, readonly TransitionActor[]> = {
   reopen: ["user"],
   hold_for_release: ["user", "worker", "system"],
   hold_for_audio: ["worker", "system"],
+  hold_for_address: ["user", "worker"],
 };
 
 const COLUMN: Record<DeliveryChannel, 0 | 1> = {

@@ -88,6 +88,7 @@ import { copiedBefore } from "./assisted-queue";
 import { addressBounced } from "./bounces";
 import { followUpStillWanted } from "./follow-ups";
 import { insertDrafts, type NewDraft } from "./campaign-drafts";
+import { moveWaitingEmails } from "./message-address";
 import { applyMessageTransition, applyMessageTransitions, type Executor } from "./messages";
 import { pageChoiceOf } from "./page-versions";
 import { numberSearch } from "./number-search";
@@ -2055,21 +2056,64 @@ export async function cancelMessage(
   return result.ok;
 }
 
-/** Back to draft after a failure or a cancel; it needs a new approval. */
+/**
+ * Back to draft after a failure or a cancel; it needs a new approval. An
+ * email goes to the contact's address of today, which may have been corrected
+ * because the first try failed.
+ */
 export async function reopenMessage(
   workspaceId: string,
   messageId: string,
   actorUserId: string,
 ): Promise<boolean> {
-  const result = await applyMessageTransition(db(), {
-    workspaceId,
-    messageId,
-    event: "reopen",
-    actor: "user",
-    actorUserId,
-    set: { errorCode: null, errorMessage: null },
+  return db().transaction(async (tx) => {
+    const result = await applyMessageTransition(tx, {
+      workspaceId,
+      messageId,
+      event: "reopen",
+      actor: "user",
+      actorUserId,
+      set: { errorCode: null, errorMessage: null },
+    });
+    if (!result.ok) return false;
+    const [email] = await tx
+      .select({
+        id: message.id,
+        campaignRecipientId: message.campaignRecipientId,
+        state: message.state,
+        toAddress: message.toAddress,
+        today: contact.email,
+      })
+      .from(message)
+      .innerJoin(
+        campaignRecipient,
+        and(
+          eq(campaignRecipient.workspaceId, message.workspaceId),
+          eq(campaignRecipient.id, message.campaignRecipientId),
+        ),
+      )
+      .innerJoin(
+        contact,
+        and(
+          eq(contact.workspaceId, campaignRecipient.workspaceId),
+          eq(contact.id, campaignRecipient.contactId),
+        ),
+      )
+      .where(
+        and(
+          eq(message.workspaceId, workspaceId),
+          eq(message.id, messageId),
+          eq(campaignRecipient.channel, "email"),
+        ),
+      );
+    if (email) {
+      await moveWaitingEmails(tx, workspaceId, [email], email.today, {
+        actor: "user",
+        actorUserId,
+      });
+    }
+    return true;
   });
-  return result.ok;
 }
 
 /**

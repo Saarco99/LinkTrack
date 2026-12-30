@@ -11,6 +11,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **Emails follow a corrected address.** When you correct a contact's email address, the messages you already wrote to them go to the new one. Before, they still went to the old address, also after an email had come back because that address does not exist. An email you had approved but that has not left becomes a draft again, and Review and the contact page say so, because you approved it for another address. Follow-ups, merged contacts and a second try after a failure use the new address too.
+- **Out-of-office answers are no replies.** When somebody's mailbox answered your promo by itself, LinkTrack counted it as a reply and suggested no follow-up. Now an answer that says it was sent automatically no longer counts. Automatic answers saved before this stay in your list.
 - **A raised daily limit counts at once.** When the daily limit was reached and you raised it, the waiting emails still waited for up to a day. Now the next one leaves within about a minute.
 
 ## [1.6.0] - 2026-12-30

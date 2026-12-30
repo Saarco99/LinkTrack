@@ -87,9 +87,10 @@ export type SendOutcome =
   | ({ kind: "not_delivered" | "temporary" | "rejected" | "unknown" } & DeliveryFailure);
 
 /**
- * Every channel implements this (CLAUDE.md §4). `mode` must equal
- * `deliveryModeOf(channel)`; adding a channel means adding an adapter, never
- * changing campaign logic.
+ * A channel LinkTrack sends on by itself implements this (CLAUDE.md §4).
+ * `mode` must equal `deliveryModeOf(channel)`. SoundCloud, Trackstack,
+ * Instagram and WhatsApp let no app write to someone first, so the artist
+ * delivers those by hand: their rules are in `domain/assisted-queue.ts`.
  */
 export interface AutomaticChannelAdapter {
   readonly channel: DeliveryChannel;
@@ -97,14 +98,3 @@ export interface AutomaticChannelAdapter {
   /** Delivers one message. Never throws: every failure is a typed outcome. */
   send(message: OutgoingMessage): Promise<SendOutcome>;
 }
-
-/**
- * SoundCloud, Trackstack, Instagram and WhatsApp let no app write to someone first, so
- * the artist delivers by hand through the assisted queue (Phase 2).
- */
-export interface AssistedChannelAdapter {
-  readonly channel: DeliveryChannel;
-  readonly mode: Extract<DeliveryMode, "assisted">;
-}
-
-export type ChannelAdapter = AutomaticChannelAdapter | AssistedChannelAdapter;

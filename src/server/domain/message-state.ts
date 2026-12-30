@@ -64,6 +64,7 @@ export const MESSAGE_EVENTS = [
   "reopen",
   "hold_for_release",
   "hold_for_audio",
+  "hold_for_address",
 ] as const;
 export type MessageEvent = (typeof MESSAGE_EVENTS)[number];
 
@@ -78,6 +79,8 @@ type EventRule = {
 
 /** Why a message is a draft again: its track, or one on its release, had nothing to play. */
 export const NOTHING_TO_PLAY = "nothing_to_play";
+/** Why an approved email is a draft again: the contact has another address now. */
+export const ADDRESS_CHANGED = "address_changed";
 
 const both = (to: MessageState): Targets => ({ automatic: to, assisted: to });
 
@@ -159,6 +162,14 @@ const RULES: Record<MessageEvent, EventRule> = {
     actors: ["worker", "system"],
     from: { queued: { automatic: "draft" }, awaiting_manual: { assisted: "draft" } },
     reason: NOTHING_TO_PLAY,
+  },
+  // The artist corrected the contact after approving. The approval was for the
+  // old address, so the email needs a new one. The send job looks once more.
+  // By-hand channels open the contact's profile of today, so only email.
+  hold_for_address: {
+    actors: ["user", "worker"],
+    from: { approved: { automatic: "draft" }, queued: { automatic: "draft" } },
+    reason: ADDRESS_CHANGED,
   },
 };
 

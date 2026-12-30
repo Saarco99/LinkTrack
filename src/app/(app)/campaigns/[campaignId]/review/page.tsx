@@ -42,7 +42,7 @@ import {
   type ReviewMessage,
 } from "@/server/domain/campaign-review";
 import { parseStepNotice } from "@/server/domain/campaign-steps";
-import { NOTHING_TO_PLAY } from "@/server/domain/message-state";
+import { ADDRESS_CHANGED, NOTHING_TO_PLAY } from "@/server/domain/message-state";
 import { mayStillSayUnreleased, thanksMayGo } from "@/server/domain/release-day";
 import type { ReceivedWarning } from "@/server/domain/campaigns";
 import { followUpSentAfter } from "@/server/domain/follow-ups";
@@ -589,6 +589,9 @@ async function RowWarnings({ item }: { item: ReviewItem }) {
       {recipient.addressBounced && isDraft ? (
         <Warning serious>{t("addressBounced")}</Warning>
       ) : null}
+      {recipient.channel === "email" && recipient.toAddress === null && isDraft ? (
+        <Warning serious>{t("noAddress")}</Warning>
+      ) : null}
       {recipient.errorCode && recipient.state !== "sent" && !recipient.bounce ? (
         <Warning serious>
           <span>
@@ -927,6 +930,7 @@ const OWN_FAILURES = new Set([
   "follow_up_not_needed",
   "credentials_unreadable",
   NOTHING_TO_PLAY,
+  ADDRESS_CHANGED,
 ]);
 
 /** A stored error code in words; codes from older versions fall back to the generic line. */
@@ -943,7 +947,8 @@ async function FailureText({ code }: { code: string }) {
         | "link_revoked"
         | "link_expired"
         | "credentials_unreadable"
-        | typeof NOTHING_TO_PLAY,
+        | typeof NOTHING_TO_PLAY
+        | typeof ADDRESS_CHANGED,
     );
   }
   const reason = DELIVERY_FAILURES.has(code)

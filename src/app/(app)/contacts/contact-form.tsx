@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useActionState } from "react";
 import { FormError } from "@/components/form-error";
@@ -7,7 +8,7 @@ import { CheckboxField, FormField, SelectField, TextareaField } from "@/componen
 import { PhoneField } from "@/components/phone/phone-field";
 import { Button } from "@/components/ui/button";
 import { useFirstError } from "@/components/use-first-error";
-import { idleFormState, type FormState } from "@/lib/form";
+import type { FormState } from "@/lib/form";
 import type { PhoneCountry } from "@/lib/phone-code";
 import {
   contactChannels,
@@ -61,6 +62,10 @@ export const emptyContactValues: ContactFormValues = {
   doNotContact: "",
 };
 
+/** `heldEmails`: approved emails to them that are drafts again, for a new address. */
+export type ContactFormState =
+  Exclude<FormState, { status: "saved" }> | { status: "saved"; heldEmails: number };
+
 export interface ContactFormOptions {
   countries: { value: string; label: string }[];
   /** With the country code of their phone numbers. */
@@ -74,7 +79,7 @@ export function ContactForm({
   mode,
   initialAvatarUrl = null,
 }: {
-  action: (state: FormState, formData: FormData) => Promise<FormState>;
+  action: (state: ContactFormState, formData: FormData) => Promise<ContactFormState>;
   initial: ContactFormValues;
   options: ContactFormOptions;
   mode: "create" | "edit";
@@ -84,7 +89,9 @@ export function ContactForm({
   const t = useTranslations("contacts");
   const tTags = useTranslations("campaigns.tags");
   const errorText = useContactErrorText();
-  const [state, formAction, pending] = useActionState(action, idleFormState);
+  const [state, formAction, pending] = useActionState<ContactFormState, FormData>(action, {
+    status: "idle",
+  });
   const formRef = useFirstError(state);
 
   // React resets a form after its action. Feeding the typed values back as
@@ -243,7 +250,16 @@ export function ContactForm({
 
       {state.status === "saved" ? (
         <p role="status" className="text-sm text-muted-foreground">
-          {t("form.saved")}
+          {state.heldEmails === 0
+            ? t("form.saved")
+            : t.rich("form.savedHeld", {
+                count: state.heldEmails,
+                link: (chunks) => (
+                  <Link href="/campaigns" className="underline underline-offset-4">
+                    {chunks}
+                  </Link>
+                ),
+              })}
         </p>
       ) : null}
       <Button type="submit" pending={pending} className="self-start">
