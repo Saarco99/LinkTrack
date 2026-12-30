@@ -1,6 +1,7 @@
 import { devices, expect, test, type Locator, type Page } from "@playwright/test";
 import { query, seedCampaign, type Person, type SeedOptions } from "./support/campaign-message";
 import { openMessage as openRow } from "./support/campaign-review";
+import { openDisclosure } from "./support/disclosure";
 import { showPreview } from "./support/phone-preview";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
 
@@ -509,6 +510,7 @@ test("a corrected track title reaches every draft but the personal one", async (
     campaignId,
   ]);
   await page.goto(`/tracks/${track?.id}`);
+  await openDisclosure(page, "Details");
   await page.getByLabel("Title", { exact: true }).fill("Harbour Lights");
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("Saved.")).toBeVisible();
