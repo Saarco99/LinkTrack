@@ -12,7 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 
 - **Emails follow a corrected address.** When you correct a contact's email address, the messages you already wrote to them go to the new one. Before, they still went to the old address, also after an email had come back because that address does not exist. An email you had approved but that has not left becomes a draft again, and Review and the contact page say so, because you approved it for another address. Follow-ups, merged contacts and a second try after a failure use the new address too.
-- **A corrected title or name reaches the drafts.** When you change a track's title or another detail, a release's title, a contact's name or your own name or signature, the messages you have not approved yet are written again with it. Before, LinkTrack took them all for personal texts: they kept the old title, and a change to the shared message skipped them. A text you wrote for one person stays as you wrote it, and so does everything you approved (migration `0079_message_own_text`).
+- **A corrected title or name reaches the drafts.** When you change a track's title or another detail, a release's title, a contact's name or your own name or signature, the first messages you have not approved yet are written again with it. Before, LinkTrack took them all for personal texts: they kept the old title, and a change to the shared message skipped them. A text you wrote for one person stays as you wrote it, and so does everything you approved (migration `0079_message_own_text`).
 
 ## [1.6.0] - 2026-12-30
 
