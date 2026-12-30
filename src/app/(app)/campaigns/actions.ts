@@ -6,10 +6,15 @@ import { getTranslations } from "next-intl/server";
 import { z } from "zod";
 import { fieldErrorsOf, readForm, type FormState } from "@/lib/form";
 import { requireMember } from "@/server/auth/session";
+import { wordsPrint } from "@/server/crypto/message-words";
 import { parseKnownMessages } from "@/server/domain/message-compose";
 import { recordManualReply } from "@/server/repositories/replies";
 import { MAX_PICKS } from "@/server/domain/campaign-recipients";
-import { approvalListSchema, sendDelaySchema } from "@/server/domain/campaign-review";
+import {
+  approvalListSchema,
+  sendDelaySchema,
+  shownListSchema,
+} from "@/server/domain/campaign-review";
 import { pageChoiceSchema, type PageChoice } from "@/server/domain/page-versions";
 import { choosePage } from "@/server/services/page-versions";
 import {
@@ -22,7 +27,7 @@ import {
 } from "@/server/domain/campaigns";
 import {
   addRecipientChannels,
-  approveMessages,
+  approveShownMessages,
   cancelMessage,
   createCampaign,
   listTrackChoices,
@@ -35,6 +40,7 @@ import {
   saveMessageText,
   setSendDelay,
   updateRecipientAccess,
+  type ShownMessage,
 } from "@/server/repositories/campaigns";
 import { draftCampaignFromPreset, getPreset } from "@/server/repositories/campaign-presets";
 import { subjectName } from "@/server/repositories/campaign-subject";
@@ -249,8 +255,14 @@ export async function saveTemplateAction(
   return { status: "saved", rendered, personal, unrendered, missing };
 }
 
+/**
+ * Saves one person's text. `shownAddress` is the address the page showed: the
+ * print of the saved message is made with it, so a message that moved to
+ * another address since is not approved together with the edit.
+ */
 export async function saveMessageTextAction(
   messageId: string,
+  shownAddress: string | null,
   _previous: TemplateState,
   formData: FormData,
 ): Promise<TemplateState> {
@@ -274,7 +286,17 @@ export async function saveMessageTextAction(
     return { status: "error", values, fieldErrors: {}, formError: saved.error };
   }
   refresh();
-  return { status: "saved", rendered: 1, personal: 1, unrendered: 0, missing: [] };
+  return {
+    status: "saved",
+    rendered: 1,
+    personal: 1,
+    unrendered: 0,
+    missing: [],
+    words: wordsPrint({
+      ...saved.text,
+      toAddress: typeof shownAddress === "string" ? shownAddress : null,
+    }),
+  };
 }
 
 export type FollowUpScheduleError =
@@ -324,30 +346,50 @@ export async function resetMessageTextAction(messageId: string): Promise<void> {
   refresh();
 }
 
+/** What came of "Approve" on one message: `changed` when it said something else by then. */
+export type ApproveOneState = { status: "idle" | "changed" };
+
 /**
- * Approves the messages listed in the form: the ones the artist was shown on
- * the review page, never drafts added since in another tab. The same holds
- * for "Approve all" below.
+ * Approves the message in the form, when it still says what the review page
+ * showed: another tab or phone may have changed it since. The same holds for
+ * "Approve all" below, which never reaches drafts added since either.
  */
-export async function approveMessagesAction(campaignId: string, formData: FormData): Promise<void> {
+export async function approveMessageAction(
+  campaignId: string,
+  _previous: ApproveOneState,
+  formData: FormData,
+): Promise<ApproveOneState> {
   const { user, membership } = await requireMember();
-  const messageIds = approvalListSchema.safeParse(formData.getAll("messageId"));
-  if (!idSchema.safeParse(campaignId).success || !messageIds.success) return;
-  await approveMessages(membership.workspaceId, campaignId, messageIds.data, user.id);
+  const shown = shownListSchema.safeParse([
+    { messageId: formData.get("messageId"), words: formData.get("words") },
+  ]);
+  if (!idSchema.safeParse(campaignId).success || !shown.success) return { status: "idle" };
+  const { changed } = await approveShownMessages(
+    membership.workspaceId,
+    campaignId,
+    shown.data,
+    user.id,
+  );
   refresh();
+  return { status: changed.length > 0 ? "changed" : "idle" };
 }
 
-/** "Approve all", after the artist confirmed it; says how many were approved. */
+/** "Approve all", after the artist confirmed it: how many were approved, and which changed. */
 export async function approveAllAction(
   campaignId: string,
-  messageIds: readonly string[],
-): Promise<{ approved: number }> {
+  messages: readonly ShownMessage[],
+): Promise<{ approved: number; changed: string[] }> {
   const { user, membership } = await requireMember();
-  const ids = approvalListSchema.safeParse(messageIds);
-  if (!idSchema.safeParse(campaignId).success || !ids.success) {
-    return { approved: 0 };
+  const shown = shownListSchema.safeParse(messages);
+  if (!idSchema.safeParse(campaignId).success || !shown.success) {
+    return { approved: 0, changed: [] };
   }
-  const result = await approveMessages(membership.workspaceId, campaignId, ids.data, user.id);
+  const result = await approveShownMessages(
+    membership.workspaceId,
+    campaignId,
+    shown.data,
+    user.id,
+  );
   refresh();
   return result;
 }

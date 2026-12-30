@@ -25,6 +25,7 @@ import {
 import { cn } from "@/lib/utils";
 import type { DeliveryFailureCode } from "@/server/channels/types";
 import { requireMember } from "@/server/auth/session";
+import { wordsPrint } from "@/server/crypto/message-words";
 import { inboxCheckTemplate } from "@/server/domain/deliverability";
 import { detectProvider } from "@/server/domain/email-providers";
 import {
@@ -85,7 +86,7 @@ import { hasBenefit } from "@/server/services/plans";
 import { listSilentTracks } from "@/server/repositories/releases";
 import {
   approveAllAction,
-  approveMessagesAction,
+  approveMessageAction,
   cancelMessageAction,
   choosePageAction,
   markMessageSentAction,
@@ -535,7 +536,11 @@ async function ReviewStep({ params, searchParams }: PageProps<"/campaigns/[campa
         {campaign.isSample || !mayApprove ? null : (
           <ApproveBar
             action={approveAllAction.bind(null, campaignId)}
-            messageIds={ready.map((item) => item.recipient.messageId)}
+            messages={ready.map(({ recipient }) => ({
+              messageId: recipient.messageId,
+              words: wordsPrint(recipient),
+              name: recipient.name || t("erased"),
+            }))}
             summary={approvalSummary(facts)}
             from={campaign.accountFromEmail ?? ""}
             later={ready.filter(({ recipient }) => recipient.sendDelayMinutes !== null).length}
@@ -744,8 +749,9 @@ async function MessageBody({
       <div className="flex flex-wrap items-center gap-2">
         {approvable ? (
           <ApproveOne
-            action={approveMessagesAction.bind(null, campaignId)}
+            action={approveMessageAction.bind(null, campaignId)}
             messageId={recipient.messageId}
+            words={wordsPrint(recipient)}
             name={name}
             byHand={goesByHand(recipient.channel, recipient.state)}
           />
@@ -817,8 +823,9 @@ async function MessageBody({
         <MessageEditor
           // Remounts with the stored text after a save or a reset elsewhere.
           key={`${recipient.subject ?? ""}\n${recipient.body ?? ""}`}
-          action={saveMessageTextAction.bind(null, recipient.messageId)}
+          action={saveMessageTextAction.bind(null, recipient.messageId, recipient.toAddress)}
           messageId={recipient.messageId}
+          words={wordsPrint(recipient)}
           template={template}
           checkOwnText={recipient.kind === "follow_up"}
           settings={inboxCheckSettings}

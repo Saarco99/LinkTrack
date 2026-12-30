@@ -13,6 +13,8 @@ export type TemplateState =
       unrendered: number;
       /** Fields with no value for anyone, such as a BPM the track does not have. */
       missing: ValueField[];
+      /** One recipient's own text: the print of what their message says now. */
+      words?: string;
     }
   | {
       status: "error";

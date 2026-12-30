@@ -16,6 +16,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **A raised daily limit counts at once.** When the daily limit was reached and you raised it, the waiting emails still waited for up to a day. Now the next one leaves within about a minute.
 - **One and the same day on every page.** Some dates still followed the server's clock: on Sent, one card could say that somebody got your message on December 29 and opened it on December 30, for something that happened minutes later. Sent, Contacts, Campaigns, the track page, your problem reports, SoundCloud and a campaign's spreadsheet now all show the day it was on your own clock. The last day of a person's catalog page ends at midnight there too, not hours before or after.
 - **A corrected title or name reaches the drafts.** When you change a track's title or another detail, a release's title, a contact's name or your own name or signature, the first messages you have not approved yet are written again with it. Before, LinkTrack took them all for personal texts: they kept the old title, and a change to the shared message skipped them. A text you wrote for one person stays as you wrote it, and so does everything you approved (migration `0079_message_own_text`).
+- **You approve only what you saw.** When Review was open on one device while you changed the messages on another, “Approve” took the new texts, although that page still showed the old ones. Now those messages stay drafts, and Review shows the new text and says whose messages changed.
 
 ## [1.6.0] - 2026-12-30
 

@@ -768,7 +768,7 @@ describe("campaigns", () => {
         subject: "For you, {{first_name}}",
         body: "Ines, this one is for your Sunday set: {{listen_link}}",
       }),
-    ).toEqual({ ok: true });
+    ).toMatchObject({ ok: true });
     expect(
       await saveCampaignTemplate(workspaceId, campaignId, { ...TEMPLATE, subject: "{{track}}" }),
     ).toEqual({ ok: true, rendered: 1, personal: 1, unrendered: 0, missing: [] });
