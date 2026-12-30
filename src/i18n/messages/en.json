@@ -3887,7 +3887,7 @@
           "track": "Track",
           "recipient": "Recipient",
           "state": "State",
-          "sentAt": "Sent at (UTC)",
+          "sentAt": "Sent at",
           "opened": "Opened the link",
           "plays": "Plays",
           "listenDepth": "Heard (%)",

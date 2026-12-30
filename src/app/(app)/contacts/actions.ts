@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { readForm, type FormState, type FormValues } from "@/lib/form";
 import { requireMember } from "@/server/auth/session";
+import { calendarDaySchema } from "@/server/domain/calendar-day";
 import { endOfLocalDay } from "@/server/domain/send-window";
 import { markAssistedSent } from "@/server/repositories/assisted-queue";
 import {
@@ -249,7 +250,7 @@ export async function setCatalogTurnedOffAction(contactId: string, off: boolean)
   refresh();
 }
 
-const endDateSchema = z.union([z.literal(""), z.iso.date()]);
+const endDateSchema = z.union([z.literal(""), calendarDaySchema]);
 
 /** The last day their page opens, or none. The page closes when that day ends on the artist's clock. */
 export async function setCatalogEndAction(contactId: string, formData: FormData): Promise<void> {

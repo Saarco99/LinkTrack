@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { calendarDaySchema } from "./calendar-day";
 import { localDateIn } from "./release-day";
 import { startOfLocalDay } from "./send-window";
 
@@ -99,13 +100,15 @@ export function resolveHomePeriod(stored: StoredHomePeriod | undefined): HomePer
   return { kind };
 }
 
-const day = z.iso.date().refine((date) => date >= "2000-01-01" && date <= "2999-12-31");
-
 /** "since" goes back to the last start; "restart" starts again from now. */
 export const homePeriodInputSchema = z.union([
   z.object({ kind: z.enum([...PRESETS, "since", "restart"]) }),
   z
-    .object({ kind: z.literal("custom"), from: day, to: day.nullable() })
+    .object({
+      kind: z.literal("custom"),
+      from: calendarDaySchema,
+      to: calendarDaySchema.nullable(),
+    })
     .refine(({ from, to }) => to === null || from <= to, { message: "order" }),
 ]);
 export type HomePeriodInput = z.infer<typeof homePeriodInputSchema>;

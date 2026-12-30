@@ -107,6 +107,8 @@ test("every page shows the day it was on the artist's own clock", async ({ page 
   // "Already got this track on …"
   await showsTheirDay(`/campaigns/${nextId}/recipients`, 1);
   await showsTheirDay("/help/report", 1);
+  const sheet = await page.request.get(`/api/campaigns/${sentId}/report`);
+  expect(await sheet.text()).toContain('"2026-03-09 22:30"');
 
   await query("update contact set email_bounced_at = $2 where id = $1", [contactId, EVENING]);
   await showsTheirDay(`/contacts/${contactId}`, 2);
@@ -146,7 +148,11 @@ test("the last day of a catalog page ends at midnight on the artist's own clock"
   );
   expect(link?.ends_at.toISOString()).toBe("2030-07-05T06:59:59.999Z");
 
+  // A year typed with two digits: the browser says so, and the date stays.
+  await page.getByLabel("Last day (optional)").fill("0026-07-04");
+  await page.getByRole("button", { name: "Save date" }).click();
   await page.reload();
+  await expect(page.getByText("Open until Jul 4, 2030.")).toBeAttached();
   await openDisclosure(page, "Catalog");
   await expect(page.getByLabel("Last day (optional)")).toHaveValue("2030-07-04");
 });
