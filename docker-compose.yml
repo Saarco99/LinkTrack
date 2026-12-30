@@ -14,8 +14,6 @@ x-app-env: &app-env
   OWNER_EMAIL: ${OWNER_EMAIL:-}
   STORAGE_LIMIT_MB: ${STORAGE_LIMIT_MB:-1024}
   PLANS_ENABLED: ${PLANS_ENABLED:-false}
-  POOL_MODE: ${POOL_MODE:-off}
-  POOL_TESTERS: ${POOL_TESTERS:-}
   # The maintainer's licence for the hosted site (ADR 0005). Without it this
   # copy is a personal copy: one account, everything in Basic. The worker
   # needs it too, since it decides which emails get Pro extras.
@@ -49,6 +47,12 @@ x-system-mail-env: &system-mail-env
   SYSTEM_SMTP_PASSWORD: ${SYSTEM_SMTP_PASSWORD:-}
   SYSTEM_MAIL_FROM: ${SYSTEM_MAIL_FROM:-}
   SYSTEM_MAIL_FROM_NAME: ${SYSTEM_MAIL_FROM_NAME:-}
+
+# The track pool. It needs the mailer above, so the migrate step must not get
+# it: that step would refuse to start, and the web app waits for it.
+x-pool-env: &pool-env
+  POOL_MODE: ${POOL_MODE:-off}
+  POOL_TESTERS: ${POOL_TESTERS:-}
 
 services:
   postgres:
@@ -87,7 +91,7 @@ services:
     environment:
       # Google: "Continue with Google" and "Connect Gmail"; SoundCloud: "Connect
       # SoundCloud" (all optional).
-      <<: [*app-env, *system-mail-env, *google-env, *soundcloud-env]
+      <<: [*app-env, *system-mail-env, *pool-env, *google-env, *soundcloud-env]
       UPLOADS_DIR: /app/data/uploads
       # The home page's launch video (optional), kept in the uploads volume,
       # for example /app/data/uploads/site/linktrack-launch.mp4 (docs/DEPLOY.md).
@@ -120,7 +124,7 @@ services:
     image: linktrack-worker:local
     restart: unless-stopped
     environment:
-      <<: [*app-env, *system-mail-env, *google-env, *soundcloud-env]
+      <<: [*app-env, *system-mail-env, *pool-env, *google-env, *soundcloud-env]
       # The worker makes the lighter MP3 copies of uploaded WAV files.
       UPLOADS_DIR: /app/data/uploads
       # Where it asks whether the web app answers, to email the site admins
