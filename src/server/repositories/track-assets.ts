@@ -115,6 +115,11 @@ async function findAsset(tx: Executor, workspaceId: string, assetId: string) {
   return row;
 }
 
+/** The track a link belongs to, or null when it is not the workspace's. */
+export async function trackOfAsset(workspaceId: string, assetId: string): Promise<string | null> {
+  return (await findAsset(db(), workspaceId, assetId))?.trackId ?? null;
+}
+
 export async function listTrackAssets(
   workspaceId: string,
   trackId: string,

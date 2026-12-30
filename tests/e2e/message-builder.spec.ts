@@ -1,6 +1,7 @@
 import { devices, expect, test, type Locator, type Page } from "@playwright/test";
 import { query, seedCampaign, type Person, type SeedOptions } from "./support/campaign-message";
 import { openMessage as openRow } from "./support/campaign-review";
+import { openDisclosure } from "./support/disclosure";
 import { showPreview } from "./support/phone-preview";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
 
@@ -483,4 +484,49 @@ test("the message screen fits a phone", async ({ page }) => {
   await expect(preview).toBeVisible();
   await expect(preview).toContainText("What Maya gets");
   await expect(body).toBeVisible();
+});
+
+test("a corrected track title reaches every draft but the personal one", async ({ page }) => {
+  const { campaignId, subject, body } = await openMessage(page, [
+    { name: "Maya Stone" },
+    { name: "Theo Sample" },
+    { name: "Zoe Example" },
+  ]);
+  await subject.fill("{{track}}");
+  await body.fill("Hi {{first_name}}, this is {{track}}\n{{listen_link}}");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Message saved. 3 drafts updated." }),
+  ).toBeVisible();
+
+  await page.goto(`/campaigns/${campaignId}/review`);
+  const theo = await openRow(page, "Theo Sample");
+  await theo.getByText("Edit this message").click();
+  await theo.getByRole("textbox", { name: "Message" }).fill("Only for Theo:\n{{listen_link}}");
+  await theo.getByRole("button", { name: "Save this message" }).click();
+  await expect(theo.getByTestId("message-preview")).toContainText("Only for Theo:");
+
+  const [track] = await query<{ id: string }>("select track_id as id from campaign where id = $1", [
+    campaignId,
+  ]);
+  await page.goto(`/tracks/${track?.id}`);
+  await openDisclosure(page, "Details");
+  await page.getByLabel("Title", { exact: true }).fill("Harbour Lights");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Saved.")).toBeVisible();
+
+  await page.goto(`/campaigns/${campaignId}/review`);
+  const maya = await openRow(page, "Maya Stone");
+  await expect(maya.getByTestId("message-preview")).toContainText("this is Harbour Lights");
+  await expect((await openRow(page, "Theo Sample")).getByTestId("message-preview")).toContainText(
+    "Only for Theo:",
+  );
+
+  // Only Theo's text is his own, so a new shared message reaches the other two.
+  await page.goto(`/campaigns/${campaignId}/message`);
+  await subject.fill("New: {{track}}");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Message saved. 2 drafts updated" }),
+  ).toContainText("1 personal message");
 });

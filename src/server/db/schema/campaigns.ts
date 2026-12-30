@@ -264,6 +264,12 @@ export const message = pgTable(
     openedAddresses: text().array(),
     subject: text(),
     body: text(),
+    /**
+     * False: the text comes from the campaign's shared message and follows it.
+     * True: the artist wrote it for this person. Null: from before 2026-12-30,
+     * so the words have to tell.
+     */
+    ownText: boolean(),
     state: messageState().notNull().default("draft"),
     approvedAt: timestamp({ withTimezone: true }),
     approvedBy: uuid().references(() => user.id, { onDelete: "set null" }),

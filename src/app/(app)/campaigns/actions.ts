@@ -29,6 +29,7 @@ import {
   removeRecipient,
   markMessageSent,
   reopenMessage,
+  rewriteSharedDrafts,
   resetMessageText,
   saveCampaignTemplate,
   saveMessageText,
@@ -391,7 +392,9 @@ export async function cancelMessageAction(messageId: string): Promise<void> {
 export async function reopenMessageAction(messageId: string): Promise<void> {
   const { user, membership } = await requireMember();
   if (!idSchema.safeParse(messageId).success) return;
-  await reopenMessage(membership.workspaceId, messageId, user.id);
+  if (await reopenMessage(membership.workspaceId, messageId, user.id)) {
+    await rewriteSharedDrafts(membership.workspaceId, { messageId });
+  }
   refresh();
 }
 

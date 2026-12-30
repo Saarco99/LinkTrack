@@ -9,8 +9,13 @@ import { waveformSchema } from "@/server/domain/waveform";
 import type { ImportedTrackDetails } from "@/server/domain/soundcloud-import";
 import { parseAssetLink } from "@/server/domain/track-assets";
 import { draftCampaignsForNewTrack } from "@/server/repositories/campaign-presets";
+import { rewriteSharedDrafts } from "@/server/repositories/campaigns";
 import { TRACK_FIELDS, trackInputSchema } from "@/server/domain/tracks";
-import { deleteTrackAsset, makePrimaryTrackAsset } from "@/server/repositories/track-assets";
+import {
+  deleteTrackAsset,
+  makePrimaryTrackAsset,
+  trackOfAsset,
+} from "@/server/repositories/track-assets";
 import type { RemoveAudioResult } from "@/server/repositories/audio-removal";
 import { createTrack, setTrackArchived, updateTrack } from "@/server/repositories/tracks";
 import { saveWaveform } from "@/server/repositories/track-audio";
@@ -59,6 +64,7 @@ export async function updateTrackAction(
   const parsed = trackInputSchema.safeParse(input);
   if (!parsed.success) return { status: "error", values, fieldErrors: fieldErrorsOf(parsed.error) };
   if (!(await updateTrack(membership.workspaceId, trackId, parsed.data))) return notFound;
+  await rewriteSharedDrafts(membership.workspaceId, { trackId });
   refresh();
   return { status: "saved" };
 }
@@ -87,6 +93,8 @@ export async function addTrackAssetAction(
   if (!parsed.success) return { status: "error", values, fieldErrors: fieldErrorsOf(parsed.error) };
   const result = await addTrackAssetFromLink(membership.workspaceId, trackId, parsed.data);
   if (!result.ok) return { status: "error", values, fieldErrors: { url: result.error } };
+  // A message can name the track's SoundCloud page, and had no text without one.
+  await rewriteSharedDrafts(membership.workspaceId, { trackId });
   refresh();
   return { status: "saved" };
 }
@@ -113,7 +121,11 @@ export async function removeTrackAssetAction(
   const { membership } = await requireMember();
   if (!idSchema.safeParse(assetId).success) return { status: "idle" };
   const agreed = agreedPeopleSchema.parse(formData.get("agreedPeople"));
-  return afterRemoval(await deleteTrackAsset(membership.workspaceId, assetId, agreed));
+  const trackId = await trackOfAsset(membership.workspaceId, assetId);
+  const result = await deleteTrackAsset(membership.workspaceId, assetId, agreed);
+  // A message that names the track's SoundCloud page has no text without one.
+  if (result.ok && trackId) await rewriteSharedDrafts(membership.workspaceId, { trackId });
+  return afterRemoval(result);
 }
 
 export async function makePrimaryTrackAssetAction(assetId: string): Promise<void> {

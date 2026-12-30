@@ -5,6 +5,7 @@ import { fieldErrorsOf, readForm, type FormState } from "@/lib/form";
 import { requireMember } from "@/server/auth/session";
 import { ARTIST_PROFILE_FIELDS, artistProfileInputSchema } from "@/server/domain/artist-profile";
 import { saveArtistProfile } from "@/server/repositories/artist-profile";
+import { rewriteSharedDrafts } from "@/server/repositories/campaigns";
 import { removeArtistPicture } from "@/server/services/artist-picture";
 
 export async function saveProfileAction(
@@ -16,6 +17,7 @@ export async function saveProfileAction(
   const parsed = artistProfileInputSchema.safeParse(input);
   if (!parsed.success) return { status: "error", values, fieldErrors: fieldErrorsOf(parsed.error) };
   await saveArtistProfile(membership.workspaceId, parsed.data);
+  await rewriteSharedDrafts(membership.workspaceId, "profile");
   refresh();
   return { status: "saved" };
 }

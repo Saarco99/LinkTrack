@@ -14,6 +14,8 @@ export interface NewDraft {
   channelAccountId: string | null;
   subject: string | null;
   body: string | null;
+  /** The artist wrote it for this person; null when nobody knows (`message.own_text`). */
+  ownText: boolean | null;
   allowDownload: boolean;
   playLimit: number | null;
 }
@@ -86,6 +88,7 @@ export async function insertDrafts(
           toAddress: draft.toAddress,
           subject: draft.subject,
           body: draft.body,
+          ownText: draft.ownText,
         })),
       )
       .returning({ id: message.id });
