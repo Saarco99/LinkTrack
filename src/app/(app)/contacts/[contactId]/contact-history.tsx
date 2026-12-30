@@ -1,9 +1,10 @@
-import { getFormatter, getTranslations } from "next-intl/server";
+import { getTranslations } from "next-intl/server";
 import { DeviceTime } from "@/components/device-time";
 import { Disclosure } from "@/components/disclosure";
 import { FeedbackWords } from "@/components/tracking/feedback-words";
 import { OwnAnswers } from "@/components/tracking/own-answers";
 import { WarmBadge } from "@/components/warm-badge";
+import { getArtistFormatter } from "@/i18n/artist-formatter";
 import type { Warmth } from "@/server/domain/contacts/warmth";
 import type { CatalogTimelineEntry } from "@/server/repositories/catalog-results";
 import type { ContactTimelineEntry } from "@/server/repositories/contact-timeline";
@@ -40,7 +41,7 @@ export async function ContactHistory({
     getTranslations("contacts.history"),
     getTranslations("sent.channels"),
     getTranslations("bounces.short"),
-    getFormatter(),
+    getArtistFormatter(),
   ]);
   const catalogLabel = (item: CatalogTimelineEntry): string => {
     switch (item.kind) {

@@ -250,7 +250,8 @@ describe("campaigns from before releases, after the migration", () => {
       campaign_recipient: ["merged_contact_id", "page_version_id", "normal_page"],
       // From 0056: only messages sent by hand go to an opened profile.
       // From 0069: nobody had asked for a delay.
-      message: ["opened_addresses", "send_delay_minutes"],
+      // From 0079: nobody knows whether the artist wrote an older text.
+      message: ["opened_addresses", "send_delay_minutes", "own_text"],
       // From 0061: nobody knows how long the sound of an older visit was.
       listen_session: ["heard_length_ms"],
       listen_event: ["track_id"],

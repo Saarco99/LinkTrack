@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { readForm, type FormState, type FormValues } from "@/lib/form";
 import { requireMember } from "@/server/auth/session";
+import { calendarDaySchema } from "@/server/domain/calendar-day";
+import { endOfLocalDay } from "@/server/domain/send-window";
 import { markAssistedSent } from "@/server/repositories/assisted-queue";
 import {
   contactFormFields,
@@ -25,6 +27,7 @@ import {
   updateContact,
   type ContactSaveResult,
 } from "@/server/repositories/contacts";
+import { getWorkspaceTimeZone } from "@/server/repositories/workspace-time-zone";
 import {
   catalogStatusOf,
   copyCatalogLink,
@@ -251,14 +254,17 @@ export async function setCatalogTurnedOffAction(contactId: string, off: boolean)
   refresh();
 }
 
-const endDateSchema = z.union([z.literal(""), z.iso.date()]);
+const endDateSchema = z.union([z.literal(""), calendarDaySchema]);
 
-/** The last day their page opens, or none. The page closes at the end of that day (UTC). */
+/** The last day their page opens, or none. The page closes when that day ends on the artist's clock. */
 export async function setCatalogEndAction(contactId: string, formData: FormData): Promise<void> {
   const found = await catalogContact(contactId);
   const parsed = endDateSchema.safeParse(formData.get("endsOn"));
   if (!found || !parsed.success) return;
-  const endsAt = parsed.data === "" ? null : new Date(`${parsed.data}T23:59:59.999Z`);
+  const endsAt =
+    parsed.data === ""
+      ? null
+      : endOfLocalDay(parsed.data, await getWorkspaceTimeZone(found.workspaceId));
   await setCatalogEnd(found.workspaceId, found.contactId, endsAt);
   refresh();
 }

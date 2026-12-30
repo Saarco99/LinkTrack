@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
-import { getFormatter, getTranslations } from "next-intl/server";
+import { getTranslations } from "next-intl/server";
 import { PageTitle } from "@/components/page-title";
+import { getArtistFormatter } from "@/i18n/artist-formatter";
 import { requireMember } from "@/server/auth/session";
 import { cleanPagePath } from "@/server/domain/support-tickets";
 import { listOwnTickets } from "@/server/repositories/support-tickets";
@@ -24,7 +25,7 @@ export default async function ReportProblemPage({ searchParams }: PageProps<"/he
   const from = cleanPagePath(first((await searchParams).from)) ?? "";
   const [t, format, tickets] = await Promise.all([
     getTranslations("tickets"),
-    getFormatter(),
+    getArtistFormatter(),
     listOwnTickets(membership.workspaceId, user.id),
   ]);
   const when = (date: Date) => format.dateTime(date, { dateStyle: "medium", timeStyle: "short" });

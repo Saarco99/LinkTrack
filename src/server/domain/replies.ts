@@ -21,6 +21,25 @@ export function messageIdsIn(...headers: (string | null | undefined)[]): string[
   return [...ids];
 }
 
+// Older programs use a header of their own, or their own word in `Precedence`.
+// Its usual words, "bulk" and "list", say nothing about who wrote the email.
+const ANSWERED_BY_MACHINE = ["auto-submitted", "x-autoreply", "x-autorespond"] as const;
+
+/** The headers `isAutomaticAnswer` reads. */
+export const AUTOMATIC_ANSWER_HEADERS = [...ANSWERED_BY_MACHINE, "precedence"] as const;
+
+/**
+ * Whether a mailbox wrote this email by itself, such as an out-of-office
+ * answer. `Auto-Submitted` is the standard (RFC 3834 §5): any value but "no"
+ * means that no person wrote it. `fields` has lower-case names.
+ */
+export function isAutomaticAnswer(fields: ReadonlyMap<string, string>): boolean {
+  // The first word: a comment or parameters may follow it.
+  const word = (name: string) => /[^\s;()]+/.exec(fields.get(name) ?? "")?.[0].toLowerCase();
+  if (word("precedence") === "auto_reply") return true;
+  return ANSWERED_BY_MACHINE.some((name) => (word(name) ?? "no") !== "no");
+}
+
 // Where the quoted promo or a signature starts. Everything from there on is
 // the artist's own text or noise, never the recipient's answer.
 const QUOTE_STARTS: readonly RegExp[] = [
