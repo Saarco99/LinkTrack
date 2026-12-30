@@ -17,6 +17,7 @@ export async function deliverToGreenMail(mail: {
   messageId: string;
   inReplyTo?: string;
   references?: string;
+  headers?: Record<string, string>;
 }): Promise<void> {
   const transport = createTransport({
     host: GREENMAIL_HOST,
