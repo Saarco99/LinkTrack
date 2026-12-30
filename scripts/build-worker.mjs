@@ -10,6 +10,7 @@ await build({
     "keys-rotate": "src/server/cli/keys-rotate.ts",
     "auth-reset-password": "src/server/cli/auth-reset-password.ts",
     "admin-grant": "src/server/cli/admin-grant.ts",
+    "check-settings": "src/server/cli/check-settings.ts",
   },
   outdir: "dist",
   outExtension: { ".js": ".cjs" },

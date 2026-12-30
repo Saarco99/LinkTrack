@@ -160,8 +160,12 @@ cd ~/LinkTrack
 sudo ./scripts/server/update.sh
 ```
 
-It backs up, pulls the newest code, rebuilds and restarts. Database changes
-are applied automatically.
+It backs up, pulls the newest code, rebuilds, checks the settings and
+restarts. Database changes are applied automatically.
+
+If a setting in `.env` is missing or wrong, the update says which one and stops
+before the restart: the site keeps running as before. Correct it with
+`nano ~/LinkTrack/.env` and run the update again.
 
 ### Backups
 
