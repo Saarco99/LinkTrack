@@ -12,7 +12,7 @@ LinkTrack is a **web app, offered at [linktrack.app](https://linktrack.app), wit
 Core loop:
 
 1. **Track library.** Each track has metadata, a private SoundCloud link and/or a Dropbox link, an optional public link, and the artist's profile links.
-2. **Campaign.** Pick one track, then pick recipients per channel: **Email**, **SoundCloud DM**, **Trackstack**, **Instagram**, **WhatsApp**.
+2. **Campaign.** Pick one track or release, then pick recipients per channel: **Email**, **SoundCloud DM**, **Trackstack**, **Instagram**, **WhatsApp**.
 3. **Compose.** Write one message with merge fields, or a personal message per recipient.
 4. **Review and approve.** The artist sees every message exactly as it will be delivered and approves it explicitly.
 5. **Deliver.** Email is sent automatically. Every other channel goes through an **assisted queue** ("Send by hand"): copy, open the profile, inbox or chat, mark as sent.
