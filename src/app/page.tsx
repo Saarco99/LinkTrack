@@ -9,6 +9,7 @@ import { LeakFinderSection } from "@/components/landing/leak-finder-section";
 import { PixelIcon, type PixelIconName } from "@/components/pixel/icons";
 import { AboutThisSite } from "@/components/public/about-this-site";
 import { AnswerLinks } from "@/components/public/answer-links";
+import { PoolSection } from "@/components/public/pool-invite";
 import { PublicShell } from "@/components/public/public-shell";
 import { HiddenOnPersonalCopy } from "@/components/public/hidden-on-personal-copy";
 import { buttonVariants } from "@/components/ui/button";
@@ -92,6 +93,10 @@ export default async function HomePage() {
           {landing("allFeatures")}
         </Link>
       </section>
+
+      <Suspense fallback={null}>
+        <PoolSection />
+      </Suspense>
 
       <section aria-labelledby="learn-title" className="flex flex-col gap-5">
         <h2 id="learn-title" className="font-pixel text-3xl text-balance">

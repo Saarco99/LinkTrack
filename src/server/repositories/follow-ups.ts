@@ -77,8 +77,9 @@ const eligibleToDraft = (executor: Executor, now: Date) =>
     isNull(contact.archivedAt),
     eq(contact.doNotContact, false),
     eq(contact.isSample, false),
-    // Only email is held back by an address that does not exist.
-    sql`not (${campaignRecipient.channel} = 'email' and ${contact.emailBouncedAt} is not null)`,
+    // Only email is held back by an address that does not exist, or by none.
+    sql`not (${campaignRecipient.channel} = 'email'
+      and (${contact.emailBouncedAt} is not null or ${contact.email} is null))`,
     sql`btrim(${contact.name}) <> ''`,
     sql`not ${hasReply(executor)}`,
     sql`not ${hasFollowUp(executor)}`,
@@ -176,7 +177,9 @@ async function createDraftBatch(
         sentAt: sql<string>`${message.sentAt}::text`,
         campaignRecipientId: message.campaignRecipientId,
         channelAccountId: message.channelAccountId,
+        channel: campaignRecipient.channel,
         toAddress: message.toAddress,
+        email: contact.email,
         subject: message.subject,
         name: contact.name,
         alias: contact.alias,
@@ -232,7 +235,8 @@ async function createDraftBatch(
           campaignRecipientId: candidate.campaignRecipientId,
           kind: "follow_up",
           channelAccountId: candidate.channelAccountId,
-          toAddress: candidate.toAddress,
+          // The contact may have been corrected since the first email went out.
+          toAddress: candidate.channel === "email" ? candidate.email : candidate.toAddress,
           subject,
           body: rendered.body,
         })

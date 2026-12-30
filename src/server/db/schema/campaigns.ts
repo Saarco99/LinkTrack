@@ -255,9 +255,11 @@ export const message = pgTable(
     // {{listen_link}} placeholder; the token exists only in the delivered copy.
     toAddress: text(),
     /**
-     * Assisted channels only: the address "Open profile" offered when the
-     * artist copied the message or marked it as sent. It is the contact's
-     * current one, so `to_address` can name an older profile, even a stranger's.
+     * Assisted channels: the address "Open profile" offered when the artist
+     * copied the message or marked it as sent. It is the contact's current
+     * one, so `to_address` can name an older profile, even a stranger's.
+     * Email: an address from before the contact was corrected, when a try
+     * whose outcome nobody knows may have reached it.
      */
     openedAddresses: text().array(),
     subject: text(),

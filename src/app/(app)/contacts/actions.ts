@@ -36,12 +36,13 @@ import { importContacts, previewContactImport } from "@/server/services/contact-
 import { mergeContacts } from "@/server/services/contact-merge";
 import { expandSoundCloudLink, lookupSoundCloudProfile } from "@/server/services/soundcloud";
 import type { ImportState } from "./import/state";
+import type { ContactFormState } from "./contact-form";
 
 // Bound ids come back from the browser, so they are checked like any input.
 // The repositories scope every query to the member's workspace on top of this.
 const idSchema = z.uuid();
 
-function invalid(values: FormValues, errors: ContactFieldError[]): FormState {
+function invalid(values: FormValues, errors: ContactFieldError[]): ContactFormState {
   const fieldErrors: Record<string, string> = {};
   let formError: string | undefined;
   for (const { field, code } of errors) {
@@ -54,7 +55,7 @@ function invalid(values: FormValues, errors: ContactFieldError[]): FormState {
 function saveFailed(
   values: FormValues,
   result: Exclude<ContactSaveResult, { ok: true }>,
-): FormState {
+): ContactFormState {
   if (result.error === "not_found") {
     return { status: "error", values, fieldErrors: {}, formError: "not_found" };
   }
@@ -79,9 +80,9 @@ async function withExpandedSoundCloud<T extends Record<string, unknown>>(input: 
 }
 
 export async function createContactAction(
-  _previous: FormState,
+  _previous: ContactFormState,
   formData: FormData,
-): Promise<FormState> {
+): Promise<ContactFormState> {
   const { membership } = await requireMember();
   const { values, input } = readForm(formData, contactFormFields);
   const parsed = parseContactInput(await withExpandedSoundCloud(input));
@@ -96,9 +97,9 @@ export async function createContactAction(
 
 export async function updateContactAction(
   contactId: string,
-  _previous: FormState,
+  _previous: ContactFormState,
   formData: FormData,
-): Promise<FormState> {
+): Promise<ContactFormState> {
   const { user, membership } = await requireMember();
   const { values, input } = readForm(formData, contactFormFields);
   if (!idSchema.safeParse(contactId).success) {
@@ -114,7 +115,7 @@ export async function updateContactAction(
   );
   if (!saved.ok) return saveFailed(values, saved);
   refresh();
-  return { status: "saved" };
+  return { status: "saved", heldEmails: saved.heldEmails ?? 0 };
 }
 
 export async function setContactArchivedAction(

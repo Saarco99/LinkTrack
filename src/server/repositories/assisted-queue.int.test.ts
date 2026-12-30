@@ -854,12 +854,12 @@ describe("an opt-out after the profile was corrected", () => {
   const OLD = "https://soundcloud.com/mara-example";
   const REAL = "https://soundcloud.com/mara-real";
 
-  async function correctProfile(workspaceId: string, contactId: string) {
+  async function correctProfile(workspaceId: string, contactId: string, userId: string) {
     const parsed = parseContactInput({ name: "Mara Example", soundcloudUrl: REAL });
     if (!parsed.ok) throw new Error(JSON.stringify(parsed.errors));
-    expect(await updateContact(workspaceId, contactId, parsed.contact, randomUUID())).toMatchObject(
-      { ok: true },
-    );
+    expect(await updateContact(workspaceId, contactId, parsed.contact, userId)).toMatchObject({
+      ok: true,
+    });
   }
 
   async function copy(workspaceId: string, messageId: string) {
@@ -887,7 +887,7 @@ describe("an opt-out after the profile was corrected", () => {
     "blocks the profile it was sent to, not the one it was written for, with the contact %s",
     async (contactIs) => {
       const { workspaceId, userId, mara, soundcloud } = await setup();
-      await correctProfile(workspaceId, mara);
+      await correctProfile(workspaceId, mara, userId);
       expect(await copy(workspaceId, soundcloud.messageId)).toBe(REAL);
       expect(await markAssistedSent(workspaceId, soundcloud.messageId, userId)).toEqual({
         ok: true,
@@ -904,7 +904,7 @@ describe("an opt-out after the profile was corrected", () => {
     async (then) => {
       const { workspaceId, userId, mara, soundcloud } = await setup();
       expect(await copy(workspaceId, soundcloud.messageId)).toBe(OLD);
-      await correctProfile(workspaceId, mara);
+      await correctProfile(workspaceId, mara, userId);
       if (then === "marked as sent") {
         await markAssistedSent(workspaceId, soundcloud.messageId, userId);
       }
@@ -922,9 +922,9 @@ describe("an opt-out after the profile was corrected", () => {
   );
 
   it("counts both for a message copied before opened profiles were kept", async () => {
-    const { workspaceId, mara, soundcloud, email } = await setup();
+    const { workspaceId, userId, mara, soundcloud, email } = await setup();
     await copy(workspaceId, soundcloud.messageId);
-    await correctProfile(workspaceId, mara);
+    await correctProfile(workspaceId, mara, userId);
     const migration = await readFile(
       path.resolve("src/server/db/migrations/0056_erased_address.sql"),
       "utf8",

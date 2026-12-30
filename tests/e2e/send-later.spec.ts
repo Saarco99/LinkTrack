@@ -5,6 +5,7 @@ import { E2E_DATABASE_URL } from "./config";
 import { approveAll, openMessage } from "./support/campaign-review";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
 import { giveTracksAudio } from "./support/campaign-message";
+import { openDisclosure } from "./support/disclosure";
 
 test.skip(
   !canReachDatabase,
@@ -51,6 +52,7 @@ async function seed(workspaceId: string) {
          'Hi {{first_name}},\n\n{{listen_link}}\n\nNova', 30) returning id`,
       [workspaceId, trackRow?.id, `Later ${suffix}`, account?.id],
     );
+    const contactIds: string[] = [];
     for (const name of ["Wren", "Juno"]) {
       const email = `${name.toLowerCase()}-${suffix}@example.com`;
       const {
@@ -60,6 +62,7 @@ async function seed(workspaceId: string) {
          values ($1, $2, $3, $3) returning id`,
         [workspaceId, `${name} Sample ${suffix}`, email],
       );
+      contactIds.push(person?.id ?? "");
       const {
         rows: [recipient],
       } = await pool.query<{ id: string }>(
@@ -82,7 +85,7 @@ async function seed(workspaceId: string) {
         ],
       );
     }
-    return { suffix, campaignId: campaignRow?.id ?? "" };
+    return { suffix, campaignId: campaignRow?.id ?? "", wrenId: contactIds[0] ?? "" };
   } finally {
     await pool.end();
   }
@@ -243,4 +246,37 @@ test("hours are those of the device, also when LinkTrack keeps another clock for
   } finally {
     await pool.end();
   }
+});
+
+test("correcting an address after approving asks for a new approval", async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  const { suffix, campaignId, wrenId } = await seed(workspaceId);
+  await page.goto(`/campaigns/${campaignId}/review`);
+  await approveAll(page, 2);
+
+  await page.goto(`/contacts/${wrenId}`);
+  await openDisclosure(page, "Edit details");
+  const right = `wren-new-${suffix}@example.com`;
+  await page.getByLabel("Email", { exact: true }).fill(right);
+  await page.getByRole("button", { name: "Save changes" }).click();
+  const saved = page.getByRole("status").filter({ hasText: "Saved." });
+  await expect(saved).toContainText(
+    "An email you had approved for the old address is a draft again.",
+  );
+  await saved.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath("saved.png") });
+  await saved.getByRole("link", { name: "Check and approve in Campaigns" }).click();
+  await expect(page).toHaveURL(/\/campaigns$/);
+
+  await page.goto(`/campaigns/${campaignId}/review`);
+  const wren = await openMessage(page, `Wren Sample ${suffix}`);
+  await expect(wren).toContainText("this person’s email address changed after you approved this");
+  await expect(wren.getByText(right)).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("review.png"), fullPage: true });
+  // The other email keeps its approval.
+  await approveAll(page, 1);
+  await expect(wren).not.toContainText("address changed after you approved this");
 });

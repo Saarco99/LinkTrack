@@ -105,6 +105,7 @@ failed, cancelled ──reopen──▶ draft (a new approval is needed)
 | `reopen` | `failed` or `cancelled` → `draft` | artist |
 | `hold_for_release` | `approved`, `queued` or `awaiting_manual` → `draft`, reason `track_not_out`: an "It's out" thank-you whose track is no longer out (amended 2026-12-23) | artist (Not out yet), worker, app |
 | `hold_for_audio` | `queued` or `awaiting_manual` → `draft`, reason `nothing_to_play`: the audio was taken away after the approval, so the last check before delivery stops the message (amended 2026-12-27) | worker, app |
+| `hold_for_address` | `approved` or `queued` → `draft`, reason `address_changed`: the contact's email address is no longer the one the artist approved (amended 2026-12-30) | artist (correcting or merging the contact), worker |
 
 This refines CLAUDE.md §4 with two states:
 
