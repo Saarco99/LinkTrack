@@ -542,7 +542,7 @@ describe("the thank-you while its track is not out", () => {
     const edited = "Hi Mara, you played it first. It's out now: {{listen_link}}";
     expect(
       await saveMessageText(workspaceId, mara.id, { subject: "It's out", body: edited }),
-    ).toEqual({ ok: true });
+    ).toMatchObject({ ok: true });
 
     await undoReleaseDay(workspaceId, trackId, userId);
     expect(await approveMessages(workspaceId, thanksId, null, userId, { now: TODAY })).toEqual({

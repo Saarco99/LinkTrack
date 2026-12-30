@@ -27,8 +27,14 @@ export type CancelReason = (typeof CANCEL_REASONS)[number];
  */
 export const MAX_APPROVALS = 10_000;
 
-/** The messages the artist was shown and approves, as the review page sends them. */
+/** Messages the artist was shown, as the review page sends them. */
 export const approvalListSchema = z.array(z.uuid()).min(1).max(MAX_APPROVALS);
+
+/** The messages the artist approves, each with the print of the words the page showed. */
+export const shownListSchema = z
+  .array(z.object({ messageId: z.uuid(), words: z.string().max(100) }))
+  .min(1)
+  .max(MAX_APPROVALS);
 
 /** "Send later": minutes between the approval and the sending; null takes the delay off. */
 export const sendDelaySchema = z

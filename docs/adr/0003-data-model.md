@@ -92,7 +92,7 @@ failed, cancelled ──reopen──▶ draft (a new approval is needed)
 
 | Event | From → to | By |
 |---|---|---|
-| `approve` | `draft` → `approved` | artist |
+| `approve` | `draft` → `approved`, only while the message still has the subject, text and address that Review showed (2026-12-30) | artist |
 | `queue` | `approved` → `queued` (email) or `awaiting_manual` (SoundCloud, Trackstack) | app, worker |
 | `claim` | `queued` → `sending` | worker |
 | `deliver` | `sending` → `sent` | worker |

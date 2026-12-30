@@ -30,6 +30,13 @@ interface UnsavedEdits {
   save: (messageId: string) => Promise<boolean>;
   /** Saves every message with edits; true when all of them are saved. */
   saveAll: () => Promise<boolean>;
+  /** Tells what a message says after a save: `shown` is the print it had until then. */
+  saidNow: (messageId: string, shown: string, words: string) => void;
+  /**
+   * The print to approve a message with. Right after a save that is the print
+   * of the saved text, although the page may still hold the one before.
+   */
+  wordsOf: (messageId: string, shown: string) => string;
 }
 
 const UnsavedEditsContext = createContext<UnsavedEdits | null>(null);
@@ -73,9 +80,17 @@ export function UnsavedEditsProvider({
     const results = await Promise.all([...ids].map((messageId) => save(messageId)));
     return results.every(Boolean);
   }, [ids, save]);
+  const saves = useRef(new Map<string, { shown: string; words: string }>());
+  const saidNow = useCallback((messageId: string, shown: string, words: string) => {
+    saves.current.set(messageId, { shown, words });
+  }, []);
+  const wordsOf = useCallback((messageId: string, shown: string) => {
+    const last = saves.current.get(messageId);
+    return last?.shown === shown ? last.words : shown;
+  }, []);
   const value = useMemo(
-    () => ({ ids, mark, register, save, saveAll }),
-    [ids, mark, register, save, saveAll],
+    () => ({ ids, mark, register, save, saveAll, saidNow, wordsOf }),
+    [ids, mark, register, save, saveAll, saidNow, wordsOf],
   );
   // Another step in the step bar saves the edits first, like the main button.
   const guard = useCallback(

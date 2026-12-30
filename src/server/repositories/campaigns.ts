@@ -18,6 +18,7 @@ import {
 } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { pageWindow, type PageWindow } from "@/lib/pages";
+import { wordsPrint } from "@/server/crypto/message-words";
 import { db } from "@/server/db/client";
 import { inGroups } from "@/server/db/groups";
 import {
@@ -1780,7 +1781,8 @@ async function draftWithContext(executor: Executor, workspaceId: string, message
 }
 
 export type MessageTextResult =
-  | { ok: true }
+  /** `words`: the print of what the message says now (`wordsPrint`). */
+  | { ok: true; words: string }
   | { ok: false; error: "not_found" | "not_a_draft" }
   | { ok: false; error: "render"; problem: RenderProblem };
 
@@ -1818,8 +1820,9 @@ export async function saveMessageText(
       .where(
         and(eq(message.workspaceId, workspaceId), eq(message.id, messageId), stillHasContact(tx)),
       )
-      .returning({ id: message.id });
-    return saved.length > 0 ? { ok: true } : { ok: false, error: "not_found" };
+      .returning({ subject: message.subject, body: message.body, toAddress: message.toAddress });
+    const [now] = saved;
+    return now ? { ok: true, words: wordsPrint(now) } : { ok: false, error: "not_found" };
   });
 }
 
@@ -1941,11 +1944,59 @@ export async function approveMessages(
   actorUserId: string,
   options: { now?: Date } = {},
 ): Promise<{ approved: number }> {
+  const asShown = () => true;
+  const { approved } = await approveDrafts(
+    { workspaceId, campaignId, messageIds, actorUserId, ...options },
+    asShown,
+  );
+  return { approved };
+}
+
+/** A message on Review, with the print of the words it showed (`wordsPrint`). */
+export interface ShownMessage {
+  messageId: string;
+  words: string;
+}
+
+/**
+ * `approveMessages` for the artist's button on Review: only messages that
+ * still say what the page showed. `changed` holds those that say something
+ * else by now, or go to another address. They stay drafts until the artist
+ * has seen them.
+ */
+export async function approveShownMessages(
+  workspaceId: string,
+  campaignId: string,
+  shown: readonly ShownMessage[],
+  actorUserId: string,
+): Promise<{ approved: number; changed: string[] }> {
+  const words = new Map(shown.map((item) => [item.messageId, item.words]));
+  return approveDrafts(
+    { workspaceId, campaignId, messageIds: [...words.keys()], actorUserId },
+    (draft) => words.get(draft.messageId) === wordsPrint(draft),
+  );
+}
+
+interface Approval {
+  workspaceId: string;
+  campaignId: string;
+  messageIds: readonly string[] | null;
+  actorUserId: string;
+  now?: Date;
+}
+
+type DraftWords = Parameters<typeof wordsPrint>[0] & { messageId: string };
+
+async function approveDrafts(
+  { workspaceId, campaignId, messageIds, actorUserId, ...options }: Approval,
+  asShown: (draft: DraftWords) => boolean,
+): Promise<{ approved: number; changed: string[] }> {
   return db().transaction(async (tx) => {
     // "It's out" waits while its track is not out (Not out yet).
-    if (!(await mayApproveNow(tx, workspaceId, campaignId))) return { approved: 0 };
+    if (!(await mayApproveNow(tx, workspaceId, campaignId))) return { approved: 0, changed: [] };
     // Nobody is sent a page with nothing to play.
-    if ((await listSilentTracks(workspaceId, campaignId, tx)).length > 0) return { approved: 0 };
+    if ((await listSilentTracks(workspaceId, campaignId, tx)).length > 0)
+      return { approved: 0, changed: [] };
     const conditions: (SQL | undefined)[] = [
       eq(message.workspaceId, workspaceId),
       eq(campaignRecipient.campaignId, campaignId),
@@ -1957,7 +2008,7 @@ export async function approveMessages(
     ];
     if (messageIds !== null) conditions.push(inArray(message.id, [...messageIds]));
     if (messageIds?.length !== 1) conditions.push(eq(message.kind, "initial"));
-    const drafts = await tx
+    const found = await tx
       .select({
         messageId: message.id,
         kind: message.kind,
@@ -1965,6 +2016,7 @@ export async function approveMessages(
         contactId: campaignRecipient.contactId,
         channel: campaignRecipient.channel,
         subject: message.subject,
+        body: message.body,
         toAddress: message.toAddress,
         addressBounced: addressBounced(),
         delayMinutes: message.sendDelayMinutes,
@@ -1995,6 +2047,8 @@ export async function approveMessages(
       // Approved, so locked, in the same order as an erasure locks them.
       .orderBy(asc(message.id))
       .for("update", { of: message });
+    const drafts = found.filter((draft) => asShown(draft));
+    const changed = found.filter((draft) => !asShown(draft)).map((draft) => draft.messageId);
     // An opt-out recorded since the draft was written keeps it from approval.
     const blocked = await findNotContactable(
       workspaceId,
@@ -2048,7 +2102,7 @@ export async function approveMessages(
       actor: "system",
       now,
     });
-    return { approved: approved.size };
+    return { approved: approved.size, changed };
   });
 }
 

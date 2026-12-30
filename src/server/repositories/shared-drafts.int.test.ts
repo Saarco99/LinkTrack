@@ -121,7 +121,7 @@ describe("drafts that follow the shared message", () => {
   it("name the new title of the track, and leave personal texts alone", async () => {
     const { workspaceId, idOf, bodies, drafts, retitle } = await setup();
     const own = { subject: "For Ben", body: "Ben, this Nigth Drive is yours\n{{listen_link}}" };
-    expect(await saveMessageText(workspaceId, await idOf("Ben"), own)).toEqual({ ok: true });
+    expect(await saveMessageText(workspaceId, await idOf("Ben"), own)).toMatchObject({ ok: true });
 
     await retitle("Night Drive");
     expect(await bodies()).toEqual({

@@ -3,11 +3,12 @@
 import { AlertDialog } from "@base-ui/react/alert-dialog";
 import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
-import { useCallback, useRef, useState, useTransition } from "react";
+import { useActionState, useCallback, useRef, useState, useTransition } from "react";
 import { flushSync } from "react-dom";
 import { HoldButton } from "@/components/hold-button";
 import { Button, buttonVariants } from "@/components/ui/button";
 import type { ApprovalSummary } from "@/server/domain/campaign-review";
+import type { ApproveOneState } from "../../actions";
 import { StepBar, stepButtonClass } from "../../step-bar";
 import { dialogClass } from "../../step-guard";
 import { mayOfferPreset, PresetOffer } from "./preset-offer";
@@ -17,6 +18,8 @@ import { useUnsavedEdits } from "./unsaved-edits";
 export const SEND_HOLD_MS = 2000;
 /** The burst plays once the hold is done, before the result replaces the question. */
 const BURST_MS = 1000;
+/** So many people are named when their messages changed; the rest is a number. */
+const NAMED_CHANGES = 3;
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -24,22 +27,27 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 export function ApproveOne({
   action,
   messageId,
+  words,
   name,
   byHand,
 }: {
-  action: (formData: FormData) => Promise<void>;
+  action: (previous: ApproveOneState, formData: FormData) => Promise<ApproveOneState>;
   messageId: string;
+  /** The print of what this page shows: anything else is not approved. */
+  words: string;
   name: string;
   /** A direct message: approving puts it on the send-by-hand list and sends nothing. */
   byHand: boolean;
 }) {
   const t = useTranslations("campaigns.review");
-  const { ids, save } = useUnsavedEdits();
+  const { ids, save, wordsOf } = useUnsavedEdits();
+  const [state, formAction] = useActionState<ApproveOneState, FormData>(action, { status: "idle" });
   const [saving, setSaving] = useState(false);
   const saved = useRef(false);
+  const print = useRef<HTMLInputElement>(null);
   return (
     <form
-      action={action}
+      action={formAction}
       className="contents"
       onSubmit={(event) => {
         // The second submit, after the save, goes through as it is.
@@ -55,11 +63,14 @@ export function ApproveOne({
           setSaving(false);
           if (!ok) return;
           saved.current = true;
+          // The page may not have the saved text yet.
+          if (print.current) print.current.value = wordsOf(messageId, words);
           form.requestSubmit();
         });
       }}
     >
       <input type="hidden" name="messageId" value={messageId} />
+      <input ref={print} type="hidden" name="words" value={words} />
       <Button
         type="submit"
         pending={saving}
@@ -67,6 +78,9 @@ export function ApproveOne({
       >
         {t(byHand ? "approveByHand" : "approve")}
       </Button>
+      <p role="status" className="order-last basis-full text-sm text-signal empty:hidden">
+        {state.status === "changed" ? t("changedSince") : null}
+      </p>
     </form>
   );
 }
@@ -78,7 +92,7 @@ export function ApproveOne({
  */
 export function ApproveBar({
   action,
-  messageIds,
+  messages,
   summary,
   from,
   later,
@@ -87,9 +101,11 @@ export function ApproveBar({
   waitingByHand,
   presetFrom,
 }: {
-  action: (messageIds: readonly string[]) => Promise<{ approved: number }>;
+  action: (
+    messages: readonly { messageId: string; words: string }[],
+  ) => Promise<{ approved: number; changed: string[] }>;
   /** The messages shown on this page that are ready, never drafts added since. */
-  messageIds: readonly string[];
+  messages: readonly { messageId: string; words: string; name: string }[];
   summary: ApprovalSummary;
   from: string;
   /** How many of the emails have a delay of their own ("Send later"). */
@@ -108,12 +124,14 @@ export function ApproveBar({
   const t = useTranslations("campaigns.review.approveAll");
   const tChannels = useTranslations("sent.channels");
   const format = useFormatter();
-  const { ids, saveAll } = useUnsavedEdits();
+  const { ids, saveAll, wordsOf } = useUnsavedEdits();
   const unsaved = ids.size;
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [notSaved, setNotSaved] = useState(false);
   const [approved, setApproved] = useState<number | null>(null);
+  /** Who has a message that said something else by the time it was approved. */
+  const [changed, setChanged] = useState<readonly string[]>([]);
   /** Whether the hold was let go too soon: just now, or before the hold under way. */
   const [letGo, setLetGo] = useState<"no" | "now" | "before">("no");
   const [held, setHeld] = useState(false);
@@ -143,8 +161,14 @@ export function ApproveBar({
     setHeld(true);
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     startApproving(async () => {
-      const [outcome] = await Promise.all([action(messageIds), wait(calm ? 0 : BURST_MS)]);
+      const shown = messages.map(({ messageId, words }) => ({
+        messageId,
+        words: wordsOf(messageId, words),
+      }));
+      const [outcome] = await Promise.all([action(shown), wait(calm ? 0 : BURST_MS)]);
+      const others = new Set(outcome.changed);
       setApproved(outcome.approved);
+      setChanged(messages.filter((item) => others.has(item.messageId)).map((item) => item.name));
       setOpen(false);
       setHeld(false);
     });
@@ -204,9 +228,25 @@ export function ApproveBar({
             >
               {presetOffer === "never"
                 ? t("noMoreOffers")
-                : approved !== null
+                : approved !== null && (approved > 0 || changed.length === 0)
                   ? t("done", { count: approved })
                   : null}
+            </p>
+            <p role="status" className="text-sm text-signal empty:hidden">
+              {changed.length > 0
+                ? t("changedSince", {
+                    count: changed.length,
+                    names: format.list(
+                      changed.length > NAMED_CHANGES
+                        ? [
+                            ...changed.slice(0, NAMED_CHANGES),
+                            t("more", { count: changed.length - NAMED_CHANGES }),
+                          ]
+                        : changed,
+                      { type: "conjunction" },
+                    ),
+                  })
+                : null}
             </p>
             {offersPreset ? (
               <PresetOffer

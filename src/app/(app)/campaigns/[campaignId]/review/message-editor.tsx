@@ -9,7 +9,7 @@ import { sendByHand } from "@/lib/form";
 import { MessageFields, messageIsValid } from "../../message-fields";
 import { idleTemplateState, type TemplateState } from "../../template-state";
 import { ProblemList } from "./problem-list";
-import { useMarkUnsaved } from "./unsaved-edits";
+import { useMarkUnsaved, useUnsavedEdits } from "./unsaved-edits";
 import {
   InboxCheckPanel,
   type InboxCheckSettings,
@@ -20,6 +20,7 @@ import type { DeliverabilityFix } from "@/server/domain/deliverability";
 export function MessageEditor({
   action,
   messageId,
+  words,
   initial,
   template,
   settings,
@@ -32,6 +33,8 @@ export function MessageEditor({
 }: {
   action: (state: TemplateState, formData: FormData) => Promise<TemplateState>;
   messageId: string;
+  /** The print of what the message says on this page (`wordsPrint`). */
+  words: string;
   initial: { subject: string; body: string };
   template: { subject: string; body: string };
   settings: InboxCheckSettings;
@@ -47,6 +50,7 @@ export function MessageEditor({
 }) {
   const t = useTranslations("campaigns.review");
   const errorText = useErrorText();
+  const { saidNow } = useUnsavedEdits();
   const [values, setValues] = useState(initial);
   const [saved, setSaved] = useState(initial);
   const [state, setState] = useState<TemplateState>(idleTemplateState);
@@ -66,15 +70,17 @@ export function MessageEditor({
         startSaving(async () => {
           const result = await action(idleTemplateState, data);
           setState(result);
-          if (result.status === "saved") setSaved(sent);
-          else if (editor.current) {
+          if (result.status === "saved") {
+            setSaved(sent);
+            if (result.words) saidNow(messageId, words, result.words);
+          } else if (editor.current) {
             editor.current.open = true;
             setOpened(true);
           }
           resolve(result.status === "saved");
         });
       }),
-    [action, subjectEnabled, values],
+    [action, messageId, saidNow, subjectEnabled, values, words],
   );
   const saveText = async () => {
     await save();
