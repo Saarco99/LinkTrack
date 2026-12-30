@@ -1,4 +1,6 @@
+import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import { MAX_APPROVALS } from "@/server/domain/campaign-review";
 import { wordsPrint } from "./message-words";
 
 const shown = { subject: "Night Drive", body: "Hi Maya", toAddress: "maya@example.com" };
@@ -18,6 +20,12 @@ describe("wordsPrint", () => {
     { toAddress: null },
   ])("changes with %o", (change) => {
     expect(wordsPrint({ ...shown, ...change })).not.toBe(wordsPrint(shown));
+  });
+
+  it("is short enough to approve the longest list in one request", () => {
+    const item = { messageId: randomUUID(), words: wordsPrint(shown) };
+    const megabyte = 1024 * 1024;
+    expect((JSON.stringify(item).length + 1) * MAX_APPROVALS).toBeLessThan(megabyte);
   });
 
   it("keeps the subject and the text apart", () => {
