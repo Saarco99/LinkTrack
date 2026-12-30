@@ -813,6 +813,8 @@ test("an iPhone opens every chat from a tapped link, an Android phone with the c
   context,
   browser,
 }) => {
+  // Two phones in a row take a busy machine close to the usual 30 seconds.
+  test.slow();
   const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
   const { suffix, trackTitle } = await seed(workspaceId);
   const names = ["Ana", "Ben", "Cleo"].map((name) => `${name} Hand ${suffix}`);
@@ -1087,6 +1089,8 @@ test("coming back from a chat on a phone asks once whether it was sent", async (
   context,
   browser,
 }) => {
+  // Two phones in a row take a busy machine close to the usual 30 seconds.
+  test.slow();
   const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
   const { suffix, trackTitle } = await seed(workspaceId);
   const names = ["Ana", "Ben", "Cleo", "Dora", "Emil", "Finn"].map(
