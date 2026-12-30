@@ -23,6 +23,13 @@ describe("runDispatch", () => {
     expect(d.scheduleAt).toHaveBeenCalledExactlyOnceWith(job, later);
   });
 
+  it("looks again within a minute when the wait is long, so a new setting counts at once", async () => {
+    // The daily limit is reached: the next email may go tomorrow.
+    const d = deps([{ kind: "wait", at: new Date(now.getTime() + 24 * 60 * 60 * 1000) }]);
+    await runDispatch(job, d);
+    expect(d.scheduleAt).toHaveBeenCalledExactlyOnceWith(job, new Date(now.getTime() + 60_000));
+  });
+
   it("stops without a next run when nothing is waiting or the account is paused", async () => {
     for (const kind of ["idle", "paused"] as const) {
       const d = deps([{ kind }]);

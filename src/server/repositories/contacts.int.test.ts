@@ -131,7 +131,7 @@ describe("contacts repository", () => {
         input({ name: "Mara E.", soundcloudUrl: "@mara-example" }),
         await createUser(),
       ),
-    ).toEqual({ ok: true, id });
+    ).toEqual({ ok: true, id, heldEmails: 0 });
     expect(await getContact(workspaceId, id)).toMatchObject({
       name: "Mara E.",
       email: null,

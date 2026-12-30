@@ -6,6 +6,7 @@ import { auditLog, campaignRecipient, contact, supportEntry } from "@/server/db/
 import { mergeContactRecords } from "@/server/domain/contacts/merge";
 import { contactSuppressionIdentifiers, uniqueIdentifiers } from "@/server/domain/suppression";
 import { keepFormerTokens } from "@/server/repositories/catalog";
+import { lockWaitingEmails, moveWaitingEmails } from "@/server/repositories/message-address";
 import { hasOwnOptOut, suppressIdentifiers, type SuppressionOptions } from "./suppression";
 
 export type MergeContactsResult =
@@ -48,6 +49,8 @@ const mergeColumns = {
  *   name but is unlinked, which also stops it from being sent: one person
  *   never gets the same promo twice. It remembers the kept contact, so an
  *   opt-out from a message it already got still reaches them.
+ * - Emails that have not left yet go to the address that stays; one that was
+ *   approved for another address needs a new approval.
  * - The stricter opt-out wins: if either opted out themselves (`hasOwnOptOut`),
  *   every identifier of both is suppressed, so dropping an address in the
  *   merge can never undo someone's objection (CLAUDE.md §2.4). Sharing an
@@ -62,6 +65,7 @@ export async function mergeContacts(
 ): Promise<MergeContactsResult> {
   if (keepId === otherId) return { ok: false, error: "same_contact" };
   return db().transaction(async (tx) => {
+    const waiting = await lockWaitingEmails(tx, workspaceId, [keepId, otherId]);
     // One statement locks both rows, so two merges of a pair cannot interleave.
     const rows = await tx
       .select(mergeColumns)
@@ -183,6 +187,15 @@ export async function mergeContacts(
       // The profile may now be the other contact's: a missing picture is worth a new look.
       .set({ ...merged, soundcloudAvatarCheckedAt: null, updatedAt: new Date() })
       .where(and(eq(contact.workspaceId, workspaceId), eq(contact.id, keepId)));
+    // The ones left behind are never sent, so they keep what they say.
+    const left = new Set(shared.map((row) => row.id));
+    await moveWaitingEmails(
+      tx,
+      workspaceId,
+      waiting.filter((email) => !left.has(email.campaignRecipientId)),
+      merged.email,
+      { actor: "user", actorUserId },
+    );
 
     if (optedOut) {
       await suppressIdentifiers(

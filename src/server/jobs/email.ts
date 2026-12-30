@@ -28,11 +28,15 @@ export interface DispatchDeps {
 
 // A lock held by another worker clears within seconds.
 const BUSY_RETRY_MS = 15_000;
+// While a run is planned, the sweep cannot add another for that account. One
+// planned for tomorrow would keep a daily limit alive that the artist raised.
+const LONGEST_WAIT_MS = 60_000;
 
 /**
  * Runs one account's sends until it has to wait, then queues the next run
- * for the moment pace, daily cap or a retry allows it. After a send the
- * next step finds the pace slot it reserved and returns `wait`.
+ * for the moment pace, daily cap or a retry allows it, or for a look at the
+ * settings a minute from now if that is sooner. After a send the next step
+ * finds the pace slot it reserved and returns `wait`.
  */
 export async function runDispatch(data: unknown, deps: DispatchDeps): Promise<void> {
   const job = dispatchJobData.parse(data);
@@ -51,7 +55,10 @@ export async function runDispatch(data: unknown, deps: DispatchDeps): Promise<vo
         await deps.scheduleAt(job, new Date(deps.now().getTime() + BUSY_RETRY_MS));
         return;
       case "wait":
-        await deps.scheduleAt(job, result.at);
+        await deps.scheduleAt(
+          job,
+          new Date(Math.min(result.at.getTime(), deps.now().getTime() + LONGEST_WAIT_MS)),
+        );
         return;
     }
   }

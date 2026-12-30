@@ -54,6 +54,7 @@ import {
 } from "@/server/services/suppression";
 import { deliveryFacts } from "./campaigns";
 import { lockCatalogTokens } from "./catalog";
+import { lockWaitingEmails, moveWaitingEmails } from "./message-address";
 import type { Executor } from "./messages";
 import { numberSearch } from "./number-search";
 import { containsPattern } from "./contains";
@@ -122,7 +123,8 @@ export const CONTACTS_PAGE_SIZE = 50;
 export type DuplicateField = "email" | "soundcloudUrl";
 
 export type ContactSaveResult =
-  | { ok: true; id: string }
+  /** `heldEmails`: approved emails that are drafts again, because the address changed. */
+  | { ok: true; id: string; heldEmails?: number }
   | { ok: false; error: "duplicate"; field: DuplicateField }
   | { ok: false; error: "not_found" };
 
@@ -440,7 +442,8 @@ async function keepOptOut(
 /**
  * Saves the contact form. Someone who opted out themselves stays opted out
  * whatever the edit changes: the identifiers from before and after it are all
- * suppressed (CLAUDE.md §2.4).
+ * suppressed (CLAUDE.md §2.4). Emails to them that have not left yet get the
+ * address of today; one that was approved needs a new approval.
  */
 export async function updateContact(
   workspaceId: string,
@@ -450,6 +453,7 @@ export async function updateContact(
 ): Promise<ContactSaveResult> {
   try {
     return await db().transaction(async (tx) => {
+      const waiting = await lockWaitingEmails(tx, workspaceId, [contactId]);
       const [before] = await tx
         .select(identifierColumns)
         .from(contact)
@@ -503,7 +507,11 @@ export async function updateContact(
             ),
           );
       }
-      return { ok: true, id: row.id } as const;
+      const heldEmails = await moveWaitingEmails(tx, workspaceId, waiting, input.email, {
+        actor: "user",
+        actorUserId,
+      });
+      return { ok: true, id: row.id, heldEmails } as const;
     });
   } catch (error) {
     const field = duplicateFieldOf(error);

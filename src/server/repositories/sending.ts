@@ -39,6 +39,7 @@ import { isWorkspaceSuspended, workspaceSuspendedCondition } from "./platform-ac
 import { storeListenToken } from "./listen-links";
 import { lockTrackRelease } from "./release-day";
 import { listSilentTracks } from "./releases";
+import { moveWaitingEmails } from "./message-address";
 import { applyMessageTransition, type Executor } from "./messages";
 
 export interface AccountWithWork {
@@ -163,6 +164,8 @@ export async function claimNextEmail(
         optOutLineEnabled: workspace.optOutLineEnabled,
         emailButtons: workspace.emailButtons,
         addressBounced: addressBounced(),
+        contactEmail: contact.email,
+        state: message.state,
         releaseThanks: campaign.releaseThanks,
         trackId: campaign.trackId,
         campaignId: campaign.id,
@@ -245,6 +248,12 @@ export async function claimNextEmail(
         set: { errorCode: contactability.contactable ? null : notContactableCode(contactability) },
         now,
       });
+      return { kind: "skipped" };
+    }
+    // Written before the contact was corrected. Saving a contact moves their
+    // emails along, so this is for one that slipped past it.
+    if (next.toAddress?.toLowerCase() !== next.contactEmail?.toLowerCase()) {
+      await moveWaitingEmails(tx, workspaceId, [next], next.contactEmail, { actor: "worker", now });
       return { kind: "skipped" };
     }
     // The address bounced as unknown after this was approved: sending

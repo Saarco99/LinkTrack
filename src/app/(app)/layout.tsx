@@ -7,6 +7,7 @@ import { requireMember } from "@/server/auth/session";
 import { getArtistPictureId } from "@/server/repositories/artist-picture";
 import { getArtistProfile } from "@/server/repositories/artist-profile";
 import { getWorkspaceTimeZone } from "@/server/repositories/workspace-time-zone";
+import { poolIsThereFor } from "@/server/services/listeners";
 import { marksAreOn } from "@/server/services/marked-downloads";
 import { plansEnabled } from "@/server/services/plans";
 import { DeviceClock } from "./device-clock";
@@ -29,6 +30,7 @@ async function NavForMember() {
         userName={profile?.displayName ?? user.name}
         pictureId={pictureId}
         showLeaks={showLeaks}
+        showPool={poolIsThereFor(user)}
         showPlan={plansEnabled()}
         showAdmin={showAdmin}
       />
