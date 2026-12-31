@@ -232,9 +232,9 @@ async function registerStreamCopyJob(boss: PgBoss, logger: Logger): Promise<void
     findClipEncoder(process.env.PATH),
   ]);
   if (encoder === null) {
-    logger.info("LAME is not installed: uploads are streamed as they are, but AIFF cannot be");
+    logger.info("LAME is not installed: listeners can only hear uploaded MP3 files");
   } else if (!encoder.formats.includes("aiff")) {
-    logger.info("audiowmark is not installed: uploaded AIFF files cannot be streamed");
+    logger.info("audiowmark is not installed: listeners cannot hear uploaded FLAC and AIFF files");
   }
   const packer = await flacPacker();
   if (packer === null) logger.info("flac is not installed: uploads are kept as they are");

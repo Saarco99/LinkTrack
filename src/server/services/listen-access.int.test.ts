@@ -14,7 +14,7 @@ import { aiffFrom, flacFrom } from "@tests/marks/generated-formats";
 import { noiseWav } from "@tests/marks/generated-sound";
 import { signListenSession } from "@/server/crypto/listening";
 import { db } from "@/server/db/client";
-import { contact, feedback, listenLink, user } from "@/server/db/schema";
+import { contact, feedback, listenLink, trackAudio, user } from "@/server/db/schema";
 import { leadingId3Size, readRiffChunks } from "@/server/domain/audio-tags";
 import { feedbackInputSchema } from "@/server/domain/listening/feedback-input";
 import {
@@ -386,9 +386,10 @@ describe("downloads of uploaded files", () => {
     wav.writeUInt32LE(36 + 400, 4);
     wav.write("WAVE", 8);
     const fixture = await withUpload(wav, "master.wav");
+    // Until then the track's Dropbox link plays.
     const before = await loadListeningPage(fixture.token, browserHeaders());
     if (before?.tracks[0].player.kind !== "audio") throw new Error("expected the audio player");
-    expect(before.tracks[0].player.src).not.toContain("copy=1");
+    expect(before.tracks[0].player.src).toBe(`/l/${fixture.token}/audio?link=1`);
 
     const copy = Buffer.concat([Buffer.from("ID3"), Buffer.alloc(97, 1)]);
     const streamKey = newStorageKey(fixture.workspaceId, "mp3");
@@ -407,14 +408,10 @@ describe("downloads of uploaded files", () => {
     const streamed = await streamAudio({ token: fixture.token, range: null, copyWanted: true });
     expect(streamed.headers.get("content-type")).toBe("audio/mpeg");
     expect(Buffer.from(await streamed.arrayBuffer())).toEqual(copy);
-    // A player that started before the copy existed keeps getting the original.
-    const older = await streamAudio({
-      token: fixture.token,
-      range: "bytes=0-3",
-      copyWanted: false,
-    });
-    expect(older.headers.get("content-range")).toBe(`bytes 0-3/${wav.length}`);
-    await older.body?.cancel();
+    // A page from before the copy goes on with the link it opened on.
+    const dropbox = fakeDropbox();
+    await streamAudio({ token: fixture.token, range: "bytes=0-3", linkWanted: true }, dropbox);
+    expect(dropbox).toHaveBeenCalledOnce();
 
     const download = await downloadOf(fixture);
     expect(download.headers.get("content-type")).toBe("audio/wav");
@@ -442,16 +439,20 @@ describe("downloads of uploaded files", () => {
   });
 });
 
-describe("an uploaded AIFF, which many browsers cannot play", () => {
-  async function aiffPage(options: Parameters<typeof createListenFixture>[0] = { stream: null }) {
+describe.each([
+  ["master.wav", noiseWav(1)],
+  ["master.flac", flacFrom(noiseWav(1))],
+  ["master.aiff", aiffFrom(noiseWav(1))],
+])("an uploaded %s on a listening page", (fileName, bytes) => {
+  async function uploadPage(options: Parameters<typeof createListenFixture>[0] = { stream: null }) {
     const fixture = await createListenFixture({
       allowDownload: true,
       downloadUrl: null,
       ...options,
     });
     const result = await uploadTrackAudio(fixture.workspaceId, fixture.trackId, {
-      fileName: "master.aiff",
-      body: bodyOf(aiffFrom(noiseWav(1))),
+      fileName,
+      body: bodyOf(bytes),
     });
     if (!result.ok) throw new Error(result.error);
     await saveCatalogSettings(fixture.workspaceId, {
@@ -474,13 +475,13 @@ describe("an uploaded AIFF, which many browsers cannot play", () => {
         (await loadCatalogPage(catalogToken, browserHeaders(), { deps: { tool: null } }))?.tracks[0]
           ?.player,
       ],
-      // Asked for with and without the copy, from both kinds of page.
-      streams: (fetchImpl?: Fetch) =>
+      // From both kinds of page, by an address that asks for nothing, the link or the copy.
+      streams: (fetchImpl?: Fetch, now?: Date) =>
         Promise.all(
-          [false, true].flatMap((copyWanted) => [
-            streamAudio({ token: fixture.token, range: null, copyWanted }, fetchImpl),
+          [{}, { linkWanted: true }, { copyWanted: true }].flatMap((asked) => [
+            streamAudio({ token: fixture.token, range: null, now, ...asked }, fetchImpl),
             streamCatalogAudio(
-              { token: catalogToken, track: fixture.trackId, range: null, copyWanted },
+              { token: catalogToken, track: fixture.trackId, range: null, now, ...asked },
               fetchImpl,
             ),
           ]),
@@ -499,59 +500,76 @@ describe("an uploaded AIFF, which many browsers cannot play", () => {
   }
 
   it("is being prepared until its copy is there, and never streams itself", async () => {
-    const { players, streams, storeCopy } = await aiffPage();
+    const { players, streams, storeCopy } = await uploadPage();
     for (const player of await players()) expect(player).toMatchObject({ kind: "preparing" });
-    expect((await streams()).map((response) => response.status)).toEqual([404, 404, 404, 404]);
+    expect((await streams()).map((response) => response.status)).toEqual(Array(6).fill(404));
 
     const copy = await storeCopy();
     for (const player of await players()) {
       expect(player).toMatchObject({ kind: "audio", src: expect.stringContaining("copy=1") });
     }
-    for (const response of await streams()) {
+    const answers = await streams();
+    expect(answers.slice(0, 4).map((response) => response.status)).toEqual(Array(4).fill(404));
+    const copies = answers.slice(4);
+    expect(copies).toHaveLength(2);
+    for (const response of copies) {
       expect(response.headers.get("content-type")).toBe("audio/mpeg");
       expect(Buffer.from(await response.arrayBuffer())).toEqual(copy);
     }
   });
 
   it("says nothing can be played when no copy could be made", async () => {
-    const { fixture, upload, players, streams } = await aiffPage();
+    const { fixture, upload, players, streams } = await uploadPage();
     await markStreamCopyFailed(fixture.workspaceId, upload.id, new Date());
     for (const player of await players()) expect(player).toEqual({ kind: "none" });
-    expect((await streams()).map((response) => response.status)).toEqual([404, 404, 404, 404]);
+    expect((await streams()).map((response) => response.status)).toEqual(Array(6).fill(404));
   });
 
   it.each(["preparing", "failed"])(
     "plays the track's Dropbox link while the file is %s, until the copy is there",
     async (state) => {
-      const { fixture, upload, players, streams, storeCopy } = await aiffPage({});
+      const { fixture, upload, players, streams, storeCopy } = await uploadPage({});
       if (state === "failed") {
         await markStreamCopyFailed(fixture.workspaceId, upload.id, new Date());
       }
       const opened = await players();
       for (const player of opened) {
         expect(player).toMatchObject({ kind: "audio", peaks: null, durationMs: null });
-        expect(player).not.toMatchObject({ src: expect.stringContaining("copy=1") });
+        expect(player).toMatchObject({ src: expect.stringMatching(/[?&]link=1$/) });
       }
-      for (const response of await streams(fakeDropbox())) {
-        expect(response.status).toBe(200);
+      // The copy, or nothing in the address: that page did not open on the link.
+      const early = await streams(fakeDropbox());
+      expect(early.map((response) => response.status)).toEqual([404, 404, 200, 200, 404, 404]);
+      for (const response of early.slice(2, 4)) {
         expect(new Uint8Array(await response.arrayBuffer())).toEqual(FROM_DROPBOX);
       }
 
+      // Uploaded long ago: the day counts from the copy, which may come late.
+      await db()
+        .update(trackAudio)
+        .set({ createdAt: new Date(Date.now() - 48 * 3_600_000) })
+        .where(eq(trackAudio.id, upload.id));
       const copy = await storeCopy();
       for (const player of await players()) {
         expect(player).toMatchObject({ kind: "audio", src: expect.stringContaining("copy=1") });
       }
-      // A page that opened on the link keeps it: another file halfway would break the sound.
-      const [page, catalog, pageCopy, catalogCopy] = await streams(fakeDropbox());
-      expect(new Uint8Array(await page!.arrayBuffer())).toEqual(FROM_DROPBOX);
-      expect(new Uint8Array(await catalog!.arrayBuffer())).toEqual(FROM_DROPBOX);
+      // A page that opened on the link goes on with it: a piece of another file would break it.
+      const [, , page, catalog, pageCopy, catalogCopy] = await streams(fakeDropbox());
+      for (const response of [page!, catalog!]) {
+        expect(new Uint8Array(await response.arrayBuffer())).toEqual(FROM_DROPBOX);
+      }
       expect(Buffer.from(await pageCopy!.arrayBuffer())).toEqual(copy);
       expect(Buffer.from(await catalogCopy!.arrayBuffer())).toEqual(copy);
+
+      // Nobody still has such a page open two days later.
+      const later = new Date(Date.now() + 48 * 3_600_000);
+      const [, , late, lateCatalog] = await streams(fakeDropbox(), later);
+      expect([late!.status, lateCatalog!.status]).toEqual([404, 404]);
     },
   );
 
   it("plays the track's SoundCloud link meanwhile, and still never the file itself", async () => {
-    const { fixture, upload, players, streams, storeCopy } = await aiffPage({
+    const { fixture, upload, players, streams, storeCopy } = await uploadPage({
       stream: {
         kind: "soundcloud_secret",
         url: SOUNDCLOUD_SECRET_URL,
@@ -561,46 +579,58 @@ describe("an uploaded AIFF, which many browsers cannot play", () => {
     for (const player of await players()) expect(player).toMatchObject({ kind: "soundcloud" });
     await markStreamCopyFailed(fixture.workspaceId, upload.id, new Date());
     for (const player of await players()) expect(player).toMatchObject({ kind: "soundcloud" });
-    expect((await streams()).map((response) => response.status)).toEqual([404, 404, 404, 404]);
+    expect((await streams()).map((response) => response.status)).toEqual(Array(6).fill(404));
     await storeCopy();
     for (const player of await players()) expect(player).toMatchObject({ kind: "audio" });
   });
 
   it("says it is being prepared when the link cannot play either", async () => {
-    const { players } = await aiffPage({
+    const { players } = await uploadPage({
       stream: { kind: "soundcloud_public", url: "not a secret link", soundcloudTrackId: "" },
     });
     for (const player of await players()) expect(player).toMatchObject({ kind: "preparing" });
   });
 
   it("keeps the rules of the listening link", async () => {
-    const { fixture, players, streams } = await aiffPage({ playLimit: 1 });
+    const { fixture, players, streams } = await uploadPage({ playLimit: 1 });
     await db().update(listenLink).set({ plays: 1 }).where(eq(listenLink.id, fixture.linkId));
     expect((await players())[0]).toEqual({ kind: "used_up" });
-    expect((await streams(fakeDropbox()))[0]?.status).toBe(404);
+    // Every second answer is the catalog's, which knows no play limit.
+    const used = (await streams(fakeDropbox())).filter((_, index) => index % 2 === 0);
+    expect(used.map((response) => response.status)).toEqual([404, 404, 404]);
     await db()
       .update(listenLink)
       .set({ plays: 0, revokedAt: new Date() })
       .where(eq(listenLink.id, fixture.linkId));
     expect(await loadListeningPage(fixture.token, browserHeaders())).toBeNull();
     const refused = fakeDropbox();
-    expect((await streamAudio({ token: fixture.token, range: null }, refused)).status).toBe(404);
+    for (const linkWanted of [false, true]) {
+      const response = await streamAudio(
+        { token: fixture.token, range: null, linkWanted },
+        refused,
+      );
+      expect(response.status).toBe(404);
+    }
     expect(refused).not.toHaveBeenCalled();
   });
+});
 
-  it("does not hold for a FLAC, which plays as a WAV does", async () => {
-    const fixture = await createListenFixture({ downloadUrl: null });
-    const bytes = flacFrom(noiseWav(1));
-    await uploadTrackAudio(fixture.workspaceId, fixture.trackId, {
-      fileName: "master.flac",
-      body: bodyOf(bytes),
-    });
-    const page = await loadListeningPage(fixture.token, browserHeaders());
-    expect(page?.tracks[0].player.kind).toBe("audio");
-    const response = await streamAudio({ token: fixture.token, range: null, copyWanted: false });
-    expect(response.headers.get("content-type")).toBe("audio/flac");
-    expect(Buffer.from(await response.arrayBuffer()).equals(bytes)).toBe(true);
+/** One MPEG frame header is all that tells an MP3 from the rest. */
+const MP3 = Buffer.concat([Buffer.from([0xff, 0xfb, 0x90, 0x00]), Buffer.alloc(400, 3)]);
+
+it("streams an uploaded MP3 as it is, whatever the address says", async () => {
+  const fixture = await createListenFixture({ downloadUrl: null });
+  await uploadTrackAudio(fixture.workspaceId, fixture.trackId, {
+    fileName: "master.mp3",
+    body: bodyOf(MP3),
   });
+  const page = await loadListeningPage(fixture.token, browserHeaders());
+  expect(page?.tracks[0].player.kind).toBe("audio");
+  for (const copyWanted of [false, true]) {
+    const response = await streamAudio({ token: fixture.token, range: null, copyWanted });
+    expect(response.headers.get("content-type")).toBe("audio/mpeg");
+    expect((await response.arrayBuffer()).byteLength).toBe(MP3.length);
+  }
 });
 
 describe("per-recipient access", () => {

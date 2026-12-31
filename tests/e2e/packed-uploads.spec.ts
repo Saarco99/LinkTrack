@@ -37,7 +37,7 @@ const storedPeaks = async (trackId: string) => {
   return row?.count ?? null;
 };
 
-test("a FLAC plays at once, shows its waveform, and is downloaded as a marked WAV", async ({
+test("a FLAC plays at once for its artist, shows its waveform, and is downloaded as a marked WAV", async ({
   page,
   browser,
 }) => {
@@ -64,6 +64,8 @@ test("a FLAC plays at once, shows its waveform, and is downloaded as a marked WA
   await expect(page.getByText(/People who download this track get a WAV/)).toBeVisible();
   await shot(page, "flac-track");
 
+  // Listeners hear its copy only; browsers tell sound by its content, so a WAV serves as one.
+  await storeStreamCopy(workspaceId, trackId, pulseWav());
   const { token } = await seedListenLinkForTrack(workspaceId, trackId, { allowDownload: true });
   const recipient = await browser.newContext();
   const listener = await recipient.newPage();
@@ -201,7 +203,7 @@ test("when no copy can be made, the artist reads what to do and nobody gets a de
   const instead = "Listeners hear the SoundCloud or Dropbox link you added to this track instead.";
   await expect(page.getByText(instead)).toBeVisible();
   await expect(page.getByText(/could not prepare this file for listening/)).toBeVisible();
-  await expect(page.getByText(/Until this file can be played/)).toHaveCount(0);
+  await expect(page.getByText(/Until then, listeners hear/)).toHaveCount(0);
   await shot(page, "aiff-failed-with-link");
   await listener.reload();
   await expect(listener.getByRole("button", { name: "Play Salt Road" })).toBeVisible();
@@ -210,6 +212,6 @@ test("when no copy can be made, the artist reads what to do and nobody gets a de
   // While a copy is still being made, the link is there only until then.
   await query("update track_audio set stream_failed_at = null where track_id = $1", [trackId]);
   await page.reload();
-  await expect(page.getByText(/Until this file can be played, listeners hear/)).toBeVisible();
+  await expect(page.getByText(/Until then, listeners hear/)).toBeVisible();
   await expect(page.getByText(instead)).toHaveCount(0);
 });

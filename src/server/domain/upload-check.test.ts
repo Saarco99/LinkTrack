@@ -34,6 +34,17 @@ describe("checkUpload", () => {
     });
   });
 
+  // Stored as an MP3 it would go to listeners as it is, and no browser plays it.
+  it("refuses a WAV or AIFF behind the tag of an MP3", async () => {
+    const tag = Buffer.from([0x49, 0x44, 0x33, 4, 0, 0, 0, 0, 0, 20, ...Buffer.alloc(20)]);
+    for (const sound of [wav, aiffFrom(wav)]) {
+      expect(await check("mp3", Buffer.concat([tag, sound]))).toEqual({
+        ok: false,
+        problem: "unsupported",
+      });
+    }
+  });
+
   it("refuses damaged files and kinds it cannot read", async () => {
     expect(await check("flac", flacFrom(wav).subarray(0, 50_000))).toEqual({
       ok: false,

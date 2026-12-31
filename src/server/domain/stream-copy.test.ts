@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { playbackOf, streamSources, trackAudioSrc, withStreamCopy } from "./stream-copy";
+import {
+  listenerFile,
+  listenerPlaybackOf,
+  mayKeepStreamLink,
+  playbackOf,
+  sameUpload,
+  streamSources,
+  trackAudioSrc,
+  wantsStreamLink,
+  withStreamCopy,
+  withStreamLink,
+} from "./stream-copy";
 
 const WORKSPACE = "11111111-1111-4111-8111-111111111111";
 const original = {
@@ -12,7 +23,7 @@ const packedKey = original.storageKey.replace(".wav", ".flac");
 const copyKey = `${WORKSPACE}/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb.mp3`;
 
 describe("stream copy", () => {
-  it("streams the copy first and keeps the original to fall back on", () => {
+  it("gives the artist the copy first and keeps the original to fall back on", () => {
     expect(streamSources({ ...original, ...asUploaded, streamKey: copyKey }, true)).toEqual([
       { storageKey: copyKey, contentType: "audio/mpeg" },
       original,
@@ -69,8 +80,28 @@ describe("stream copy", () => {
     ["an AIFF with its copy", "audio/aiff", 1000, false, "ready"],
     ["an AIFF waiting for its copy", "audio/aiff", null, false, "preparing"],
     ["an AIFF whose copy failed", "audio/aiff", null, true, "failed"],
-  ])("says whether people can play %s", (_, contentType, size, streamFailed, state) => {
+  ])("says whether the artist can play %s", (_, contentType, size, streamFailed, state) => {
     expect(playbackOf({ contentType, streamSizeBytes: size, streamFailed })).toBe(state);
+  });
+
+  it("gives listeners the MP3 copy or nothing, unless the upload is an MP3", () => {
+    const copy = { storageKey: copyKey, contentType: "audio/mpeg" };
+    for (const contentType of ["audio/wav", "audio/flac", "audio/aiff"]) {
+      expect(listenerFile({ ...original, contentType, streamKey: copyKey })).toEqual(copy);
+      expect(listenerFile({ ...original, contentType, streamKey: null })).toBeNull();
+    }
+    const mp3 = { storageKey: copyKey, contentType: "audio/mpeg" };
+    expect(listenerFile({ ...mp3, streamKey: null })).toEqual(mp3);
+  });
+
+  it.each<[string, string, number | null, boolean, string]>([
+    ["a WAV waiting for its copy", "audio/wav", null, false, "preparing"],
+    ["a WAV with its copy", "audio/wav", 1000, false, "ready"],
+    ["a FLAC whose copy failed", "audio/flac", null, true, "failed"],
+    ["an AIFF whose copy failed", "audio/aiff", null, true, "failed"],
+    ["an MP3", "audio/mpeg", null, false, "ready"],
+  ])("says whether listeners can play %s", (_, contentType, size, streamFailed, state) => {
+    expect(listenerPlaybackOf({ contentType, streamSizeBytes: size, streamFailed })).toBe(state);
   });
 
   it("asks for the copy in the address only when there is one", () => {
@@ -82,5 +113,22 @@ describe("stream copy", () => {
     expect(trackAudioSrc("t1", { ...audio, streamSizeBytes: null })).toBe(
       "/api/tracks/t1/audio?v=a1",
     );
+  });
+
+  it("knows a page that opened on the Dropbox link, for a day after the MP3 came", () => {
+    const src = withStreamLink("/l/abc/audio?s=x.y");
+    expect(src).toBe("/l/abc/audio?s=x.y&link=1");
+    expect(wantsStreamLink(new URL(src, "http://localhost").searchParams)).toBe(true);
+    expect(wantsStreamLink(new URLSearchParams("copy=1"))).toBe(false);
+    const since = new Date("2026-12-31T10:00:00Z");
+    expect(mayKeepStreamLink(since, new Date("2027-01-01T09:59:59Z"))).toBe(true);
+    expect(mayKeepStreamLink(since, new Date("2027-01-01T10:00:00Z"))).toBe(false);
+  });
+
+  it("knows the same upload with and without its copy, and a new file", () => {
+    const address = (id: string, streamSizeBytes: number | null) =>
+      trackAudioSrc("t1", { id, streamSizeBytes });
+    expect(sameUpload(address("a1", null), address("a1", 1000))).toBe(true);
+    expect(sameUpload(address("a1", 1000), address("a2", 1000))).toBe(false);
   });
 });

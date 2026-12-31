@@ -357,7 +357,7 @@ export const trackAudio = pgTable(
      */
     streamKey: text(),
     streamSizeBytes: integer(),
-    /** When making the copy last failed; what browsers can play is streamed meanwhile. */
+    /** When making the copy last failed; only the artist can play a WAV or FLAC then. */
     streamFailedAt: timestamp({ withTimezone: true }),
     /**
      * When the worker made the FLAC that a WAV or AIFF is kept as, next to

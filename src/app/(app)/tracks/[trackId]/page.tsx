@@ -16,7 +16,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { answersPlainPost } from "@/lib/plain-post";
 import { requireMember } from "@/server/auth/session";
 import { localDateIn } from "@/server/domain/release-day";
-import { playbackOf } from "@/server/domain/stream-copy";
+import { listenerPlaybackOf } from "@/server/domain/stream-copy";
 import { isAiffLink } from "@/server/domain/track-assets";
 import { formatDuration, trackLengthSeconds } from "@/server/domain/track-length";
 import { listPresets } from "@/server/repositories/campaign-presets";
@@ -279,7 +279,7 @@ async function TrackDetail({
         <AssetList
           assets={assets}
           trackTitle={track.title}
-          uploaded={audio !== null && playbackOf(audio) !== "failed"}
+          uploaded={audio !== null && listenerPlaybackOf(audio) !== "failed"}
           aiffNote={aiffNoteFor(track, audio)}
         />
         <AddAssetForm action={addTrackAssetAction.bind(null, track.id)} />
@@ -390,11 +390,11 @@ type AiffNote = "upload" | "uploadFailed";
  */
 function aiffNoteFor(
   track: TrackDetails,
-  audio: Parameters<typeof playbackOf>[0] | null,
+  audio: Parameters<typeof listenerPlaybackOf>[0] | null,
 ): AiffNote | null {
   if (track.releasedAt !== null) return null;
   if (audio === null) return "upload";
-  return playbackOf(audio) === "failed" ? "uploadFailed" : null;
+  return listenerPlaybackOf(audio) === "failed" ? "uploadFailed" : null;
 }
 
 async function AssetList({

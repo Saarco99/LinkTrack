@@ -2,6 +2,7 @@ import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { pulseWav } from "./support/audio";
 import { seedListenLinkForTrack } from "./support/listening";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
+import { storeStreamCopy } from "./support/stream-copy";
 
 test.skip(
   !canReachDatabase || !!process.env.E2E_EXTERNAL_BASE_URL,
@@ -101,7 +102,8 @@ test("a phone's lock screen shows the track and its buttons control it", async (
   await press(page, "pause");
   await expect.poll(async () => (await lockScreen(page)).state).toBe("paused");
 
-  // A recipient's listening page.
+  // A recipient's listening page, which plays the copy.
+  await storeStreamCopy(workspaceId, trackId, pulseWav(20));
   const recipient = await browser.newContext();
   await watchLockScreen(recipient);
   const listener = await recipient.newPage();

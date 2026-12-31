@@ -17,10 +17,9 @@ import {
 import { newStorageKey, uploadPath } from "@/server/storage/uploads";
 
 /*
- * The worker makes the lighter MP3 that listening pages stream instead of an
- * uploaded WAV, FLAC or AIFF, one file at a time (the hosted server has two
- * cores). Until it is there, or when making it fails, a WAV or FLAC is
- * streamed itself; an AIFF, which many browsers cannot play, is not.
+ * The worker makes the MP3 that listeners hear of an uploaded WAV, FLAC or
+ * AIFF, one file at a time (the hosted server has two cores). Until it is
+ * there, or when making it fails, only the artist can play a WAV or FLAC.
  */
 
 const log = logger.child({ component: "stream-copies" });
@@ -32,8 +31,8 @@ const LEFTOVER_AGE_MS = 60 * 60 * 1000;
 /** One run's share of time; the next run, a minute later, goes on with the rest. */
 const RUN_BUDGET_MS = 30 * 60 * 1000;
 
-/** What a copy is made of only where the programs to unpack it are there. */
-const PACKED_FORMATS: readonly AudioFormat[] = ["flac", "aiff"];
+/** Everything but an MP3, which listeners hear as it is. */
+const COPIED_FORMATS: readonly AudioFormat[] = ["wav", "flac", "aiff"];
 
 export interface StreamCopyDeps {
   /** Null on a server without LAME. */
@@ -104,7 +103,7 @@ export async function makeStreamCopies(
   const startedAt = now().getTime();
   const budgetMs = deps.budgetMs ?? RUN_BUDGET_MS;
   const { encoder } = deps;
-  const missing = PACKED_FORMATS.filter((format) => !encoder?.formats.includes(format));
+  const missing = COPIED_FORMATS.filter((format) => !encoder?.formats.includes(format));
   const result = { made: 0, failed: await failStreamCopies(missing, now()) };
   if (encoder === null) return result;
   while (!deps.signal?.aborted && now().getTime() - startedAt < budgetMs) {

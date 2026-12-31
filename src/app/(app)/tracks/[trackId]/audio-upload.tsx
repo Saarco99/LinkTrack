@@ -13,7 +13,7 @@ import { UploadBar } from "@/components/uploads/upload-widget";
 import { uploads, useUploads } from "@/components/uploads/uploads";
 import { cn } from "@/lib/utils";
 import { AUDIO_ACCEPT, audioFormatOf, audioLimits, isLegacyWaveform } from "@/server/domain/audio";
-import { playbackOf, trackAudioSrc } from "@/server/domain/stream-copy";
+import { listenerPlaybackOf, playbackOf, trackAudioSrc } from "@/server/domain/stream-copy";
 import {
   canRetry,
   isRunning,
@@ -33,17 +33,6 @@ function sizeLabel(bytes: number): { amount: string; unit: "MB" | "GB" } {
     return { amount: (bytes / (1024 * MB)).toFixed(1).replace(/\.0$/, ""), unit: "GB" };
   }
   return { amount: String(Math.ceil(bytes / MB)), unit: "MB" };
-}
-
-/** The worker still has to unpack this file: for a copy to play, or for its waveform. */
-function waitsForWorker(audio: TrackAudioView): boolean {
-  const format = audioFormatOf(audio.contentType);
-  return (
-    (format === "flac" || format === "aiff") &&
-    audio.streamSizeBytes === null &&
-    !audio.streamFailed &&
-    (audio.peaks === null || format === "aiff")
-  );
 }
 
 /** A FLAC only grows when it is unpacked, so this one is past what `waveformOf` takes. */
@@ -125,7 +114,9 @@ export function AudioUpload({
     if (audio.peaks !== null && !isLegacyWaveform(audio.peaks)) return;
     // What the browser could not draw as it was uploaded, the worker does; and
     // a file too large to unpack here need not come all the way back for that.
-    if (waitsForWorker(audio) || tooLargeToDraw(audio)) return;
+    const unpacked =
+      audioFormatOf(audio.contentType) === "wav" || listenerPlaybackOf(audio) !== "preparing";
+    if (!unpacked || tooLargeToDraw(audio)) return;
     redrawn.current = audio.id;
     const controller = new AbortController();
     let finished = false;
@@ -155,6 +146,7 @@ export function AudioUpload({
 
   const busy = uploading || removing;
   const playback = audio ? playbackOf(audio) : null;
+  const forListeners = audio ? listenerPlaybackOf(audio) : null;
   const format = audio ? audioFormatOf(audio.contentType) : null;
   // About this file only, not one that took its place.
   const question = asked && asked.audioId === audio?.id ? asked : null;
@@ -164,7 +156,7 @@ export function AudioUpload({
     <div className="flex flex-col gap-4">
       {audio ? (
         <div className="flex flex-col gap-3 pixel-box border p-4">
-          <PreparingRefresh active={waitsForWorker(audio)} />
+          <PreparingRefresh active={forListeners === "preparing"} />
           {playback === "ready" ? (
             <WaveformPlayer
               // A new file is a new player, with its own position and length.
@@ -186,9 +178,17 @@ export function AudioUpload({
               {t(playback === "failed" ? "copyFailed" : "preparing")}
             </p>
           )}
-          {playback !== "ready" && hasStreamLink ? (
+          {playback === "ready" && forListeners !== "ready" ? (
+            <p
+              role={forListeners === "failed" ? "alert" : "status"}
+              className={forListeners === "failed" ? "text-sm text-destructive" : "text-sm"}
+            >
+              {t(forListeners === "failed" ? "listenersFailed" : "listenersWait")}
+            </p>
+          ) : null}
+          {forListeners !== "ready" && hasStreamLink ? (
             <p className="text-sm text-muted-foreground">
-              {t(playback === "failed" ? "linkInstead" : "linkMeanwhile")}
+              {t(forListeners === "failed" ? "linkInstead" : "linkMeanwhile")}
             </p>
           ) : null}
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
@@ -269,9 +269,6 @@ export function AudioUpload({
               })}
             </p>
           )}
-          {format === "flac" && audio.streamFailed ? (
-            <p className="text-sm text-muted-foreground">{t("copyFailedFlac")}</p>
-          ) : null}
           {packed && downloads ? (
             <p className="text-sm text-muted-foreground">
               {t(downloads === "wav" ? "downloadsAsWav" : "downloadsOriginal")}

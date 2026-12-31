@@ -1,48 +1,54 @@
 import { AUDIO_CONTENT_TYPES } from "./audio";
 
 /*
- * Listening pages and the artist's players stream a lighter MP3 copy of an
- * uploaded WAV, FLAC or AIFF, made in the background. Downloads never do.
+ * Listening pages and the artist's players stream an MP3 copy of an uploaded
+ * WAV, FLAC or AIFF, made in the background. Listeners hear nothing else; the
+ * artist may hear a WAV or FLAC before its copy is there. Downloads never give
+ * the copy.
  */
 
-/**
- * Only some browsers play AIFF, so nobody is ever sent one: it is heard once
- * its copy is there. The others play everywhere, copy or not.
- */
+/** Only some browsers play AIFF, so not even its artist is sent one. */
 const needsCopy = (contentType: string) => contentType === AUDIO_CONTENT_TYPES.aiff;
 
 export type Playback = "ready" | "preparing" | "failed";
 
-/** Whether an upload itself can be played yet. */
-export function playbackOf(audio: {
+interface PlayedAudio {
   contentType: string;
   streamSizeBytes: number | null;
   streamFailed: boolean;
-}): Playback {
-  if (audio.streamSizeBytes !== null || !needsCopy(audio.contentType)) return "ready";
-  return audio.streamFailed ? "failed" : "preparing";
 }
 
-/**
- * Whether a request is for the track's stream link instead of its upload:
- * there is no copy to play, or the page was made before there was one. Such a
- * page keeps the link, since another file halfway would break the sound.
- */
-export const wantsStreamLink = (
-  audio: { contentType: string; streamKey: string | null },
-  copyWanted: boolean,
-) => needsCopy(audio.contentType) && (audio.streamKey === null || !copyWanted);
+const copyState = ({ streamSizeBytes, streamFailed }: PlayedAudio): Playback =>
+  streamSizeBytes !== null ? "ready" : streamFailed ? "failed" : "preparing";
+
+/** Whether the artist can play an upload yet. */
+export const playbackOf = (audio: PlayedAudio): Playback =>
+  needsCopy(audio.contentType) ? copyState(audio) : "ready";
+
+/** Whether listeners can: only an MP3, which the copy is, or the upload itself. */
+export const listenerPlaybackOf = (audio: PlayedAudio): Playback =>
+  audio.contentType === AUDIO_CONTENT_TYPES.mp3 ? "ready" : copyState(audio);
 
 export interface StreamFile {
   storageKey: string;
   contentType: string;
 }
 
+/** The one file listeners get of an upload; null while there is none for them. */
+export function listenerFile(audio: StreamFile & { streamKey: string | null }): StreamFile | null {
+  if (audio.contentType === AUDIO_CONTENT_TYPES.mp3) {
+    return { storageKey: audio.storageKey, contentType: audio.contentType };
+  }
+  return audio.streamKey === null
+    ? null
+    : { storageKey: audio.streamKey, contentType: AUDIO_CONTENT_TYPES.mp3 };
+}
+
 /**
- * The files to stream, best first. The page asks for the copy only when it
- * had one as it was made: a player that started on the original keeps asking
- * for ranges of the original, even once a copy exists. Nothing at all for a
- * file that people cannot play before its copy is there.
+ * The files the artist's own player gets, best first. The page asks for the
+ * copy only when there was one as the page was made: a player that started on
+ * the original keeps asking for ranges of the original, even once a copy
+ * exists. Nothing at all for a file that browsers cannot play before then.
  */
 export function streamSources(
   audio: StreamFile & {
@@ -70,15 +76,40 @@ export function streamSources(
 }
 
 export const STREAM_COPY_PARAM = "copy";
+const STREAM_LINK_PARAM = "link";
+
+const withMark = (src: string, name: string) => `${src}${src.includes("?") ? "&" : "?"}${name}=1`;
 
 /** The audio address, asking for the copy when there is one. */
 export function withStreamCopy(src: string, hasCopy: boolean): string {
-  if (!hasCopy) return src;
-  return `${src}${src.includes("?") ? "&" : "?"}${STREAM_COPY_PARAM}=1`;
+  return hasCopy ? withMark(src, STREAM_COPY_PARAM) : src;
 }
 
 export function wantsStreamCopy(params: URLSearchParams): boolean {
   return params.get(STREAM_COPY_PARAM) === "1";
+}
+
+/**
+ * The address of a player that opens on the track's Dropbox link. It says so,
+ * because the page must go on with that file when an MP3 arrives meanwhile: a
+ * piece of another file would break the sound.
+ */
+export const withStreamLink = (src: string) => withMark(src, STREAM_LINK_PARAM);
+
+export function wantsStreamLink(params: URLSearchParams): boolean {
+  return params.get(STREAM_LINK_PARAM) === "1";
+}
+
+/** How long such a page may go on once listeners have an MP3. New pages play the MP3. */
+const STREAM_LINK_MS = 24 * 60 * 60 * 1000;
+
+export const mayKeepStreamLink = (mp3Since: Date, now: Date) =>
+  now.getTime() - mp3Since.getTime() < STREAM_LINK_MS;
+
+/** Whether two of the artist's addresses are the same upload, with or without its copy. */
+export function sameUpload(one: string, other: string): boolean {
+  const upload = (src: string) => src.replace(/[?&]copy=1$/, "");
+  return upload(one) === upload(other);
 }
 
 /** The artist's own players. A new file gets a new address, so no old one is replayed. */

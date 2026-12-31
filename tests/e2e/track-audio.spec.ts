@@ -5,6 +5,7 @@ import { E2E_DATABASE_URL } from "./config";
 import { pulseWav } from "./support/audio";
 import { readListenLink, seedListenLinkForTrack } from "./support/listening";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
+import { storeStreamCopy } from "./support/stream-copy";
 import { pickMoment } from "./support/wheel";
 
 test.skip(
@@ -104,7 +105,8 @@ test("an artist uploads a WAV that plays on the track page and the listening pag
     page.getByRole("listitem").filter({ hasText: "Pulse Test" }).getByRole("slider"),
   ).toBeVisible();
 
-  // The recipient hears the uploaded file in the same player, and the play counts.
+  // The recipient hears the copy in the same player, and the play counts.
+  await storeStreamCopy(workspaceId, trackId, pulseWav());
   const { token, linkId } = await seedListenLinkForTrack(workspaceId, trackId);
   const recipient = await browser.newContext();
   const listener = await recipient.newPage();

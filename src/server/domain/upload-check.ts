@@ -29,8 +29,9 @@ async function checkFlac(fileSize: number, read: ReadPart, start: number): Promi
 }
 
 /**
- * FLAC and AIFF are checked here, because people hear nothing until the
- * server has unpacked them. WAV and MP3 play as they are, as they always did.
+ * FLAC and AIFF are checked here, because not even the artist hears them until
+ * the server has unpacked them. A WAV that LAME cannot read shows as failed
+ * later. An MP3 goes to listeners as it is, so it must not hide something else.
  */
 export async function checkUpload(
   format: AudioFormat,
@@ -52,6 +53,7 @@ export async function checkUpload(
     const tag = leadingId3Size(await read(0, 10));
     const magic = tag > 0 ? String.fromCharCode(...(await read(tag, 4))) : "";
     if (magic === "fLaC") return checkFlac(fileSize, read, tag);
+    if (magic === "RIFF" || magic === "FORM") return { ok: false, problem: "unsupported" };
   }
   return { ok: true, format };
 }

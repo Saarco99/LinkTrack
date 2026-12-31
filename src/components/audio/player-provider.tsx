@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { jumpsPastEnd } from "@/lib/best-moment";
 import { nextQueueIndex, previousQueueIndex } from "@/server/domain/audio-queue";
+import { sameUpload } from "@/server/domain/stream-copy";
 import {
   PlayerContext,
   usePlayerPosition,
@@ -88,7 +89,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
       const items = queue.length > 0 ? [...queue] : [track];
       const itemIndex = index >= 0 && index < items.length ? index : 0;
-      const sameTrack = stateRef.current.track?.id === track.id && audio.src.endsWith(track.src);
+      const loaded = stateRef.current.track;
+      const sameTrack = loaded?.id === track.id && sameUpload(loaded.src, track.src);
       if (!sameTrack) {
         audio.pause();
         audio.src = track.src;
@@ -99,7 +101,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       const target = Math.max(0, duration > 0 ? Math.min(positionMs, duration) : positionMs);
       position.set(target);
       update({
-        track,
+        // The copy can arrive while the original plays: the sound goes on from the file it began with.
+        track: sameTrack ? { ...track, src: loaded.src } : track,
         queue: items,
         queueIndex: itemIndex,
         durationMs: duration,
@@ -149,7 +152,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       start: StartOnJump,
     ) => {
       const { track: current } = stateRef.current;
-      const other = current?.id !== track.id || current.src !== track.src;
+      const other = current?.id !== track.id || !sameUpload(current.src, track.src);
       selectTrack(
         track,
         queue,

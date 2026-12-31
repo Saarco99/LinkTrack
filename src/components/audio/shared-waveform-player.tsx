@@ -6,6 +6,7 @@ import { PixelEqualizer } from "@/components/pixel/equalizer";
 import { bestMomentInside } from "@/lib/best-moment";
 import { cn } from "@/lib/utils";
 import { formatPlayTime } from "@/server/domain/audio";
+import { sameUpload } from "@/server/domain/stream-copy";
 import {
   usePlayerPosition,
   type AppPlayer,
@@ -51,7 +52,8 @@ export function SharedWaveformPlayer({
     queueItems.findIndex((item) => item.id === currentTrack.id),
   );
   // A replaced upload keeps its track id but gets a new src: that is a different file.
-  const isCurrent = player.track?.id === currentTrack.id && player.track.src === currentTrack.src;
+  const isCurrent =
+    player.track?.id === currentTrack.id && sameUpload(player.track.src, currentTrack.src);
   const isPlaying = isCurrent && player.isPlaying;
   const durationMs = isCurrent ? player.durationMs : (knownDurationMs ?? 0);
   const positionMs = usePlayerPosition(player.position, isCurrent);
