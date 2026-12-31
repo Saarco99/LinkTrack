@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { closestGenre, poolTracksAllowed, putInPoolSchema, timeLeft } from "./pool";
+import {
+  clipStartSchema,
+  closestGenre,
+  poolTracksAllowed,
+  putInPoolSchema,
+  timeLeft,
+} from "./pool";
 
 describe("closestGenre", () => {
   it.each([
@@ -35,11 +41,20 @@ describe("putInPoolSchema", () => {
     });
   });
 
+  it("takes the start of the best part in full seconds, or none", () => {
+    expect(putInPoolSchema.parse({ ...sent, clipStart: "83" }).clipStart).toBe(83);
+    expect(putInPoolSchema.parse({ ...sent, clipStart: "" }).clipStart).toBeUndefined();
+    expect(clipStartSchema.parse({ clipStart: "0" })).toEqual({ clipStart: 0 });
+  });
+
   it.each([
     ["no main genre", { mainGenre: "" }],
     ["a genre that is not on the list", { secondGenre: "klezmer" }],
     ["another time", { days: "365" }],
     ["the rights not confirmed", { rights: undefined }],
+    ["a start before the beginning", { clipStart: "-1" }],
+    ["half a second", { clipStart: "1.5" }],
+    ["no number", { clipStart: "soon" }],
   ])("refuses %s", (_case, change) =>
     expect(putInPoolSchema.safeParse({ ...sent, ...change }).success).toBe(false),
   );

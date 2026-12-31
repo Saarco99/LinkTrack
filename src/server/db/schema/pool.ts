@@ -63,6 +63,8 @@ export const poolEntry = pgTable(
     title: text().notNull(),
     /** Ids from domain/genres.ts: the main one first, then up to two more. */
     genres: text().array().notNull(),
+    /** The second its best part starts at (domain/pool-clip.ts), as the artist chose it. */
+    clipStartSeconds: integer().notNull().default(0),
     startsAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     endsAt: timestamp({ withTimezone: true }).notNull(),
     /** Taken out, or tidied up after its end so that the track may come back. */
@@ -99,8 +101,37 @@ export const poolEntry = pgTable(
       "pool_entry_removed_check",
       sql`(${table.removedAt} is null) = (${table.removedReason} is null)`,
     ),
+    check("pool_entry_clip_start_check", sql`${table.clipStartSeconds} >= 0`),
     check("pool_entry_genres_check", sql`cardinality(${table.genres}) between 1 and 3`),
     check("pool_entry_time_check", sql`${table.endsAt} > ${table.startsAt}`),
+  ],
+);
+
+/**
+ * The best part of a stay as a small file of its own, made by the worker. It
+ * counts only while it fits the stay's start and the track's present upload.
+ */
+export const poolClip = pgTable(
+  "pool_clip",
+  {
+    entryId: uuid().primaryKey(),
+    workspaceId: workspaceIdColumn(),
+    /** In the address of the file: a new file never answers for an older one. */
+    version: uuid().notNull().defaultRandom(),
+    /** What it was cut from, and where. */
+    audioId: uuid().notNull(),
+    startSeconds: integer().notNull(),
+    /** Null when it could not be made; the feed then plays the lighter copy from there. */
+    storageKey: text(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    foreignKey({
+      name: "pool_clip_entry_fk",
+      columns: [table.workspaceId, table.entryId],
+      foreignColumns: [poolEntry.workspaceId, poolEntry.id],
+    }).onDelete("cascade"),
+    index("pool_clip_audio_id_idx").on(table.audioId),
   ],
 );
 

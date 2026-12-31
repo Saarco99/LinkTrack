@@ -2,6 +2,7 @@ import type { PgBoss } from "pg-boss";
 import type { Logger } from "@/lib/logger";
 import type { MarkingTool } from "@/server/audio/marking-tool";
 import { flacPacker } from "@/server/audio/flac-packer";
+import { findClipEncoder } from "@/server/audio/clip-encoder";
 import { findStreamEncoder } from "@/server/audio/stream-encoder";
 import { listReplyAccounts } from "@/server/repositories/replies";
 import { listAccountsWithWork } from "@/server/repositories/sending";
@@ -15,6 +16,7 @@ import { syncReplies } from "@/server/services/replies";
 import { sendNextEmail } from "@/server/services/sending";
 import { checkServerAlerts, readWebsite } from "@/server/services/server-alerts";
 import { packUploads } from "@/server/services/pack-uploads";
+import { forgetFailedClips, tendPoolClips } from "@/server/services/pool-clips";
 import { makeStreamCopies, removeLeftoverEncodings } from "@/server/services/stream-copies";
 import { draftDueFollowUps } from "@/server/services/follow-ups";
 import {
@@ -225,7 +227,10 @@ async function registerSoundCloudJob(boss: PgBoss, logger: Logger): Promise<void
 }
 
 async function registerStreamCopyJob(boss: PgBoss, logger: Logger): Promise<void> {
-  const encoder = await findStreamEncoder(process.env.PATH);
+  const [encoder, clipEncoder] = await Promise.all([
+    findStreamEncoder(process.env.PATH),
+    findClipEncoder(process.env.PATH),
+  ]);
   if (encoder === null) {
     logger.info("LAME is not installed: uploads are streamed as they are, but AIFF cannot be");
   } else if (!encoder.formats.includes("aiff")) {
@@ -236,7 +241,7 @@ async function registerStreamCopyJob(boss: PgBoss, logger: Logger): Promise<void
   const jobLogger = logger.child({ job: STREAM_COPY_QUEUE });
   await boss.createQueue(STREAM_COPY_QUEUE, STREAM_COPY_QUEUE_OPTIONS);
   await prepareStreamCopies({
-    clearFailures: clearStreamCopyFailures,
+    clearFailures: async () => (await clearStreamCopyFailures()) + (await forgetFailedClips()),
     removeLeftovers: () => removeLeftoverEncodings(),
     logger: jobLogger,
   });
@@ -245,6 +250,7 @@ async function registerStreamCopyJob(boss: PgBoss, logger: Logger): Promise<void
     if (!job) return;
     await runStreamCopySweep({
       make: () => makeStreamCopies({ encoder, signal: job.signal }),
+      clips: () => tendPoolClips({ encoder: clipEncoder, signal: job.signal }),
       pack: () => packUploads({ packer, signal: job.signal }),
       logger: jobLogger.child({ jobId: job.id }),
     });
