@@ -27,7 +27,12 @@ import {
  */
 export async function signInAsNewMember(
   page: Page,
-  options: { ownWorkspace?: boolean; secondInstance?: boolean; emailVerified?: boolean } = {},
+  options: {
+    ownWorkspace?: boolean;
+    secondInstance?: boolean;
+    emailVerified?: boolean;
+    name?: string;
+  } = {},
 ): Promise<{ workspaceId: string; userId: string }> {
   const pool = new Pool({
     connectionString: options.secondInstance ? E2E_MAIL_DATABASE_URL : E2E_DATABASE_URL,
@@ -39,6 +44,7 @@ export async function signInAsNewMember(
       pool,
       options.ownWorkspace ?? false,
       options.emailVerified ?? false,
+      options.name ?? "Robin Example",
     );
     const { userId } = member;
     const auth = betterAuth({
@@ -74,6 +80,7 @@ async function insertMember(
   pool: Pool,
   ownWorkspace: boolean,
   emailVerified: boolean,
+  name: string,
 ): Promise<{ userId: string; workspaceId: string }> {
   const client = await pool.connect();
   try {
@@ -91,8 +98,8 @@ async function insertMember(
       role = "owner";
     }
     const user = await client.query<{ id: string }>(
-      `insert into "user" (name, email, email_verified) values ('Robin Example', $1, $2) returning id`,
-      [`member-${randomUUID()}@example.com`, emailVerified],
+      `insert into "user" (name, email, email_verified) values ($1, $2, $3) returning id`,
+      [name, `member-${randomUUID()}@example.com`, emailVerified],
     );
     const userId = user.rows[0]?.id;
     if (!userId || !workspaceId) throw new Error("could not create the e2e member");

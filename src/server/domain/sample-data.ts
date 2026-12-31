@@ -53,7 +53,7 @@ export interface SampleSession {
   replayedMs?: readonly [startMs: number, endMs: number];
 }
 
-export type SampleCommentKey = "mara" | "theo";
+export type SampleCommentKey = "katrin" | "sanne";
 
 export interface SampleRecipient {
   contactKey: string;
@@ -73,7 +73,7 @@ export interface SampleRecipient {
 
 const TRACK_MS = SAMPLE_TRACK_DURATION_SECONDS * 1000;
 const share = (ratio: number) => Math.round(TRACK_MS * ratio);
-/** The break Mara writes about in her comment; Theo goes back to it as well. */
+/** The break Katrin writes about in the comment; Sanne goes back to it as well. */
 const BREAK_MS = [180_000, 220_000] as const;
 
 /**
@@ -83,76 +83,76 @@ const BREAK_MS = [180_000, 220_000] as const;
  */
 export const SAMPLE_CONTACTS: readonly SampleContact[] = [
   {
-    key: "mara",
-    name: "Mara Quell",
+    key: "katrin",
+    name: "Katrin Vogel",
     role: "dj",
     country: "DE",
     genres: ["melodic techno"],
     channel: "email",
-    address: `mara.quell@${SAMPLE_EMAIL_DOMAIN}`,
+    address: `katrin.vogel@${SAMPLE_EMAIL_DOMAIN}`,
   },
   {
-    key: "theo",
-    name: "Theo Brandt",
+    key: "sanne",
+    name: "Sanne de Wit",
     role: "label",
     country: "NL",
     genres: ["techno"],
     channel: "email",
-    address: `theo.brandt@${SAMPLE_EMAIL_DOMAIN}`,
+    address: `sanne.dewit@${SAMPLE_EMAIL_DOMAIN}`,
   },
   {
-    key: "ines",
-    name: "Ines Halvorsen",
+    key: "henrik",
+    name: "Henrik Aas",
     role: "dj",
     country: "NO",
     genres: ["progressive house"],
     channel: "soundcloud",
-    address: "https://soundcloud.com/linktrack-sample-ines",
+    address: "https://soundcloud.com/linktrack-sample-henrik",
   },
   {
-    key: "kofi",
-    name: "Kofi Lindqvist",
+    key: "johan",
+    name: "Johan Ek",
     role: "producer",
     country: "SE",
     genres: ["deep house"],
     channel: "trackstack",
-    address: "https://tstack.link/linktrack-sample-kofi",
+    address: "https://tstack.link/linktrack-sample-johan",
   },
   {
-    key: "lena",
-    name: "Lena Varga",
+    key: "zsofi",
+    name: "Zsófi Kiss",
     role: "press",
     country: "HU",
     genres: ["electronica"],
     channel: "email",
-    address: `lena.varga@${SAMPLE_EMAIL_DOMAIN}`,
+    address: `zsofi.kiss@${SAMPLE_EMAIL_DOMAIN}`,
   },
   {
-    key: "ravi",
-    name: "Ravi Castellano",
+    key: "javi",
+    name: "Javi Moreno",
     role: "dj",
     country: "ES",
     genres: ["tech house"],
     channel: "soundcloud",
-    address: "https://soundcloud.com/linktrack-sample-ravi",
+    address: "https://soundcloud.com/linktrack-sample-javi",
   },
   {
-    key: "juno",
-    name: "Juno Achterberg",
+    key: "wout",
+    name: "Wout Claes",
     role: "dj",
     country: "BE",
     genres: ["techno"],
     channel: "email",
-    address: `juno.achterberg@${SAMPLE_EMAIL_DOMAIN}`,
+    address: `wout.claes@${SAMPLE_EMAIL_DOMAIN}`,
   },
   {
-    key: "sol",
-    name: "Sol Dumont",
+    key: "lucie",
+    name: "Lucie Martin",
     role: "label",
     country: "FR",
     genres: ["melodic techno"],
     channel: "email",
-    address: `sol.dumont@${SAMPLE_EMAIL_DOMAIN}`,
+    address: `lucie.martin@${SAMPLE_EMAIL_DOMAIN}`,
   },
 ];
 
@@ -160,7 +160,7 @@ export const SAMPLE_CONTACTS: readonly SampleContact[] = [
 export const SAMPLE_RECIPIENTS: readonly SampleRecipient[] = [
   {
     // Listened to the end, rated it, wrote a comment and replied.
-    contactKey: "mara",
+    contactKey: "katrin",
     sentDaysAgo: 9,
     sessions: [
       {
@@ -171,11 +171,11 @@ export const SAMPLE_RECIPIENTS: readonly SampleRecipient[] = [
         replayedMs: BREAK_MS,
       },
     ],
-    feedback: { rating: 5, willPlay: "yes", comment: "mara", afterHours: 3.2 },
+    feedback: { rating: 5, willPlay: "yes", comment: "katrin", afterHours: 3.2 },
     reply: { afterHours: 5 },
   },
   {
-    contactKey: "theo",
+    contactKey: "sanne",
     sentDaysAgo: 9,
     sessions: [
       {
@@ -186,16 +186,16 @@ export const SAMPLE_RECIPIENTS: readonly SampleRecipient[] = [
         replayedMs: BREAK_MS,
       },
     ],
-    feedback: { rating: 4, willPlay: "maybe", comment: "theo", afterHours: 20.2 },
+    feedback: { rating: 4, willPlay: "maybe", comment: "sanne", afterHours: 20.2 },
   },
   {
-    contactKey: "ines",
+    contactKey: "henrik",
     sentDaysAgo: 8,
     sessions: [{ afterHours: 6, uaClass: "mobile", opened: "page", listenedMs: share(0.55) }],
   },
   {
     // Came back a day later and heard the rest: two plays.
-    contactKey: "kofi",
+    contactKey: "johan",
     sentDaysAgo: 8,
     sessions: [
       { afterHours: 2, uaClass: "mobile", opened: "page", listenedMs: share(0.3) },
@@ -205,25 +205,25 @@ export const SAMPLE_RECIPIENTS: readonly SampleRecipient[] = [
   },
   {
     // Opened the page, never pressed play: an open, not a listen.
-    contactKey: "lena",
+    contactKey: "zsofi",
     sentDaysAgo: 7,
     sessions: [{ afterHours: 30, uaClass: "mobile", opened: "page", listenedMs: 0 }],
   },
   {
     // Went to SoundCloud: LinkTrack cannot see what happens there.
-    contactKey: "ravi",
+    contactKey: "javi",
     sentDaysAgo: 7,
     sessions: [{ afterHours: 4, uaClass: "mobile", opened: "soundcloud", listenedMs: 0 }],
   },
   {
-    contactKey: "juno",
+    contactKey: "wout",
     sentDaysAgo: 6,
     sessions: [{ afterHours: 12, uaClass: "desktop", opened: "page", listenedMs: share(0.12) }],
     optOutAfterHours: 12.1,
   },
   {
     // Not opened yet.
-    contactKey: "sol",
+    contactKey: "lucie",
     sentDaysAgo: 5,
     sessions: [],
   },

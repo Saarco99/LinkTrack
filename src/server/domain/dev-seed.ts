@@ -44,17 +44,17 @@ export function seedRefusal(input: {
 export const SEED_EMAIL_DOMAIN = "example.com";
 
 export const SEED_ARTIST = {
-  name: "Juno Seed",
+  name: "Benno K.",
   email: `seed-artist@${SEED_EMAIL_DOMAIN}`,
-  displayName: "Juno Seed",
-  signature: "Juno",
+  displayName: "Benno K.",
+  signature: "Benno",
 } as const;
 
 /** Form values, as the track form sends them (`trackInputSchema`). */
 export const SEED_TRACKS = [
   {
-    key: "harbour",
-    title: "Glass Harbour",
+    key: "pizza",
+    title: "Cold Pizza",
     version: "Original Mix",
     bpm: "124",
     musicalKey: "A minor",
@@ -64,16 +64,16 @@ export const SEED_TRACKS = [
     notes: "Made-up track for development.",
   },
   {
-    key: "tide",
-    title: "Low Tide Signals",
+    key: "floor",
+    title: "Third Floor",
     bpm: "122",
     musicalKey: "F minor",
     genre: "Deep house",
     durationSeconds: "5:48",
   },
   {
-    key: "satellites",
-    title: "Paper Satellites",
+    key: "parking",
+    title: "Bad Parking",
     version: "Extended Mix",
     bpm: "128",
     musicalKey: "D minor",
@@ -83,7 +83,7 @@ export const SEED_TRACKS = [
 ] as const;
 
 /** The track the campaign is about. */
-export const SEED_CAMPAIGN_TRACK = "harbour";
+export const SEED_CAMPAIGN_TRACK = "pizza";
 
 /** Form values, as the contact form sends them (`contactInputSchema`). */
 export const SEED_CONTACTS = [
@@ -158,7 +158,7 @@ export const SEED_CONTACTS = [
 export type SeedContactKey = (typeof SEED_CONTACTS)[number]["key"];
 
 export const SEED_CAMPAIGN = {
-  name: "Glass Harbour: first listeners",
+  name: "Cold Pizza, first round",
   linkExpiryDays: "30",
   subject: "New track for {{first_name}}: {{track}}",
   body: "Hi {{first_name}},\n\nI finished {{track}} and would love you to hear it first:\n{{listen_link}}\n\nThanks,\n{{artist}}",
@@ -187,7 +187,7 @@ export interface SeedRecipient {
   };
 }
 
-const HARBOUR_MS = (6 * 60 + 24) * 1000;
+const PIZZA_MS = (6 * 60 + 24) * 1000;
 
 /**
  * Email stays in draft: an approved email would join the send queue, and the
@@ -201,12 +201,12 @@ export const SEED_RECIPIENTS: readonly SeedRecipient[] = [
     // Heard it to the end and answered.
     contactKey: "cleo",
     outcome: "sent",
-    visits: [{ afterHours: 3, mobile: false, listenedMs: HARBOUR_MS - 2_000 }],
+    visits: [{ afterHours: 3, mobile: false, listenedMs: PIZZA_MS - 2_000 }],
     feedback: {
       afterHours: 3.2,
       rating: "5",
       willPlay: "yes",
-      comment: "Made-up comment: the break works.",
+      comment: "Made-up comment: that break is going in my set.",
     },
   },
   {
@@ -214,7 +214,7 @@ export const SEED_RECIPIENTS: readonly SeedRecipient[] = [
     contactKey: "dex",
     outcome: "sent",
     visits: [
-      { afterHours: 20, mobile: true, listenedMs: Math.round(HARBOUR_MS * 0.55) },
+      { afterHours: 20, mobile: true, listenedMs: Math.round(PIZZA_MS * 0.55) },
       { afterHours: 46, mobile: false, listenedMs: 0 },
     ],
   },

@@ -2505,9 +2505,9 @@
     "preview": {
       "heading": "Preview",
       "label": "Preview of your listening page. It changes as you choose.",
-      "track": "Night Drive",
+      "track": "Nobody Slept",
       "version": "Extended Mix",
-      "recipient": "Lena"
+      "recipient": "Johan"
     },
     "ready": {
       "heading": "Pick a look",
@@ -2582,7 +2582,7 @@
     "font": {
       "heading": "Heading font",
       "hint": "For the titles on your listening pages. Other words keep the usual font.",
-      "sample": "Night Drive",
+      "sample": "Nobody Slept",
       "names": {
         "pixel": "Pixel (LinkTrack)",
         "clean": "Clean",
@@ -2833,7 +2833,7 @@
     "preview": {
       "heading": "Preview",
       "label": "Preview of LinkTrack with your choices. It changes as you choose.",
-      "track": "Night Drive",
+      "track": "Nobody Slept",
       "tagline": "promo in progress..",
       "stats": "3 plays · 2 listeners",
       "badge": "New",
@@ -5650,18 +5650,18 @@
       "description": "Sample contacts can’t be changed or added to a campaign, and they never get a message."
     },
     "content": {
-      "trackTitle": "Night Signal",
+      "trackTitle": "Wrong Bus",
       "trackVersion": "Original Mix",
       "genre": "Melodic techno",
       "trackNotes": "A made-up track for the sample data.",
-      "campaignName": "Night Signal: first listeners",
-      "subject": "New track for you: {track}",
-      "body": "Hi {firstName},\n\nI just finished a new track and you’re one of the first people to hear it. Here’s your private link:\n\n{listenLink}\n\nI’d love to know what you think.\n\n{artist}",
+      "campaignName": "Wrong Bus, first round",
+      "subject": "{track}, not out yet",
+      "body": "Hi {firstName},\n\nFinished this one last week and thought of your sets. This link is just for you:\n\n{listenLink}\n\nTell me if it works for you, or if it doesn’t.\n\n{artist}",
       "comments": {
-        "mara": "Big energy without being cheesy. The break around 3:10 is perfect, I’m playing it this weekend.",
-        "theo": "Strong groove. Could the intro be 16 bars shorter for a label edit?"
+        "katrin": "That break at 3:10!! Playing it Saturday.",
+        "sanne": "Groove is great, intro is too long for us. Can you cut 16 bars?"
       },
-      "replySnippet": "Thanks for sending this! Can I get a WAV for my set on Saturday?"
+      "replySnippet": "Yes!! Can you send me a WAV before Saturday?"
     }
   },
   "releases": {
