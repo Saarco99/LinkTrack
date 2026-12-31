@@ -23,6 +23,17 @@ Three rules of ADR-0007 stand in the way: no downloads, one comment that nobody 
 - **Pages of the pool have a bar of their own at the top** (feed, inbox, my tracks, you) and none at the bottom. In the artist's app, the way in is a Pool button next to Help, with the number of new messages and notifications.
 - `?track=` opens the feed at one track. A track that has left says so.
 
+### 1a. The order "For you" (2026-12-31, #333)
+
+- The pool opens with **For you**. New, Top 10 and Ending soon stay next to it.
+- A place comes from two things: how well the genres of a track fit what this listener picked and stayed with, and how much further than usual other listeners got with it. "Usual" depends on whether the track fits their genres, so a swipe by somebody who does not like the genre hardly hurts it. Ten usual listeners are added to the real ones, so one like puts nothing on top.
+- **The 5th of every 10 places belongs to a track that fewer than 5 people had on the screen**, the most urgent one first. An artist never comes twice in a row while there is another track. Known tracks come last.
+- Who counts is the same as for the Top 10. No plan, payment, name or role is in the rules, and the page explains them at the end of the feed.
+- **It reads whole days before today (UTC), at most 30, and nothing of today.** So the order stays the same all day without being stored. What somebody had on the screen today moves to the end for their next visit.
+- New data: `pool_listen.shown` says that a track played on somebody's screen for at least a second. It is deleted after 30 days, with "Clear my history" and with the listener side, and it is in "Download my data". No artist sees it.
+- **A switch in the listener settings turns the learning off.** Then only the picked genres count, `shown` is not stored, and what was stored of it is deleted.
+- Not used: the sound itself, the time of day, who follows whom, or anything from the artist app.
+
 ### 2. The 45 seconds
 
 - The feed plays **45 seconds of each track**, and plays them again until the listener swipes. This is called the **short**. A switch says **Short / Full track**, and the full track goes on from the same moment.

@@ -1,7 +1,9 @@
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { Disclosure } from "@/components/disclosure";
 import { cn } from "@/lib/utils";
+import { FIRST_LISTENERS } from "@/server/domain/pool-for-you";
 import { shownNumbers } from "@/server/domain/pool-feed";
 import type { OwnTrackNumbers } from "@/server/services/pool-feed";
 
@@ -15,6 +17,29 @@ export function ChartRules() {
       {CHART_RULES.map((rule) => (
         <li key={rule}>{t(rule)}</li>
       ))}
+    </ul>
+  );
+}
+
+const FOR_YOU_RULES = ["genres", "others", "first", "known", "day", "plan"] as const;
+
+/** How "For you" puts tracks in order, and where to stop it from learning. */
+export function ForYouRules() {
+  const t = useTranslations("pool.forYou.rules");
+  return (
+    <ul className="flex list-disc flex-col gap-2 ps-5 text-sm">
+      {FOR_YOU_RULES.map((rule) => (
+        <li key={rule}>{t(rule, { count: FIRST_LISTENERS })}</li>
+      ))}
+      <li>
+        {t.rich("off", {
+          link: (words) => (
+            <Link href="/pool/settings#learning" className="underline underline-offset-4">
+              {words}
+            </Link>
+          ),
+        })}
+      </li>
     </ul>
   );
 }

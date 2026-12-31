@@ -17,6 +17,13 @@ export const FEED_STEPS = [
 ] as const;
 export type FeedStep = (typeof FEED_STEPS)[number];
 
+/** A track counts as shown once it played for this long. Past it, somebody only looks for another. */
+export const SHOWN_FROM_MS = 1000;
+/** Nearly all of the short: its last seconds repeat the first. */
+export const HEARD_CLIP_MS = 40_000;
+/** What was longer ago says nothing about today, and what was only swiped past is deleted then. */
+export const FEED_MEMORY_DAYS = 30;
+
 /** From 0 for "swiped away within 5 seconds" to 1 for a press, in equal parts. */
 export const stepValue = (step: FeedStep): number =>
   FEED_STEPS.indexOf(step) / (FEED_STEPS.length - 1);

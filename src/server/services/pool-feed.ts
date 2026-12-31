@@ -11,7 +11,7 @@ import {
   track,
   trackAudio,
 } from "@/server/db/schema";
-import type { Genre } from "@/server/domain/genres";
+import { knownGenres, type Genre } from "@/server/domain/genres";
 import type { ListenerRole } from "@/server/domain/listener-profile";
 import type { PoolOrder } from "@/server/domain/pool";
 import { CHART_SIZE } from "@/server/domain/pool-chart";
@@ -23,6 +23,7 @@ import {
   type RoleCount,
 } from "@/server/domain/pool-feed";
 import { canBeHeard, inChartOrder, poolTracks, type PoolTrack } from "./pool";
+import { inOrderForYou } from "./pool-for-you";
 import { openReportsOf } from "./pool-reports";
 import { isOwn, stayNumbers, type PoolResults } from "./pool-results";
 
@@ -53,16 +54,21 @@ const hiddenBy = (userId: string) => sql`exists (
   select 1 from ${poolHidden}
   where ${poolHidden.trackId} = ${poolEntry.trackId} and ${poolHidden.userId} = ${userId})`;
 
-const ORDER_OF: Record<PoolOrder, SQL[]> = {
+const ORDER_OF: Record<Exclude<PoolOrder, "top" | "forYou">, SQL[]> = {
   new: [desc(poolEntry.startsAt), sql`${poolEntry.id}`],
-  top: inChartOrder,
   ending: [asc(poolEntry.endsAt), sql`${poolEntry.id}`],
 };
 
 /** Every track that can be heard now, for a query that orders or filters them. */
 const heardNow = () =>
   db()
-    .select({ entryId: poolEntry.id, workedOutAt: poolChart.workedOutAt })
+    .select({
+      entryId: poolEntry.id,
+      workspaceId: poolEntry.workspaceId,
+      genres: poolEntry.genres,
+      msLeft: sql<number>`extract(epoch from ${poolEntry.endsAt} - now()) * 1000`.mapWith(Number),
+      workedOutAt: poolChart.workedOutAt,
+    })
     .from(poolEntry)
     .innerJoin(
       track,
@@ -82,7 +88,7 @@ const topTen = (genres: readonly Genre[] | null) =>
     .orderBy(...inChartOrder)
     .limit(CHART_SIZE);
 
-/** The ids of a listener's feed. Outside the Top 10, tracks they have not heard come first. */
+/** The ids of a listener's feed. Outside the Top 10, tracks they do not know come first. */
 export async function feedOrder(
   userId: string,
   { order, genres }: FeedView,
@@ -94,8 +100,21 @@ export async function feedOrder(
       workedOutAt: chart[0]?.workedOutAt ?? null,
     };
   }
+  const theirs = and(
+    canBeHeard,
+    sql`not ${hiddenBy(userId)}`,
+    genres ? inGenres(genres) : undefined,
+  );
+  if (order === "forYou") {
+    const tracks = await heardNow().where(and(theirs, sql`not ${isOwn(userId)}`));
+    const entryIds = await inOrderForYou(
+      userId,
+      tracks.map((one) => ({ ...one, genres: knownGenres(one.genres) })),
+    );
+    return { entryIds: entryIds.slice(0, FEED_LENGTH), workedOutAt: null };
+  }
   const rows = await heardNow()
-    .where(and(canBeHeard, sql`not ${hiddenBy(userId)}`, genres ? inGenres(genres) : undefined))
+    .where(theirs)
     .orderBy(heardBy(userId), ...ORDER_OF[order])
     .limit(FEED_LENGTH);
   return { entryIds: rows.map((row) => row.entryId), workedOutAt: null };

@@ -1,5 +1,5 @@
 import "server-only";
-import { aliasedTable, and, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
+import { aliasedTable, and, eq, gte, inArray, isNull, lt, sql, type SQL } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import {
   channelAccount,
@@ -30,16 +30,41 @@ import { canBeHeard, inChartOrder, stayGoesOn } from "./pool";
 /** The first moment that counts: the start of the day, in UTC, CHART_DAYS - 1 days ago. */
 const since = sql`(date_trunc('day', now() at time zone 'UTC') - make_interval(days => ${CHART_DAYS - 1}))`;
 
+const member = aliasedTable(user, "member");
+
+/**
+ * Whether the account of `user` counts for the track of `poolEntry`. Left out:
+ * everybody in the track's own workspace and every account with a mailbox they
+ * sign in with or send from, addresses that are not confirmed, accounts younger
+ * than a day, suspended ones, and every account of a mailbox that is blocked.
+ */
+export const countsForTrack = (mailbox: SQL): SQL | undefined =>
+  and(
+    eq(user.emailVerified, true),
+    isNull(user.suspendedAt),
+    lt(user.createdAt, sql`now() - interval '1 day'`),
+    sql`not exists (
+      select 1 from ${poolBlock}
+      join ${user} as ${sql.identifier("member")} on ${member.id} = ${poolBlock.userId}
+      where ${voterMailboxOf(member.email)} = ${mailbox})`,
+    sql`not exists (
+      select 1 from ${workspaceMember}
+      join ${user} as ${sql.identifier("member")} on ${member.id} = ${workspaceMember.userId}
+      where ${workspaceMember.workspaceId} = ${poolEntry.workspaceId}
+        and ${voterMailboxOf(member.email)} = ${mailbox})`,
+    sql`not exists (
+      select 1 from ${channelAccount}
+      where ${channelAccount.workspaceId} = ${poolEntry.workspaceId}
+        and ${channelAccount.lastVerifiedAt} is not null
+        and ${voterMailboxOf(channelAccount.fromEmail)} = ${mailbox})`,
+  );
+
 /**
  * Who counts for which track. Several accounts of one mailbox are one
- * listener. Left out: everybody in the track's own workspace and every account
- * with a mailbox they sign in with or send from, addresses that are not
- * confirmed, accounts younger than a day, suspended ones, and every account of
- * a mailbox that is blocked. Never reads the totals of listeners who left
- * (`gone_*`): somebody who joins again would count twice.
+ * listener. Never reads the totals of listeners who left (`gone_*`): somebody
+ * who joins again would count twice.
  */
 async function countedListeners(): Promise<CountedListener[]> {
-  const member = aliasedTable(user, "member");
   const mailbox = voterMailboxOf(user.email);
   const heard = db()
     .$with("heard")
@@ -83,27 +108,7 @@ async function countedListeners(): Promise<CountedListener[]> {
       poolReaction,
       and(eq(poolReaction.entryId, heard.entryId), eq(poolReaction.userId, heard.userId)),
     )
-    .where(
-      and(
-        eq(user.emailVerified, true),
-        isNull(user.suspendedAt),
-        lt(user.createdAt, sql`now() - interval '1 day'`),
-        sql`not exists (
-          select 1 from ${poolBlock}
-          join ${user} as ${sql.identifier("member")} on ${member.id} = ${poolBlock.userId}
-          where ${voterMailboxOf(member.email)} = ${mailbox})`,
-        sql`not exists (
-          select 1 from ${workspaceMember}
-          join ${user} as ${sql.identifier("member")} on ${member.id} = ${workspaceMember.userId}
-          where ${workspaceMember.workspaceId} = ${poolEntry.workspaceId}
-            and ${voterMailboxOf(member.email)} = ${mailbox})`,
-        sql`not exists (
-          select 1 from ${channelAccount}
-          where ${channelAccount.workspaceId} = ${poolEntry.workspaceId}
-            and ${channelAccount.lastVerifiedAt} is not null
-            and ${voterMailboxOf(channelAccount.fromEmail)} = ${mailbox})`,
-      ),
-    )
+    .where(countsForTrack(mailbox))
     .groupBy(heard.entryId, mailbox);
 }
 

@@ -1674,9 +1674,11 @@
       "genres": "Genre",
       "all": "All genres",
       "order": "Order",
+      "forYou": "For you",
       "new": "New",
       "top": "Top 10",
       "ending": "Ending soon",
+      "endingShort": "Ending",
       "none": "No track here right now.",
       "pages": "Pages",
       "previous": "Previous",
@@ -1744,6 +1746,15 @@
       "signedInAs": "Signed in as {email}",
       "security": "Password and two-step sign-in",
       "download": "Download my data",
+      "learning": {
+        "title": "What your feed learns",
+        "on": "For 30 days, your feed remembers which tracks you stayed with and which you swiped past, and picks more of what you like. No artist sees that.",
+        "off": "Your feed goes by the genres you picked and by what other listeners like. It does not remember what you swipe past.",
+        "turnOff": "Stop learning",
+        "turnOn": "Start learning",
+        "nowOff": "Your feed stopped learning. What you swiped past is deleted.",
+        "nowOn": "Your feed learns from now on."
+      },
       "hidden": {
         "title": "Tracks you don't want to see",
         "text": "{count, plural, one {Your feed leaves out # track, because you pressed \"Not for me\".} other {Your feed leaves out # tracks, because you pressed \"Not for me\".}}",
@@ -1958,6 +1969,18 @@
         "out": "The artist's own accounts do not count. Neither do blocked accounts, accounts younger than a day, or accounts with an email address that is not confirmed. Several accounts with the same mailbox count as one listener.",
         "equal": "With equal points, the track that joined later is first.",
         "plan": "Nobody can pay for a place. The artist's plan changes nothing."
+      }
+    },
+    "forYou": {
+      "how": "How this order works",
+      "rules": {
+        "genres": "It begins with the genres you picked and the ones you stay with longest.",
+        "others": "A track moves up when other listeners stay with it longer than usual, or like it.",
+        "first": "One place in ten is kept for a track that fewer than {count} people have heard, so new music gets its first listeners.",
+        "known": "Tracks you know come last. The same artist does not come twice in a row when there is another track.",
+        "day": "The order is new every day.",
+        "plan": "Nobody can pay for a place. The artist's name and plan change nothing.",
+        "off": "You can <link>stop it from learning</link> in your settings."
       }
     },
     "shown": {

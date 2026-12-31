@@ -118,5 +118,6 @@ export function timeLeft(ms: number): { unit: "days" | "hours" | "soon"; count: 
   return hours >= 1 ? { unit: "hours", count: hours } : { unit: "soon", count: 0 };
 }
 
-export const POOL_ORDERS = ["new", "top", "ending"] as const;
+/** The pool opens with the first one. */
+export const POOL_ORDERS = ["forYou", "new", "top", "ending"] as const;
 export type PoolOrder = (typeof POOL_ORDERS)[number];

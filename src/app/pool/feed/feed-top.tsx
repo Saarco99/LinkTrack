@@ -16,7 +16,7 @@ export interface FeedAddress {
 export function addressOf({ order, genre }: FeedAddress): string {
   const query = new URLSearchParams();
   if (genre) query.set("genre", genre);
-  if (order !== "new") query.set("order", order);
+  if (order !== POOL_ORDERS[0]) query.set("order", order);
   return query.size > 0 ? `/pool?${query}` : "/pool";
 }
 
@@ -48,7 +48,17 @@ export function FeedTop({
                     : "text-foreground/80 hover:text-foreground",
                 )}
               >
-                {t(order)}
+                {order === "ending" ? (
+                  <>
+                    {/* Four of them and the genre have to fit on a small phone. */}
+                    <span aria-hidden className="md:hidden">
+                      {t("endingShort")}
+                    </span>
+                    <span className="max-md:sr-only">{t(order)}</span>
+                  </>
+                ) : (
+                  t(order)
+                )}
               </Link>
             </li>
           ))}

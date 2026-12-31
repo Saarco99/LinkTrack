@@ -9,6 +9,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { requireListener } from "@/server/auth/session";
 import { getActiveMembership } from "@/server/services/workspaces";
 import { ListenerForm } from "../listener-form";
+import { FeedLearning } from "./feed-learning";
 import { HiddenTracks } from "./hidden-tracks";
 import { LeavePool } from "./leave-pool";
 import { ShownToArtists } from "./shown-to-artists";
@@ -59,6 +60,7 @@ async function Settings() {
           <SignOutButton>{t("signOut")}</SignOutButton>
         </div>
       </section>
+      <FeedLearning isOn={profile.feedLearns} />
       <HiddenTracks userId={user.id} />
       <ShownToArtists userId={user.id} />
       {membership === null ? <StartArtist /> : null}
