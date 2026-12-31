@@ -67,16 +67,16 @@ import { updateTrack } from "./tracks";
 const DAY = 86_400_000;
 
 const texts: SampleTexts = {
-  trackTitle: "Night Signal",
+  trackTitle: "Wrong Bus",
   trackVersion: "Original Mix",
   genre: "Melodic techno",
   trackNotes: "Made up.",
-  campaignName: "Night Signal: first listeners",
+  campaignName: "Wrong Bus, first round",
   subjectTemplate: "New track: {{track}}",
   bodyTemplate: "Hi {{first_name}}, {{listen_link}}",
-  subject: "New track: Night Signal",
+  subject: "New track: Wrong Bus",
   bodyFor: (firstName) => `Hi ${firstName}, {{listen_link}}`,
-  comments: { mara: "Perfect break.", theo: "Shorter intro?" },
+  comments: { katrin: "Perfect break.", sanne: "Shorter intro?" },
   replySnippet: "Can I get a WAV?",
 };
 
@@ -170,16 +170,16 @@ describe("adding sample data", () => {
     const heat = await loadListeningHeatMap(workspaceId, trackId, campaignId);
     expect(heat?.map).toMatchObject({ kind: "ready", listeners: 5 });
 
-    const kinds = (await getContactTimeline(workspaceId, contactId("Mara Quell"))).map(
+    const kinds = (await getContactTimeline(workspaceId, contactId("Katrin Vogel"))).map(
       (entry) => entry.kind,
     );
     expect(kinds).toEqual(
       expect.arrayContaining(["message_state", "opened", "played", "feedback", "replied"]),
     );
-    const optedOut = await findNotContactable(workspaceId, [contactId("Juno Achterberg")]);
+    const optedOut = await findNotContactable(workspaceId, [contactId("Wout Claes")]);
     expect([...optedOut.values()]).toEqual(["opted_out"]);
     // Shown as their own choice, though sample data writes no audit entry.
-    expect(await contactOptedOutAt(workspaceId, contactId("Juno Achterberg"))).not.toBeNull();
+    expect(await contactOptedOutAt(workspaceId, contactId("Wout Claes"))).not.toBeNull();
   });
 
   it("is refused a second time, and once there is a track or a campaign", async () => {
@@ -243,14 +243,14 @@ describe("removing sample data", () => {
 
   it("keeps a real opt-out of the same address", async () => {
     const { workspaceId, userId, contactId } = await sampleWorkspace();
-    const juno = await getContact(workspaceId, contactId("Juno Achterberg"));
-    if (!juno?.email) throw new Error("no sample email");
+    const wout = await getContact(workspaceId, contactId("Wout Claes"));
+    if (!wout?.email) throw new Error("no sample email");
     // The address is unique per workspace, so the sample contact goes first.
     await db()
       .update(contact)
       .set({ email: null, emailNormalized: null })
-      .where(eq(contact.id, juno.id));
-    const real = await createContact(workspaceId, juno.email);
+      .where(eq(contact.id, wout.id));
+    const real = await createContact(workspaceId, wout.email);
     await markContactOptedOut(workspaceId, real, userId);
 
     await removeSampleData(workspaceId);
@@ -259,7 +259,7 @@ describe("removing sample data", () => {
 
   it("takes an opt-out recorded on a sample contact with it", async () => {
     const { workspaceId, userId, contactId } = await sampleWorkspace();
-    await markContactOptedOut(workspaceId, contactId("Mara Quell"), userId);
+    await markContactOptedOut(workspaceId, contactId("Katrin Vogel"), userId);
     await removeSampleData(workspaceId);
     expect((await rowCounts(workspaceId)).suppression).toBe(0);
   });
@@ -339,16 +339,16 @@ describe("sample data can never send anything", () => {
       userId,
     );
     if (!joined || !real.ok) throw new Error("setup failed");
-    const [mara] = await db()
+    const [katrin] = await db()
       .select({ id: contact.id })
       .from(contact)
-      .where(and(eq(contact.workspaceId, workspaceId), eq(contact.name, "Mara Quell")));
+      .where(and(eq(contact.workspaceId, workspaceId), eq(contact.name, "Katrin Vogel")));
     const [dragged] = await db()
       .insert(campaignRecipient)
       .values({
         workspaceId,
         campaignId: real.id,
-        contactId: mara?.id ?? null,
+        contactId: katrin?.id ?? null,
         channel: "email",
       })
       .returning({ id: campaignRecipient.id });
@@ -428,13 +428,13 @@ describe("sample data can never send anything", () => {
     const realContact = await createContact(workspaceId);
     const candidates = await listRecipientCandidates(workspaceId, real.id, {});
     expect(JSON.stringify(candidates)).toContain(realContact);
-    expect(JSON.stringify(candidates)).not.toContain(contactId("Mara Quell"));
+    expect(JSON.stringify(candidates)).not.toContain(contactId("Katrin Vogel"));
     expect(
       await addRecipientChannels(
         workspaceId,
         real.id,
         [
-          { contactId: contactId("Mara Quell"), channel: "email" },
+          { contactId: contactId("Katrin Vogel"), channel: "email" },
           { contactId: realContact, channel: "email" },
         ],
         userId,
@@ -506,7 +506,7 @@ describe("sample rows stay out of the support log, reports and copies", () => {
     expect(
       await createSupportEntry(workspaceId, realTrack, {
         ...play,
-        contactId: contactId("Mara Quell"),
+        contactId: contactId("Katrin Vogel"),
       }),
     ).toEqual({ ok: false, error: "contact" });
 
@@ -544,13 +544,13 @@ describe("sample rows stay out of the support log, reports and copies", () => {
 describe("sample rows are read-only", () => {
   it("refuses edits, links, uploads and merges, so nothing real hides in them", async () => {
     const { workspaceId, userId, trackId, contactId } = await sampleWorkspace();
-    const mara = contactId("Mara Quell");
-    const details = await getContact(workspaceId, mara);
+    const katrin = contactId("Katrin Vogel");
+    const details = await getContact(workspaceId, katrin);
     if (!details) throw new Error("no sample contact");
     expect(
       await updateContact(
         workspaceId,
-        mara,
+        katrin,
         {
           ...details,
           emailNormalized: details.email,
@@ -577,7 +577,7 @@ describe("sample rows are read-only", () => {
       }),
     ).toEqual({ ok: false, error: "not_found" });
     const real = await createContact(workspaceId);
-    expect(await mergeContacts(workspaceId, real, mara, userId)).toEqual({
+    expect(await mergeContacts(workspaceId, real, katrin, userId)).toEqual({
       ok: false,
       error: "not_found",
     });

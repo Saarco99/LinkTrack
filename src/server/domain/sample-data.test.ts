@@ -107,14 +107,14 @@ describe("sample campaign activity", () => {
 
 describe("honest metrics in sample sessions", () => {
   it("never counts an open without play as a play", () => {
-    const totals = linkTotals(recipient("lena"), sentAtFor(recipient("lena"), NOW));
+    const totals = linkTotals(recipient("zsofi"), sentAtFor(recipient("zsofi"), NOW));
     expect(totals.firstViewedAt).not.toBeNull();
     expect(totals.plays).toBe(0);
     expect(totals.maxDepthPercent).toBe(0);
   });
 
   it("counts a SoundCloud press as an open, never a play", () => {
-    const entry = recipient("ravi");
+    const entry = recipient("javi");
     const sentAt = sentAtFor(entry, NOW);
     const session = entry.sessions[0]!;
     expect(sessionEvents(session, sentAt).map((event) => event.type)).toEqual(["soundcloud_open"]);
@@ -125,7 +125,7 @@ describe("honest metrics in sample sessions", () => {
   });
 
   it("reaches a milestone only with that much listened time", () => {
-    const entry = recipient("ines");
+    const entry = recipient("henrik");
     const sentAt = sentAtFor(entry, NOW);
     const session = entry.sessions[0]!;
     const types = sessionEvents(session, sentAt).map((event) => event.type);
@@ -180,7 +180,7 @@ describe("honest metrics in sample sessions", () => {
   });
 
   it("counts one play per session that listened for more than five seconds", () => {
-    const entry = recipient("kofi");
+    const entry = recipient("johan");
     const totals = linkTotals(entry, sentAtFor(entry, NOW));
     expect(totals.sessions).toBe(2);
     expect(totals.plays).toBe(2);

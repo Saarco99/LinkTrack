@@ -33,7 +33,7 @@ export async function addSampleDataAction(): Promise<SampleDataState> {
       }),
       subject: t("subject", { track: trackTitle }),
       bodyFor: (firstName) => t("body", { firstName, listenLink: "{{listen_link}}", artist }),
-      comments: { mara: t("comments.mara"), theo: t("comments.theo") },
+      comments: { katrin: t("comments.katrin"), sanne: t("comments.sanne") },
       replySnippet: t("replySnippet"),
     },
   });

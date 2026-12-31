@@ -37,12 +37,14 @@ test("a new artist looks around with sample data, then removes it in one click",
 
   await page.goto("/sent");
   await expect(banner(page)).toBeVisible();
-  await expect(page.getByRole("article").filter({ hasText: "Mara Quell" })).toContainText("Sample");
+  await expect(page.getByRole("article").filter({ hasText: "Katrin Vogel" })).toContainText(
+    "Sample",
+  );
   await expect(numbers.getByText("Sample", { exact: true })).toBeVisible();
 
   // The campaign opens on its report, with nothing to approve, test or run again.
   await page.goto("/campaigns");
-  await page.getByRole("link", { name: "Night Signal: first listeners" }).first().click();
+  await page.getByRole("link", { name: "Wrong Bus, first round" }).first().click();
   await expect(page).toHaveURL(/\/review$/);
   await expect(page.getByText("This is a sample campaign")).toBeVisible();
   await page.getByRole("button", { name: "Open all" }).click();
@@ -50,19 +52,19 @@ test("a new artist looks around with sample data, then removes it in one click",
   for (const name of [/Approve/, /Copy/, /as replied/, /Send this message/, /Edit/]) {
     await expect(page.getByRole("button", { name })).toHaveCount(0);
   }
-  await expect(page.getByRole("article", { name: /Juno Achterberg/ })).toContainText("Opted out");
+  await expect(page.getByRole("article", { name: /Wout Claes/ })).toContainText("Opted out");
   await page.goto(page.url().replace("/review", "/recipients"));
   await expect(page).toHaveURL(/\/review$/);
 
   await page.goto("/contacts");
-  await page.getByRole("link", { name: "Mara Quell" }).first().click();
+  await page.getByRole("link", { name: "Katrin Vogel" }).first().click();
   await expect(page.getByText("This is a made-up person")).toBeVisible();
   const activity = await openDisclosure(page, "Activity");
   await expect(activity.getByText("Listened to the end", { exact: true })).toBeVisible();
   await expect(disclosure(page, "Edit details")).toHaveCount(0);
 
   await page.goto("/tracks");
-  await page.getByRole("link", { name: /Night Signal/ }).click();
+  await page.getByRole("link", { name: /Wrong Bus/ }).click();
   await expect(page.getByText("This is a sample track")).toBeVisible();
 
   // The artist's own track lives alongside and survives the removal.
@@ -83,9 +85,9 @@ test("a new artist looks around with sample data, then removes it in one click",
 
   await page.goto("/tracks");
   await expect(page.getByRole("link", { name: "Harbour Lights" })).toBeVisible();
-  await expect(page.getByText("Night Signal")).toHaveCount(0);
+  await expect(page.getByText("Wrong Bus")).toHaveCount(0);
   await page.goto("/contacts");
-  await expect(page.getByText("Mara Quell")).toHaveCount(0);
+  await expect(page.getByText("Katrin Vogel")).toHaveCount(0);
 });
 
 test("says why when the workspace got a track in another tab", async ({ page }) => {
