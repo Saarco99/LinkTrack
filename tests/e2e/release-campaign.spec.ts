@@ -6,6 +6,7 @@ import { query } from "./support/campaign-message";
 import { approveAll, openMessage } from "./support/campaign-review";
 import { openDisclosure } from "./support/disclosure";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
+import { storeStreamCopy } from "./support/stream-copy";
 import { seedSender, shot } from "./support/releases";
 
 test.skip(
@@ -20,7 +21,8 @@ test.skip(
 const TRACKS = ["Night Drive", "Slow Tide", "Glass Harbour", "Low Sun", "Last Ferry"];
 const BEATPORT = "https://www.beatport.com/track/low-sun/1";
 
-async function uploadTrack(page: Page, title: string): Promise<void> {
+/** An upload with the copy that listeners hear. */
+async function uploadTrack(page: Page, workspaceId: string, title: string): Promise<void> {
   await page.goto("/tracks/new");
   await page.getByLabel("Title", { exact: true }).fill(title);
   await page.getByRole("button", { name: "Create track" }).click();
@@ -30,6 +32,7 @@ async function uploadTrack(page: Page, title: string): Promise<void> {
     .locator('input[type="file"]')
     .setInputFiles({ name: "master.wav", mimeType: "audio/wav", buffer: pulseWav(6) });
   await expect(page.getByRole("slider", { name: `Position in ${title}` })).toBeVisible();
+  await storeStreamCopy(workspaceId, page.url().split("/").at(-1) ?? "", pulseWav(6));
 }
 
 /** The titles on the release editor, in order. */
@@ -98,7 +101,7 @@ test("a release campaign, from making the release to its results", async ({
   test.setTimeout(240_000);
   const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
   await seedPeople(workspaceId);
-  for (const title of TRACKS) await uploadTrack(page, title);
+  for (const title of TRACKS) await uploadTrack(page, workspaceId, title);
 
   // Two releases: an EP of two tracks and an album of five, each put in order.
   await test.step("make an EP and an album", async () => {

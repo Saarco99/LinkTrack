@@ -1,3 +1,4 @@
+import { writeFile } from "node:fs/promises";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { createSubscription, createTrack, createWorkspace } from "@tests/integration/fixtures";
@@ -6,6 +7,7 @@ import { signDownload } from "@/server/crypto/listening";
 import { db } from "@/server/db/client";
 import { trackAudio, workspacePlanGrant, workspaceSubscription } from "@/server/db/schema";
 import { activeGrant, grantPlan, revokeGrant } from "@/server/repositories/billing";
+import { newStorageKey, uploadPath } from "@/server/storage/uploads";
 import { streamAudio, streamDownloadFile } from "./listening-media";
 import { effectivePlan } from "./plans";
 import { storageUsage, uploadTrackAudio, workspaceStorageLimit } from "./track-audio";
@@ -94,9 +96,16 @@ describe("a workspace that drops below what it stores", () => {
     expect(await upload(anotherTrack)).toEqual({ ok: false, error: "storage_full" });
     expect((await storageUsage(workspaceId)).usedBytes).toBe(6 * GB + 2 * 108);
 
-    const played = await streamAudio({ token, range: null });
+    const copy = Buffer.alloc(60, 2);
+    const streamKey = newStorageKey(workspaceId, "mp3");
+    await writeFile(uploadPath(streamKey), copy);
+    await db()
+      .update(trackAudio)
+      .set({ streamKey, streamSizeBytes: copy.length })
+      .where(eq(trackAudio.trackId, trackId));
+    const played = await streamAudio({ token, range: null, copyWanted: true });
     expect(played.status).toBe(200);
-    expect((await played.arrayBuffer()).byteLength).toBe(108);
+    expect(Buffer.from(await played.arrayBuffer())).toEqual(copy);
     const signed = signDownload({ linkId });
     const downloaded = await streamDownloadFile({
       token,

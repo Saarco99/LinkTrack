@@ -128,7 +128,7 @@ describe("a track with nothing to play", () => {
     expect(await approveMessages(workspaceId, campaignId, null, userId)).toEqual({ approved: 1 });
   });
 
-  it("does not count an AIFF that could not be made playable", async () => {
+  it("does not count an upload whose copy for listeners could not be made", async () => {
     const { workspaceId } = await artist();
     const trackId = await createTrack(workspaceId, "Glass Harbour");
     await addUpload(workspaceId, trackId);
@@ -136,13 +136,15 @@ describe("a track with nothing to play", () => {
       db().update(trackAudio).set(values).where(eq(trackAudio.trackId, trackId));
     const ready = async () => (await listTrackChoices(workspaceId))[0]?.ready;
 
-    // While its copy is being made it counts, and once the copy is there.
-    await change({ contentType: "audio/aiff" });
-    expect(await ready()).toBe(true);
-    await change({ streamFailedAt: new Date() });
-    expect(await ready()).toBe(false);
-    // A WAV plays without a copy.
-    await change({ contentType: "audio/wav" });
+    for (const contentType of ["audio/aiff", "audio/flac", "audio/wav"]) {
+      // While its copy is being made it counts.
+      await change({ contentType, streamFailedAt: null });
+      expect(await ready()).toBe(true);
+      await change({ streamFailedAt: new Date() });
+      expect(await ready()).toBe(false);
+    }
+    // An MP3 plays without a copy.
+    await change({ contentType: "audio/mpeg" });
     expect(await ready()).toBe(true);
   });
 

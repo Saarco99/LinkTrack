@@ -4,6 +4,7 @@ import { E2E_DATABASE_URL } from "./config";
 import { pulseWav } from "./support/audio";
 import { seedListenLinkForTrack } from "./support/listening";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
+import { storeStreamCopy } from "./support/stream-copy";
 
 test.skip(
   !canReachDatabase || !!process.env.E2E_EXTERNAL_BASE_URL,
@@ -31,6 +32,7 @@ test("a track heard to its very end is saved in full, with its length", async ({
     "0:00 of 0:07",
   );
 
+  await storeStreamCopy(workspaceId, trackId, pulseWav(7.0625));
   const { token, linkId } = await seedListenLinkForTrack(workspaceId, trackId);
   const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 1 });
   const visitorContext = await browser.newContext();

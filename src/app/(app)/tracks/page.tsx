@@ -6,7 +6,7 @@ import { Suspense } from "react";
 import { PreparingRefresh } from "@/components/audio/preparing-refresh";
 import { WaveformPlayer } from "@/components/audio/waveform-player";
 import type { PlayerQueueTrack } from "@/server/domain/audio-queue";
-import { playbackOf, trackAudioSrc } from "@/server/domain/stream-copy";
+import { listenerPlaybackOf, playbackOf, trackAudioSrc } from "@/server/domain/stream-copy";
 import { compactPeaks } from "@/server/domain/audio";
 import { ListPager } from "@/components/list-pager";
 import { ListSearch } from "@/components/list-search";
@@ -184,16 +184,26 @@ async function TrackList({ searchParams }: Pick<PageProps<"/tracks">, "searchPar
                       {t("audio.copyFailedShort")}
                     </Link>
                   ) : audio ? (
-                    <WaveformPlayer
-                      trackId={track.id}
-                      artworkUrl={track.artworkUrl}
-                      src={trackAudioSrc(track.id, audio)}
-                      title={track.title}
-                      peaks={compact.get(track.id) ?? null}
-                      durationMs={audio.durationMs}
-                      queue={queue}
-                      size="compact"
-                    />
+                    <>
+                      <WaveformPlayer
+                        trackId={track.id}
+                        artworkUrl={track.artworkUrl}
+                        src={trackAudioSrc(track.id, audio)}
+                        title={track.title}
+                        peaks={compact.get(track.id) ?? null}
+                        durationMs={audio.durationMs}
+                        queue={queue}
+                        size="compact"
+                      />
+                      {listenerPlaybackOf(audio) === "failed" ? (
+                        <Link
+                          href={`/tracks/${track.id}#audio-heading`}
+                          className="tap-room self-start text-sm text-destructive underline-offset-4 hover:underline"
+                        >
+                          {t("audio.listenersFailedShort")}
+                        </Link>
+                      ) : null}
+                    </>
                   ) : track.isSample ? null : (
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
                       <Link

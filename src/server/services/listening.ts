@@ -42,7 +42,7 @@ import { deriveFirstName, listenPageUrl } from "@/server/domain/merge-fields";
 import { pressedAnswer, type SentAnswer } from "@/server/domain/page-questions";
 import { releaseButtonName, releaseClickSchema } from "@/server/domain/release-day";
 import type { AudioFormat } from "@/server/domain/audio";
-import { playbackOf, withStreamCopy } from "@/server/domain/stream-copy";
+import { listenerPlaybackOf, withStreamCopy } from "@/server/domain/stream-copy";
 import { recordMarkedDownload } from "@/server/repositories/download-marks";
 import { recordBeacon, recordDownload } from "@/server/repositories/listen-activity";
 import {
@@ -318,7 +318,7 @@ export function trackPlayer(
 /** The player of an uploaded file, at the page's own address for its sound. */
 function uploadPlayer(upload: TrackAudioView, audioSrc: string): ListenPlayer {
   const { peaks, durationMs } = upload;
-  switch (playbackOf(upload)) {
+  switch (listenerPlaybackOf(upload)) {
     case "preparing":
       return { kind: "preparing", durationMs };
     case "failed":

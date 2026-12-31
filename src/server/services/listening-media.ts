@@ -6,7 +6,7 @@ import { verifyDownload, verifyListenSession } from "@/server/crypto/listening";
 import { markedFileName } from "@/server/domain/leaks/marking";
 import { attachmentDisposition, singleByteRange } from "@/server/domain/listening/http";
 import { mayStream } from "@/server/domain/listening/access";
-import { wantsStreamLink } from "@/server/domain/stream-copy";
+import { listenerFile } from "@/server/domain/stream-copy";
 import { sessionHasPlayed } from "@/server/repositories/listen-activity";
 import {
   getDownloadTrackDetails,
@@ -21,7 +21,7 @@ import { fetchDropbox, type Fetch } from "./dropbox";
 import { isArtistVisitor, openListenLink, trackParam, type OpenListenLink } from "./listening";
 import type { MarkOwner } from "@/server/repositories/download-marks";
 import { loadDownloadSource, prepareDownload, type MarkingDeps } from "./marked-downloads";
-import { streamResponse, taggedDownloadResponse, type DownloadFile } from "./track-audio";
+import { audioResponse, taggedDownloadResponse, type DownloadFile } from "./track-audio";
 
 const log = logger.child({ component: "listening-media" });
 
@@ -187,7 +187,7 @@ export async function streamAudio(
     track?: string | null;
     /** The page's signed session (`s`), sent when the link has a play limit. */
     signedSessionId?: string | null;
-    /** The page had the lighter stream copy to offer (`copy=1`). */
+    /** The page offered the MP3 copy of the upload (`copy=1`). */
     copyWanted?: boolean;
     headers?: Headers;
     signal?: AbortSignal;
@@ -206,9 +206,11 @@ export async function streamAudio(
 }
 
 /**
- * One track's sound, once the caller checked that the visitor may hear it:
- * the uploaded file, or the Dropbox file relayed so its link never leaves.
- * While an upload cannot be played, the Dropbox file stands in for it.
+ * One track's sound, once the caller checked that the visitor may hear it: the
+ * MP3 of its upload, or the Dropbox file relayed so its link never leaves.
+ * Until that MP3 is there, the Dropbox file stands in for the upload. A page
+ * from that time gets nothing more once it is: a piece of another file would
+ * break the sound, and a new visit plays it.
  */
 export async function streamTrackAudio(
   workspaceId: string,
@@ -217,16 +219,13 @@ export async function streamTrackAudio(
   fetchImpl: Fetch = fetch,
 ): Promise<Response> {
   const upload = await getTrackStreamFile(workspaceId, trackId);
-  const linked =
-    !upload || wantsStreamLink(upload, input.copyWanted ?? false)
-      ? await getStreamAsset(workspaceId, trackId)
-      : null;
-  if (upload && linked?.kind !== "dropbox") {
-    return counted(
-      workspaceId,
-      await streamResponse(upload, input.range, input.copyWanted ?? false),
-    );
+  const file = upload && listenerFile(upload);
+  if (file) {
+    const isCopy = file.storageKey === upload.streamKey;
+    if (isCopy && !input.copyWanted) return unavailableResponse();
+    return counted(workspaceId, await audioResponse(file, input.range));
   }
+  const linked = await getStreamAsset(workspaceId, trackId);
   return counted(workspaceId, await relayAsset(linked, input, () => "inline", fetchImpl));
 }
 

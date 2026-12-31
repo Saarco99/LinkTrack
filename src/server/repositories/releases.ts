@@ -86,10 +86,10 @@ const hasStreamLink = sql`exists (
 
 export const trackHasAudio = sql<boolean>`(${hasUpload()} or ${hasStreamLink})`;
 
-// Nobody is sent an AIFF itself (domain/stream-copy.ts), so one whose copy
+// Listeners hear only an MP3 (domain/stream-copy.ts), so an upload whose copy
 // could not be made never plays. While the copy is being made it counts.
 const canBeHeard = sql`(
-  ${trackAudio.contentType} <> ${AUDIO_CONTENT_TYPES.aiff}
+  ${trackAudio.contentType} = ${AUDIO_CONTENT_TYPES.mp3}
   or ${trackAudio.streamKey} is not null
   or ${trackAudio.streamFailedAt} is null
 )`;

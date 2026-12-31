@@ -132,7 +132,6 @@ export function createStreamEncoder(options: {
     async encode({ input, format, output, signal }) {
       const files = { input, output, ratio: maxCopyRatio(format) };
       if (format === "wav") {
-        // Listeners get the original then, as with any file without a copy.
         if (await isImplausibleWav(input)) throw new ProgramError("failed");
         await keptSmall(files, signal, (stop) =>
           runPipe([lame(input, output)], timeoutMs, { signal: stop }),

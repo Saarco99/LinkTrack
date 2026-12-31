@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Page, TestInfo } from "@playwright/test";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
+import { storeStreamCopy } from "./support/stream-copy";
 import { query } from "./support/campaign-message";
 import { pulseWav } from "./support/audio";
 import { readListenLink, seedListenLinkForTrack } from "./support/listening";
@@ -125,6 +126,7 @@ test("the app player keeps its queue and settings across navigation", async ({
   await restored.getByRole("button", { name: "Close mini player" }).click();
   await expect(restored).toHaveCount(0);
 
+  await storeStreamCopy(workspaceId, firstTrackId, pulseWav(20));
   const { token, linkId } = await seedListenLinkForTrack(workspaceId, firstTrackId);
   const visitorContext = await browser.newContext();
   try {

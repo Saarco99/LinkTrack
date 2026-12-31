@@ -15,7 +15,7 @@ import {
   saveWaveform,
 } from "@/server/repositories/track-audio";
 import { audioLimits, type Waveform } from "@/server/domain/audio";
-import { playbackOf } from "@/server/domain/stream-copy";
+import { listenerPlaybackOf, playbackOf } from "@/server/domain/stream-copy";
 import { workspaceUploadBytes } from "@/server/repositories/storage-usage";
 import { makeStreamCopies, removeLeftoverEncodings } from "./stream-copies";
 import { removeTrackAudio, streamResponse, uploadTrackAudio } from "./track-audio";
@@ -365,24 +365,19 @@ describe("removeLeftoverEncodings", () => {
     expect((await streamResponse(copied, null, true)).status).toBe(404);
   });
 
-  it("tells the artist where the server has no programs to unpack a file", async () => {
+  it("tells the artist where the server has no programs to make a copy", async () => {
     const workspaceId = await createWorkspace();
     const wav = await upload(workspaceId);
     const aiff = await upload(workspaceId, aiffFrom(master), "night.aiff");
     const flac = await upload(workspaceId, flacFrom(master), "night.flac");
-    expect(await makeStreamCopies({ encoder: null })).toEqual({ made: 0, failed: 2 });
+    expect(await makeStreamCopies({ encoder: null })).toEqual({ made: 0, failed: 3 });
     const stateOf = async (trackId: string) => {
       const audio = (await getTrackAudio(workspaceId, trackId))!;
-      return [audio.streamFailed, playbackOf(audio)];
+      return [playbackOf(audio), listenerPlaybackOf(audio)];
     };
-    expect(await stateOf(wav)).toEqual([false, "ready"]);
-    expect(await stateOf(aiff)).toEqual([true, "failed"]);
-    // The FLAC itself is streamed meanwhile.
-    expect(await stateOf(flac)).toEqual([true, "ready"]);
-    // LAME alone still serves the WAV.
-    expect(await makeStreamCopies({ encoder: { ...fakeEncoder(), formats: ["wav"] } })).toEqual({
-      made: 1,
-      failed: 0,
-    });
+    expect(await stateOf(aiff)).toEqual(["failed", "failed"]);
+    // The artist still plays the file itself.
+    expect(await stateOf(wav)).toEqual(["ready", "failed"]);
+    expect(await stateOf(flac)).toEqual(["ready", "failed"]);
   });
 });
