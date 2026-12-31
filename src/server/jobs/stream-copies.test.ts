@@ -7,8 +7,9 @@ describe("runStreamCopySweep", () => {
     const info = vi.spyOn(logger, "info").mockImplementation(() => {});
     const make = async () => ({ made: 0, failed: 0 });
     const clips = async () => ({ made: 0, failed: 0, removed: 0 });
+    const copies = async () => ({ made: 0, failed: 0, removed: 0 });
     const pack = async () => ({ packed: 0, kept: 0, removed: 0 });
-    const nothing = { make, clips, pack, logger };
+    const nothing = { make, clips, copies, pack, logger };
     await runStreamCopySweep(nothing);
     expect(info).not.toHaveBeenCalled();
     await runStreamCopySweep({ ...nothing, make: async () => ({ made: 2, failed: 1 }) });
@@ -21,6 +22,10 @@ describe("runStreamCopySweep", () => {
     const cut = { made: 0, failed: 0, removed: 1 };
     await runStreamCopySweep({ ...nothing, clips: async () => cut });
     expect(info).toHaveBeenCalledExactlyOnceWith("shorts of pool tracks tended", cut);
+    info.mockClear();
+    const copied = { made: 1, failed: 0, removed: 0 };
+    await runStreamCopySweep({ ...nothing, copies: async () => copied });
+    expect(info).toHaveBeenCalledExactlyOnceWith("copies of pool tracks tended", copied);
   });
 });
 

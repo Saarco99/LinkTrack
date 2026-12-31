@@ -1,14 +1,19 @@
 import { rm } from "node:fs/promises";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { createArtist, createRegular, createUploaded, inTheFeed } from "@tests/integration/pool";
+import {
+  askForTrack,
+  createArtist,
+  createRegular,
+  createUploaded,
+  inTheFeed,
+} from "@tests/integration/pool";
 import { db } from "@/server/db/client";
 import { adminAuditEvent, poolEntry, poolReport, track, user } from "@/server/db/schema";
 import { REPORTS_A_DAY } from "@/server/domain/pool-reports";
 import { listAuditEvents } from "@/server/repositories/admin-users";
 import { leavePool, listenerData, saveListenerProfile } from "./listeners";
 import { getPoolStanding, putInPool, takeOutOfPool } from "./pool";
-import { streamPoolAudio } from "./pool-sound";
 import {
   blockFromPool,
   keepInPool,
@@ -46,7 +51,7 @@ const logged = async (targetId: string) =>
     (event) => event.action,
   );
 const canHear = async (entryId: string, userId: string) => {
-  const response = await streamPoolAudio({ entryId, userId, range: null });
+  const response = await askForTrack({ entryId, userId });
   await response.body?.cancel();
   return response.ok;
 };
@@ -276,7 +281,7 @@ it("cuts the sound a blocked listener is hearing, and lets a blocked member put 
   await putInPool({ ...artist, trackId: long, genres: ["techno"], days: 14 });
   const [entry] = await db().select().from(poolEntry).where(eq(poolEntry.trackId, long));
   const [mara, admin] = [await createRegular(), (await createArtist()).userId];
-  const response = await streamPoolAudio({ entryId: entry!.id, userId: mara, range: null });
+  const response = await askForTrack({ entryId: entry!.id, userId: mara });
   const reader = response.body!.getReader();
   expect((await reader.read()).done).toBe(false);
   await blockFromPool({ userId: mara, adminUserId: admin, reason: "Spam." });

@@ -3,7 +3,7 @@ import type { Logger } from "@/lib/logger";
 import type { MarkingTool } from "@/server/audio/marking-tool";
 import { flacPacker } from "@/server/audio/flac-packer";
 import { findClipEncoder } from "@/server/audio/clip-encoder";
-import { findStreamEncoder } from "@/server/audio/stream-encoder";
+import { findStreamEncoder, POOL_KBITS } from "@/server/audio/stream-encoder";
 import { listReplyAccounts } from "@/server/repositories/replies";
 import { listAccountsWithWork } from "@/server/repositories/sending";
 import { clearStreamCopyFailures } from "@/server/repositories/track-audio";
@@ -16,7 +16,9 @@ import { syncReplies } from "@/server/services/replies";
 import { sendNextEmail } from "@/server/services/sending";
 import { checkServerAlerts, readWebsite } from "@/server/services/server-alerts";
 import { packUploads } from "@/server/services/pack-uploads";
-import { forgetFailedClips, tendPoolClips } from "@/server/services/pool-clips";
+import { tendPoolClips } from "@/server/services/pool-clips";
+import { tendPoolCopies } from "@/server/services/pool-copies";
+import { forgetFailedPoolFiles } from "@/server/services/pool-files";
 import { makeStreamCopies, removeLeftoverEncodings } from "@/server/services/stream-copies";
 import { draftDueFollowUps } from "@/server/services/follow-ups";
 import {
@@ -248,8 +250,9 @@ async function registerSoundCloudJob(boss: PgBoss, logger: Logger): Promise<void
 }
 
 async function registerStreamCopyJob(boss: PgBoss, logger: Logger): Promise<void> {
-  const [encoder, clipEncoder] = await Promise.all([
+  const [encoder, poolEncoder, clipEncoder] = await Promise.all([
     findStreamEncoder(process.env.PATH),
+    findStreamEncoder(process.env.PATH, POOL_KBITS),
     findClipEncoder(process.env.PATH),
   ]);
   if (encoder === null) {
@@ -262,7 +265,7 @@ async function registerStreamCopyJob(boss: PgBoss, logger: Logger): Promise<void
   const jobLogger = logger.child({ job: STREAM_COPY_QUEUE });
   await boss.createQueue(STREAM_COPY_QUEUE, STREAM_COPY_QUEUE_OPTIONS);
   await prepareStreamCopies({
-    clearFailures: async () => (await clearStreamCopyFailures()) + (await forgetFailedClips()),
+    clearFailures: async () => (await clearStreamCopyFailures()) + (await forgetFailedPoolFiles()),
     removeLeftovers: () => removeLeftoverEncodings(),
     logger: jobLogger,
   });
@@ -272,6 +275,7 @@ async function registerStreamCopyJob(boss: PgBoss, logger: Logger): Promise<void
     await runStreamCopySweep({
       make: () => makeStreamCopies({ encoder, signal: job.signal }),
       clips: () => tendPoolClips({ encoder: clipEncoder, signal: job.signal }),
+      copies: () => tendPoolCopies({ encoder: poolEncoder, signal: job.signal }),
       pack: () => packUploads({ packer, signal: job.signal }),
       logger: jobLogger.child({ jobId: job.id }),
     });

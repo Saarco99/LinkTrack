@@ -134,11 +134,10 @@ export function Feed({
       trackers.track(entryId).finish();
       go(at + 1);
     },
-    onRefused: (entryId) => void explain(entryId),
-    onStale: async (entryId) => {
-      const track = await refresh(entryId);
-      if (track && isStillAt(entryId)) theSound().renew(track);
+    onRefused: async (entryId) => {
+      if (!(await renew(entryId))) void explain(entryId);
     },
+    onStale: (entryId) => void renew(entryId),
   });
 
   // The track you see is the one you hear: it starts when the feed stands still.
@@ -224,6 +223,11 @@ export function Feed({
   };
   // An answer from the server may come when somebody has swiped on.
   const isStillAt = (entryId: string) => theSound().state().entryId === entryId;
+  /** Asks for the track again after its sound did not come. True when it has another file, which is loading. */
+  const renew = async (entryId: string): Promise<boolean> => {
+    const track = await refresh(entryId);
+    return track !== null && isStillAt(entryId) && theSound().renew(track);
+  };
   /** What stands before the full track now, and says so. Null when nobody could tell. */
   const look = async (entryId: string): Promise<FullTrackAccess["state"] | null> => {
     const now = await fullTrackAccessAction(entryId).catch(() => null);

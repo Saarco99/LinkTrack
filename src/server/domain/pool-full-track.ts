@@ -1,3 +1,5 @@
+import { audioLimits } from "./audio";
+
 /**
  * What a listener may hear besides the shorts (issue #336). None of it stops
  * a recording. It keeps the pool to listening: a program that fetches tracks
@@ -9,11 +11,11 @@
 export const FULL_TRACKS_A_DAY = 40;
 
 /**
- * From here on a track counts as one of them: about a minute at 128 kbit/s,
- * which Chrome loads before it plays anything. More than this would leave out
- * whole tracks of a low bitrate.
+ * From here on a track counts as one of them: 25 seconds at 128 kbit/s, which
+ * is how the pool sends them. A browser loads more than this before it plays
+ * anything (Chrome 1.02 MB, measured 2026-12-31), so asking for a track counts it.
  */
-export const FULL_FROM_BYTES = 1_000_000;
+export const FULL_FROM_BYTES = 400_000;
 
 /** Loads of a full track that nobody played are kept this long, for `HEAVY_TRACKS`. */
 export const LOADS_KEPT_DAYS = 30;
@@ -45,3 +47,16 @@ export function fullTrackAccess(
   }
   return { state: listener.promiseVersion === PROMISE_VERSION ? "open" : "promise" };
 }
+
+/**
+ * In the address of a full track that has no copy for the pool: the file that
+ * listeners get of the upload elsewhere. The copy has a version of its own, so
+ * that no address ever gives the bytes of two files.
+ */
+export const uploadVersion = (audioId: string): string => `upload-${audioId.slice(0, 8)}`;
+
+/**
+ * A page that was opened before the copy was there goes on with the other file
+ * for this long, the longest a track may be. Then it asks for the track again.
+ */
+export const OLD_FILE_KEPT_MS = audioLimits.maxDurationMs;

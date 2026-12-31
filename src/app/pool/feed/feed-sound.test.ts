@@ -94,14 +94,16 @@ class FakeAudio extends EventTarget {
 const track = (entryId: string, version = `${entryId}-v1`): FeedSoundTrack => ({
   entryId,
   clip: { startSeconds: 60, seconds: 45, version, cut: "cut-60" },
+  fullVersion: "f1",
 });
 const ONE = track("one");
 const TWO = track("two");
 /** Its short has no file yet. */
 const BARE = track("bare", "cut-60");
-const whole = (entryId: string) => `/pool/tracks/${entryId}/audio`;
-const short = (entryId: string) => `${whole(entryId)}?clip=${entryId}-v1`;
-const cut = (entryId: string) => `${whole(entryId)}?clip=cut-60`;
+const clip = (entryId: string, version: string) => `/pool/tracks/${entryId}/audio?clip=${version}`;
+const short = (entryId: string) => clip(entryId, `${entryId}-v1`);
+const cut = (entryId: string) => clip(entryId, "cut-60");
+const whole = (entryId: string, version = "f1") => `/pool/tracks/${entryId}/audio?full=${version}`;
 
 let players: [FakeAudio, FakeAudio];
 let heard: string[];
@@ -133,7 +135,7 @@ beforeEach(() => {
 async function playing(first: FeedSoundTrack, next: FeedSoundTrack | null): Promise<FakeAudio> {
   sound.select(first, next);
   sound.play();
-  const player = holding(`${whole(first.entryId)}?clip=${first.clip.version}`);
+  const player = holding(clip(first.entryId, first.clip.version));
   await player.arrive();
   return player;
 }
@@ -342,7 +344,7 @@ describe("a short that the artist moved while the page is open", () => {
     expect(sound.state()).toMatchObject({ playing: false, failed: true });
 
     sound.renew(MOVED);
-    await holding(`${whole("one")}?clip=v2`).arrive();
+    await holding(clip("one", "v2")).arrive();
     expect(sound.positionOf(ONE)).toBe(100);
     expect(sound.state()).toMatchObject({ playing: true, failed: false });
   });
@@ -352,7 +354,7 @@ describe("a short that the artist moved while the page is open", () => {
     sound.play();
     await holding(cut("bare")).fail();
     sound.renew({ ...BARE, clip: { ...BARE.clip, version: "v2" } });
-    await holding(`${whole("bare")}?clip=v2`).arrive();
+    await holding(clip("bare", "v2")).arrive();
     expect(sound.state()).toMatchObject({ playing: true, failed: false });
   });
 
@@ -366,13 +368,13 @@ describe("a short that the artist moved while the page is open", () => {
       await holding(cut("one")).fail();
       if (when === "in the middle of a swipe") sound.quiet();
       sound.renew(MOVED);
-      await holding(`${whole("one")}?clip=v2`).arrive();
+      await holding(clip("one", "v2")).arrive();
       expect(audible()).toEqual([]);
       // The next press has the new part.
       sound.select(ONE, TWO);
       sound.play();
       await settle();
-      expect(audible()).toEqual([`${whole("one")}?clip=v2`]);
+      expect(audible()).toEqual([clip("one", "v2")]);
     },
   );
 
@@ -394,7 +396,7 @@ describe("a short that the artist moved while the page is open", () => {
     sound.renew(MOVED);
     expect(audible()).toEqual([whole("one")]);
     sound.hear(false);
-    await holding(`${whole("one")}?clip=v2`).arrive();
+    await holding(clip("one", "v2")).arrive();
     expect(sound.positionOf(ONE)).toBe(100);
   });
 });
@@ -627,5 +629,96 @@ describe("a full track that is refused", () => {
     sound.play();
     await holding(short("one")).arrive();
     expect(sound.state()).toMatchObject({ playing: true, failed: false });
+  });
+});
+
+describe("a full track that has another file now", () => {
+  const LIGHTER = { ...ONE, fullVersion: "f2" };
+
+  it("goes on in it at the same moment", async () => {
+    await playing(ONE, TWO);
+    sound.hear(true);
+    await holding(whole("one")).arrive();
+    holding(whole("one")).playTo(150);
+    await holding(whole("one")).fail();
+    expect(heard.at(-1)).toBe("refused one");
+
+    expect(sound.renew(LIGHTER)).toBe(true);
+    const lighter = holding(whole("one", "f2"));
+    await lighter.arrive();
+    expect(lighter.currentTime).toBe(150);
+    expect(audible()).toEqual([whole("one", "f2")]);
+    expect(sound.state()).toMatchObject({ full: true, playing: true, failed: false });
+  });
+
+  it("takes over from the short that played on when the old one did not come", async () => {
+    const player = await playing(ONE, TWO);
+    sound.hear(true);
+    await holding(whole("one")).fail();
+    player.playTo(20);
+    expect(sound.renew(LIGHTER)).toBe(true);
+    player.playTo(21);
+    await holding(whole("one", "f2")).arrive();
+    expect(holding(whole("one", "f2")).currentTime).toBe(81);
+    expect(audible()).toEqual([whole("one", "f2")]);
+    expect(sound.state()).toMatchObject({ full: true, playing: true, failed: false });
+  });
+
+  it("is not started over somebody who paused, or went back to the short", async () => {
+    for (const meanwhile of [() => sound.pause(), () => sound.hear(false)]) {
+      players = [new FakeAudio(), new FakeAudio()];
+      sound = new FeedSound(players as unknown as [HTMLAudioElement, HTMLAudioElement], {});
+      await playing(ONE, null);
+      sound.hear(true);
+      await holding(whole("one")).fail();
+      meanwhile();
+      await settle();
+      const before = audible();
+      expect(sound.renew(LIGHTER)).toBe(false);
+      await settle();
+      expect(audible()).toEqual(before);
+      // The next press on Full track has the new file.
+      sound.hear(true);
+      await holding(whole("one", "f2")).arrive();
+      expect(audible()).toEqual([whole("one", "f2")]);
+    }
+  });
+
+  it("stays silent, at its place, when somebody paused before it failed", async () => {
+    await playing(ONE, null);
+    sound.hear(true);
+    const old = holding(whole("one"));
+    await old.arrive();
+    old.playTo(150);
+    sound.pause();
+    await settle();
+    await old.fail();
+    expect(sound.renew(LIGHTER)).toBe(true);
+    await holding(whole("one", "f2")).arrive();
+    expect(audible()).toEqual([]);
+    expect(sound.state().failed).toBe(false);
+    sound.play();
+    await settle();
+    expect(holding(whole("one", "f2")).currentTime).toBe(150);
+  });
+
+  it("is not asked for again when nothing is new: it was refused", async () => {
+    await playing(ONE, null);
+    sound.hear(true);
+    await holding(whole("one")).fail();
+    const loads = players.map((player) => player.loads);
+    expect(sound.renew({ ...ONE })).toBe(false);
+    // A short that moved meanwhile is no reason either, and does not stop the one that plays.
+    expect(sound.renew({ ...ONE, clip: { ...ONE.clip, version: "v2" } })).toBe(false);
+    expect(players.map((player) => player.loads)).toEqual(loads);
+    expect(audible()).toEqual([short("one")]);
+  });
+
+  it("never disturbs a full track that plays", async () => {
+    await playing(ONE, null);
+    sound.hear(true);
+    await holding(whole("one")).arrive();
+    expect(sound.renew(LIGHTER)).toBe(false);
+    expect(audible()).toEqual([whole("one")]);
   });
 });

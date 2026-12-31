@@ -153,6 +153,33 @@ export const poolClip = pgTable(
   ],
 );
 
+/**
+ * The full track of a stay as a lighter file of its own, made by the worker
+ * (ADR-0008, section 8). It counts only while it fits the track's present upload.
+ */
+export const poolCopy = pgTable(
+  "pool_copy",
+  {
+    entryId: uuid().primaryKey(),
+    workspaceId: workspaceIdColumn(),
+    /** In the address of the file, as with a short. */
+    version: uuid().notNull().defaultRandom(),
+    /** What it was made from. */
+    audioId: uuid().notNull(),
+    /** Null when it could not be made, or the upload is as light. The track then plays as without it. */
+    storageKey: text(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    foreignKey({
+      name: "pool_copy_entry_fk",
+      columns: [table.workspaceId, table.entryId],
+      foreignColumns: [poolEntry.workspaceId, poolEntry.id],
+    }).onDelete("cascade"),
+    index("pool_copy_audio_id_idx").on(table.audioId),
+  ],
+);
+
 /** What one listener got of one stay on one day (UTC). It goes with the listener side. */
 export const poolListen = pgTable(
   "pool_listen",

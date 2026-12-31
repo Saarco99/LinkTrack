@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { db } from "@/server/db/client";
-import { poolClip, track, trackAudio, workspace } from "@/server/db/schema";
+import { poolClip, poolCopy, track, trackAudio, workspace } from "@/server/db/schema";
 import {
   AUDIO_CONTENT_TYPES,
   audioFormatOf,
@@ -124,13 +124,17 @@ function keysOf(row: { storageKey: string; streamKey: string | null } | undefine
   return [row.storageKey, row.streamKey, packedKeyOf(row.storageKey)].filter((key) => key !== null);
 }
 
-/** What the pool cut from an upload goes with it, at once. */
-async function deleteClipsOf(tx: Executor, workspaceId: string, audioId: string) {
-  const rows = await tx
+/** What the pool made from an upload goes with it, at once. */
+async function deletePoolFilesOf(tx: Executor, workspaceId: string, audioId: string) {
+  const shorts = await tx
     .delete(poolClip)
     .where(and(eq(poolClip.workspaceId, workspaceId), eq(poolClip.audioId, audioId)))
     .returning({ key: poolClip.storageKey });
-  return rows.flatMap(({ key }) => (key === null ? [] : [key]));
+  const copies = await tx
+    .delete(poolCopy)
+    .where(and(eq(poolCopy.workspaceId, workspaceId), eq(poolCopy.audioId, audioId)))
+    .returning({ key: poolCopy.storageKey });
+  return [...shorts, ...copies].flatMap(({ key }) => (key === null ? [] : [key]));
 }
 
 /**
@@ -177,13 +181,13 @@ export async function replaceTrackAudio(
         storageKey: trackAudio.storageKey,
         streamKey: trackAudio.streamKey,
       });
-    const clips = old ? await deleteClipsOf(tx, workspaceId, old.id) : [];
+    const poolFiles = old ? await deletePoolFilesOf(tx, workspaceId, old.id) : [];
     const [row] = await tx
       .insert(trackAudio)
       .values({ workspaceId, trackId, ...file })
       .returning({ id: trackAudio.id });
     if (!row) throw new Error("track_audio insert returned nothing");
-    return { id: row.id, replacedKeys: [...keysOf(old), ...clips] };
+    return { id: row.id, replacedKeys: [...keysOf(old), ...poolFiles] };
   });
 }
 
@@ -223,7 +227,7 @@ export async function deleteTrackAudio(
         storageKey: trackAudio.storageKey,
         streamKey: trackAudio.streamKey,
       });
-    return row ? [...keysOf(row), ...(await deleteClipsOf(tx, workspaceId, row.id))] : null;
+    return row ? [...keysOf(row), ...(await deletePoolFilesOf(tx, workspaceId, row.id))] : null;
   });
 }
 
