@@ -35,7 +35,13 @@
     "signUp": "Create a free account",
     "signUpShort": "Sign up",
     "footerLabel": "More about LinkTrack",
-    "privacy": "Privacy policy"
+    "privacy": "Privacy policy",
+    "theme": {
+      "toLight": "Switch to the light page",
+      "toDark": "Switch to the dark page",
+      "nowLight": "The page is light now.",
+      "nowDark": "The page is dark now."
+    }
   },
   "answers": {
     "heading": "Questions artists ask",
@@ -5037,7 +5043,7 @@
     "intro": "LinkTrack helps artists send unreleased music privately and see who listened. This page explains what this LinkTrack keeps, and why. The person who runs this LinkTrack is responsible for the data on it.",
     "account": {
       "heading": "Your account",
-      "body": "Your name, email address and password (stored only as a secure hash), and your two-step sign-in settings if you turn them on. We use them to sign you in and to send account emails such as address confirmation and password reset. We also keep the time zone your browser tells us, so that dates and times are right for you."
+      "body": "Your name, email address and password (stored only as a secure hash), and your two-step sign-in settings if you turn them on. We use them to sign you in and to send account emails such as address confirmation and password reset. We also keep the time zone your browser tells us, so that dates and times are right for you. If you switch our public pages to light or dark, your browser remembers it in a cookie, and a new artist account starts with it."
     },
     "google": {
       "heading": "Signing in with Google",

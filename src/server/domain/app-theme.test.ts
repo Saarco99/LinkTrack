@@ -16,8 +16,10 @@ import {
   storedAppearanceSchema,
   STUDIO_BASE,
   THEME_VARIABLES,
+  visitorAppearance,
   type AppAccent,
 } from "./app-theme";
+import { siteThemeCookie, siteThemeOf } from "./site-theme";
 import { isInSrgb, parseOklch } from "./color";
 
 const ACCENT_CHOICES: (AppAccent | null)[] = [null, ...APP_ACCENTS];
@@ -105,11 +107,38 @@ describe("palettes", () => {
   });
 });
 
+describe("a visitor's choice", () => {
+  it("is Daylight for light, and Studio for anything else a cookie may hold", () => {
+    expect(visitorAppearance(siteThemeOf("light")).theme).toBe("daylight");
+    expect(siteThemeOf("dark")).toBe("dark");
+    for (const other of ["midnight", "", "light;}", undefined, null]) {
+      expect(siteThemeOf(other)).toBeNull();
+    }
+    expect(visitorAppearance("dark")).toEqual(DEFAULT_APPEARANCE);
+    expect(visitorAppearance(null)).toEqual(DEFAULT_APPEARANCE);
+  });
+
+  it("stays a year on this site, and only over HTTPS where there is HTTPS", () => {
+    expect(siteThemeCookie("light", true)).toBe(
+      "linktrack_site_theme=light; Path=/; Max-Age=31536000; SameSite=Lax; Secure",
+    );
+    expect(siteThemeCookie("dark", false)).not.toContain("Secure");
+  });
+});
+
 describe("appearanceCss", () => {
   it("stays off pages that carry an artist's own look", () => {
     const css = appearanceCss({ theme: "daylight", accent: "teal", pixelFont: true });
     expect(css.startsWith(":root:not(:has([data-own-look])){")).toBe(true);
     expect(css).toContain("--app-theme:daylight");
+  });
+
+  it("offers a visitor the other of light and dark, and an account neither", () => {
+    const light = appearanceCss(visitorAppearance("light"), true);
+    expect(light).toContain("--offer-light:none;--offer-dark:flex;--theme-switch:flex");
+    const dark = appearanceCss(visitorAppearance("dark"), true);
+    expect(dark).toContain("--offer-light:flex;--offer-dark:none;--theme-switch:flex");
+    expect(appearanceCss(visitorAppearance("light"))).toContain("--theme-switch:none");
   });
 
   it("sets every variable, so a later sheet replaces an earlier one whole", () => {

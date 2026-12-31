@@ -6,6 +6,8 @@ import { env } from "@/lib/env";
 import type { Auth } from "@/server/auth/auth";
 import { db } from "@/server/db/client";
 import { listenerProfile, user, workspace, workspaceMember } from "@/server/db/schema";
+import { SITE_THEME_COOKIE } from "@/server/domain/site-theme";
+import { getAppearance } from "@/server/repositories/appearance";
 import {
   getListenerProfile,
   leavePool,
@@ -17,12 +19,13 @@ import { getActiveMembership, startArtistSide } from "@/server/services/workspac
 // An open instance with the pool open to one tester, for this file only, as in
 // sign-up-time-zone.int.test.ts. Nothing listens on the mailer's port.
 const TESTER = `tester-${randomUUID()}@example.com`;
+const LIGHT_TESTER = `light-${randomUUID()}@example.com`;
 const THROWAWAY = `tester-${randomUUID()}@mailinator.com`;
 Object.assign(process.env, {
   SUPPORT_EMAIL: "support@example.com",
   ALLOW_SIGNUP: "true",
   POOL_MODE: "testers",
-  POOL_TESTERS: `${TESTER},${THROWAWAY}`,
+  POOL_TESTERS: `${TESTER},${LIGHT_TESTER},${THROWAWAY}`,
   SYSTEM_SMTP_HOST: "127.0.0.1",
   SYSTEM_SMTP_PORT: "9",
   SYSTEM_SMTP_SECURITY: "none",
@@ -98,6 +101,29 @@ describe("listener accounts", () => {
     expect(
       await db().select().from(listenerProfile).where(eq(listenerProfile.userId, userId)),
     ).toEqual([]);
+  });
+
+  it("start in Studio, also from the light page: they have no page to change it on", async () => {
+    const response = await getAuth().handler(
+      new Request(`${env().APP_URL}/api/auth/sign-up/email`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          origin: env().APP_URL,
+          cookie: `${SITE_THEME_COOKIE}=light`,
+        },
+        body: JSON.stringify({
+          name: "Mara Voss",
+          email: LIGHT_TESTER,
+          password: "correct horse battery staple",
+          side: "listener",
+        }),
+      }),
+    );
+    expect(response.status).toBe(200);
+    const [row] = await db().select().from(user).where(eq(user.email, LIGHT_TESTER));
+    expect(await workspacesOf(row!.id)).toEqual([]);
+    expect((await getAppearance(row!.id)).theme).toBe("studio");
   });
 
   it("are refused for an address the pool is not open to, and for a throwaway one", async () => {

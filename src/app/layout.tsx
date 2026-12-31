@@ -5,7 +5,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getTranslations } from "next-intl/server";
 import { getDirection } from "@/i18n/config";
 import { cn } from "@/lib/utils";
-import { APP_THEME_STYLESHEET } from "@/server/domain/app-theme";
+import { APP_THEME_STYLESHEET } from "@/server/domain/site-theme";
 import { LINKTRACK_PAGE_COLOR } from "@/server/domain/listening-look";
 import { headingFontVariables } from "./heading-fonts";
 import "./globals.css";

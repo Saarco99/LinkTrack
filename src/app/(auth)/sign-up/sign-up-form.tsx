@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { FormError } from "@/components/form-error";
@@ -10,13 +9,13 @@ import { authClient } from "@/lib/auth-client";
 import { authErrorKey, type AuthErrorKey } from "@/lib/auth-errors";
 import { deviceTimeZone } from "@/lib/device-time-zone";
 import { sendByHand } from "@/lib/form";
+import { loadPage } from "@/lib/full-page-load";
 import { useAskToConfirm } from "../check-inbox";
 import { isRefusedEmailAction } from "./actions";
 
 /** `side`: an artist gets a workspace, a listener does not (ADR-0007). */
 export function SignUpForm({ side = "artist" }: { side?: "artist" | "listener" }) {
   const t = useTranslations("auth");
-  const router = useRouter();
   const [pending, setPending] = useState(false);
   const [errorKey, setErrorKey] = useState<AuthErrorKey | null>(null);
   const askToConfirm = useAskToConfirm();
@@ -52,7 +51,7 @@ export function SignUpForm({ side = "artist" }: { side?: "artist" | "listener" }
       askToConfirm({ email });
       return;
     }
-    router.push(side === "listener" ? "/pool" : "/dashboard");
+    loadPage(side === "listener" ? "/pool" : "/dashboard");
   }
 
   return (

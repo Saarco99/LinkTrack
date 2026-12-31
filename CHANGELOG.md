@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Light or dark before you sign up.** The home page, Features, Plans and the guide have a small button for a light or a dark page. Your browser remembers it, the sign-in and sign-up pages follow, and a new artist account starts with it. All themes stay in Settings → App theme.
+
 ### Changed
 
 - **Sample data that sounds like real promos.** The sample track, people and comments, the previews and the pictures in the guide have new made-up names.

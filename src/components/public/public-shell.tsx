@@ -5,6 +5,7 @@ import { Logo } from "@/components/brand/logo";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { HiddenOnPersonalCopy } from "./hidden-on-personal-copy";
+import { SiteThemeSwitch } from "./site-theme-switch";
 
 export type PublicPage = "home" | "features" | "guide" | "plans";
 
@@ -52,35 +53,45 @@ export async function PublicShell({
               <span className="max-lg:hidden">{t("signUp")}</span>
             </Link>
           </div>
-          <nav aria-label={t("navLabel")} className="w-full md:ms-auto md:w-auto">
-            <ul className={ROW}>
-              {PAGES.map((page) => {
-                const item = (
-                  <li key={page.key}>
-                    <Link
-                      href={page.href}
-                      aria-current={current === page.key ? "page" : undefined}
-                      className={cn(
-                        "font-pixel text-sm",
-                        ROW_LINK,
-                        FOCUS,
-                        current === page.key
-                          ? "text-primary"
-                          : "text-muted-foreground hover:text-foreground",
-                      )}
-                    >
-                      {t(page.key)}
-                    </Link>
-                  </li>
-                );
-                return page.key === "plans" ? (
-                  <HiddenOnPersonalCopy key={page.key}>{item}</HiddenOnPersonalCopy>
-                ) : (
-                  item
-                );
-              })}
-            </ul>
-          </nav>
+          <div className="flex w-full items-center justify-between gap-x-5 md:ms-auto md:w-auto">
+            <nav aria-label={t("navLabel")}>
+              <ul className={ROW}>
+                {PAGES.map((page) => {
+                  const item = (
+                    <li key={page.key}>
+                      <Link
+                        href={page.href}
+                        aria-current={current === page.key ? "page" : undefined}
+                        className={cn(
+                          "font-pixel text-sm",
+                          ROW_LINK,
+                          FOCUS,
+                          current === page.key
+                            ? "text-primary"
+                            : "text-muted-foreground hover:text-foreground",
+                        )}
+                      >
+                        {t(page.key)}
+                      </Link>
+                    </li>
+                  );
+                  return page.key === "plans" ? (
+                    <HiddenOnPersonalCopy key={page.key}>{item}</HiddenOnPersonalCopy>
+                  ) : (
+                    item
+                  );
+                })}
+              </ul>
+            </nav>
+            <SiteThemeSwitch
+              labels={{
+                toLight: t("theme.toLight"),
+                toDark: t("theme.toDark"),
+                nowLight: t("theme.nowLight"),
+                nowDark: t("theme.nowDark"),
+              }}
+            />
+          </div>
         </div>
       </header>
       <main className="mx-auto flex w-full max-w-5xl min-w-0 flex-1 flex-col gap-10 px-5 py-10 md:px-10">
