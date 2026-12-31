@@ -5,6 +5,7 @@ import type { PoolOrder } from "@/server/domain/pool";
 import { FEED_BATCH } from "@/server/domain/pool-feed";
 import { listPoolGenres } from "@/server/services/pool";
 import { feedOrder, feedTracks } from "@/server/services/pool-feed";
+import { readFullTrackAccess } from "@/server/services/pool-sound";
 import { Feed } from "./feed/feed";
 import { PoolVisit } from "./pool-visit";
 
@@ -16,13 +17,22 @@ export interface PoolView {
 }
 
 /** What is in the pool now, one track per screen. Only for a listener whom the page checked. */
-export async function PoolFeed({ view, userId }: { view: PoolView; userId: string }) {
+export async function PoolFeed({
+  view,
+  userId,
+  listenerName,
+}: {
+  view: PoolView;
+  userId: string;
+  listenerName: string;
+}) {
   // Before anything is read: an answer that is older than this is in it.
   const now = new Date();
-  const [t, genres, { entryIds: order, workedOutAt }] = await Promise.all([
+  const [t, genres, { entryIds: order, workedOutAt }, access] = await Promise.all([
     getTranslations("pool"),
     listPoolGenres(),
     feedOrder(userId, { order: view.order, genres: view.genre ? [view.genre] : null }),
+    readFullTrackAccess(userId),
   ]);
   const wanted = view.track ? await feedTracks(userId, [view.track]) : [];
   const asked = wanted.map((track) => track.entryId);
@@ -44,6 +54,8 @@ export async function PoolFeed({ view, userId }: { view: PoolView; userId: strin
         first={first}
         genres={genres}
         workedOutAt={workedOutAt}
+        access={access ?? { state: "promise" }}
+        listenerName={listenerName}
         notice={
           entryIds.length === 0 && genres.length === 0
             ? t("empty")

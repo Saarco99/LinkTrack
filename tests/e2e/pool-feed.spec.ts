@@ -2,7 +2,7 @@ import { mkdirSync } from "node:fs";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { deleteMessages, waitForMessage } from "../support/mailpit";
 import { E2E_MAIL_BASE_URL } from "./config";
-import { becomeListener } from "./support/listener";
+import { becomeListener, endFirstDay } from "./support/listener";
 import { queryMail } from "./support/mail-database";
 import { signInAsNewMember } from "./support/member";
 import {
@@ -113,12 +113,8 @@ test.beforeAll(async ({ browser }) => {
 
   computer = await browser.newPage({ viewport: COMPUTER });
   await openPage(computer);
-  await becomeListener(computer, "Mara Voss");
-  const [listener] = await queryMail<{ id: string }>(
-    `select user_id as id from listener_profile where public_name = 'Mara Voss'
-     order by created_at desc limit 1`,
-  );
-  listenerId = listener!.id;
+  listenerId = await becomeListener(computer, "Mara Voss");
+  await endFirstDay(listenerId, { promised: true });
   // Heard before, all of them, so that the newest always comes first here. The numbers leave this out.
   await queryMail(
     `insert into pool_listen (entry_id, workspace_id, user_id, day, played, counted)

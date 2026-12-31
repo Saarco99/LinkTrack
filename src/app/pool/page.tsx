@@ -51,11 +51,11 @@ async function Pool({ searchParams }: Pick<PageProps<"/pool">, "searchParams">) 
       </>
     );
   }
-  if (open) {
+  if (open && profile) {
     return (
       <>
         <h1 className="sr-only">{t("title")}</h1>
-        <PoolFeed view={viewOf(query)} userId={user.id} />
+        <PoolFeed view={viewOf(query)} userId={user.id} listenerName={profile.publicName} />
       </>
     );
   }

@@ -120,6 +120,7 @@ beforeEach(() => {
     onPause: say("pause"),
     onLap: say("lap"),
     onEnd: say("end"),
+    onRefused: say("refused"),
   });
 });
 
@@ -456,4 +457,37 @@ it("leaves no sound and no loading behind", async () => {
   expect(audible()).toEqual([]);
   expect(players.map((player) => player.src)).toEqual(["", ""]);
   expect(heard.at(-1)).toBe("pause one");
+});
+
+describe("a full track that is refused", () => {
+  it("says so while the short plays on, and forgets it with a press on Short", async () => {
+    const player = await playing(ONE, null);
+    sound.hear(true);
+    await holding(whole("one")).fail();
+    expect(heard).toEqual(["play one 60", "refused one"]);
+    expect(sound.state()).toMatchObject({ full: false, playing: true, failed: true });
+    expect(player.paused).toBe(false);
+    sound.hear(false);
+    expect(sound.state()).toMatchObject({ playing: true, failed: false });
+  });
+
+  it("says so in the middle of it, and the short takes over when asked", async () => {
+    await playing(ONE, null);
+    sound.hear(true);
+    await holding(whole("one")).arrive();
+    await holding(whole("one")).fail();
+    expect(heard.at(-1)).toBe("refused one");
+    expect(sound.state()).toMatchObject({ full: true, playing: false, failed: true });
+    sound.hear(false);
+    await holding(short("one")).arrive();
+    expect(sound.state()).toMatchObject({ full: false, playing: true, failed: false });
+  });
+
+  it("does not speak of a short that did not load", async () => {
+    sound.select(BARE, null);
+    sound.play();
+    await holding(whole("bare")).fail();
+    expect(sound.state().failed).toBe(true);
+    expect(heard).toEqual([]);
+  });
 });

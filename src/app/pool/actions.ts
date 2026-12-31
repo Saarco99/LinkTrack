@@ -9,6 +9,7 @@ import { fieldErrorsOf, readForm, type FieldErrors } from "@/lib/form";
 import { findPoolListener, requireListener } from "@/server/auth/session";
 import { listenerProfileInputSchema } from "@/server/domain/listener-profile";
 import { FEED_BATCH } from "@/server/domain/pool-feed";
+import type { FullTrackAccess } from "@/server/domain/pool-full-track";
 import { POOL_REACTIONS } from "@/server/domain/pool-reactions";
 import { REPORT_FIELDS, reportSchema } from "@/server/domain/pool-reports";
 import { feedTracks, hideTrack, showAgain, type FeedTrack } from "@/server/services/pool-feed";
@@ -19,6 +20,7 @@ import { setFeedLearns } from "@/server/services/pool-for-you";
 import { sendPoolEmails } from "@/server/services/pool-emails";
 import { reportTrack } from "@/server/services/pool-reports";
 import { reactInPool } from "@/server/services/pool-results";
+import { agreeToPromise, readFullTrackAccess } from "@/server/services/pool-sound";
 import { startArtistSide } from "@/server/services/workspaces";
 
 export type ListenerFormState =
@@ -165,6 +167,21 @@ export async function feedTracksAction(entryIds: string[]): Promise<FeedTrack[] 
   const listener = await findPoolListener();
   const ids = z.array(z.uuid()).max(FEED_BATCH).safeParse(entryIds);
   return listener && ids.success ? feedTracks(listener.user.id, ids.data) : null;
+}
+
+/** What stands between a listener and a full track now. Null for somebody who may not hear any. */
+export async function fullTrackAccessAction(entryId: string): Promise<FullTrackAccess | null> {
+  const listener = await findPoolListener();
+  const id = z.uuid().safeParse(entryId);
+  return listener && id.success ? readFullTrackAccess(listener.user.id, id.data) : null;
+}
+
+/** They promise not to record what they hear, and not to pass it on. False when it was not saved. */
+export async function agreeToPromiseAction(): Promise<boolean> {
+  const listener = await findPoolListener();
+  if (!listener) return false;
+  await agreeToPromise(listener.user.id);
+  return true;
 }
 
 /** "Not for me". False when it was not saved. */

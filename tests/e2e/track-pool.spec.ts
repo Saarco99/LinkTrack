@@ -2,7 +2,7 @@ import { mkdirSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { pulseWav } from "./support/audio";
 import { openDisclosure } from "./support/disclosure";
-import { becomeListener } from "./support/listener";
+import { becomeListener, endFirstDay } from "./support/listener";
 import { queryMail } from "./support/mail-database";
 import { signInAsNewMember } from "./support/member";
 import { expectSilence, inFeed, soundOf, watchSound } from "./support/pool-feed";
@@ -35,7 +35,7 @@ test.beforeAll(async ({ browser }) => {
     "Nova Lights",
   ]);
   await watchSound(listener);
-  await becomeListener(listener, "Mara Voss");
+  await endFirstDay(await becomeListener(listener, "Mara Voss"), { promised: true });
 });
 test.afterAll(() => Promise.all([artist.close(), listener.close()]));
 

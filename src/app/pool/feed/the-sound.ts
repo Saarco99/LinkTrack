@@ -26,6 +26,7 @@ export function theSound(): FeedSound {
     onPause: (...heard) => hearer.onPause?.(...heard),
     onLap: (...heard) => hearer.onLap?.(...heard),
     onEnd: (...heard) => hearer.onEnd?.(...heard),
+    onRefused: (...heard) => hearer.onRefused?.(...heard),
   });
   return made;
 }
@@ -59,6 +60,7 @@ export function useSoundEvents(events: Required<FeedSoundEvents>): void {
       onPause: (...heard) => latest().onPause(...heard),
       onLap: (...heard) => latest().onLap(...heard),
       onEnd: (...heard) => latest().onEnd(...heard),
+      onRefused: (...heard) => latest().onRefused(...heard),
     };
     return () => {
       theSound().leave();

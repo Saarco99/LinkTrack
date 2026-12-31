@@ -19,12 +19,19 @@ import { ChatSheet } from "@/components/pool/chat-sheet";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { Genre } from "@/server/domain/genres";
+import type { FullTrackAccess } from "@/server/domain/pool-full-track";
 import type { FeedTrack } from "@/server/services/pool-feed";
-import { feedTracksAction, hideTrackAction, showAgainAction } from "../actions";
+import {
+  feedTracksAction,
+  fullTrackAccessAction,
+  hideTrackAction,
+  showAgainAction,
+} from "../actions";
 import { usePoolTrackers } from "../pool-visit";
 import styles from "./feed.module.css";
 import { FeedSheet } from "./feed-sheet";
 import { FeedTop, type FeedAddress } from "./feed-top";
+import { FullTrackSheet } from "./full-track-sheet";
 import { LockScreen } from "./lock-screen";
 import { MoreSheet } from "./more-sheet";
 import { ChartRules, ForYouRules, OwnNumbers } from "./own-numbers";
@@ -67,6 +74,8 @@ export function Feed({
   genres,
   workedOutAt,
   notice,
+  access: accessBefore,
+  listenerName,
 }: {
   feedKey: string;
   view: FeedAddress;
@@ -77,6 +86,10 @@ export function Feed({
   workedOutAt: Date | null;
   /** Something to know before the first track, such as that the one asked for has left. */
   notice: string | null;
+  /** Whether full tracks were open to this listener when the page was made. */
+  access: FullTrackAccess;
+  /** Their own name, which the player shows them. */
+  listenerName: string;
 }) {
   const t = useTranslations("pool.feed");
   const id = useId();
@@ -88,10 +101,11 @@ export function Feed({
   const [swiped, setSwiped] = useState(false);
   const [lapped, setLapped] = useState<string | null>(null);
   const [sheet, setSheet] = useState<{
-    what: "more" | "numbers" | "chat";
+    what: "more" | "numbers" | "chat" | "full";
     entryId: string;
   } | null>(null);
   const [taken, setTaken] = useState<{ track: LoadedTrack; failed: boolean } | null>(null);
+  const [access, setAccess] = useState(accessBefore);
   /** The track that "Undo" brings back, until the feed stands at it. */
   const back = useRef<string | null>(null);
   const sound = useSoundState();
@@ -112,6 +126,7 @@ export function Feed({
       trackers.track(entryId).finish();
       go(at + 1);
     },
+    onRefused: (entryId) => void explain(entryId),
   });
 
   // The track you see is the one you hear: it starts when the feed stands still.
@@ -183,7 +198,26 @@ export function Feed({
   const hear = (full: boolean) => {
     if (heard === null) return;
     setLapped(null);
-    theSound().hear(full);
+    const { entryId } = heard;
+    if (!full || access.state === "open") theSound().hear(full);
+    else if (access.state === "promise") setSheet({ what: "full", entryId });
+    else void askAgain(entryId);
+  };
+  /** Says why there is no full track, or gives back the state in which there is one. */
+  const look = async (entryId: string): Promise<boolean> => {
+    const now = await fullTrackAccessAction(entryId).catch(() => null);
+    if (now === null) return false;
+    setAccess(now);
+    if (now.state !== "open") setSheet({ what: "full", entryId });
+    return now.state === "open";
+  };
+  // The time they had to wait for may have come since the page was made.
+  const askAgain = async (entryId: string) => {
+    if (await look(entryId)) theSound().hear(true);
+  };
+  // Refused halfway, or on a page that is older than the limit: the short goes on.
+  const explain = async (entryId: string) => {
+    if (!(await look(entryId)) && theSound().state().entryId === entryId) theSound().hear(false);
   };
 
   const hide = async (track: LoadedTrack) => {
@@ -302,6 +336,7 @@ export function Feed({
                     lapped: lapped === entryId,
                   }}
                   hint={loud && sound.playing && !swiped && items.length > 1}
+                  listenerName={listenerName}
                   onHear={hear}
                   onChat={() => setSheet({ what: "chat", entryId })}
                   onMore={() => setSheet({ what: "more", entryId })}
@@ -370,6 +405,16 @@ export function Feed({
             open={sheet?.what === "more"}
             onClose={closeSheet}
             onHide={() => void hide(inSheet)}
+          />
+          <FullTrackSheet
+            access={access}
+            open={sheet?.what === "full"}
+            onClose={closeSheet}
+            onAgreed={() => {
+              setAccess({ state: "open" });
+              closeSheet();
+              theSound().hear(true);
+            }}
           />
           {inSheet.own ? null : (
             <ChatSheet

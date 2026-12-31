@@ -34,6 +34,8 @@ export interface FeedSoundEvents {
   onLap?(entryId: string): void;
   /** The whole track is over. */
   onEnd?(entryId: string): void;
+  /** The whole track was asked for, and did not come. */
+  onRefused?(entryId: string): void;
 }
 
 /** One of the two players, and what is in it. */
@@ -189,7 +191,11 @@ export class FeedSound {
   /** From the short on to the whole track at the same moment, or back to where the short begins. */
   hear(full: boolean): void {
     const { track } = this.#front;
-    if (track === null || this.#state.full === full) return;
+    if (track === null) return;
+    if (this.#state.full === full) {
+      if (this.#state.playing) this.#set({ failed: false });
+      return;
+    }
     this.#stopTakingOver();
     this.#set({ full });
     // Asked for by mistake: what is heard is still the right one.
@@ -441,11 +447,18 @@ export class FeedSound {
       if (deck === this.#front && (this.#state.playing || this.#state.waiting)) this.#start(deck);
       return;
     }
-    if (deck === this.#front) return this.#set({ playing: false, waiting: false, failed: true });
+    const { entryId } = track;
+    if (deck === this.#front) {
+      this.#set({ playing: false, waiting: false, failed: true });
+      if (deck.full) this.#events.onRefused?.(entryId);
+      return;
+    }
     const gaveUp = this.#takingOver !== null;
     this.#takingOver = null;
     deck.track = null;
+    if (!gaveUp) return;
     // The short plays on; only the whole track cannot be heard.
-    if (gaveUp) this.#set({ full: this.#front.full, failed: true });
+    this.#set({ full: this.#front.full, failed: true });
+    if (deck.full) this.#events.onRefused?.(entryId);
   }
 }

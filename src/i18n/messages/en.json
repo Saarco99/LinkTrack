@@ -2034,7 +2034,26 @@
         "label": "What to hear",
         "short": "Short",
         "full": "Full track",
-        "fromStart": "Play from the start"
+        "fromStart": "Play from the start",
+        "for": "Playing for {name}"
+      },
+      "full": {
+        "promise": {
+          "title": "Before your first full track",
+          "why": "Artists play you music here before it is out.",
+          "words": "This music is unreleased. I will not record it or pass it on.",
+          "agree": "I promise",
+          "failed": "That was not saved. Try again.",
+          "once": "We ask only once, and keep the date."
+        },
+        "new_account": {
+          "title": "Full tracks open soon",
+          "text": "On your first day you hear the shorts. Full tracks open for you on <time></time>."
+        },
+        "used_up": {
+          "title": "That was a lot of music for one day",
+          "text": "You have heard all the full tracks you can in one day. The shorts go on, and full tracks are back on <time></time>."
+        }
       },
       "bpm": "{bpm} BPM",
       "few": "Few people know this one yet",
