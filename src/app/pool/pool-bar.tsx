@@ -37,7 +37,7 @@ export function PoolBar({
   const isHere = (href: string) =>
     href === "/pool" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
   return (
-    <header className="sticky top-0 z-20 h-(--pool-bar) shrink-0 border-b border-sidebar-border bg-sidebar/95 px-3 backdrop-blur md:px-7">
+    <header className="sticky top-0 z-20 h-(--pool-bar) shrink-0 border-b border-sidebar-border bg-sidebar/95 px-2 backdrop-blur min-[22.5rem]:px-3 md:px-7">
       <div className="flex h-full items-center gap-1 md:gap-6">
         {isArtist ? (
           <Link
@@ -52,7 +52,7 @@ export function PoolBar({
             href="/pool"
             className="tap-room me-auto focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
           >
-            <Logo />
+            <Logo className="gap-1.5 min-[22.5rem]:gap-2.5" />
           </Link>
         )}
         <nav aria-label={t("label")} className="h-full">

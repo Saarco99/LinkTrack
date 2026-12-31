@@ -37,6 +37,7 @@ export function Slide({
   place,
   over,
   sound,
+  hint,
   onHear,
   onChat,
   onMore,
@@ -49,6 +50,8 @@ export function Slide({
   /** Its time in the pool is over. */
   over: boolean;
   sound: SlideSound;
+  /** Says that there is more, to somebody who has not swiped yet. */
+  hint: boolean;
   onHear: (full: boolean) => void;
   onChat: () => void;
   onMore: () => void;
@@ -127,16 +130,34 @@ export function Slide({
           )}
           {running || over ? null : (
             <span className="absolute inset-0 grid place-content-center justify-items-center gap-4">
-              <span className="grid size-19 place-items-center bg-primary text-primary-foreground shadow-[0_5px_0_0_var(--primary-edge)]">
-                <PixelIcon name="play" className="size-8 translate-x-0.5" />
+              <span
+                className={cn(
+                  styles.big,
+                  "grid place-items-center bg-primary text-primary-foreground shadow-[0_5px_0_0_var(--primary-edge)]",
+                )}
+              >
+                <PixelIcon name="play" className="size-2/5 translate-x-0.5" />
               </span>
               {silent ? (
-                <span className={cn(styles.optional, "bg-background px-3 py-2 font-pixel text-sm")}>
+                <span className={cn(styles.tap, "bg-background px-3 py-2 font-pixel text-sm")}>
                   {t("tap")}
                 </span>
               ) : null}
             </span>
           )}
+          {hint ? (
+            <span
+              className={cn(
+                styles.hint,
+                styles.tap,
+                "absolute inset-x-0 bottom-3.5 mx-auto flex w-fit items-center gap-2.5 bg-signal px-3.5 py-2.5 font-pixel text-sm whitespace-nowrap text-signal-foreground",
+              )}
+            >
+              <PixelIcon name="up" />
+              <span className="pointer-coarse:hidden">{t("scroll")}</span>
+              <span className="hidden pointer-coarse:inline">{t("swipe")}</span>
+            </span>
+          ) : null}
           {hearts > 0 ? (
             <span key={hearts} className={cn(styles.heart, "text-primary")}>
               <PixelIcon name="heart" className="size-full" />
@@ -157,7 +178,9 @@ export function Slide({
           {track.version ? <span className="text-muted-foreground"> {track.version}</span> : null}
         </h2>
         {track.artist ? (
-          <p className="font-medium wrap-anywhere md:text-xl">{track.artist}</p>
+          <p className={cn(styles.artist, "font-medium wrap-anywhere md:text-xl")}>
+            {track.artist}
+          </p>
         ) : null}
         <p className="flex flex-wrap gap-x-3 text-sm text-muted-foreground md:text-base">
           {track.bpm === null ? null : (
@@ -172,8 +195,12 @@ export function Slide({
           </span>
         </p>
         <p className="flex min-h-9 flex-wrap items-center gap-x-2 font-pixel text-sm">
-          <PixelIcon name={numbers === null ? "disc" : "headphones"} className="text-signal" />
-          {numbers === null ? t("few") : t("listeners", { count: numbers.listeners })}
+          <span className="flex min-w-0 items-center gap-2">
+            <PixelIcon name={numbers === null ? "disc" : "headphones"} className="text-signal" />
+            <span>
+              {numbers === null ? t("few") : t("listeners", { count: numbers.listeners })}
+            </span>
+          </span>
           {own ? (
             <button
               type="button"
@@ -236,7 +263,7 @@ export function Slide({
                     aria-pressed={full === whole}
                     onClick={() => onHear(whole)}
                     className={cn(
-                      "min-h-11 px-3 whitespace-nowrap focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+                      "min-h-11 px-2.5 whitespace-nowrap min-[22.5rem]:px-3 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
                       full === whole
                         ? "bg-foreground text-background"
                         : whole && lapped

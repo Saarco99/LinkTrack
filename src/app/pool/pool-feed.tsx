@@ -28,7 +28,8 @@ export async function PoolFeed({ view, userId }: { view: PoolView; userId: strin
   const asked = wanted.map((track) => track.entryId);
   const entryIds = [...asked, ...order.filter((entryId) => !asked.includes(entryId))];
   const first = await feedTracks(userId, entryIds.slice(0, FEED_BATCH));
-  const feedKey = JSON.stringify(view);
+  // In the Top 10 every track has its place, so another list is another feed.
+  const feedKey = JSON.stringify(view.order === "top" ? { ...view, entryIds } : view);
   return (
     <PoolVisit
       sessionId={signListenSession(userId, now)}

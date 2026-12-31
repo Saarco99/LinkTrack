@@ -77,7 +77,9 @@ export function useSoundPosition(track: FeedSoundTrack, running: boolean): numbe
     if (!running) return theSound().subscribe(exact);
     let frame = requestAnimationFrame(function next() {
       theSound().tick();
-      show((before) => playedTo(before, read()));
+      // Read here: React runs the line below while it draws, where an effect event may not be called.
+      const now = read();
+      show((before) => playedTo(before, now));
       frame = requestAnimationFrame(next);
     });
     return () => cancelAnimationFrame(frame);

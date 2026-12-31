@@ -92,6 +92,8 @@ export function Feed({
     entryId: string;
   } | null>(null);
   const [taken, setTaken] = useState<{ track: LoadedTrack; failed: boolean } | null>(null);
+  /** The track that "Undo" brings back, until the feed stands at it. */
+  const back = useRef<string | null>(null);
   const sound = useSoundState();
   const trackers = usePoolTrackers();
   useAhead(need, at);
@@ -134,10 +136,18 @@ export function Feed({
       stand();
     });
     observer.observe(box);
-    // The arrow keys belong to the feed from the start.
-    box.focus({ preventScroll: true });
+    // The arrow keys belong to the feed from the start, without a ring around the whole screen.
+    box.focus({ preventScroll: true, focusVisible: false });
     return () => observer.disconnect();
   }, []);
+
+  // What had the focus may be gone with its track, or off at the end: the keys stay with the feed.
+  useLayoutEffect(() => {
+    const focused = document.activeElement;
+    if (focused === document.body || focused?.closest("[inert], :disabled")) {
+      scroller.current?.focus({ preventScroll: true });
+    }
+  }, [at, heardId]);
 
   const still = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => clearTimeout(still.current ?? undefined), []);
@@ -179,9 +189,19 @@ export function Feed({
   };
   const undo = async ({ track }: { track: LoadedTrack }) => {
     setTaken(null);
-    if (await showAgainAction(track.entryId).catch(() => false)) put(track.entryId, track);
-    else setTaken({ track, failed: true });
+    if (await showAgainAction(track.entryId).catch(() => false)) {
+      back.current = track.entryId;
+      put(track.entryId, track);
+    } else setTaken({ track, failed: true });
   };
+  // By itself, a browser stays at the track it shows, and the one that comes back is above it.
+  useLayoutEffect(() => {
+    const box = scroller.current;
+    const index = items.findIndex((item) => item.entryId === back.current);
+    if (!box || index < 0) return;
+    back.current = null;
+    box.scrollTop = index * box.clientHeight;
+  }, [items]);
   useEffect(() => {
     if (taken === null) return;
     const timer = setTimeout(() => setTaken(null), UNDO_MS);
@@ -274,6 +294,7 @@ export function Feed({
                     failed: loud && sound.failed,
                     lapped: lapped === entryId,
                   }}
+                  hint={loud && sound.playing && !swiped && items.length > 1}
                   onHear={hear}
                   onChat={() => setSheet({ what: "chat", entryId })}
                   onMore={() => setSheet({ what: "more", entryId })}
@@ -293,20 +314,12 @@ export function Feed({
           />
         </article>
       </div>
-      {swiped || !sound.playing || items.length < 2 ? null : (
-        <p
-          aria-hidden
-          className={cn(
-            styles.hint,
-            "pointer-events-none absolute inset-x-0 top-1/3 z-10 mx-auto flex w-fit items-center gap-2.5 bg-signal px-3.5 py-2.5 font-pixel text-sm text-signal-foreground",
-          )}
-        >
-          <PixelIcon name="up" />
-          <span className="pointer-coarse:hidden">{t("scroll")}</span>
-          <span className="hidden pointer-coarse:inline">{t("swipe")}</span>
-        </p>
-      )}
-      <div className="sr-only end-7 top-1/2 z-10 grid gap-3 focus-within:not-sr-only focus-within:absolute md:not-sr-only md:absolute md:-translate-y-1/2">
+      <div
+        className={cn(
+          styles.steps,
+          "sr-only end-7 top-1/2 z-10 grid gap-3 focus-within:not-sr-only focus-within:absolute md:not-sr-only md:absolute md:-translate-y-1/2",
+        )}
+      >
         {step(at - 1, "previous", "up")}
         {step(at + 1, "next", "down")}
       </div>

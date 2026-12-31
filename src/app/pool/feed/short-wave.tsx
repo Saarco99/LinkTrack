@@ -3,8 +3,10 @@
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { WaveformCanvas } from "@/components/audio/waveform-canvas";
+import { cn } from "@/lib/utils";
 import { formatPlayTime } from "@/server/domain/audio";
 import type { FeedTrack } from "@/server/services/pool-feed";
+import styles from "./feed.module.css";
 import { theSound, useSoundPosition } from "./the-sound";
 
 const SEEK_STEP_MS = 5000;
@@ -95,7 +97,8 @@ export function ShortWave({
   };
 
   return (
-    <div dir="ltr" className="flex min-w-0 flex-1 flex-col gap-1">
+    // Two parts of the slide's own grid: the time has its place next to "Full track".
+    <div dir="ltr" className="contents">
       <div
         role="slider"
         tabIndex={0}
@@ -125,7 +128,7 @@ export function ShortWave({
         onPointerCancel={() => setDragMs(null)}
         onPointerLeave={() => setHover(null)}
         onKeyDown={onKeyDown}
-        className="cursor-pointer touch-pan-y rounded-sm focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+        className="min-w-0 cursor-pointer touch-pan-y rounded-sm focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
       >
         <WaveformCanvas
           peaks={window}
@@ -134,7 +137,10 @@ export function ShortWave({
           className="h-11 md:h-16"
         />
       </div>
-      <p aria-hidden className="font-pixel text-sm text-muted-foreground tabular-nums">
+      <p
+        aria-hidden
+        className={cn(styles.time, "font-pixel text-sm text-muted-foreground tabular-nums")}
+      >
         <span className="text-base text-foreground">{current}</span> / {total}
       </p>
     </div>

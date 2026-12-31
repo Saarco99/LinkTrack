@@ -1913,7 +1913,7 @@
       "messages": "Messages",
       "notifications": "Notifications",
       "new": "{count, plural, one {# new} other {# new}}",
-      "noneListener": "No messages yet. Press \"Write to the artist\" on a track in the pool to start a chat.",
+      "noneListener": "No messages yet. Press \"Message\" on a track in the pool to start a chat.",
       "noneArtist": "No messages yet. Listeners can write to you from your tracks in the pool, and you can write to artists from theirs.",
       "noneNew": "Nothing new. We tell you here when a track you like leaves the pool soon, and how your own tracks do.",
       "onlyAddress": "Shares an email address with you.",
