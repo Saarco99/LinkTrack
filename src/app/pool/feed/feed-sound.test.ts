@@ -157,6 +157,20 @@ describe("the first press", () => {
     expect(players.every((player) => player.loads > 0)).toBe(true);
   });
 
+  it("touches a player that had its track before the press, and keeps its place", async () => {
+    sound.select(ONE, BARE);
+    sound.select(BARE, ONE);
+    sound.select(ONE, BARE);
+    const next = holding(whole("bare"));
+    await next.arrive();
+    const { loads } = next;
+    sound.play();
+    expect(next.loads).toBe(loads + 1);
+    await next.arrive();
+    expect(next.currentTime).toBe(60);
+    expect(audible()).toEqual([short("one")]);
+  });
+
   it("asks for a press again when the browser refuses", async () => {
     sound.select(ONE, TWO);
     for (const player of players) player.refuse = "NotAllowedError";
@@ -173,6 +187,34 @@ describe("the first press", () => {
 });
 
 describe("moving on", () => {
+  it("plays nothing where no track is on the screen", async () => {
+    await playing(ONE, null);
+    sound.select(null, null);
+    sound.toggle();
+    await settle();
+    expect(audible()).toEqual([]);
+    expect(sound.state()).toMatchObject({ playing: false, waiting: false });
+
+    // Back at the track, the feed goes on as before.
+    sound.select(ONE, null);
+    expect(audible()).toEqual([short("one")]);
+  });
+
+  it("says which of the two is heard, also while the full track is still loading", async () => {
+    const parts: string[] = [];
+    players = [new FakeAudio(), new FakeAudio()];
+    sound = new FeedSound(players as unknown as [HTMLAudioElement, HTMLAudioElement], {
+      onProgress: (_, seconds, full) => parts.push(`${full ? "full" : "short"} ${seconds}`),
+    });
+    const player = await playing(ONE, null);
+    player.playTo(2);
+    sound.hear(true);
+    player.playTo(3);
+    await holding(whole("one")).arrive();
+    holding(whole("one")).playTo(64);
+    expect(parts).toEqual(["short 62", "short 63", "full 64"]);
+  });
+
   it("plays the next track from the other player, which has it ready", async () => {
     await playing(ONE, TWO);
     const next = holding(short("two"));

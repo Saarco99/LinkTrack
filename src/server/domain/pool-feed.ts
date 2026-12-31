@@ -8,7 +8,7 @@ export const NUMBERS_FROM_LISTENERS = 5;
 export const ROLE_NEEDS = 3;
 
 /** More than anybody swipes through in one visit. */
-export const FEED_LENGTH = 200;
+export const FEED_LENGTH = 500;
 /** How many tracks the page asks for at a time. */
 export const FEED_BATCH = 8;
 

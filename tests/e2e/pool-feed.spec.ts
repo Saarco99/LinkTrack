@@ -410,6 +410,44 @@ test("Full track goes on from the same moment, and to the next track at its end"
   await expectOneAtATime(phone);
 });
 
+test("on a locked phone, the next track comes by itself and from the lock screen", async () => {
+  await phone.addInitScript(() => {
+    const handlers: Record<string, ((details: object) => void) | null> = {};
+    Object.assign(window, { lockScreenHandlers: handlers });
+    navigator.mediaSession.setActionHandler = (action, handler) => {
+      handlers[action] = handler as ((details: object) => void) | null;
+    };
+    // What a browser does with a page that nobody sees: it is hidden, and tells of no scrolling.
+    addEventListener("lock-the-phone", () => {
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+      addEventListener("scroll", (event) => event.stopImmediatePropagation(), true);
+    });
+  });
+  const press = (action: string) =>
+    phone.evaluate((name) => {
+      const { lockScreenHandlers } = window as unknown as {
+        lockScreenHandlers: Record<string, ((details: object) => void) | null>;
+      };
+      lockScreenHandlers[name]?.({ action: name });
+    }, action);
+
+  await openFeed(phone, `/pool?track=${glasshouse}`);
+  const track = inFeed(phone, "Glasshouse");
+  await track.getByRole("button", { name: "Play Glasshouse" }).click();
+  await track.getByRole("button", { name: "Full track" }).click();
+  await expect(track.getByRole("slider")).toHaveAttribute("aria-valuemax", "60");
+  await expectSound(phone, glasshouse);
+  await phone.evaluate(() => dispatchEvent(new Event("lock-the-phone")));
+  await track.getByRole("slider").press("End");
+  await expectSound(phone, nightDrive);
+  await press("nexttrack");
+  await expectSound(phone, lowTide);
+  await press("previoustrack");
+  await expectSound(phone, nightDrive);
+  await expectOnScreen(phone, "Night Drive Extended mix");
+  await expectOneAtATime(phone);
+});
+
 test("a like and I'd play it stay after a reload", async () => {
   await openFeed(phone);
   const track = inFeed(phone, "Night Drive");
@@ -656,6 +694,17 @@ test("a listener reads three numbers, and the artist all of them, without a name
   await artist.keyboard.press("Escape");
 });
 
+test("the player of the artist's own pages falls silent on the way to the pool", async () => {
+  await artist.goto("/tracks");
+  await artist.getByRole("button", { name: "Play Glasshouse" }).click();
+  const audio = (await artist.locator("audio").elementHandle())!;
+  const paused = () => audio.evaluate((element: HTMLAudioElement) => element.paused);
+  await expect.poll(paused).toBe(false);
+  await artist.getByRole("link", { name: /^Pool/ }).click();
+  await expect(artist.getByRole("feed")).toBeVisible();
+  expect(await paused()).toBe(true);
+});
+
 test("the feed has an end, and begins again from there", async () => {
   await openFeed(phone);
   const titles = [await titleOnScreen(phone)];
@@ -670,6 +719,10 @@ test("the feed has an end, and begins again from there", async () => {
   await expect(phone.getByText("Next time, the pool starts with the tracks")).toBeVisible();
   await expectSilence(phone);
   await shot(phone, "end-phone");
+  // No player is shown here, so no key starts one.
+  await phone.keyboard.press("Space");
+  await phone.waitForTimeout(300);
+  await expectSilence(phone);
   // There is nothing after it.
   await swipe(phone);
   await expectOnScreen(phone, "You're up to date");

@@ -39,7 +39,7 @@ export interface BeaconBatch {
   heardLengthMs?: number;
   /** On a release: the track that everything but the page view belongs to. */
   track?: string;
-  /** In the pool's feed: they asked for the full track and listened on. */
+  /** In the pool's feed: they heard more than its short. */
   wentOn?: true;
 }
 
@@ -70,8 +70,8 @@ export class ListenTracker {
   #durationMs = 0;
   #fileLengthMs: number | null = null;
   #confirmedListenedMs = 0;
-  /** What was heard when they asked for the full track after its short; null while they did not. */
-  #askedForWholeAtMs: number | null = null;
+  /** In the pool's feed: what was heard of the full track, and not of its short. */
+  #wholeMs = 0;
   #playing = false;
   #lastPositionMs: number | null = null;
   #lastTickAt = 0;
@@ -102,12 +102,14 @@ export class ListenTracker {
    * `durationMs` is the player's word. `fileLengthMs` is the measured length
    * of an uploaded file, when the page has it: a browser may only guess the
    * length of an MP3, and the heat map would take that for another version.
+   * `whole`: this came from the full track in the pool's feed, and not from its short.
    */
   progress(
     positionMs: number,
     durationMs: number,
     now: number,
     fileLengthMs: number | null = null,
+    whole = false,
   ): void {
     if (!this.#playing) return;
     this.#fileLengthMs = fileLengthMs;
@@ -116,6 +118,7 @@ export class ListenTracker {
       const elapsed = now - this.#lastTickAt;
       if (advanced > 0 && advanced <= elapsed * PLAYBACK_RATE_TOLERANCE + JITTER_MS) {
         this.#listenedMs += advanced;
+        if (whole) this.#wholeMs += advanced;
         this.#markHeard(this.#lastPositionMs, positionMs, durationMs);
       } else if (advanced < 0) {
         // Back without a seek event: not listening, but what follows is heard again.
@@ -132,11 +135,6 @@ export class ListenTracker {
     for (const milestone of reachedDepthMilestones(heardMs, durationMs)) {
       this.#queue(milestone);
     }
-  }
-
-  /** "Full track" in the pool's feed. The press alone counts for nothing, like the one on Play. */
-  askForWhole(): void {
-    this.#askedForWholeAtMs ??= this.#listenedMs;
   }
 
   /** A seek moves the baseline without counting the jump. */
@@ -175,7 +173,7 @@ export class ListenTracker {
         : {}),
       ...(this.#track === undefined ? {} : { track: this.#track }),
       // Every later batch says it again; the server counts it once.
-      ...(this.#wentOn() ? { wentOn: true } : {}),
+      ...(countsAsPlay(this.#wholeMs) ? { wentOn: true } : {}),
     };
   }
 
@@ -191,11 +189,6 @@ export class ListenTracker {
       this.#confirmed.add(event);
     }
     this.#confirmedListenedMs = Math.max(this.#confirmedListenedMs, batch.listenedMs);
-  }
-
-  #wentOn(): boolean {
-    const from = this.#askedForWholeAtMs;
-    return from !== null && countsAsPlay(this.#listenedMs - from);
   }
 
   #markHeard(fromMs: number, toMs: number, durationMs: number): void {

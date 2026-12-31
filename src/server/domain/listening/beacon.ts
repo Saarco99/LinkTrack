@@ -63,7 +63,7 @@ export const beaconSchema = z.strictObject({
    * the heard parts belong to. One batch is about one track at most.
    */
   track: z.uuid().optional(),
-  /** Only in the pool's feed: they asked for the full track, and heard more than 5 seconds after it. */
+  /** Only in the pool's feed: they heard more than 5 seconds of the full track, and not only its short. */
   wentOn: z.literal(true).optional(),
 });
 export type Beacon = z.infer<typeof beaconSchema>;

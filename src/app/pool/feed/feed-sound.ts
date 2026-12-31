@@ -26,7 +26,8 @@ export interface FeedSoundState {
 /** Positions are seconds in the whole track, whichever file they come from. */
 export interface FeedSoundEvents {
   onPlay?(entryId: string, seconds: number): void;
-  onProgress?(entryId: string, seconds: number): void;
+  /** `full`: heard from the whole track, and not from its short. */
+  onProgress?(entryId: string, seconds: number, full: boolean): void;
   onSeek?(entryId: string, seconds: number): void;
   onPause?(entryId: string): void;
   /** The short was heard to its end and begins again. */
@@ -155,7 +156,8 @@ export class FeedSound {
 
   play(): void {
     const { track, audio } = this.#front;
-    if (track === null) return;
+    // Without a track on the screen, the player still holds the one before.
+    if (track === null || this.#state.entryId === null) return;
     if (this.#state.playing && !audio.paused) return;
     const first = !this.#state.started;
     this.#set({ started: true, waiting: true, failed: false });
@@ -164,8 +166,7 @@ export class FeedSound {
     if (!first) return;
     // iPhones let an element start by itself only after a press loaded or
     // played something in it, so this press does that for the second one too.
-    this.#prepareNext();
-    if (this.#back.track === null) this.#back.audio.load();
+    if (!this.#prepareNext()) this.#loadAgain(this.#back);
   }
 
   pause(): void {
@@ -236,7 +237,7 @@ export class FeedSound {
       this.#lap(track.entryId);
     }
     this.#front.last = this.#at(this.#front);
-    this.#events.onProgress?.(track.entryId, this.#front.last);
+    this.#events.onProgress?.(track.entryId, this.#front.last, full);
   }
 
   /** The page goes: no sound stays behind, and nothing goes on loading. The feed may come back. */
@@ -342,12 +343,22 @@ export class FeedSound {
     });
   }
 
-  #prepareNext(): void {
+  /** True when it loaded something. */
+  #prepareNext(): boolean {
     const next = this.#next;
-    if (next === null || this.#takingOver !== null) return;
-    if (this.#back.track?.entryId === next.entryId || this.#state.entryId === next.entryId) return;
+    if (next === null || this.#takingOver !== null) return false;
+    if (this.#back.track?.entryId === next.entryId || this.#state.entryId === next.entryId) {
+      return false;
+    }
     const full = this.#left.get(next.entryId)?.full ?? false;
     this.#load(this.#back, next, full, this.positionOf(next));
+    return true;
+  }
+
+  #loadAgain(deck: Deck): void {
+    const at = this.#at(deck);
+    deck.audio.load();
+    if (deck.track !== null) this.#jump(deck, at);
   }
 
   #stopTakingOver(): void {

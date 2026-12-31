@@ -51,16 +51,23 @@ describe("ListenTracker", () => {
     expect(tracker.takeBatch(true)).toBeNull();
   });
 
-  it("says that somebody went on to the full track after five more seconds", () => {
+  it("says that somebody went on to the full track after more than five seconds of it", () => {
     const tracker = new ListenTracker("sid", "track");
     tracker.play(60_000, 0);
-    let now = playThrough(tracker, 60_000, 100_000, 0);
-    tracker.askForWhole();
-    now = playThrough(tracker, 100_000, 105_000, now);
-    // A second press begins no new count.
-    tracker.askForWhole();
+    let now = 0;
+    const hear = (from: number, to: number, whole: boolean) => {
+      for (let position = from + 250; position <= to; position += 250) {
+        now += 250;
+        tracker.progress(position, 200_000, now, null, whole);
+      }
+    };
+    hear(60_000, 100_000, false);
+    hear(100_000, 103_000, true);
+    // Back to the short: what is heard of it is not the full track.
+    hear(103_000, 113_000, false);
+    hear(113_000, 115_000, true);
     expect(tracker.takeBatch(true)).not.toHaveProperty("wentOn");
-    playThrough(tracker, 105_000, 105_250, now);
+    hear(115_000, 115_250, true);
     const batch = tracker.takeBatch(true);
     expect(batch?.wentOn).toBe(true);
     expect(beaconSchema.safeParse({ ...batch, track: crypto.randomUUID() }).success).toBe(true);

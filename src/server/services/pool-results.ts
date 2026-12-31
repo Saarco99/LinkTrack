@@ -243,7 +243,7 @@ export interface PoolResults {
   plays: number;
   /** People who heard three quarters or more. */
   heardMost: number;
-  /** People who asked for the full track after its short, and listened on. */
+  /** People who heard more than 5 seconds of the full track, and not only its short. */
   wentOn: number;
   likes: number;
   wouldPlay: number;

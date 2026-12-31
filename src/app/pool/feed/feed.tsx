@@ -50,9 +50,9 @@ const load = async (entryIds: string[]): Promise<FeedTrack[]> => {
 const listening = (trackers: ReleaseTracker, lengthOf: (entryId: string) => number | null) => ({
   onPlay: (entryId: string, seconds: number) =>
     trackers.track(entryId).play(seconds * 1000, Date.now()),
-  onProgress: (entryId: string, seconds: number) => {
+  onProgress: (entryId: string, seconds: number, full: boolean) => {
     const lengthMs = lengthOf(entryId);
-    trackers.track(entryId).progress(seconds * 1000, lengthMs ?? 0, Date.now(), lengthMs);
+    trackers.track(entryId).progress(seconds * 1000, lengthMs ?? 0, Date.now(), lengthMs, full);
   },
   onSeek: (entryId: string, seconds: number) =>
     trackers.track(entryId).seek(seconds * 1000, Date.now()),
@@ -168,13 +168,20 @@ export function Feed({
   const go = (to: number) => {
     const box = scroller.current;
     if (!box || to < 0 || to > items.length) return;
+    if (document.hidden) {
+      // A locked phone draws nothing, so no scrolling would say that the feed stands elsewhere.
+      box.scrollTop = to * box.clientHeight;
+      setPlace(to);
+      setMoving(false);
+      setLapped(null);
+      return;
+    }
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
     box.scrollTo({ top: to * box.clientHeight, behavior: calm ? "auto" : "smooth" });
   };
 
   const hear = (full: boolean) => {
     if (heard === null) return;
-    if (full) trackers.track(heard.entryId).askForWhole();
     setLapped(null);
     theSound().hear(full);
   };
