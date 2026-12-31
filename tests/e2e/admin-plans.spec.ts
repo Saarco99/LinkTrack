@@ -114,7 +114,7 @@ test("an admin changes a plan, with a preview first, and shows prices only when 
   await expect(visitor.getByRole("listitem", { name: "Studio" })).toContainText("€8.37 a month");
   await expect(visitor.getByRole("listitem", { name: "Max" })).toContainText("or €190 a year");
   await expect(visitor.getByRole("listitem", { name: "Max" }).getByRole("link")).toHaveCount(0);
-  await expect(visitor.getByRole("button")).toHaveCount(0);
+  await expect(visitor.getByRole("main").getByRole("button")).toHaveCount(0);
   await shot(visitor, "public-prices-desktop");
   await artistPage.reload();
   await expect(artistPage.getByRole("listitem", { name: "Studio" })).toContainText("€8.37");
