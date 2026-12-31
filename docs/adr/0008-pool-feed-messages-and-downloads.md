@@ -17,7 +17,7 @@ Three rules of ADR-0007 stand in the way: no downloads, one comment that nobody 
 
 - `/pool` shows **one track per screen** and replaces the list. New, Top 10, Ending soon and Genre stay.
 - **The track you see is the one you hear.** The first sound needs a press, because browsers ask for one. After it, a track starts when it stands still, and the one before it stops at once.
-- One `<audio>` element plays every track. Phones let only an element that was pressed once start by itself.
+- The same two `<audio>` elements play every track: one is heard while the other has the next sound ready. Phones let only an element that was pressed once start by itself, so the first press starts both.
 - **Tracks the listener has not heard come first**, and the end of the feed says so. More tracks load before the end is reached. The page asks for what follows the last track it has, not for a page number, so nothing repeats or is left out while tracks come and go.
 - "Not for me" takes a track out of this listener's feed. It says nothing to the artist and gives the track no bad mark. The settings bring hidden tracks back.
 - **Pages of the pool have a bar of their own at the top** (feed, inbox, my tracks, you) and none at the bottom. In the artist's app, the way in is a Pool button next to Help, with the number of new messages and notifications.
