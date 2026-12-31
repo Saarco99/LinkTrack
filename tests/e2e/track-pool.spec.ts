@@ -46,12 +46,13 @@ async function shot(page: Page, name: string) {
   await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
 }
 
-/** Presses "More" on the track, and gives the window with sharing and reporting. */
+/** Presses "More" on the track, and gives the window. Its name changes with the place in it. */
 async function openMore(page: Page, title: string) {
   await inFeed(page, title)
     .getByRole("button", { name: `More for ${title}` })
     .click();
-  return page.getByRole("dialog", { name: title });
+  await expect(page.getByRole("dialog", { name: title })).toBeVisible();
+  return page.getByRole("dialog");
 }
 
 /** The genres that have a track, in their window. */
@@ -373,7 +374,7 @@ test("a listener reports it, an admin takes it out and puts it back", async ({ b
   await listener.goto("/pool");
   const card = inFeed(listener, "Night Drive");
   const more = await openMore(listener, "Night Drive");
-  await more.getByRole("button", { name: "Report Night Drive" }).click();
+  await more.getByRole("button", { name: /^Report/ }).click();
   await expect(more.getByLabel("What is wrong?")).toBeFocused();
   await more.getByLabel("What is wrong?").selectOption({ label: "Something else" });
   await more.getByRole("button", { name: "Send report" }).click();

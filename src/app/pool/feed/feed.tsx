@@ -475,6 +475,8 @@ export function Feed({
             onHide={() => void hide(inSheet)}
             listenerName={listenerName}
             onAnswer={(state) => answerAsk(inSheet.entryId, state)}
+            onDownload={() => openDownload(inSheet.entryId)}
+            onReported={() => change(inSheet.entryId, (track) => ({ ...track, reported: true }))}
           />
           {inSheet.download?.state === "open" ? (
             <DownloadSheet

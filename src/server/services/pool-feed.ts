@@ -125,6 +125,8 @@ export async function feedOrder(
 export interface OwnTrackNumbers extends PoolResults {
   /** Its place in the Top 10 of all genres. */
   place: number | null;
+  /** Leads to their page of it. */
+  trackId: string;
   roles: RoleCount<ListenerRole>[];
 }
 
@@ -174,6 +176,7 @@ export async function feedTracks(
         },
         heard: heardBy(userId),
         isOwn: isOwn(userId),
+        trackId: poolEntry.trackId,
       })
       .from(poolEntry)
       .leftJoin(
@@ -185,7 +188,7 @@ export async function feedTracks(
   const chart = rows.some((row) => row.isOwn) ? await topTen(null) : [];
   const about = new Map(
     await Promise.all(
-      rows.map(async ({ entryId, numbers, isOwn: own, ...theirs }) => {
+      rows.map(async ({ entryId, numbers, isOwn: own, trackId, ...theirs }) => {
         const at = chart.findIndex((row) => row.entryId === entryId);
         return [
           entryId,
@@ -198,6 +201,7 @@ export async function feedTracks(
               ? {
                   ...numbers,
                   place: at < 0 ? null : at + 1,
+                  trackId,
                   roles: rolesShown(await rolesOf(entryId), numbers.listeners),
                 }
               : null,

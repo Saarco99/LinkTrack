@@ -24,12 +24,17 @@ export type ReportState =
       problem: "gone" | "already" | "too_many" | "failed" | null;
     };
 
-/** "Report" under a track, or under a message in a chat: closed until somebody needs it. */
+/**
+ * "Report" under a message in a chat: closed until somebody needs it. In a
+ * place of its own, as for a track, it is open from the start.
+ */
 export function ReportForm({
   action,
   about = "track",
   title,
   reported,
+  onCancel,
+  onSent,
 }: {
   action: (state: ReportState, formData: FormData) => Promise<ReportState>;
   about?: "track" | "message";
@@ -37,25 +42,30 @@ export function ReportForm({
   title: string;
   /** They reported it before, and wait for a decision. */
   reported: boolean;
+  /** Given where the form is open from the start: how to leave it. */
+  onCancel?: () => void;
+  onSent?: () => void;
 }) {
   const t = useTranslations("pool.report");
   const errorText = useErrorText();
   const id = useId();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(onCancel !== undefined);
   const [state, send, pending] = useActionState<ReportState, FormData>(action, { status: "idle" });
   const form = useFirstError(state);
   const button = useRef<HTMLButtonElement>(null);
   const answer = useRef<HTMLParagraphElement>(null);
   // Where the keyboard goes after a press. Only then: a page Next.js kept
   // hidden runs its effects again when it comes back.
-  const next = useRef<"form" | "button" | "answer" | null>(null);
+  const next = useRef<"form" | "button" | "answer" | null>(onCancel ? "form" : null);
   useEffect(() => {
     if (next.current === "form") form.current?.querySelector("select")?.focus();
     else if (next.current === "button") button.current?.focus();
-    else if (next.current === "answer" && state.status === "sent") answer.current?.focus();
-    else return;
+    else if (next.current === "answer" && state.status === "sent") {
+      answer.current?.focus();
+      onSent?.();
+    } else return;
     next.current = null;
-  }, [open, state, form]);
+  }, [open, state, form, onSent]);
 
   const failed = state.status === "error" ? state : null;
   const waits = reported || state.status === "sent" || failed?.problem === "already";
@@ -119,6 +129,7 @@ export function ReportForm({
               type="button"
               variant="ghost"
               onClick={() => {
+                if (onCancel) return onCancel();
                 next.current = "button";
                 setOpen(false);
               }}

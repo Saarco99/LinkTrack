@@ -91,7 +91,9 @@ async function openMore() {
   await track()
     .getByRole("button", { name: `More for ${TRACK}` })
     .click();
-  return listener.getByRole("dialog", { name: TRACK });
+  // Its name changes with the place in it.
+  await expect(listener.getByRole("dialog", { name: TRACK })).toBeVisible();
+  return listener.getByRole("dialog");
 }
 async function choose(who: RegExp) {
   await artist.goto(`/tracks/${trackId}`);
@@ -103,20 +105,26 @@ async function choose(who: RegExp) {
   return row;
 }
 
-test("a track that was in before says nothing about downloads until its artist does", async () => {
+test("the artist is asked first, unless they choose something else", async () => {
   await openFeed(listener);
   await expect(downloadButton()).toHaveCount(0);
-  const more = await openMore();
-  await expect(more.getByRole("button", { name: /Report/ })).toBeVisible();
-  await expect(more.getByRole("button", { name: /Ask for a download/ })).toHaveCount(0);
+  await expect(
+    (await openMore()).getByRole("button", { name: /^Ask for a download/ }),
+  ).toBeVisible();
 
   await artist.goto(`/tracks/${trackId}`);
   const row = await openDisclosure(artist, "Track pool");
-  await expect(row.getByRole("radio", { name: /^Nobody/ })).toBeChecked();
+  await expect(row.getByRole("radio", { name: /^Ask me each time/ })).toBeChecked();
+  await expect(row.getByRole("radio", { name: /The MP3 copy/ })).toBeChecked();
+  await choose(/^Nobody/);
   // Nobody gets a file, so there is none to choose.
   await expect(row.getByRole("radio", { name: /The MP3 copy/ })).toBeHidden();
+  await openFeed(listener);
+  const more = await openMore();
+  await expect(more.getByRole("button", { name: /^Report/ })).toBeVisible();
+  await expect(more.getByText(/download/)).toHaveCount(0);
+
   await choose(/^Ask me each time/);
-  await expect(row.getByRole("radio", { name: /The MP3 copy/ })).toBeChecked();
   // "Saved" never stands next to a choice that is not.
   await row.getByRole("radio", { name: /^Everybody/ }).check();
   await expect(row.getByText("Saved. It counts from now on.")).toHaveCount(0);
@@ -132,7 +140,9 @@ test("a listener asks with a few words, by keyboard alone", async () => {
   await openFeed(listener);
   await expect(downloadButton()).toHaveCount(0);
   const more = await openMore();
-  const ask = more.getByRole("button", { name: /Ask for a download/ });
+  const ask = more.getByRole("button", { name: /^Ask for a download/ });
+  await fitsSmallPhone(listener, more);
+  await shot(listener, "menu");
   await ask.focus();
   await listener.keyboard.press("Enter");
   const words = more.getByLabel("A few words (optional)");
@@ -147,10 +157,15 @@ test("a listener asks with a few words, by keyboard alone", async () => {
   const asked = more.getByText(/^You asked for a download\./);
   await expect(asked).toBeFocused();
   await expect(ask).toHaveCount(0);
+  await more.getByRole("button", { name: "Back" }).press("Enter");
+  await expect(more.getByText("You asked for a download", { exact: true })).toBeVisible();
+  await expect(more.getByRole("button", { name: "Share" })).toBeFocused();
   await shot(listener, "asked");
 
   await openFeed(listener);
-  await expect((await openMore()).getByText(/^You asked for a download\./)).toBeVisible();
+  await expect(
+    (await openMore()).getByText("You asked for a download", { exact: true }),
+  ).toBeVisible();
   await listener.keyboard.press("Escape");
 });
 
