@@ -102,12 +102,16 @@ How it is built (2026-12-31, #326):
 
 ### 8. The full track (2026-12-31, #336)
 
-- **Every listener may play the full track** (maintainer decision, 2026-12-31). Nobody asks the artist first. The pool plays the MP3 copy, in the same quality as private links, and never the original.
+- **Every listener may play the full track** (maintainer decision, 2026-12-31). Nobody asks the artist first. The pool plays an MP3 at 128 kbit/s that is made for it (see below), and never the original.
 - Nothing can stop somebody from recording what they hear, and the text an artist agrees to keeps saying so. The rules below keep the pool to listening: copying it is limited, against a promise and visible.
 - **40 different full tracks a day** for one listener. A track they already have open goes on, and the shorts go on. An account hears only the shorts on its first day. A short never comes out of the full track in the browser: asking for the full one is refused, whatever the reason.
 - **A promise once**, before the first full track: not to record it and not to pass it on. The time and the version of the text are stored; another meaning asks again. The player shows the listener's own name, to nobody but them.
 - **An admin sees accounts that got at least 20 full tracks in 30 days and played less than half of them.** Nothing happens by itself. For this, the size of what was sent of a track nobody played is kept for 30 days instead of 2. "Clear my history" ends that: it deletes earlier days at once, and what is left within two days.
 - **Not used: sending the sound slowly.** It was built and measured on 2026-12-31. Chrome plays nothing before it has about a minute of an MP3, so every limit that slows a copy down also makes listeners wait after a reload or a jump. It would only turn seconds into two minutes for somebody who copies a track, and the number of tracks in a day limits them more.
+- **Full tracks play at 128 kbit/s** (maintainer decision, 2026-12-31, #346). A browser loads about a minute of an MP3 before it plays anything, so a lighter file is heard sooner: on a connection of 4 Mbit/s after 2.2 seconds instead of 5.1. The worker makes the copy from the upload when the track goes in, and deletes it when the track leaves. An upload that is an MP3 of 128 kbit/s or less plays as it is. Private pages and downloads keep their quality.
+- **The short is 128 kbit/s too**, instead of 192. A browser loads a short whole before it plays it, so it is heard a third sooner, and the sound does not get worse at the step to the full track. The price is a little less detail in the highest sounds while somebody chooses a track. Shorts that were made at 192 stay as they are.
+- **Every address of a sound names one file.** Until the copy is there, or when it cannot be made, the pool plays the MP3 that private pages have. A page that opened before then goes on with that one for 3 hours, the longest a track may be. After that, or when the copy is gone, the page asks for the track again and goes on at the same second. So no listener ever gets the pieces of two files as one.
+- The limits stay as they were. The two that count bytes a day are there for the cost of the traffic, which is the same for each byte. Asking for a full track still counts it: Chrome loads 1.02 MB of the lighter copy before it plays, and a track counts from 1 MB.
 - Not part of this: a personal mark in the sound that is played (#337). No page says that there is one.
 
 ## Steps
@@ -134,7 +138,7 @@ ADR-0007 §4 allowed the pool because it gave no files. That is replaced: a trac
 - Listeners and artists can talk, so somebody has to read reports about messages. The answer time stays 3 working days.
 - LinkTrack stores private messages for the first time. They are in the listener's own data download, never in a log, and an admin sees none without a report.
 - A track in the pool may now leave it as a file. The mark tells whose copy it was; it does not stop anybody.
-- More files on the disk: the 45 seconds of each stay, and a marked copy for each person who downloads, made when they ask and kept for a day. With "everybody may download" that can be one full-size file per person, so the disk needs an eye when a track is popular.
+- More files on the disk: the 45 seconds of each stay, a copy of its full track at 128 kbit/s (about 1 MB a minute), and a marked copy for each person who downloads, made when they ask and kept for a day. With "everybody may download" that can be one full-size file per person, so the disk needs an eye when a track is popular.
 
 ## Alternatives considered
 
