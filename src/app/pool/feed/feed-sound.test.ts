@@ -47,6 +47,8 @@ class FakeAudio extends EventTarget {
   }
   play(): Promise<void> {
     if (this.refuse !== null) return Promise.reject(new DOMException("no", this.refuse));
+    // As a browser does it: at its very end, a sound begins again.
+    if (!this.loop && this.#time >= this.duration) this.#time = 0;
     if (this.paused) {
       this.paused = false;
       if (this.readyState >= 3) this.#later("playing");
@@ -91,7 +93,7 @@ class FakeAudio extends EventTarget {
 
 const track = (entryId: string, version = `${entryId}-v1`): FeedSoundTrack => ({
   entryId,
-  clip: { startSeconds: 60, seconds: 45, version },
+  clip: { startSeconds: 60, seconds: 45, version, cut: "cut-60" },
 });
 const ONE = track("one");
 const TWO = track("two");
@@ -124,6 +126,7 @@ beforeEach(() => {
     onLap: say("lap"),
     onEnd: say("end"),
     onRefused: say("refused"),
+    onStale: say("stale"),
   });
 });
 
@@ -327,6 +330,46 @@ describe("the short", () => {
   });
 });
 
+describe("a short that the artist moved while the page is open", () => {
+  const MOVED = { ...ONE, clip: { ...ONE.clip, startSeconds: 100, version: "v2", cut: "cut-100" } };
+
+  it("plays from its new place once the page asked again", async () => {
+    sound.select(ONE, null);
+    sound.play();
+    await holding(short("one")).fail();
+    await holding(cut("one")).fail();
+    expect(heard).toEqual(["stale one"]);
+    expect(sound.state()).toMatchObject({ playing: false, failed: true });
+
+    sound.renew(MOVED);
+    await holding(`${whole("one")}?clip=v2`).arrive();
+    expect(sound.positionOf(ONE)).toBe(100);
+    expect(sound.state()).toMatchObject({ playing: true, failed: false });
+  });
+
+  it("stays silent when nothing is new", async () => {
+    sound.select(BARE, null);
+    sound.play();
+    const player = holding(cut("bare"));
+    await player.fail();
+    const { loads } = player;
+    sound.renew({ ...BARE });
+    expect(player.loads).toBe(loads);
+    expect(sound.state()).toMatchObject({ playing: false, failed: true });
+  });
+
+  it("leaves the full track playing, and is there with the next press on Short", async () => {
+    await playing(ONE, null);
+    sound.hear(true);
+    await holding(whole("one")).arrive();
+    sound.renew(MOVED);
+    expect(audible()).toEqual([whole("one")]);
+    sound.hear(false);
+    await holding(`${whole("one")}?clip=v2`).arrive();
+    expect(sound.positionOf(ONE)).toBe(100);
+  });
+});
+
 describe("the whole track", () => {
   it("takes over at the same moment, and the short plays until then", async () => {
     const player = await playing(ONE, TWO);
@@ -418,6 +461,63 @@ describe("the whole track", () => {
     expect(heard.at(-1)).toBe("end one");
   });
 
+  it.each([240, 500])("ends when somebody presses at its end (%s) while it plays", async (end) => {
+    await playing(ONE, TWO);
+    sound.hear(true);
+    const full = holding(whole("one"));
+    full.duration = 240;
+    await full.arrive();
+    sound.seek(end);
+    expect(full.currentTime).toBeCloseTo(239.8);
+  });
+
+  it("shows a jump at once, and that it loads, while the short is still heard", async () => {
+    const player = await playing(ONE, TWO);
+    sound.hear(true);
+    sound.seek(200);
+    player.playTo(3);
+    expect(sound.positionOf(ONE)).toBe(200);
+    // The next step counts from there.
+    sound.seek(sound.positionOf(ONE) + 5);
+    expect(sound.state()).toMatchObject({ playing: true, waiting: true });
+    await holding(whole("one")).arrive();
+    expect(sound.positionOf(ONE)).toBe(205);
+    expect(sound.state()).toMatchObject({ playing: true, waiting: false });
+  });
+
+  it.each(["a press on Short", "a full track that does not come"])(
+    "forgets such a jump after %s",
+    async (what) => {
+      const player = await playing(ONE, TWO);
+      player.playTo(3);
+      sound.hear(true);
+      sound.seek(200);
+      if (what === "a press on Short") sound.hear(false);
+      else await holding(whole("one")).fail();
+      expect(sound.positionOf(ONE)).toBe(63);
+      expect(sound.state()).toMatchObject({ full: false, playing: true, waiting: false });
+    },
+  );
+
+  it("is loaded again by the next press after it failed", async () => {
+    await playing(ONE, TWO);
+    sound.hear(true);
+    await holding(whole("one")).fail();
+    sound.hear(true);
+    await holding(whole("one")).arrive();
+    expect(audible()).toEqual([whole("one")]);
+    expect(sound.state()).toMatchObject({ full: true, failed: false });
+
+    sound.hear(false);
+    await holding(short("one")).fail();
+    await holding(cut("one")).fail();
+    expect(audible()).toEqual([whole("one")]);
+    expect(heard.at(-1)).toBe("stale one");
+    sound.hear(false);
+    await holding(cut("one")).arrive();
+    expect(audible()).toEqual([cut("one")]);
+  });
+
   it("leaves the short playing when it cannot be loaded", async () => {
     await playing(ONE, TWO);
     sound.hear(true);
@@ -486,7 +586,7 @@ describe("a full track that is refused", () => {
     sound.play();
     await holding(cut("bare")).fail();
     expect(sound.state().failed).toBe(true);
-    expect(heard).toEqual([]);
+    expect(heard).toEqual(["stale bare"]);
   });
 
   it("tries the short's own file again after both files failed", async () => {

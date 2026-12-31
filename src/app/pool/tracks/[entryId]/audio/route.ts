@@ -12,7 +12,7 @@ export async function GET(request: Request, context: RouteContext<"/pool/tracks/
   const listener = await findPoolListener();
   const entryId = z.uuid().safeParse((await context.params).entryId);
   const clip = z
-    .union([z.uuid(), z.string().regex(/^cut-\d{1,5}$/)])
+    .union([z.uuid(), z.string().regex(/^cut-\d{1,5}-[0-9a-f]{8}$/)])
     .nullable()
     .safeParse(new URL(request.url).searchParams.get("clip"));
   if (!listener || !entryId.success || !clip.success) return unavailableResponse();

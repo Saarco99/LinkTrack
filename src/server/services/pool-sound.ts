@@ -2,7 +2,7 @@ import "server-only";
 import { and, count, desc, eq, gte, ne, notExists, sql, sum } from "drizzle-orm";
 import { logger } from "@/lib/logger";
 import { processState } from "@/lib/process-state";
-import { cutMp3 } from "@/server/audio/mp3-part";
+import { findMp3Part, type FileSpan } from "@/server/audio/mp3-part";
 import { db } from "@/server/db/client";
 import { listenerProfile, poolBlock, poolListen, user } from "@/server/db/schema";
 import { AUDIO_CONTENT_TYPES } from "@/server/domain/audio";
@@ -13,24 +13,20 @@ import {
   fullTrackAccess,
   HEAVY_TRACKS,
   LOADS_KEPT_DAYS,
-  nextPiece,
-  paceOf,
   PROMISE_VERSION,
-  type Ahead,
   type FullTrackAccess,
-  type Pace,
 } from "@/server/domain/pool-full-track";
 import { uploadPath } from "@/server/storage/uploads";
-import { counted, unavailableResponse, type Pacer } from "./listening-media";
+import { counted, unavailableResponse } from "./listening-media";
 import { poolBlockReason } from "./listeners";
 import { openEntry, today, tooMany } from "./pool";
-import { audioResponse, bytesResponse } from "./track-audio";
+import { audioResponse, filePartResponse } from "./track-audio";
 
 const log = logger.child({ component: "pool-sound" });
 
 /*
- * The sound of the track pool: which part somebody gets, how fast, and how
- * much in a day. The rules are in domain/pool-full-track.ts.
+ * The sound of the track pool: which part somebody gets, and how much in a
+ * day. The rules are in domain/pool-full-track.ts.
  */
 
 /**
@@ -126,46 +122,40 @@ function takePlace(userId: string): (() => void) | null {
   };
 }
 
-/** How far each listener is ahead of the pace, for each track: many requests share it. */
-const aheadOfPace = processState("pool-pace", () => new Map<string, Ahead>());
-/** After this long somebody has all their room back, at any pace. */
-const FORGET_PACE_MS = 5 * 60_000;
+/** Where the shorts that were cut lately lie in their files, which never change. */
+const cutPlaces = processState(
+  "pool-cut-places",
+  () => new Map<string, Promise<FileSpan | null>>(),
+);
+const CUT_PLACES_KEPT = 500;
 
-function slowedTo(pace: Pace, key: string): Pacer {
-  return {
-    take(pieceBytes) {
-      const now = performance.now();
-      const { ahead, waitMs } = nextPiece(aheadOfPace.get(key), pieceBytes, pace, now);
-      // Last in, last out: the first ones are the oldest.
-      aheadOfPace.delete(key);
-      aheadOfPace.set(key, ahead);
-      for (const [other, { at }] of aheadOfPace) {
-        if (now - at < FORGET_PACE_MS) break;
-        aheadOfPace.delete(other);
-      }
-      return waitMs;
-    },
-    giveBack(pieceBytes) {
-      const ahead = aheadOfPace.get(key);
-      if (ahead) ahead.bytes = Math.max(0, ahead.bytes - pieceBytes);
-    },
-  };
-}
-
-/** The whole file's size: an answer to a range says it after the slash. */
-const fileBytesOf = ({ headers }: Response) =>
-  Number(headers.get("content-range")?.split("/")[1] ?? headers.get("content-length"));
-
-/** The worker has not made the file of this short, or could not, or it is gone. */
-async function cutShort(entry: NonNullable<Awaited<ReturnType<typeof openEntry>>>) {
-  const { clipStart, durationMs } = entry;
-  const file = uploadPath(entry.streamKey ?? entry.storageKey);
-  try {
-    return await cutMp3(file, clipWindow(clipStart, durationMs), durationMs);
-  } catch {
-    log.warn("could not read the sound of a short");
-    return null;
+/**
+ * The short out of the MP3 copy: the worker has not made its file, or could
+ * not, or it is gone. Null when the copy cannot be read.
+ */
+async function cutShort(
+  entry: NonNullable<Awaited<ReturnType<typeof openEntry>>>,
+  range: string | null,
+): Promise<Response | null> {
+  const storageKey = entry.streamKey ?? entry.storageKey;
+  const file = uploadPath(storageKey);
+  const part = clipWindow(entry.clipStart, entry.durationMs);
+  const key = `${storageKey} ${part.startSeconds} ${part.seconds}`;
+  let place = cutPlaces.get(key);
+  if (!place) {
+    place = findMp3Part(file, part).catch(() => null);
+    cutPlaces.set(key, place);
+    for (const [oldest] of cutPlaces) {
+      if (cutPlaces.size <= CUT_PLACES_KEPT) break;
+      cutPlaces.delete(oldest);
+    }
   }
+  const found = await place;
+  if (found) return filePartResponse(file, found, AUDIO_CONTENT_TYPES.mp3, range);
+  // Looked for again the next time.
+  cutPlaces.delete(key);
+  log.warn("could not read the sound of a short");
+  return null;
 }
 
 /**
@@ -194,7 +184,7 @@ export async function streamPoolAudio(input: {
     const { workspaceId, durationMs } = entry;
     const isShort = clipVersion !== null;
     const { startSeconds } = clipWindow(entry.clipStart, durationMs);
-    const isCut = clipVersion === cutVersion(startSeconds);
+    const isCut = clipVersion === cutVersion(startSeconds, entry.audioId);
     // The rest of one part must never come out of another one's file.
     if (isShort && !isCut && (clipVersion !== entry.clipVersion || entry.clipKey === null)) {
       return unavailableResponse();
@@ -204,23 +194,14 @@ export async function streamPoolAudio(input: {
       isShort ? null : readFullTrackAccess(userId, entryId),
     ]);
     if (isTooMuch || (!isShort && access?.state !== "open")) return tooMany();
-    const contentType = AUDIO_CONTENT_TYPES.mp3;
-    let response: Response;
-    if (isCut) {
-      const cut = await cutShort(entry);
-      if (!cut) return unavailableResponse();
-      response = bytesResponse(cut, contentType, range);
-    } else {
-      const storageKey = (isShort ? entry.clipKey : entry.streamKey) ?? entry.storageKey;
-      response = await audioResponse({ storageKey, contentType }, range);
-    }
+    const storageKey = (isShort ? entry.clipKey : entry.streamKey) ?? entry.storageKey;
+    const response = isCut
+      ? await cutShort(entry, range)
+      : await audioResponse({ storageKey, contentType: AUDIO_CONTENT_TYPES.mp3 }, range);
+    if (!response) return unavailableResponse();
     if (!response.ok || !response.body) return response;
-    const pacer = isShort
-      ? undefined
-      : slowedTo(paceOf(fileBytesOf(response), durationMs), `${userId} ${entryId}`);
     isRunning = true;
     return counted(workspaceId, response, {
-      pace: pacer,
       signal: input.signal,
       onEnd: async (bytes) => {
         try {

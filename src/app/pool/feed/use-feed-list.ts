@@ -129,12 +129,26 @@ export function useFeedList({
     [items, known.key, load],
   );
 
+  /** Asks for one track again. Null when nothing came; one that has left stays where it is. */
+  const refresh = useCallback(
+    async (entryId: string) => {
+      const answer = await load([entryId]).catch(() => []);
+      const track = answer[0];
+      if (!track) return null;
+      setKnown((now) =>
+        now.key === known.key ? { ...now, tracks: withAnswer(now.tracks, [entryId], answer) } : now,
+      );
+      return track;
+    },
+    [known.key, load],
+  );
+
   /** Takes a track out of the feed, or puts it back where it was. */
   const put = useCallback((entryId: string, track: LoadedTrack | null) => {
     setKnown((now) => ({ ...now, tracks: new Map(now.tracks).set(entryId, track) }));
   }, []);
 
-  return { items, need, failed, put };
+  return { items, need, failed, put, refresh };
 }
 
 /** Asks for the next tracks as somebody gets near them. */

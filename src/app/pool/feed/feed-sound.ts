@@ -1,5 +1,3 @@
-import { cutVersion } from "@/server/domain/pool-clip";
-
 /*
  * The sound of the feed (ADR-0008, sections 1 and 2). Two players take turns:
  * one is heard while the other has the next sound ready, so a swipe or a press
@@ -8,8 +6,8 @@ import { cutVersion } from "@/server/domain/pool-clip";
 
 export interface FeedSoundTrack {
   entryId: string;
-  /** Its short, and what `clip` is in the address of its sound. */
-  clip: { startSeconds: number; seconds: number; version: string };
+  /** Its short, and what `clip` is in the address of its sound: `cut` when there is no such file. */
+  clip: { startSeconds: number; seconds: number; version: string; cut: string };
 }
 
 export interface FeedSoundState {
@@ -38,6 +36,8 @@ export interface FeedSoundEvents {
   onEnd?(entryId: string): void;
   /** The whole track was asked for, and did not come. */
   onRefused?(entryId: string): void;
+  /** Its short did not come: what the page knows of it may be old. */
+  onStale?(entryId: string): void;
 }
 
 /** One of the two players, and what is in it. */
@@ -72,8 +72,7 @@ const place = (audio: HTMLAudioElement, seconds: number) => {
 
 const wholeAddress = ({ entryId }: FeedSoundTrack) => `/pool/tracks/${entryId}/audio`;
 /** Of the short that the server cuts for this request, whether it has a file or not. */
-const cutAddress = (track: FeedSoundTrack) =>
-  `${wholeAddress(track)}?clip=${cutVersion(track.clip.startSeconds)}`;
+const cutAddress = (track: FeedSoundTrack) => `${wholeAddress(track)}?clip=${track.clip.cut}`;
 
 export class FeedSound {
   readonly #events: FeedSoundEvents;
@@ -84,6 +83,8 @@ export class FeedSound {
   #next: FeedSoundTrack | null = null;
   /** The sound in `#back` that takes over as soon as it can play. */
   #takingOver: "in-step" | "from-start" | null = null;
+  /** Somebody jumped in it already, and hears the other one until it can play. */
+  #jumpedAhead = false;
   /** Silent only because somebody is swiping: the same track goes on if they stay at it. */
   #swiping = false;
   /** Where each track was left. */
@@ -126,7 +127,9 @@ export class FeedSound {
 
   /** Where a track is, or would go on, in seconds of the whole track. */
   positionOf(track: FeedSoundTrack): number {
-    if (this.#front.track?.entryId === track.entryId) return this.#at(this.#front);
+    if (this.#front.track?.entryId === track.entryId) {
+      return this.#at(this.#jumpedAhead ? this.#back : this.#front);
+    }
     return this.#left.get(track.entryId)?.seconds ?? track.clip.startSeconds;
   }
   isFull(track: FeedSoundTrack): boolean {
@@ -229,10 +232,23 @@ export class FeedSound {
     if (this.#takingOver !== null) {
       // The place is meant for the sound that is about to be heard.
       this.#takingOver = "from-start";
+      this.#jumpedAhead = true;
       this.#jump(this.#back, seconds);
+      this.#set({ waiting: true });
     } else this.#jump(this.#front, seconds);
     this.#events.onSeek?.(track.entryId, seconds);
     if (this.#state.started) this.play();
+  }
+
+  /** The page asked again after `onStale`: the artist may have moved the short, or have a new upload. */
+  renew(track: FeedSoundTrack): void {
+    const { track: before, full } = this.#front;
+    if (before?.entryId !== track.entryId || before.clip.cut === track.clip.cut) return;
+    this.#front.track = track;
+    this.#cutAnew.delete(track.entryId);
+    if (full || !this.#state.failed) return;
+    this.#load(this.#front, track, false, track.clip.startSeconds);
+    this.play();
   }
 
   /** Called while a sound plays, as often as the page is drawn. */
@@ -322,7 +338,8 @@ export class FeedSound {
     deck.full = full;
     deck.offset = full ? 0 : startSeconds;
     deck.audio.loop = !full;
-    if (again || deck.audio.getAttribute("src") !== src) {
+    // With an error in it, the browser loads the same address only when it is told to.
+    if (again || deck.audio.error || deck.audio.getAttribute("src") !== src) {
       deck.audio.preload = "auto";
       deck.audio.src = src;
       deck.audio.load();
@@ -367,6 +384,14 @@ export class FeedSound {
     if (this.#takingOver === null) return;
     this.#takingOver = null;
     this.#back.audio.pause();
+    this.#landed();
+  }
+
+  /** From here on, what is heard is where somebody jumped to, or the jump is off. */
+  #landed(): void {
+    if (!this.#jumpedAhead) return;
+    this.#jumpedAhead = false;
+    this.#set({ waiting: false });
   }
 
   #takeOver(): void {
@@ -394,6 +419,7 @@ export class FeedSound {
       if (deck === this.#back) {
         if (this.#takingOver === null) return audio.pause();
         this.#takingOver = null;
+        this.#landed();
         // The same track goes on, so nobody hears of a pause.
         this.#front.heard = null;
         this.#front.audio.pause();
@@ -443,14 +469,17 @@ export class FeedSound {
       if (!deck.full) this.#cutAnew.delete(entryId);
       this.#set({ playing: false, waiting: false, failed: true });
       if (deck.full) this.#events.onRefused?.(entryId);
+      else this.#events.onStale?.(entryId);
       return;
     }
     const gaveUp = this.#takingOver !== null;
     this.#takingOver = null;
+    this.#landed();
     deck.track = null;
     if (!gaveUp) return;
-    // The short plays on; only the whole track cannot be heard.
+    // What was heard plays on; only the other one cannot be heard.
     this.#set({ full: this.#front.full, failed: true });
     if (deck.full) this.#events.onRefused?.(entryId);
+    else this.#events.onStale?.(entryId);
   }
 }

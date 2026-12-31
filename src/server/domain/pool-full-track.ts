@@ -1,7 +1,8 @@
 /**
  * What a listener may hear besides the shorts (issue #336). None of it stops
  * a recording. It keeps the pool to listening: a program that fetches tracks
- * gets few of them, slowly, and an admin sees it.
+ * gets few of them, and an admin sees it. Sending the sound slowly is not one
+ * of the rules: Chrome plays nothing before it has about a minute of an MP3.
  */
 
 /** Different full tracks for one listener in a day (UTC): about four hours of music. */
@@ -42,40 +43,4 @@ export function fullTrackAccess(
     return { state: "used_up", until };
   }
   return { state: listener.promiseVersion === PROMISE_VERSION ? "open" : "promise" };
-}
-
-/** Sent as fast as the connection allows: enough to start, and to jump a few times. */
-const AT_ONCE_SECONDS = 60;
-/** After it the sound comes this many times faster than it plays. */
-const TIMES_PLAYING_SPEED = 2;
-/** 128 and 320 kbit/s. A file whose length was read wrong is taken for one of these. */
-const SLOWEST_PLAYING = 16_000;
-const FASTEST_PLAYING = 40_000;
-
-export type Pace = { bytesPerSecond: number; atOnce: number };
-
-/** Of an MP3. The length comes from the artist's browser, and may be missing. */
-export function paceOf(fileBytes: number, durationMs: number | null): Pace {
-  const known = fileBytes > 0 && durationMs !== null && durationMs > 0;
-  const playing = known
-    ? Math.min(FASTEST_PLAYING, Math.max(SLOWEST_PLAYING, fileBytes / (durationMs / 1000)))
-    : FASTEST_PLAYING;
-  return { bytesPerSecond: playing * TIMES_PLAYING_SPEED, atOnce: playing * AT_ONCE_SECONDS };
-}
-
-/** What one listener already got of one track beyond its pace, at a moment. */
-export type Ahead = { bytes: number; at: number };
-
-/** Adds a piece that is about to go out, and says how long it has to wait. */
-export function nextPiece(
-  before: Ahead | undefined,
-  pieceBytes: number,
-  pace: Pace,
-  now: number,
-): { ahead: Ahead; waitMs: number } {
-  const passed = before ? Math.max(0, now - before.at) / 1000 : 0;
-  const left = Math.max(0, (before?.bytes ?? 0) - passed * pace.bytesPerSecond);
-  const bytes = left + pieceBytes;
-  const waitMs = Math.max(0, ((bytes - pace.atOnce) / pace.bytesPerSecond) * 1000);
-  return { ahead: { bytes, at: now }, waitMs };
 }

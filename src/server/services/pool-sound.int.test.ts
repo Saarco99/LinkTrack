@@ -10,6 +10,7 @@ import {
 import { quietMp3 } from "@tests/support/quiet-mp3";
 import { db } from "@/server/db/client";
 import { poolEntry, poolListen, trackAudio, user } from "@/server/db/schema";
+import { cutVersion } from "@/server/domain/pool-clip";
 import {
   FULL_FROM_BYTES,
   FULL_TRACKS_A_DAY,
@@ -35,7 +36,10 @@ async function inThePool(file?: Buffer, durationMs: number | null = 360_000) {
   await db().update(trackAudio).set({ durationMs }).where(eq(trackAudio.trackId, trackId));
   await putInPool({ ...artist, trackId, genres: ["techno"], days: 14 });
   const [entry] = await db().select().from(poolEntry).where(eq(poolEntry.trackId, trackId));
-  return { workspaceId: artist.workspaceId, entryId: entry!.id };
+  const [audio] = await db().select().from(trackAudio).where(eq(trackAudio.trackId, trackId));
+  /** The address of the short that begins there. */
+  const cutAt = (seconds: number) => cutVersion(seconds, audio!.id);
+  return { workspaceId: artist.workspaceId, trackId, entryId: entry!.id, cutAt };
 }
 async function statusOf(entryId: string, userId: string) {
   const response = await streamPoolAudio({ entryId, userId, range: null });
@@ -116,26 +120,40 @@ describe("who hears the full track", () => {
       streamPoolAudio({ entryId: entry.entryId, userId, range, clipVersion });
     expect((await ask(null)).status).toBe(429);
     // Another start is another part of the track, and nobody may collect those.
-    for (const other of ["cut-0", "cut-61", "cut-105"]) expect((await ask(other)).status).toBe(404);
+    const elsewhere = [entry.cutAt(0), entry.cutAt(61), entry.cutAt(105)];
+    const otherUpload = cutVersion(60, "00000000-0000-4000-8000-000000000000");
+    for (const other of [...elsewhere, otherUpload]) expect((await ask(other)).status).toBe(404);
 
-    const whole = Buffer.from(await (await ask("cut-60")).arrayBuffer());
+    const whole = Buffer.from(await (await ask(entry.cutAt(60))).arrayBuffer());
     expect(whole.length).toBeGreaterThan(44 * 15_900);
     expect(whole.length).toBeLessThan(46 * 16_000);
     // As often as they like, and a browser asks for pieces.
-    const piece = await ask("cut-60", "bytes=1000-1999");
+    const piece = await ask(entry.cutAt(60), "bytes=1000-1999");
     expect(piece.status).toBe(206);
     expect(piece.headers.get("content-range")).toBe(`bytes 1000-1999/${whole.length}`);
     expect(Buffer.from(await piece.arrayBuffer())).toEqual(whole.subarray(1000, 2000));
-    expect((await ask("cut-60", `bytes=${whole.length}-`)).status).toBe(416);
+    expect((await ask(entry.cutAt(60), `bytes=${whole.length}-`)).status).toBe(416);
     const sent = async () => (await db().select().from(poolListen))[0];
     await expect.poll(async () => (await sent())?.bytesServed).toBe(whole.length + 1000);
     expect((await sent())!.fullBytes).toBe(0);
   });
 
+  it("is no more than the short when the length of the track is wrong", async () => {
+    const { entryId, cutAt } = await inThePool(quietMp3(180), 1);
+    const answer = await streamPoolAudio({
+      entryId,
+      userId: await createListener(),
+      range: null,
+      clipVersion: cutAt(0),
+    });
+    expect(answer.status).toBe(200);
+    expect((await answer.arrayBuffer()).byteLength).toBeLessThan(46 * 16_000);
+  });
+
   it("has no short when its file cannot be read", async () => {
-    const { entryId } = await inThePool(Buffer.alloc(100_000, 7), 180_000);
+    const { entryId, cutAt } = await inThePool(Buffer.alloc(100_000, 7), 180_000);
     const [entry] = await db().select().from(poolEntry);
-    const clipVersion = `cut-${entry!.clipStartSeconds}`;
+    const clipVersion = cutAt(entry!.clipStartSeconds);
     const userId = await createListener();
     const answer = await streamPoolAudio({ entryId, userId, range: null, clipVersion });
     expect(answer.status).toBe(404);
@@ -177,42 +195,6 @@ describe("the open answers of one listener", () => {
     }
     await expect.poll(() => statusOf(entryId, userId)).toBe(200);
   });
-});
-
-describe("the pace", () => {
-  it("is a minute of sound at once, shared by every answer, and slow after it", async () => {
-    // Two minutes of 40 kB/s: 2.4 MB at once, and then 80 kB in a second.
-    const { entryId } = await inThePool(Buffer.alloc(4_800_000, 7), 120_000);
-    const userId = await createRegular();
-    const read = async (range: string, ms: number) => {
-      const response = await streamPoolAudio({ entryId, userId, range });
-      expect(response.status).toBe(206);
-      const reader = response.body!.getReader();
-      let bytes = 0;
-      const stop = setTimeout(() => void reader.cancel(), ms);
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        bytes += value.byteLength;
-      }
-      clearTimeout(stop);
-      return bytes;
-    };
-    const first = await read("bytes=0-", 1_500);
-    expect(first).toBeGreaterThan(2_300_000);
-    expect(first).toBeLessThan(2_800_000);
-    // A piece that was dropped while it waited is not charged: the next one comes no later.
-    for (let jump = 0; jump < 5; jump += 1) await read(`bytes=${3_200_000 + jump}-`, 20);
-    // Asking again for another part gives no second minute at once.
-    expect(await read("bytes=3000000-", 1_000)).toBeLessThan(300_000);
-    // Somebody else has their own.
-    const other = await streamPoolAudio({
-      entryId,
-      userId: await createRegular(),
-      range: "bytes=0-999999",
-    });
-    expect((await other.arrayBuffer()).byteLength).toBe(1_000_000);
-  }, 20_000);
 });
 
 describe("accounts that load and do not play", () => {

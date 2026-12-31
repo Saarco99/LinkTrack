@@ -93,7 +93,7 @@ export function Feed({
 }) {
   const t = useTranslations("pool.feed");
   const id = useId();
-  const { items, need, failed, put } = useFeedList({ feedKey, entryIds, first, load });
+  const { items, need, failed, put, refresh } = useFeedList({ feedKey, entryIds, first, load });
   const scroller = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState(0);
   const at = Math.min(place, items.length);
@@ -127,6 +127,10 @@ export function Feed({
       go(at + 1);
     },
     onRefused: (entryId) => void explain(entryId),
+    onStale: async (entryId) => {
+      const track = await refresh(entryId);
+      if (track && isStillAt(entryId)) theSound().renew(track);
+    },
   });
 
   // The track you see is the one you hear: it starts when the feed stands still.
@@ -165,7 +169,14 @@ export function Feed({
   }, [at, heardId]);
 
   const still = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => clearTimeout(still.current ?? undefined), []);
+  useEffect(
+    () => () => {
+      // Next.js keeps the page as it is, and it must not come back in the middle of a swipe.
+      clearTimeout(still.current ?? undefined);
+      setMoving(false);
+    },
+    [],
+  );
   const onScroll = () => {
     const box = scroller.current;
     if (!box || box.clientHeight === 0) return;

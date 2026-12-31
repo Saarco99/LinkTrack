@@ -108,7 +108,8 @@ export function Slide({
     }
     tap.current = setTimeout(() => {
       second();
-      theSound().pause();
+      // By now, somebody may hear the next track.
+      if (theSound().state().entryId === track.entryId) theSound().pause();
     }, DOUBLE_TAP_MS);
   };
 

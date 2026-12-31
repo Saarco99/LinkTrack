@@ -265,16 +265,19 @@ function soundResponse(
   return new Response(body, { status: range ? 206 : 200, headers });
 }
 
-/** The same for sound that is in memory. */
-export function bytesResponse(
-  bytes: Buffer<ArrayBuffer>,
+/** A part of a stored file, as if it were a file of its own. */
+export function filePartResponse(
+  file: string,
+  { start, end }: { start: number; end: number },
   contentType: string,
   rangeHeader: string | null,
 ): Response {
-  const range = resolveByteRange(rangeHeader, bytes.length);
+  const parts: FilePart[] = [{ kind: "file", start, end }];
+  const sizeBytes = partsSize(parts);
+  const range = resolveByteRange(rangeHeader, sizeBytes);
   if (range === "unsatisfiable") return unsatisfiable();
-  const wanted = range ? bytes.subarray(range.start, range.end + 1) : bytes;
-  return soundResponse(wanted, contentType, { range, sizeBytes: bytes.length });
+  const body = streamFileParts(file, range ? sliceParts(parts, range) : parts);
+  return soundResponse(body, contentType, { range, sizeBytes });
 }
 
 /**

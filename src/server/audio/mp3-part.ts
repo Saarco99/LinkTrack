@@ -1,10 +1,13 @@
-import { open, type FileHandle } from "node:fs/promises";
+import { open } from "node:fs/promises";
 import { leadingId3Size } from "@/server/domain/audio-tags";
 
 /*
- * A part of an MP3, cut at the edges of its frames. No program is needed: a
- * frame lasts 26 ms and can be played without the rest. The first one may miss
- * a few bytes that an encoder kept in the frame before it, which nobody hears.
+ * Where a part of an MP3 lies in its file, at the edges of its frames. No
+ * program is needed: a frame lasts 26 ms and can be played without the rest.
+ * The first one may miss a few bytes that an encoder kept in the frame before
+ * it, which nobody hears. Every frame says how long it is, so the length that
+ * an artist's browser once told is never trusted, and a changing bitrate moves
+ * nothing.
  */
 
 const BITRATES = {
@@ -15,7 +18,7 @@ const SAMPLE_RATES = [44_100, 48_000, 32_000];
 
 interface Frame {
   bytes: number;
-  bytesPerSecond: number;
+  seconds: number;
   /** The same in every frame of a file. */
   kind: number;
 }
@@ -32,74 +35,99 @@ function frameAt(data: Buffer, at: number): Frame | null {
   if (version === 1 || !kbits || !fullRate) return null;
   const rate = version === 3 ? fullRate : fullRate / (version === 2 ? 2 : 4);
   const padding = (third >> 1) & 1;
-  const bytesPerSecond = kbits * 125;
+  const samples = version === 3 ? 1152 : 576;
   return {
-    bytes: Math.floor(((version === 3 ? 144 : 72) * kbits * 1000) / rate) + padding,
-    bytesPerSecond,
+    bytes: Math.floor((samples * kbits * 125) / rate) + padding,
+    seconds: samples / rate,
     kind: (second << 8) | (third & 0x0c),
   };
 }
 
-/** Where the first whole frame begins: two in a row, because sound may look like one. */
-function firstFrame(data: Buffer): number | null {
-  for (let at = 0; at < data.length; at += 1) {
+/**
+ * Where a frame begins from `from` on: two in a row, because sound may look
+ * like one. With a `kind`, only one like the others of the file.
+ */
+function nextFrame(data: Buffer, from: number, kind: number | null): number | null {
+  for (let at = from; at < data.length; at += 1) {
     const frame = frameAt(data, at);
-    if (frame && frameAt(data, at + frame.bytes)?.kind === frame.kind) return at;
+    if (!frame || (kind !== null && frame.kind !== kind)) continue;
+    if (frameAt(data, at + frame.bytes)?.kind === frame.kind) return at;
   }
   return null;
 }
 
 /** Encoders begin with a silent frame that says how long the whole file is, which a part is not. */
 const isAboutTheFile = (frame: Buffer) =>
-  ["Xing", "Info"].some((name) => frame.subarray(0, 64).includes(name));
+  ["Xing", "Info", "VBRI"].some((name) => frame.subarray(0, 64).includes(name));
 
-type Part = Buffer<ArrayBuffer>;
+/** Read at a time. The files can be hundreds of megabytes. */
+const WINDOW_BYTES = 256 * 1024;
+/** Room for two frames, the longest there are. */
+const LOOK_BYTES = 4096;
+/** A file with more than this between its frames is broken, or no MP3. */
+const MOST_STRAY_BYTES = 2 * 1024 * 1024;
 
-async function read(file: FileHandle, from: number, length: number): Promise<Part> {
-  const { buffer, bytesRead } = await file.read(Buffer.alloc(length), 0, length, from);
-  return buffer.subarray(0, bytesRead);
+/** `end` is the first byte after it. */
+export interface FileSpan {
+  start: number;
+  end: number;
 }
 
-/** Room for the first frames, and to find the next edge. */
-const LOOK_BYTES = 16_384;
-
-/**
- * The seconds from `startSeconds` on, or null when this is no such file.
- * `durationMs` finds the place in a file of changing bitrate; without it, the
- * first frame speaks for all of them.
- */
-export async function cutMp3(
+/** The seconds from `startSeconds` on, or null when this is no MP3 or ends before them. */
+export async function findMp3Part(
   path: string,
   part: { startSeconds: number; seconds: number },
-  durationMs: number | null,
-): Promise<Part | null> {
+): Promise<FileSpan | null> {
   const file = await open(path);
   try {
     const { size } = await file.stat();
-    const tag = leadingId3Size(await read(file, 0, 10));
-    const head = await read(file, tag, LOOK_BYTES);
-    const first = firstFrame(head);
-    if (first === null) return null;
-    const soundFrom = tag + first;
-    const bytesPerSecond = durationMs
-      ? (size - soundFrom) / (durationMs / 1000)
-      : frameAt(head, first)!.bytesPerSecond;
-    const wanted = Math.ceil(part.seconds * bytesPerSecond);
-    const data = await read(
-      file,
-      soundFrom + Math.floor(part.startSeconds * bytesPerSecond),
-      Math.min(size, wanted + LOOK_BYTES),
-    );
-    let from = firstFrame(data);
-    if (from === null) return null;
-    const opening = frameAt(data, from)!;
-    if (isAboutTheFile(data.subarray(from, from + opening.bytes))) from += opening.bytes;
-    let to = from;
-    for (let frame = frameAt(data, to); frame && to - from < wanted; frame = frameAt(data, to)) {
-      if (frame.kind !== opening.kind || to + frame.bytes > data.length) break;
-      to += frame.bytes;
+    const window = Buffer.alloc(WINDOW_BYTES);
+    let data = window.subarray(0, 0);
+    let dataAt = 0;
+    const read = async (from: number) => {
+      const { bytesRead } = await file.read(window, 0, window.length, from);
+      data = window.subarray(0, bytesRead);
+      dataAt = from;
+    };
+
+    let at = 0;
+    // Some programs write a tag in front of the one that is there.
+    for (let tag = -1; tag !== 0 && at < size; at += tag) {
+      await read(at);
+      tag = leadingId3Size(data);
     }
-    return to > from ? data.subarray(from, to) : null;
+    let kind: number | null = null;
+    let stray = 0;
+    let passed = 0;
+    let begun: { at: number; seconds: number } | null = null;
+    let end = 0;
+    while (at < size && stray <= MOST_STRAY_BYTES) {
+      if (at < dataAt || at + LOOK_BYTES > dataAt + data.length) await read(at);
+      const here = at - dataAt;
+      const frame: Frame | null = kind === null ? null : frameAt(data, here);
+      if (!frame || frame.kind !== kind) {
+        // The beginning, or stray bytes between two frames, which players step over.
+        const found = nextFrame(data, here, kind);
+        // The last bytes of the window may be the first half of a frame.
+        const to = found ?? Math.max(here + 1, data.length - LOOK_BYTES);
+        stray += to - here;
+        at += to - here;
+        if (found === null) continue;
+        const first = frameAt(data, found)!;
+        if (kind === null && isAboutTheFile(data.subarray(found, found + first.bytes))) {
+          at += first.bytes;
+        }
+        kind = first.kind;
+        continue;
+      }
+      if (at + frame.bytes > size) break;
+      if (begun === null && passed >= part.startSeconds) begun = { at, seconds: passed };
+      if (begun !== null && passed - begun.seconds >= part.seconds) break;
+      passed += frame.seconds;
+      at += frame.bytes;
+      end = at;
+    }
+    return begun !== null && end > begun.at ? { start: begun.at, end } : null;
   } finally {
     await file.close();
   }

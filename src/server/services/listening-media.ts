@@ -102,12 +102,6 @@ async function relayDropbox(
   return new Response(upstream.response.body, { status: upstream.response.status, headers });
 }
 
-export interface Pacer {
-  take(pieceBytes: number): number;
-  /** The piece never went out: somebody dropped the answer while it waited. */
-  giveBack(pieceBytes: number): void;
-}
-
 /** How long a running answer goes on before it is checked again. */
 const ASK_AGAIN_MS = 2_000;
 
@@ -121,8 +115,7 @@ const ASK_AGAIN_MS = 2_000;
  *
  * `onEnd` gets the same number once, also when it is zero. `mayGoOn` is asked
  * every few seconds while the answer runs: one request can be for the whole
- * file, and "no" breaks it off. `pace` says how many milliseconds a piece
- * waits before it goes out, or null when there is no more for this listener.
+ * file, and "no" breaks it off.
  * `signal` ends the count for somebody who left before the answer began: then
  * nobody reads the body, and nobody cancels it either.
  */
@@ -132,12 +125,10 @@ export function counted(
   {
     onEnd,
     mayGoOn,
-    pace,
     signal,
   }: {
     onEnd?: (bytes: number) => Promise<void>;
-    mayGoOn?: (bytes: number) => Promise<boolean>;
-    pace?: Pacer;
+    mayGoOn?: () => Promise<boolean>;
     signal?: AbortSignal;
   } = {},
 ): Response {
@@ -145,7 +136,6 @@ export function counted(
   const source = response.body.getReader();
   let bytes = 0;
   let recorded = false;
-  let stopWaiting = () => {};
   let askedAt = performance.now();
   const record = async () => {
     if (recorded) return;
@@ -158,9 +148,7 @@ export function counted(
     });
   };
   const drop = async (reason?: unknown) => {
-    const ended = record();
-    stopWaiting();
-    await ended;
+    await record();
     await source.cancel(reason);
   };
   const gone = () => void drop().catch(() => undefined);
@@ -172,7 +160,7 @@ export function counted(
         try {
           if (mayGoOn && performance.now() - askedAt >= ASK_AGAIN_MS) {
             askedAt = performance.now();
-            if (!(await mayGoOn(bytes))) {
+            if (!(await mayGoOn())) {
               await source.cancel();
               throw new Error("no longer allowed");
             }
@@ -182,18 +170,6 @@ export function counted(
             await record();
             controller.close();
             return;
-          }
-          const waitMs = pace ? pace.take(chunk.value.byteLength) : 0;
-          if (waitMs > 0) {
-            await new Promise<void>((resolve) => {
-              const timer = setTimeout(resolve, waitMs);
-              stopWaiting = () => {
-                clearTimeout(timer);
-                resolve();
-              };
-            });
-            // Dropped meanwhile: this piece never went out.
-            if (recorded) return pace?.giveBack(chunk.value.byteLength);
           }
           bytes += chunk.value.byteLength;
           controller.enqueue(chunk.value);

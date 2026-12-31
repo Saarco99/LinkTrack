@@ -390,8 +390,11 @@ export interface PoolTrack {
   peaks: number[] | null;
   bpm: number | null;
   musicalKey: string | null;
-  /** What the feed plays first: `version` is for `clip` in the address of its sound. */
-  clip: { startSeconds: number; seconds: number; version: string };
+  /**
+   * What the feed plays first. `version` is for `clip` in the address of its
+   * sound, and `cut` for when the file of that version is gone.
+   */
+  clip: { startSeconds: number; seconds: number; version: string; cut: string };
   hasArtwork: boolean;
   /** Whether a listener may start a chat with the artist from it. */
   takesMessages: boolean;
@@ -429,6 +432,7 @@ export async function poolTracks(entryIds: readonly string[]): Promise<PoolTrack
         takesMessages: poolEntry.takesMessages,
         msLeft,
       },
+      audioId: trackAudio.id,
       clipStart: poolEntry.clipStartSeconds,
       clipVersion: sql<string | null>`case when ${poolClip.storageKey} is not null
         then ${poolClip.version} end`,
@@ -447,10 +451,11 @@ export async function poolTracks(entryIds: readonly string[]): Promise<PoolTrack
     .where(and(inArray(poolEntry.id, [...entryIds]), canBeHeard));
   return rows.map((row) => {
     const part = clipWindow(row.clipStart, row.track.durationMs);
+    const cut = cutVersion(part.startSeconds, row.audioId);
     return {
       ...row.track,
       genres: knownGenres(row.track.genres),
-      clip: { ...part, version: row.clipVersion ?? cutVersion(part.startSeconds) },
+      clip: { ...part, version: row.clipVersion ?? cut, cut },
     };
   });
 }
@@ -488,6 +493,7 @@ export async function openEntry(entryId: string) {
     .select({
       workspaceId: poolEntry.workspaceId,
       artworkUrl: track.artworkUrl,
+      audioId: trackAudio.id,
       streamKey: trackAudio.streamKey,
       storageKey: trackAudio.storageKey,
       durationMs: trackAudio.durationMs,
