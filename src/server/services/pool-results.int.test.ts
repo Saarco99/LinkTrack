@@ -136,12 +136,15 @@ describe("listening in the pool", () => {
     expect(await poolResults(workspaceId, trackId)).toMatchObject({ listeners: 2, wentOn: 1 });
   });
 
-  it("makes no row for a few seconds, or for a page that is only open", async () => {
-    const { entryId } = await inThePool();
+  it("is nothing for a page that is only open, and no listener after a few seconds", async () => {
+    const { workspaceId, trackId, entryId } = await inThePool();
     const listen = visit(await createListener());
-    await listen(entryId, 3_000, []);
     await listen(entryId, 0, ["page_view"]);
     expect(await rowsOf(entryId)).toEqual([]);
+    // A few seconds only say that the track was shown, for the order of the feed.
+    await listen(entryId, 3_000, []);
+    expect(await rowsOf(entryId)).toEqual([{ listenedMs: 0, played: false, depth: 0 }]);
+    expect(await poolResults(workspaceId, trackId)).toMatchObject(NOTHING);
   });
 
   it("keeps what was reached when two reports arrive at once", async () => {

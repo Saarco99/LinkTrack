@@ -12,14 +12,15 @@ import { PoolFeed, type PoolView } from "./pool-feed";
 
 const viewSchema = z.object({
   genre: z.enum(GENRES).nullable().catch(null),
-  order: z.enum(POOL_ORDERS).catch("new"),
+  order: z.enum(POOL_ORDERS).catch(POOL_ORDERS[0]),
   track: z.uuid().nullable().catch(null),
 });
 
-/** One track is looked for in the whole pool, whatever else the address says. */
+/** One track is looked for in the whole pool, and has no place in front of a Top 10. */
 function viewOf(query: unknown): PoolView {
   const view = viewSchema.parse(query);
-  return view.track ? { genre: null, order: "new", track: view.track } : view;
+  if (!view.track) return view;
+  return { ...view, genre: null, order: view.order === "top" ? POOL_ORDERS[0] : view.order };
 }
 
 export default async function PoolPage({ searchParams }: PageProps<"/pool">) {

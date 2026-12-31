@@ -6,6 +6,7 @@ import { PageTitle } from "@/components/page-title";
 import { PageLoading } from "@/components/pixel/page-loading";
 import { requireListener } from "@/server/auth/session";
 import {
+  hasHistory,
   HISTORY_SHOWN,
   likedTracks,
   playedTracks,
@@ -32,11 +33,12 @@ export default async function MyTracksPage() {
 async function MyTracks() {
   const { user, profile, open } = await requireListener();
   if (!profile) redirect("/pool");
-  const [t, format, liked, played] = await Promise.all([
+  const [t, format, liked, played, canClear] = await Promise.all([
     getTranslations("pool.mine"),
     getFormatter(),
     likedTracks(user.id),
     playedTracks(user.id),
+    hasHistory(user.id),
   ]);
   return (
     <>
@@ -84,7 +86,7 @@ async function MyTracks() {
             </p>
           )}
         </List>
-        {played.length === 0 ? null : (
+        {!canClear ? null : (
           <div className="flex flex-col items-start gap-3">
             <p className="text-sm text-muted-foreground">{t("clear.text")}</p>
             <TakeBack

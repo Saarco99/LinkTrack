@@ -53,6 +53,7 @@ export const CLIENT_MESSAGES = {
     "pool.browse",
     "pool.chart",
     "pool.feed",
+    "pool.forYou",
     "pool.leave",
     "pool.nav",
     "pool.profile",

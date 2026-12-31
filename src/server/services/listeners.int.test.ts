@@ -82,6 +82,7 @@ describe("listener accounts", () => {
       publicName: "Mara",
       role: "label",
       genres: ["house", "techno"],
+      feedLearns: true,
     });
     expect(await listenerData(userId)).toMatchObject({
       account: { name: "Mara Voss", email: TESTER },
@@ -167,7 +168,7 @@ describe("a listener who starts sending music", () => {
       workspaceName: "Mara Voss",
       role: "owner",
     });
-    expect(await getListenerProfile(owner.userId)).toEqual(input);
+    expect(await getListenerProfile(owner.userId)).toEqual({ ...input, feedLearns: true });
 
     // Leaving the pool later takes the listener side only.
     const now = new Date();

@@ -27,7 +27,7 @@ import { FeedSheet } from "./feed-sheet";
 import { FeedTop, type FeedAddress } from "./feed-top";
 import { LockScreen } from "./lock-screen";
 import { MoreSheet } from "./more-sheet";
-import { ChartRules, OwnNumbers } from "./own-numbers";
+import { ChartRules, ForYouRules, OwnNumbers } from "./own-numbers";
 import { Slide } from "./slide";
 import { theSound, useSoundEvents, useSoundState } from "./the-sound";
 import { useAhead, useFeedList, type LoadedTrack } from "./use-feed-list";
@@ -409,6 +409,7 @@ function End({
 }) {
   const t = useTranslations("pool.feed.end");
   const tChart = useTranslations("pool.chart");
+  const tForYou = useTranslations("pool.forYou");
   const tBrowse = useTranslations("pool.browse");
   const tGenres = useTranslations("genres");
   const top = view.order === "top";
@@ -438,6 +439,13 @@ function End({
           ) : null}
           <Disclosure heading={<h3 className="font-pixel text-base">{tChart("how")}</h3>}>
             <ChartRules />
+          </Disclosure>
+        </div>
+      ) : null}
+      {view.order === "forYou" && !empty ? (
+        <div className="max-w-xl text-start">
+          <Disclosure heading={<h3 className="font-pixel text-base">{tForYou("how")}</h3>}>
+            <ForYouRules />
           </Disclosure>
         </div>
       ) : null}

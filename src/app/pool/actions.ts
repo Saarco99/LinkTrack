@@ -15,6 +15,7 @@ import { feedTracks, hideTrack, showAgain, type FeedTrack } from "@/server/servi
 import { leavePool, saveListenerProfile, type LeavePoolResult } from "@/server/services/listeners";
 import { shareEmail } from "@/server/services/pool-chats";
 import { clearHistory } from "@/server/services/pool-history";
+import { setFeedLearns } from "@/server/services/pool-for-you";
 import { sendPoolEmails } from "@/server/services/pool-emails";
 import { reportTrack } from "@/server/services/pool-reports";
 import { reactInPool } from "@/server/services/pool-results";
@@ -48,6 +49,13 @@ export async function saveListenerAction(
   await saveListenerProfile(user.id, parsed.data);
   refresh();
   return { status: "saved" };
+}
+
+/** The switch for what "For you" learns. */
+export async function setFeedLearnsAction(on: boolean): Promise<void> {
+  const { user } = await requireListener();
+  await setFeedLearns(user.id, z.boolean().parse(on));
+  refresh();
 }
 
 export type StartArtistState = { status: "idle" } | { status: "closed" };

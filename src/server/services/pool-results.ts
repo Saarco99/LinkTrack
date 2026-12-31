@@ -14,10 +14,12 @@ import {
 import {
   beaconSchema,
   depthPercent,
+  listeningWallClockMs,
   planBeacon,
   type ListenMilestone,
 } from "@/server/domain/listening/beacon";
 import { DEPTH_MILESTONES } from "@/server/domain/listening/depth";
+import { SHOWN_FROM_MS } from "@/server/domain/pool-for-you";
 import { HEARD_MOST_PERCENT, type PoolReaction } from "@/server/domain/pool-reactions";
 import { canBeHeard } from "./pool";
 
@@ -40,7 +42,7 @@ export const isOwn = (userId: string) => sql<boolean>`exists (
  */
 export async function lockForListener(tx: Transaction, userId: string, entryId: string) {
   const [listener] = await tx
-    .select({ userId: listenerProfile.userId })
+    .select({ feedLearns: listenerProfile.feedLearns })
     .from(listenerProfile)
     .where(eq(listenerProfile.userId, userId))
     .for("key share");
@@ -61,7 +63,7 @@ export async function lockForListener(tx: Transaction, userId: string, entryId: 
       and(eq(trackAudio.workspaceId, track.workspaceId), eq(trackAudio.trackId, track.id)),
     )
     .where(and(eq(poolEntry.id, entryId), canBeHeard, sql`not ${isOwn(userId)}`));
-  return entry ?? null;
+  return entry ? { ...entry, ...listener } : null;
 }
 
 /** The milestones that a stored day stands for, for the rules in planBeacon. */
@@ -103,6 +105,7 @@ export async function recordPoolBeacon(input: {
       played: boolean;
       depth: number;
       wentOn: boolean;
+      shown: boolean;
     }) => {
       const recorded = recordedOf(row);
       const plan = planBeacon(report, {
@@ -117,9 +120,13 @@ export async function recordPoolBeacon(input: {
       const reached = new Set([...recorded, ...plan.newEvents]);
       const played = reached.has("play_start");
       const wentOn = row.wentOn || (played && report.wentOn === true);
+      const wasShown =
+        report.listenedMs >= SHOWN_FROM_MS &&
+        report.listenedMs <= listeningWallClockMs(claim.issuedAt, now);
+      const shown = row.shown || (entry.feedLearns && wasShown);
       const nothingNew = plan.newEvents.length + plan.listenedDeltaMs === 0;
-      if (nothingNew && wentOn === row.wentOn) return null;
-      return { listenedMs: plan.listenedMs, played, depth: depthPercent(reached), wentOn };
+      if (nothingNew && wentOn === row.wentOn && shown === row.shown) return null;
+      return { listenedMs: plan.listenedMs, played, depth: depthPercent(reached), wentOn, shown };
     };
     const thatDay = and(
       eq(poolListen.entryId, entryId),
@@ -130,8 +137,8 @@ export async function recordPoolBeacon(input: {
       (await tx.select().from(poolListen).where(thatDay).for("update")).at(0);
     let row = await lockRow();
     if (!row) {
-      // A few seconds are no reason for a row.
-      if (!addedTo({ listenedMs: 0, played: false, depth: 0, wentOn: false })) return;
+      const nothing = { listenedMs: 0, played: false, depth: 0, wentOn: false, shown: false };
+      if (!addedTo(nothing)) return;
       await tx
         .insert(poolListen)
         .values({ entryId, workspaceId: entry.workspaceId, userId, day })

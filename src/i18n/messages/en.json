@@ -1674,9 +1674,11 @@
       "genres": "Genre",
       "all": "All genres",
       "order": "Order",
+      "forYou": "For you",
       "new": "New",
       "top": "Top 10",
       "ending": "Ending soon",
+      "endingShort": "Ending",
       "none": "No track here right now.",
       "pages": "Pages",
       "previous": "Previous",
@@ -1744,6 +1746,15 @@
       "signedInAs": "Signed in as {email}",
       "security": "Password and two-step sign-in",
       "download": "Download my data",
+      "learning": {
+        "title": "What your feed learns",
+        "on": "For 30 days, your feed remembers which tracks you stayed with and which you swiped past, and picks more of what you like. No artist sees that.",
+        "off": "Your feed goes by the genres you picked and by what other listeners like. It does not remember what you swipe past.",
+        "turnOff": "Stop learning",
+        "turnOn": "Start learning",
+        "nowOff": "Your feed stopped learning. What you swiped past is deleted.",
+        "nowOn": "Your feed learns from now on."
+      },
       "hidden": {
         "title": "Tracks you don't want to see",
         "text": "{count, plural, one {Your feed leaves out # track, because you pressed \"Not for me\".} other {Your feed leaves out # tracks, because you pressed \"Not for me\".}}",
@@ -1960,6 +1971,18 @@
         "plan": "Nobody can pay for a place. The artist's plan changes nothing."
       }
     },
+    "forYou": {
+      "how": "How this order works",
+      "rules": {
+        "genres": "It begins with the genres you picked and the ones you stay with longest.",
+        "others": "A track moves up when other listeners stay with it longer than usual, or like it.",
+        "first": "One place in ten is kept for a track that fewer than {count} people have heard, so new music gets its first listeners.",
+        "known": "Tracks you know come last. The same artist does not come twice in a row when there is another track.",
+        "day": "The order is new every day.",
+        "plan": "Nobody can pay for a place. The artist's name and plan change nothing.",
+        "off": "You can <link>stop it from learning</link> in your settings."
+      }
+    },
     "shown": {
       "title": "Artists who see your email address",
       "text": "You can take it back at any time. An artist may have written it down already.",
@@ -1990,8 +2013,8 @@
       "allTracks": "All tracks",
       "clear": {
         "button": "Clear my history",
-        "text": "This deletes what you played and how far, and the points your plays gave to the Top 10. Artists keep their numbers, without anything about you. Your likes stay. How much sound you got today is kept for up to two days, for the daily limit.",
-        "question": "Delete what you played and how far? This cannot be undone.",
+        "text": "This deletes what you played and how far, the tracks you swiped past, and the points your plays gave to the Top 10. Artists keep their numbers, without anything about you. Your likes stay. How much sound you got today is kept for up to two days, for the daily limit.",
+        "question": "Delete what you played, how far, and what you swiped past? This cannot be undone.",
         "done": "Your history is deleted."
       }
     },

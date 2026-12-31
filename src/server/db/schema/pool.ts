@@ -44,6 +44,8 @@ export const listenerProfile = pgTable("listener_profile", {
   role: listenerRole().notNull(),
   /** Ids from domain/genres.ts, checked in the app. */
   genres: text().array().notNull().default([]),
+  /** Off: "For you" goes by the genres above alone, and `pool_listen.shown` stays empty. */
+  feedLearns: boolean().notNull().default(true),
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp({ withTimezone: true })
     .notNull()
@@ -153,6 +155,8 @@ export const poolListen = pgTable(
     bytesServed: bigint({ mode: "number" }).notNull().default(0),
     /** The longest listen of one visit that day; seeks and pauses are not listening. */
     listenedMs: integer().notNull().default(0),
+    /** It played on their screen for a moment, however short. For the order of "For you" alone. */
+    shown: boolean().notNull().default(false),
     /** More than 5 seconds of it (domain/listening/play.ts). */
     played: boolean().notNull().default(false),
     /** The furthest milestone in percent: 0, 25, 50, 75 or 100. */

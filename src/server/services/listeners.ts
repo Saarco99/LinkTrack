@@ -35,6 +35,7 @@ export interface ListenerProfile {
   publicName: string;
   role: ListenerRole;
   genres: Genre[];
+  feedLearns: boolean;
 }
 
 export function poolIsOff(): boolean {
@@ -71,6 +72,7 @@ export async function getListenerProfile(userId: string): Promise<ListenerProfil
       publicName: listenerProfile.publicName,
       role: listenerProfile.role,
       genres: listenerProfile.genres,
+      feedLearns: listenerProfile.feedLearns,
     })
     .from(listenerProfile)
     .where(eq(listenerProfile.userId, userId));
@@ -108,6 +110,7 @@ export async function listenerData(userId: string, workspaceId: string | null = 
         publicName: listenerProfile.publicName,
         role: listenerProfile.role,
         genres: listenerProfile.genres,
+        feedLearns: listenerProfile.feedLearns,
         createdAt: listenerProfile.createdAt,
         updatedAt: listenerProfile.updatedAt,
       },
@@ -121,6 +124,7 @@ export async function listenerData(userId: string, workspaceId: string | null = 
       day: poolListen.day,
       track: poolEntry.title,
       listenedMs: poolListen.listenedMs,
+      wasOnTheScreen: sql<boolean>`${poolListen.shown} or ${poolListen.played}`,
       countedAsPlay: poolListen.played,
       heardPercent: poolListen.depth,
       bytesReceived: poolListen.bytesServed,

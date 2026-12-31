@@ -11,6 +11,7 @@ import {
   trackAudio,
 } from "@/server/db/schema";
 import { CHART_DAYS } from "@/server/domain/pool-chart";
+import { FEED_MEMORY_DAYS } from "@/server/domain/pool-for-you";
 import { keepTotalsOf } from "@/server/repositories/pool-totals";
 import { artistForListener, canBeHeard, titleForListener, today } from "./pool";
 
@@ -67,6 +68,16 @@ export async function likedTracks(userId: string): Promise<LikedTrack[]> {
     .limit(HISTORY_SHOWN);
 }
 
+/** Something that "Clear my history" deletes: a play, or a track they only swiped past. */
+export async function hasHistory(userId: string): Promise<boolean> {
+  const [row] = await db()
+    .select({ entryId: poolListen.entryId })
+    .from(poolListen)
+    .where(and(eq(poolListen.userId, userId), or(poolListen.played, poolListen.shown)))
+    .limit(1);
+  return row !== undefined;
+}
+
 /** The last day first. */
 export async function playedTracks(userId: string): Promise<PlayedTrack[]> {
   const played = db()
@@ -114,6 +125,7 @@ export async function clearHistory(userId: string): Promise<void> {
         played: false,
         depth: 0,
         wentOn: false,
+        shown: false,
         // Played again today, it is no second play for the artist.
         counted: or(poolListen.counted, poolListen.played),
       })
@@ -124,8 +136,9 @@ export async function clearHistory(userId: string): Promise<void> {
 /**
  * Deletes days that only say how much sound somebody got: of a track they never
  * played, or whose history they cleared. The daily limit reads one day; a page
- * that was open at midnight has one more to report its play. The Top 10 asks
- * for sound with a play, which may be on another of its days.
+ * that was open at midnight has one more to report its play. The Top 10 and
+ * the order of "For you" ask for sound with a play or a swipe, which may be on
+ * another of its days. What somebody swiped past goes after 30 days.
  */
 export async function tidyPoolListens(): Promise<void> {
   const other = aliasedTable(poolListen, "other");
@@ -135,6 +148,7 @@ export async function tidyPoolListens(): Promise<void> {
       and(
         not(poolListen.played),
         lt(poolListen.day, sql`${today} - 1`),
+        or(not(poolListen.shown), lt(poolListen.day, sql`${today} - ${FEED_MEMORY_DAYS}::int`)),
         or(
           poolListen.counted,
           lt(poolListen.day, sql`${today} - ${CHART_DAYS}::int`),
@@ -146,7 +160,7 @@ export async function tidyPoolListens(): Promise<void> {
                 and(
                   eq(other.entryId, poolListen.entryId),
                   eq(other.userId, poolListen.userId),
-                  other.played,
+                  or(other.played, other.shown),
                 ),
               ),
           ),
