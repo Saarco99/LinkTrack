@@ -18,7 +18,8 @@
 .place {
   position: relative;
   height: 100%;
-  overflow: hidden;
+  /* Not "hidden": a browser can still scroll that, and the player would leave the screen. */
+  overflow: clip;
   scroll-snap-align: start;
   scroll-snap-stop: always;
   contain: strict;

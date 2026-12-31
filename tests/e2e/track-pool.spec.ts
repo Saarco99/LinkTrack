@@ -139,6 +139,7 @@ test("a listener finds it by genre and hears it", async () => {
     "page",
   );
   await listener.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+  await expect(listener.getByRole("dialog")).toHaveCount(0);
   await expect(card).toBeVisible();
 
   await card.getByRole("button", { name: "Play Night Drive" }).click();
