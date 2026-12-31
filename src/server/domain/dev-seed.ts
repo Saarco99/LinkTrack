@@ -54,7 +54,7 @@ export const SEED_ARTIST = {
 export const SEED_TRACKS = [
   {
     key: "pizza",
-    title: "Cold Pizza",
+    title: "Forgot the Dongle",
     version: "Original Mix",
     bpm: "124",
     musicalKey: "A minor",
@@ -158,7 +158,7 @@ export const SEED_CONTACTS = [
 export type SeedContactKey = (typeof SEED_CONTACTS)[number]["key"];
 
 export const SEED_CAMPAIGN = {
-  name: "Cold Pizza, first round",
+  name: "Forgot the Dongle, first round",
   linkExpiryDays: "30",
   subject: "New track for {{first_name}}: {{track}}",
   body: "Hi {{first_name}},\n\nI finished {{track}} and would love you to hear it first:\n{{listen_link}}\n\nThanks,\n{{artist}}",
