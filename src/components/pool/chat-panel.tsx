@@ -2,7 +2,15 @@
 
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import {
+  Fragment,
+  useEffect,
+  useEffectEvent,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   blockChatAction,
   readChatAction,
@@ -439,6 +447,19 @@ function Talk({
     const waits = isNew && isReporting && !isMine;
     shown.current = { first, last: waits ? before.last : last, height: box.scrollHeight };
   }, [first, last, messages, chat.side, isAtTheEnd, isReporting]);
+
+  // A turned phone, its keyboard or a longer draft leaves less room: the newest
+  // message stays in view then as well.
+  const stayAtTheEnd = useEffectEvent((box: HTMLElement) => {
+    if (isAtTheEnd && !isReporting) box.scrollTop = box.scrollHeight;
+  });
+  useEffect(() => {
+    const box = log.current;
+    if (!box) return;
+    const observer = new ResizeObserver(() => stayAtTheEnd(box));
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, []);
 
   const talk = (
     <div
