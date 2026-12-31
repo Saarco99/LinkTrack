@@ -12,6 +12,7 @@ import {
 } from "@/server/db/schema";
 import { CHART_DAYS } from "@/server/domain/pool-chart";
 import { FEED_MEMORY_DAYS } from "@/server/domain/pool-for-you";
+import { FULL_FROM_BYTES, LOADS_KEPT_DAYS } from "@/server/domain/pool-full-track";
 import { keepTotalsOf } from "@/server/repositories/pool-totals";
 import { artistForListener, canBeHeard, titleForListener, today } from "./pool";
 
@@ -138,7 +139,8 @@ export async function clearHistory(userId: string): Promise<void> {
  * played, or whose history they cleared. The daily limit reads one day; a page
  * that was open at midnight has one more to report its play. The Top 10 and
  * the order of "For you" ask for sound with a play or a swipe, which may be on
- * another of its days. What somebody swiped past goes after 30 days.
+ * another of its days. What somebody swiped past, and a full track that was
+ * sent and never played, go after 30 days.
  */
 export async function tidyPoolListens(): Promise<void> {
   const other = aliasedTable(poolListen, "other");
@@ -149,6 +151,10 @@ export async function tidyPoolListens(): Promise<void> {
         not(poolListen.played),
         lt(poolListen.day, sql`${today} - 1`),
         or(not(poolListen.shown), lt(poolListen.day, sql`${today} - ${FEED_MEMORY_DAYS}::int`)),
+        or(
+          lt(poolListen.fullBytes, FULL_FROM_BYTES),
+          lt(poolListen.day, sql`${today} - ${LOADS_KEPT_DAYS}::int`),
+        ),
         or(
           poolListen.counted,
           lt(poolListen.day, sql`${today} - ${CHART_DAYS}::int`),

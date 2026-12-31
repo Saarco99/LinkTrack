@@ -115,7 +115,8 @@ const ASK_AGAIN_MS = 2_000;
  *
  * `onEnd` gets the same number once, also when it is zero. `mayGoOn` is asked
  * every few seconds while the answer runs: one request can be for the whole
- * file, and "no" breaks it off.
+ * file, and "no" breaks it off. `waitFor` says how many milliseconds a piece
+ * waits before it goes out.
  */
 export function counted(
   workspaceId: string,
@@ -123,12 +124,18 @@ export function counted(
   {
     onEnd,
     mayGoOn,
-  }: { onEnd?: (bytes: number) => Promise<void>; mayGoOn?: () => Promise<boolean> } = {},
+    waitFor,
+  }: {
+    onEnd?: (bytes: number) => Promise<void>;
+    mayGoOn?: (bytes: number) => Promise<boolean>;
+    waitFor?: (pieceBytes: number) => number;
+  } = {},
 ): Response {
   if (!response.body || (response.status !== 200 && response.status !== 206)) return response;
   const source = response.body.getReader();
   let bytes = 0;
   let recorded = false;
+  let stopWaiting = () => {};
   let askedAt = performance.now();
   const record = async () => {
     if (recorded) return;
@@ -146,7 +153,7 @@ export function counted(
         try {
           if (mayGoOn && performance.now() - askedAt >= ASK_AGAIN_MS) {
             askedAt = performance.now();
-            if (!(await mayGoOn())) {
+            if (!(await mayGoOn(bytes))) {
               await source.cancel();
               throw new Error("no longer allowed");
             }
@@ -157,6 +164,18 @@ export function counted(
             controller.close();
             return;
           }
+          const waitMs = waitFor?.(chunk.value.byteLength) ?? 0;
+          if (waitMs > 0) {
+            await new Promise<void>((resolve) => {
+              const timer = setTimeout(resolve, waitMs);
+              stopWaiting = () => {
+                clearTimeout(timer);
+                resolve();
+              };
+            });
+            // Dropped meanwhile: this piece never went out.
+            if (recorded) return;
+          }
           bytes += chunk.value.byteLength;
           controller.enqueue(chunk.value);
         } catch (error) {
@@ -165,7 +184,9 @@ export function counted(
         }
       },
       async cancel(reason) {
-        await record();
+        const ended = record();
+        stopWaiting();
+        await ended;
         await source.cancel(reason);
       },
       // No read-ahead: a piece is fetched only when the listener asks for it.

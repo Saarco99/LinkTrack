@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
+import { eq, sql } from "drizzle-orm";
 import { quietWav } from "@tests/support/fake-marking";
 import { db } from "@/server/db/client";
 import { artistProfile, trackAudio, user, workspaceMember } from "@/server/db/schema";
 import { saveListenerProfile } from "@/server/services/listeners";
 import { feedOrder, feedTracks, type FeedView } from "@/server/services/pool-feed";
+import { agreeToPromise } from "@/server/services/pool-sound";
 import { newStorageKey, writeUpload } from "@/server/storage/uploads";
 import { createTrack, createWorkspace } from "./fixtures";
 
@@ -29,6 +31,17 @@ export async function createListener() {
     .returning({ id: user.id });
   await saveListenerProfile(row!.id, { publicName: "Mara", role: "dj", genres: ["techno"] });
   return row!.id;
+}
+
+/** A listener who may hear full tracks: not new any more, and they gave the promise. */
+export async function createRegular() {
+  const userId = await createListener();
+  await db()
+    .update(user)
+    .set({ createdAt: sql`now() - interval '3 days'` })
+    .where(eq(user.id, userId));
+  await agreeToPromise(userId);
+  return userId;
 }
 
 /** What is in the pool now, for somebody who has heard nothing of it. */

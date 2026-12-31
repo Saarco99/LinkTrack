@@ -6,7 +6,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import {
   POOL_FILE,
   createArtist,
-  createListener,
+  createRegular,
   createUploaded,
   inTheFeed,
 } from "@tests/integration/pool";
@@ -15,7 +15,8 @@ import { ProgramError } from "@/server/audio/programs";
 import { db } from "@/server/db/client";
 import { poolClip, poolEntry, poolListen, track, trackAudio, workspace } from "@/server/db/schema";
 import { LISTENER_BYTES_A_DAY } from "@/server/domain/pool";
-import { moveClip, putInPool, streamPoolAudio, takeOutOfPool } from "./pool";
+import { moveClip, putInPool, takeOutOfPool } from "./pool";
+import { streamPoolAudio } from "./pool-sound";
 import { forgetFailedClips, tendPoolClips } from "./pool-clips";
 import { removeTrackAudio, uploadTrackAudio } from "./track-audio";
 
@@ -55,7 +56,7 @@ async function inPool(
   const { clipStart } = change;
   const put = { ...artist, trackId, genres: ["techno" as const], days: 14, clipStart };
   expect(await putInPool(put)).toEqual({ ok: true });
-  const listener = await createListener();
+  const listener = await createRegular();
   const shown = async () => (await inTheFeed())[0]!;
   const { entryId } = await shown();
   const hear = async (clipVersion: string | null, userId = listener) => {
@@ -250,7 +251,7 @@ describe("the file of the short", () => {
     const { shown, hear, workspaceId, trackId, entryId } = await inPool({ clipStart: 60 });
     await tend();
     const { version } = (await shown()).clip;
-    const listener = await createListener();
+    const listener = await createRegular();
     const part = "part from 60 for 45";
     expect(await hear(version, listener)).toBe(part);
     const counted = async () => {
@@ -264,7 +265,7 @@ describe("the file of the short", () => {
       .where(and(eq(poolListen.userId, listener), eq(poolListen.entryId, entryId)));
     expect(await hear(version, listener)).toBe(429);
     await takeOutOfPool(workspaceId, trackId);
-    expect(await hear(version, await createListener())).toBe(404);
+    expect(await hear(version, await createRegular())).toBe(404);
   });
 });
 

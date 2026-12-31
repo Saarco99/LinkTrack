@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { findPoolListener } from "@/server/auth/session";
 import { unavailableResponse } from "@/server/services/listening-media";
-import { streamPoolAudio } from "@/server/services/pool";
+import { streamPoolAudio } from "@/server/services/pool-sound";
 
 /**
  * One piece of a track in the pool, or of its short (`?clip=`). The address

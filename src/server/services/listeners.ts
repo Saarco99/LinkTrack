@@ -111,6 +111,7 @@ export async function listenerData(userId: string, workspaceId: string | null = 
         role: listenerProfile.role,
         genres: listenerProfile.genres,
         feedLearns: listenerProfile.feedLearns,
+        promisedNotToRecordAt: listenerProfile.promisedAt,
         createdAt: listenerProfile.createdAt,
         updatedAt: listenerProfile.updatedAt,
       },
@@ -128,6 +129,7 @@ export async function listenerData(userId: string, workspaceId: string | null = 
       countedAsPlay: poolListen.played,
       heardPercent: poolListen.depth,
       bytesReceived: poolListen.bytesServed,
+      ofTheFullTrack: poolListen.fullBytes,
     })
     .from(poolListen)
     .innerJoin(

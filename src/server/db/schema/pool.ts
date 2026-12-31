@@ -46,6 +46,9 @@ export const listenerProfile = pgTable("listener_profile", {
   genres: text().array().notNull().default([]),
   /** Off: "For you" goes by the genres above alone, and `pool_listen.shown` stays empty. */
   feedLearns: boolean().notNull().default(true),
+  /** Agreed not to record or pass on: which text (domain/pool-full-track.ts), and when. */
+  promiseVersion: smallint(),
+  promisedAt: timestamp({ withTimezone: true }),
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp({ withTimezone: true })
     .notNull()
@@ -153,6 +156,8 @@ export const poolListen = pgTable(
       .references(() => listenerProfile.userId, { onDelete: "cascade" }),
     day: date({ mode: "string" }).notNull(),
     bytesServed: bigint({ mode: "number" }).notNull().default(0),
+    /** Of these, what came out of the full track and not out of its short. */
+    fullBytes: bigint({ mode: "number" }).notNull().default(0),
     /** The longest listen of one visit that day; seeks and pauses are not listening. */
     listenedMs: integer().notNull().default(0),
     /** It played on their screen for a moment, however short. For the order of "For you" alone. */
