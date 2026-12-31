@@ -299,6 +299,19 @@ html:has(dialog:modal) {
 @utility line-icon {
   display: var(--line-icon, none);
 }
+/* The light or dark button of the public pages: /theme.css says which way it goes, and hides it from accounts. */
+@utility theme-switch {
+  display: var(--theme-switch, none);
+  @media (scripting: none) {
+    display: none;
+  }
+}
+@utility offer-light {
+  display: var(--offer-light, flex);
+}
+@utility offer-dark {
+  display: var(--offer-dark, none);
+}
 /* A faint dot grid, like graph paper on an old screen. */
 @utility dot-grid {
   background-image: radial-gradient(var(--grid-dot) 1px, transparent 1px);

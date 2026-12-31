@@ -35,6 +35,23 @@ export interface Appearance {
 
 export const DEFAULT_APPEARANCE: Appearance = { theme: "studio", accent: null, pixelFont: true };
 
+/**
+ * Light or dark for a visitor without an account, kept by their browser alone.
+ * Signing up saves it as the account's first theme (server/auth/auth.ts); from
+ * then on only the account counts.
+ */
+export const SITE_THEME_COOKIE = "linktrack_site_theme";
+const SITE_THEME_SECONDS = 365 * 24 * 60 * 60;
+
+/** What the browser is told to remember. Anything but "light" reads as dark. */
+export function siteThemeCookie(scheme: ColorScheme, secure: boolean): string {
+  return `${SITE_THEME_COOKIE}=${scheme}; Path=/; Max-Age=${SITE_THEME_SECONDS}; SameSite=Lax${secure ? "; Secure" : ""}`;
+}
+
+export function visitorAppearance(cookie: string | null | undefined): Appearance {
+  return cookie === "light" ? { ...DEFAULT_APPEARANCE, theme: "daylight" } : DEFAULT_APPEARANCE;
+}
+
 /** What Settings → Appearance sends. An unticked box sends nothing, so no field means off. */
 export const appearanceInputSchema = z.object({
   theme: z.enum(APP_THEMES),
@@ -620,9 +637,10 @@ export function appearanceVariables(appearance: Appearance): AppearanceVariables
  * The stylesheet `/theme.css` serves. Values come only from the tables above
  * and are checked once more, since this text is CSS: nothing a person typed
  * reaches it. `--app-theme` names the theme, for tests and for people who
- * look at the page's styles.
+ * look at the page's styles. A visitor also gets the button that changes it
+ * (components/public/site-theme-switch.tsx), offering the scheme not shown.
  */
-export function appearanceCss(appearance: Appearance): string {
+export function appearanceCss(appearance: Appearance, forVisitor = false): string {
   const look = LOOK_VARIABLES[lookOf(appearance.theme)] as Readonly<Record<string, string>>;
   const brandLogo = BRAND_LOGO as Readonly<Record<string, string>>;
   const declarations = Object.entries(appearanceVariables(appearance)).map(([name, value]) => {
@@ -635,7 +653,11 @@ export function appearanceCss(appearance: Appearance): string {
     if (!known) throw new Error(`not a theme value: ${name}`);
     return `${name}:${value}`;
   });
-  declarations.push(`color-scheme:${colorSchemeOf(appearance.theme)}`);
+  const scheme = colorSchemeOf(appearance.theme);
+  declarations.push(`color-scheme:${scheme}`);
+  declarations.push(`--offer-light:${scheme === "dark" ? "flex" : "none"}`);
+  declarations.push(`--offer-dark:${scheme === "light" ? "flex" : "none"}`);
+  declarations.push(`--theme-switch:${forVisitor ? "flex" : "none"}`);
   declarations.push(`--app-theme:${appearance.theme}`);
   return `:root:not(:has([${OWN_LOOK_ATTRIBUTE}])){${declarations.join(";")}}\n`;
 }

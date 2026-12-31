@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Light or dark before you sign up.** The home page, Features, Plans and the guide have a small button for a light or a dark page. Your browser remembers it, the sign-in and sign-up pages follow, and a new account starts with it. All themes stay in Settings → App theme.
+
 ### Changed
 
 - **A new launch video.** The home page and the README show LinkTrack as it is today: emails that go out by themselves after you approve them, one button that copies each WhatsApp, Instagram and SoundCloud message and opens the chat for you to send it, the heat map and the leak finder.
