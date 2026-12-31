@@ -58,11 +58,30 @@ test("a page the visitor comes back to knows what they chose elsewhere", async (
   await expect.poll(() => theme(page)).toBe("daylight");
 });
 
+test("the choice is there after another site and Back, and the server keeps it for a year", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const answer = page.waitForResponse((one) => one.url().includes("/theme.css?chosen="));
+  await toLight(page).click();
+  await expect.poll(() => theme(page)).toBe("daylight");
+  // Safari keeps a cookie of a script for 7 days, and one of the server for as long as it says.
+  expect(await (await answer).headerValue("set-cookie")).toMatch(
+    /^linktrack_site_theme=light; Path=\/; Max-Age=31536000/,
+  );
+  await page.goto("about:blank");
+  await page.goBack();
+  await expect(page).toHaveURL(/\/$/);
+  expect(await theme(page)).toBe("daylight");
+});
+
 test("the button fits on the smallest phone", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto("/");
   await toLight(page).click();
   await expect(toDark(page)).toBeInViewport({ ratio: 1 });
+  // The colours fade over, and a picture in between looks wrong.
+  await page.evaluate(() => Promise.all(document.getAnimations().map((one) => one.finished)));
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   await page.screenshot({ path: test.info().outputPath("light-phone.png") });
 });

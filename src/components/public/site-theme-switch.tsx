@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { PixelIcon } from "@/components/pixel/icons";
 import {
   APP_THEME_STYLESHEET,
+  SITE_THEME_CHOSEN,
   siteThemeCookie,
   type ColorScheme,
 } from "@/server/domain/site-theme";
@@ -54,7 +55,7 @@ export function SiteThemeSwitch({
         // Asked for after the choice, so it comes after the one the page loaded with and wins.
         <link
           rel="stylesheet"
-          href={`${APP_THEME_STYLESHEET}?chosen=${chosen.at}`}
+          href={`${APP_THEME_STYLESHEET}?${SITE_THEME_CHOSEN}=${chosen.at}`}
           precedence="app-theme"
         />
       ) : null}

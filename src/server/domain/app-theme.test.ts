@@ -19,7 +19,7 @@ import {
   visitorAppearance,
   type AppAccent,
 } from "./app-theme";
-import { siteThemeCookie } from "./site-theme";
+import { siteThemeCookie, siteThemeOf } from "./site-theme";
 import { isInSrgb, parseOklch } from "./color";
 
 const ACCENT_CHOICES: (AppAccent | null)[] = [null, ...APP_ACCENTS];
@@ -109,10 +109,13 @@ describe("palettes", () => {
 
 describe("a visitor's choice", () => {
   it("is Daylight for light, and Studio for anything else a cookie may hold", () => {
-    expect(visitorAppearance("light").theme).toBe("daylight");
-    for (const other of ["dark", "midnight", "", "light;}", undefined, null]) {
-      expect(visitorAppearance(other)).toEqual(DEFAULT_APPEARANCE);
+    expect(visitorAppearance(siteThemeOf("light")).theme).toBe("daylight");
+    expect(siteThemeOf("dark")).toBe("dark");
+    for (const other of ["midnight", "", "light;}", undefined, null]) {
+      expect(siteThemeOf(other)).toBeNull();
     }
+    expect(visitorAppearance("dark")).toEqual(DEFAULT_APPEARANCE);
+    expect(visitorAppearance(null)).toEqual(DEFAULT_APPEARANCE);
   });
 
   it("stays a year on this site, and only over HTTPS where there is HTTPS", () => {

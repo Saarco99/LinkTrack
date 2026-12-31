@@ -37,8 +37,8 @@ export interface Appearance {
 export const DEFAULT_APPEARANCE: Appearance = { theme: "studio", accent: null, pixelFont: true };
 
 /** The theme for a visitor without an account (site-theme.ts). */
-export function visitorAppearance(cookie: string | null | undefined): Appearance {
-  return cookie === "light" ? { ...DEFAULT_APPEARANCE, theme: "daylight" } : DEFAULT_APPEARANCE;
+export function visitorAppearance(chosen: ColorScheme | null): Appearance {
+  return chosen === "light" ? { ...DEFAULT_APPEARANCE, theme: "daylight" } : DEFAULT_APPEARANCE;
 }
 
 /** What Settings → Appearance sends. An unticked box sends nothing, so no field means off. */

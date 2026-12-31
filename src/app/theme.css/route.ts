@@ -1,12 +1,16 @@
-import { createHash } from "node:crypto";
 import { getSessionCookie } from "better-auth/cookies";
 import { connection, type NextRequest } from "next/server";
-import { etagMatches } from "@/lib/etag";
+import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { getAuth } from "@/server/auth/auth";
 import { AUTH_COOKIE_PREFIX } from "@/server/auth/constants";
 import { appearanceCss, visitorAppearance, type Appearance } from "@/server/domain/app-theme";
-import { SITE_THEME_COOKIE } from "@/server/domain/site-theme";
+import {
+  SITE_THEME_CHOSEN,
+  SITE_THEME_COOKIE,
+  siteThemeCookie,
+  siteThemeOf,
+} from "@/server/domain/site-theme";
 import { getAppearance } from "@/server/repositories/appearance";
 
 /**
@@ -20,18 +24,20 @@ import { getAppearance } from "@/server/repositories/appearance";
 export async function GET(request: NextRequest) {
   await connection();
   const account = await accountAppearance(request);
-  const visitor = visitorAppearance(request.cookies.get(SITE_THEME_COOKIE)?.value);
+  const chosen = siteThemeOf(request.cookies.get(SITE_THEME_COOKIE)?.value);
+  const visitor = visitorAppearance(chosen);
   const css = appearanceCss(account ?? visitor, account === null);
-  const etag = `"${createHash("sha256").update(css).digest("base64url").slice(0, 22)}"`;
-  const headers = {
+  const headers = new Headers({
     "Content-Type": "text/css; charset=utf-8",
-    // Asked again on every page load, so a change on another device shows up there.
-    "Cache-Control": "private, no-cache",
-    ETag: etag,
-    Vary: "Cookie",
-  };
-  if (etagMatches(request.headers.get("if-none-match"), etag))
-    return new Response(null, { status: 304, headers });
+    // Never kept: a browser uses a kept copy without asking when somebody comes
+    // back to a page, and the theme may be another one by then.
+    "Cache-Control": "private, no-store",
+  });
+  // Right after a choice. Safari deletes what a script put in a cookie after
+  // 7 days, and leaves alone what the server sends.
+  if (chosen && request.nextUrl.searchParams.has(SITE_THEME_CHOSEN)) {
+    headers.append("Set-Cookie", siteThemeCookie(chosen, env().APP_URL.startsWith("https:")));
+  }
   return new Response(css, { headers });
 }
 
