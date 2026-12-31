@@ -351,8 +351,8 @@ test("words stay when the chat is closed while a message fails, and go out once"
   const before = await countMessages();
   const words = "I play on Friday.";
   await listener.goto("/pool");
-  const card = listener.getByRole("listitem").filter({ hasText: "Glass Harbour" });
-  const open = card.getByRole("button", { name: "Write to the artist of Glass Harbour" });
+  const card = inFeed(listener, "Glass Harbour");
+  const open = card.getByRole("button", { name: "Message about Glass Harbour" });
   await open.click();
   const chat = listener.getByRole("dialog", { name: "Nova Lights" });
   const field = chat.getByLabel("Message to Nova Lights");
