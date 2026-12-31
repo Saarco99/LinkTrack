@@ -417,6 +417,7 @@ export async function streamCatalogAudio(
     track: string | null;
     range: string | null;
     copyWanted?: boolean;
+    linkWanted?: boolean;
     signal?: AbortSignal;
     now?: Date;
   },

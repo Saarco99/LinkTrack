@@ -42,7 +42,7 @@ import { deriveFirstName, listenPageUrl } from "@/server/domain/merge-fields";
 import { pressedAnswer, type SentAnswer } from "@/server/domain/page-questions";
 import { releaseButtonName, releaseClickSchema } from "@/server/domain/release-day";
 import type { AudioFormat } from "@/server/domain/audio";
-import { playbackOf, withStreamCopy } from "@/server/domain/stream-copy";
+import { listenerPlaybackOf, withStreamCopy, withStreamLink } from "@/server/domain/stream-copy";
 import { recordMarkedDownload } from "@/server/repositories/download-marks";
 import { recordBeacon, recordDownload } from "@/server/repositories/listen-activity";
 import {
@@ -264,7 +264,7 @@ export type ListenPlayer =
        */
       preload?: "metadata";
     }
-  /** An upload that browsers cannot play before the worker made its copy. */
+  /** An upload that waits for the MP3 the worker makes of it, with no link to play meanwhile. */
   | { kind: "preparing"; durationMs: number | null }
   | { kind: "none" }
   /** Every play the link allows has been used. */
@@ -318,7 +318,7 @@ export function trackPlayer(
 /** The player of an uploaded file, at the page's own address for its sound. */
 function uploadPlayer(upload: TrackAudioView, audioSrc: string): ListenPlayer {
   const { peaks, durationMs } = upload;
-  switch (playbackOf(upload)) {
+  switch (listenerPlaybackOf(upload)) {
     case "preparing":
       return { kind: "preparing", durationMs };
     case "failed":
@@ -337,7 +337,7 @@ function uploadPlayer(upload: TrackAudioView, audioSrc: string): ListenPlayer {
 function playerFor(audioSrc: string, asset: StoredAsset | null): ListenPlayer {
   if (!asset) return { kind: "none" };
   if (asset.kind === "dropbox") {
-    return { kind: "audio", src: audioSrc, peaks: null, durationMs: null };
+    return { kind: "audio", src: withStreamLink(audioSrc), peaks: null, durationMs: null };
   }
   if (!asset.soundcloudTrackId) return { kind: "none" };
   let secretToken: string | null = null;

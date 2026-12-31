@@ -131,6 +131,15 @@ export async function openUpload(
   };
 }
 
+/** When a stored file was written; null when it is missing. */
+export async function uploadStoredAt(key: string, root?: string): Promise<Date | null> {
+  try {
+    return (await stat(filePath(key, root))).mtime;
+  } catch {
+    return null;
+  }
+}
+
 /** Where a stored file is on disk, for the code that marks and tags downloads. */
 export function uploadPath(key: string, root?: string): string {
   return filePath(key, root);

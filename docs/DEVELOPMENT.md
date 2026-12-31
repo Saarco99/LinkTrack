@@ -68,6 +68,10 @@ refuses with `NODE_ENV=production`, when `APP_URL` is not on `localhost`,
 start over, drop and recreate the database and run `pnpm db:migrate` again. If `OWNER_EMAIL` is set, unset
 it for the run.
 
+Listening pages play only MP3s. The worker makes one of every WAV, FLAC and
+AIFF, with LAME (and audiowmark for FLAC and AIFF) when they are on your
+`PATH`. Without them, upload an MP3 to hear a track on its listening page.
+
 Mailpit catches all development email at `http://localhost:8025`, and
 GreenMail provides IMAP for reply tests. Never use real email credentials or
 send real email from development or tests.

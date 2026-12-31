@@ -227,8 +227,8 @@ const needsStreamCopy = (formats: readonly AudioFormat[]) =>
 
 /**
  * The next upload of these formats, in any workspace, that has no stream copy
- * and has not failed to get one: AIFF first, since nobody can hear it before
- * its copy is there, then the oldest. For the worker, which makes one copy at
+ * and has not failed to get one: AIFF first, since not even its artist can hear
+ * it before its copy is there, then the oldest. For the worker, which makes one copy at
  * a time; every write after this is scoped to the row's workspace again.
  */
 export async function nextStreamCopyWork(

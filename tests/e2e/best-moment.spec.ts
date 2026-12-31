@@ -4,6 +4,7 @@ import { E2E_DATABASE_URL } from "./config";
 import { pulseWav } from "./support/audio";
 import { readListenLink, seedListenLink, seedListenLinkForTrack } from "./support/listening";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
+import { storeStreamCopy } from "./support/stream-copy";
 import { pickMoment } from "./support/wheel";
 
 /*
@@ -129,6 +130,7 @@ test("an upload without a saved length never jumps to its end", async ({ page, b
   await expect(bestMoment(page)).toHaveCount(0);
 
   // The listening page, pressed before the file's start has loaded.
+  await storeStreamCopy(workspaceId, trackId, pulseWav(20));
   const { token } = await seedListenLinkForTrack(workspaceId, trackId);
   const listener = await browser.newContext();
   try {

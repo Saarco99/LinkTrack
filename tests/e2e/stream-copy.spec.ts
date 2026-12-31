@@ -48,14 +48,30 @@ test("a WAV streams from its lighter copy once there is one; downloads stay the 
     })
     .toBe(audioLimits.peaks);
 
-  // Before the copy: the original streams, and the page says nothing about it.
+  // Before the copy only the artist can play it, and the page says so.
   const before = await playedAddress(page);
   expect(before).not.toContain("copy=1");
   await expect(page.getByText(/lighter .* copy/)).toHaveCount(0);
+  await expect(page.getByText(/^Listeners hear an MP3 copy of this file/)).toBeVisible();
+  const { token } = await seedListenLinkForTrack(workspaceId, trackId, { allowDownload: true });
+  const recipient = await browser.newContext();
+  const listener = await recipient.newPage();
+  await listener.goto(`/l/${token}`);
+  await expect(listener.getByText(/being prepared/)).toBeVisible();
+  await expect(listener.locator("audio")).toHaveCount(0);
+  for (const query of ["", "?copy=1"]) {
+    const early = await listener.request.get(`/l/${token}/audio${query}`);
+    expect(early.headers()["content-type"] ?? "").not.toContain("audio");
+  }
 
   const copy = Buffer.concat([Buffer.from([0xff, 0xfb, 0x90, 0x00]), Buffer.alloc(300 * 1024, 3)]);
   await storeStreamCopy(workspaceId, trackId, copy);
-  await page.reload();
+  // The track the artist loaded stays the same track when its copy arrives.
+  await page.getByRole("link", { name: "Tracks", exact: true }).first().click();
+  await expect(page).toHaveURL(/\/tracks$/);
+  const row = page.getByRole("slider", { name: "Position in Copy Test" }).first();
+  await expect(row).not.toHaveAttribute("aria-valuetext", /^0:00/);
+  await page.goto(`/tracks/${trackId}`);
   await expect(
     page.getByText(
       "Listeners stream a lighter 0.3 MB copy, which saves data. Downloads stay the original file.",
@@ -79,10 +95,7 @@ test("a WAV streams from its lighter copy once there is one; downloads stay the 
   const older = await page.request.get(before, { headers: { range: "bytes=0-3" } });
   expect((await older.body()).toString()).toBe("RIFF");
 
-  // The recipient streams the copy too, and the download is the original WAV.
-  const { token } = await seedListenLinkForTrack(workspaceId, trackId, { allowDownload: true });
-  const recipient = await browser.newContext();
-  const listener = await recipient.newPage();
+  // The recipient streams the copy and nothing else; the download is the original WAV.
   await listener.goto(`/l/${token}`);
   await expect(listener.getByRole("slider", { name: "Position in Copy Test" })).toBeVisible();
   if (capture) {
@@ -94,6 +107,7 @@ test("a WAV streams from its lighter copy once there is one; downloads stay the 
   const streamed = await listener.request.get(listenSrc, { headers: { range: "bytes=0-3" } });
   expect(streamed.status()).toBe(206);
   expect(streamed.headers()["content-type"]).toBe("audio/mpeg");
+  expect((await listener.request.get(`/l/${token}/audio`)).status()).toBe(404);
   const [file] = await Promise.all([
     listener.waitForEvent("download"),
     listener.getByRole("link", { name: "Download" }).click(),

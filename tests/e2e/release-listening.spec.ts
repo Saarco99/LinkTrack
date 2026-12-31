@@ -3,6 +3,7 @@ import { pulseWav } from "./support/audio";
 import { query } from "./support/campaign-message";
 import { seedListenLinkForRelease } from "./support/listening";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
+import { storeStreamCopy } from "./support/stream-copy";
 import { releaseOf, shot } from "./support/releases";
 
 test.skip(
@@ -10,7 +11,13 @@ test.skip(
   "needs the suite's isolated database and app to upload audio",
 );
 
-async function uploadTrack(page: Page, title: string, seconds: number): Promise<string> {
+/** An upload with the copy that listeners hear. */
+async function uploadTrack(
+  page: Page,
+  workspaceId: string,
+  title: string,
+  seconds: number,
+): Promise<string> {
   await page.goto("/tracks/new");
   await page.getByLabel("Title", { exact: true }).fill(title);
   await page.getByRole("button", { name: "Create track" }).click();
@@ -19,7 +26,9 @@ async function uploadTrack(page: Page, title: string, seconds: number): Promise<
     .locator('input[type="file"]')
     .setInputFiles({ name: "master.wav", mimeType: "audio/wav", buffer: pulseWav(seconds) });
   await expect(page.getByRole("slider", { name: `Position in ${title}` })).toBeVisible();
-  return page.url().split("/").at(-1) ?? "";
+  const trackId = page.url().split("/").at(-1) ?? "";
+  await storeStreamCopy(workspaceId, trackId, pulseWav(seconds));
+  return trackId;
 }
 
 const setBestMoment = (trackId: string, seconds: number) =>
@@ -42,9 +51,9 @@ test("a recipient hears a release track by track behind one link", async ({ page
   test.setTimeout(60_000);
   const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
   const trackIds = [
-    await uploadTrack(page, "Night Drive", 6),
-    await uploadTrack(page, "Slow Tide", 20),
-    await uploadTrack(page, "Glass Harbour", 20),
+    await uploadTrack(page, workspaceId, "Night Drive", 6),
+    await uploadTrack(page, workspaceId, "Slow Tide", 20),
+    await uploadTrack(page, workspaceId, "Glass Harbour", 20),
   ];
   // The first file ends before its best moment, the second one does not.
   await setBestMoment(trackIds[0] ?? "", 130);
@@ -141,9 +150,9 @@ test("a recipient hears a release track by track behind one link", async ({ page
     ).toEqual([{ rating: 5, favorite_track_id: trackIds[1] }]);
 
     // Another track's address on this link answers like a closed link.
-    const stranger = await uploadTrack(page, "Not On It", 6);
+    const stranger = await uploadTrack(page, workspaceId, "Not On It", 6);
     const status = async (track: string) =>
-      (await listener.request.get(`/l/${token}/audio?track=${track}`)).status();
+      (await listener.request.get(`/l/${token}/audio?track=${track}&copy=1`)).status();
     expect(await status(trackIds[2] ?? "")).toBe(200);
     expect(await status(stranger)).toBe(404);
   } finally {
@@ -154,8 +163,8 @@ test("a recipient hears a release track by track behind one link", async ({ page
 test("a release fits on a phone", async ({ page, browser }) => {
   const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
   const trackIds = [
-    await uploadTrack(page, "Night Drive", 6),
-    await uploadTrack(page, "A Very Long Title For A Song About The Sea", 6),
+    await uploadTrack(page, workspaceId, "Night Drive", 6),
+    await uploadTrack(page, workspaceId, "A Very Long Title For A Song About The Sea", 6),
   ];
   const releaseId = await releaseOf(workspaceId, "Harbour Lights EP", trackIds);
   const { token } = await seedListenLinkForRelease(workspaceId, releaseId, {

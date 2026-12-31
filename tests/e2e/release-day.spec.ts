@@ -149,7 +149,7 @@ test("an artist puts a track out on a phone and the recipient sees Out now", asy
   await expect(listener.getByRole("link", { name: "Do not contact me again" })).toBeVisible();
   await expect(listener.getByText(/which store button you press/)).toBeVisible();
   await shot(listener, "out-now");
-  expect(await listener.request.get(`/l/${token}/audio`).then((r) => r.status())).toBe(404);
+  expect(await listener.request.get(`/l/${token}/audio?copy=1`).then((r) => r.status())).toBe(404);
 
   await expect.poll(async () => (await readListenLink(linkId)).link?.sessions).toBe(1);
   const opened = listener.context().waitForEvent("page");

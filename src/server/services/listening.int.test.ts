@@ -194,7 +194,7 @@ describe("loadListeningPage", () => {
         {
           title: "Night Drive",
           version: "Extended Mix",
-          player: { kind: "audio", src: `/l/${fixture.token}/audio` },
+          player: { kind: "audio", src: `/l/${fixture.token}/audio?link=1` },
           download: "off",
         },
       ],

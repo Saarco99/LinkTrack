@@ -6,7 +6,7 @@ import { verifyDownload, verifyListenSession } from "@/server/crypto/listening";
 import { markedFileName } from "@/server/domain/leaks/marking";
 import { attachmentDisposition, singleByteRange } from "@/server/domain/listening/http";
 import { mayStream } from "@/server/domain/listening/access";
-import { wantsStreamLink } from "@/server/domain/stream-copy";
+import { listenerFile, mayKeepStreamLink } from "@/server/domain/stream-copy";
 import { sessionHasPlayed } from "@/server/repositories/listen-activity";
 import {
   getDownloadTrackDetails,
@@ -17,11 +17,12 @@ import {
 } from "@/server/repositories/listen-links";
 import { getTrackStreamFile } from "@/server/repositories/track-audio";
 import { addServedBytes } from "@/server/repositories/traffic";
+import { uploadStoredAt } from "@/server/storage/uploads";
 import { fetchDropbox, type Fetch } from "./dropbox";
 import { isArtistVisitor, openListenLink, trackParam, type OpenListenLink } from "./listening";
 import type { MarkOwner } from "@/server/repositories/download-marks";
 import { loadDownloadSource, prepareDownload, type MarkingDeps } from "./marked-downloads";
-import { streamResponse, taggedDownloadResponse, type DownloadFile } from "./track-audio";
+import { audioResponse, taggedDownloadResponse, type DownloadFile } from "./track-audio";
 
 const log = logger.child({ component: "listening-media" });
 
@@ -187,8 +188,10 @@ export async function streamAudio(
     track?: string | null;
     /** The page's signed session (`s`), sent when the link has a play limit. */
     signedSessionId?: string | null;
-    /** The page had the lighter stream copy to offer (`copy=1`). */
+    /** The page offered the MP3 copy of the upload (`copy=1`). */
     copyWanted?: boolean;
+    /** The page opened on the track's Dropbox link (`link=1`). */
+    linkWanted?: boolean;
     headers?: Headers;
     signal?: AbortSignal;
     now?: Date;
@@ -206,27 +209,36 @@ export async function streamAudio(
 }
 
 /**
- * One track's sound, once the caller checked that the visitor may hear it:
- * the uploaded file, or the Dropbox file relayed so its link never leaves.
- * While an upload cannot be played, the Dropbox file stands in for it.
+ * One track's sound, once the caller checked that the visitor may hear it: the
+ * MP3 of its upload, or the Dropbox file relayed so its link never leaves.
+ * Until that MP3 is there, the Dropbox file stands in for the upload. A page
+ * opened in that time goes on with it for a day after the MP3 arrived.
  */
 export async function streamTrackAudio(
   workspaceId: string,
   trackId: string,
-  input: { range: string | null; copyWanted?: boolean; signal?: AbortSignal },
+  input: {
+    range: string | null;
+    copyWanted?: boolean;
+    linkWanted?: boolean;
+    signal?: AbortSignal;
+    now?: Date;
+  },
   fetchImpl: Fetch = fetch,
 ): Promise<Response> {
   const upload = await getTrackStreamFile(workspaceId, trackId);
-  const linked =
-    !upload || wantsStreamLink(upload, input.copyWanted ?? false)
-      ? await getStreamAsset(workspaceId, trackId)
-      : null;
-  if (upload && linked?.kind !== "dropbox") {
-    return counted(
-      workspaceId,
-      await streamResponse(upload, input.range, input.copyWanted ?? false),
-    );
+  const file = upload && listenerFile(upload);
+  if (upload && !input.linkWanted) {
+    // Without `copy=1` the page opened on something else than the copy.
+    const openedOnIt = file && (file.storageKey !== upload.streamKey || input.copyWanted);
+    if (!openedOnIt) return unavailableResponse();
+    return counted(workspaceId, await audioResponse(file, input.range));
   }
+  if (file) {
+    const since = await uploadStoredAt(file.storageKey);
+    if (!since || !mayKeepStreamLink(since, input.now ?? new Date())) return unavailableResponse();
+  }
+  const linked = await getStreamAsset(workspaceId, trackId);
   return counted(workspaceId, await relayAsset(linked, input, () => "inline", fetchImpl));
 }
 

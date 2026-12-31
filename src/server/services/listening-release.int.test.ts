@@ -106,7 +106,7 @@ describe("the page of a release", () => {
     expect(page?.tracks.map((track) => track.player)).toEqual(
       fixture.trackIds.map((id) => ({
         kind: "audio",
-        src: `/l/${fixture.token}/audio?track=${id}`,
+        src: `/l/${fixture.token}/audio?track=${id}&link=1`,
         peaks: null,
         durationMs: null,
       })),
