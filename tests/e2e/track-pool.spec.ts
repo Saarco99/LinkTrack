@@ -1,11 +1,11 @@
 import { mkdirSync } from "node:fs";
-import { expect, test, type Browser, type Page } from "@playwright/test";
-import { setPlatformAccess } from "./support/admin";
+import { expect, test, type Page } from "@playwright/test";
 import { pulseWav } from "./support/audio";
 import { openDisclosure } from "./support/disclosure";
 import { becomeListener } from "./support/listener";
 import { queryMail } from "./support/mail-database";
 import { signInAsNewMember } from "./support/member";
+import { openPoolReports } from "./support/pool-reports";
 import { storeStreamCopy } from "./support/stream-copy";
 
 // Runs against the second instance (playwright.config.ts), where the pool is
@@ -15,15 +15,6 @@ test.describe.configure({ mode: "serial" });
 const PHONE = { width: 390, height: 844 };
 /** Set to a folder to keep pictures of the screens. */
 const SHOTS = process.env.POOL_SCREENSHOTS;
-
-/** An admin of the second instance, on the page with the reports. */
-async function openAdmin(browser: Browser): Promise<Page> {
-  const admin = await browser.newPage();
-  const account = await signInAsNewMember(admin, { ownWorkspace: true, secondInstance: true });
-  await setPlatformAccess(account.userId, { admin: true, twoFactor: true, secondInstance: true });
-  await admin.goto("/admin/pool");
-  return admin;
-}
 
 let artist: Page;
 let listener: Page;
@@ -96,6 +87,7 @@ test("the artist puts a track in, after confirming the rights", async () => {
   await expect(row.getByLabel("Main genre")).toHaveValue("melodic_techno");
   await row.getByLabel("Second genre (optional)").selectOption({ label: "Techno" });
   await row.getByRole("radio", { name: "7 days" }).check();
+  await expect(row.getByRole("checkbox", { name: /Listeners may write to me/ })).toBeChecked();
   await fitsPhone(artist);
   await artist.setViewportSize(PHONE);
   await shot(artist, "artist-form");
@@ -217,95 +209,39 @@ test("a listener likes it, and the artist gets numbers without a name", async ()
   await shot(artist, "artist-numbers");
 });
 
-test("a listener writes to the artist, who can answer or report it", async ({ browser }) => {
+test("a listener writes from the track, and the artist finds who it was", async () => {
   await listener.setViewportSize(PHONE);
   await listener.goto("/pool");
   const card = listener.getByRole("listitem").filter({ hasText: "Night Drive" });
-  await card.getByRole("button", { name: "Write to the artist of Night Drive" }).click();
-  const comment = card.getByLabel("Your comment");
-  await expect(comment).toBeFocused();
-  await comment.fill("The break at two minutes is great.");
-  await card.getByRole("button", { name: "Save comment" }).click();
-  await expect(card.getByText("Saved. The artist can read it now.")).toBeFocused();
-  await expect(comment).toHaveValue("The break at two minutes is great.");
-  await fitsPhone(listener);
-  await listener.setViewportSize(PHONE);
+  const open = card.getByRole("button", { name: "Write to the artist of Night Drive" });
+  await open.click();
+  const chat = listener.getByRole("dialog", { name: "Nova Lights" });
+  await chat.getByLabel("Message to Nova Lights").fill("The break at two minutes is great.");
+  await chat.getByRole("button", { name: "Send" }).click();
+  await expect(chat.getByRole("log").getByText("The break at two minutes")).toBeVisible();
+  await listener.keyboard.press("Escape");
+  await expect(chat).toHaveCount(0);
+  await expect(open).toBeFocused();
 
-  // The name comes with the comment, the address only with the button.
+  // The name comes with the message, and the words are in the chat alone.
   const row = artist.locator("section", {
     has: artist.getByRole("heading", { name: "Track pool" }),
   });
   await artist.reload();
-  await expect(row.getByText("The break at two minutes is great.")).toBeVisible();
-  await expect(row.getByText("Mara Voss")).toBeVisible();
-  await expect(row.getByRole("link", { name: /@/ })).toHaveCount(0);
-  const contact = card.getByRole("button", { name: "Let this artist contact me" });
-  await contact.click();
-  await expect(contact).toHaveAttribute("aria-pressed", "true");
-  await expect(contact).toBeFocused();
-  await shot(listener, "write");
-  await artist.reload();
-  await expect(row.getByRole("link", { name: /@/ })).toHaveAttribute("href", /^mailto:/);
+  const writer = row.getByRole("link", { name: "Mara Voss" });
+  await expect(writer).toHaveAttribute("href", /^\/pool\/inbox\/[0-9a-f-]{36}$/);
+  await expect(row.getByText("The break at two minutes is great.")).toHaveCount(0);
   await fitsPhone(artist);
   await artist.setViewportSize(PHONE);
-  await shot(artist, "artist-notes");
-  // Taken back in the settings, where it also works when the track is gone.
-  await listener.getByRole("link", { name: "Settings" }).click();
-  const shown = listener.getByRole("region", { name: "What artists got from you" });
-  await expect(shown.getByText("The break at two minutes is great.")).toBeVisible();
-  await fitsPhone(listener);
-  await listener.setViewportSize(PHONE);
-  await shot(listener, "shown");
-  await shown.getByRole("button", { name: /^Stop showing my address/ }).click();
-  await expect(shown.getByText("You let this artist see your name")).toHaveCount(0);
-  // The pool page knows it, whichever way they go back to it.
-  const contactIs = (pressed: boolean) =>
-    card.getByRole("button", {
-      name: "Let this artist contact me",
-      pressed,
-      includeHidden: true,
-    });
-  for (const back of ["the browser", "the logo"]) {
-    if (back === "the browser") await listener.goBack();
-    else await listener.getByRole("banner").getByRole("link").first().click();
-    await expect(card, back).toBeVisible();
-    await expect(contactIs(false), back).toHaveCount(1);
-    await expect(contactIs(true), back).toHaveCount(0);
-    await expect(card.getByText("The artist can contact you."), back).toHaveCount(0);
-    await listener.getByRole("link", { name: "Settings" }).click();
-    await expect(shown).toBeVisible();
-  }
-  await listener.goto("/pool");
+  await shot(artist, "artist-writers");
 
-  // Closed after a reload, and the comment is still there.
+  await row.getByRole("button", { name: "Take no messages" }).click();
+  await expect(row.getByText("Listeners cannot write to you about this track.")).toBeVisible();
   await listener.reload();
-  await expect(card.getByText("You wrote to the artist.")).toBeVisible();
-
-  await artist.reload();
-  await expect(row.getByRole("link", { name: /@/ })).toHaveCount(0);
-  await row.getByRole("button", { name: "Report the comment by Mara Voss" }).click();
-  await row.getByLabel("What is wrong?").selectOption({ label: "It is misleading or spam" });
-  await row.getByRole("button", { name: "Send report" }).click();
-  await expect(row.getByText("Thank you, your report arrived.")).toBeVisible();
-
-  const admin = await openAdmin(browser);
-  const reported = admin.getByRole("article").filter({ hasText: "Comment on Night Drive" });
-  await expect(reported.getByText("The break at two minutes is great.")).toBeVisible();
-  await fitsPhone(admin);
-  await admin.setViewportSize({ width: 1280, height: 900 });
-  await shot(admin, "admin-comment");
-  await reported.getByRole("button", { name: "Delete the comment" }).click();
-  await reported.getByLabel("Reason for whoever wrote it").fill("It is an advert.");
-  await reported.getByRole("button", { name: "Delete the comment" }).click();
-  await expect(admin.getByText("No report is waiting.")).toBeVisible();
-  await admin.close();
-
-  await artist.reload();
-  await expect(row.getByText("The break at two minutes is great.")).toHaveCount(0);
-  await listener.reload();
-  await card.getByRole("button", { name: "Write to the artist of Night Drive" }).click();
-  await expect(card.getByText(/LinkTrack deleted your comment on this track/)).toBeVisible();
-  await expect(card.getByLabel("Your comment")).toHaveCount(0);
+  await expect(card).toBeVisible();
+  await expect(open).toHaveCount(0);
+  await row.getByRole("button", { name: "Take messages" }).click();
+  await expect(row.getByText("Listeners can write to you about this track.")).toBeVisible();
 });
 
 test("the Top 10 shows places, and says how they are worked out", async () => {
@@ -430,7 +366,7 @@ test("a listener reports it, an admin takes it out and puts it back", async ({ b
   await listener.reload();
   await expect(card.getByText("You reported this already.")).toBeVisible();
 
-  const admin = await openAdmin(browser);
+  const admin = await openPoolReports(browser);
   const reported = admin.getByRole("article").filter({ hasText: "Night Drive" });
   await expect(reported.getByText("This is by Lena Hart.")).toBeVisible();
   await expect(reported.getByText("In the pool now")).toBeVisible();

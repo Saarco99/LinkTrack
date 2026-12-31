@@ -22,7 +22,7 @@ import {
 // The plan decides how many tracks go in. `env()` reads this on its first use.
 process.env.PLANS_ENABLED = "true";
 
-const input: PutInPoolInput = { genres: ["techno", "minimal"], days: 14 };
+const input: PutInPoolInput = { genres: ["techno", "minimal"], days: 14, takesMessages: true };
 
 const put = (artist: { workspaceId: string; userId: string }, trackId: string, change = {}) =>
   putInPool({ ...artist, trackId, ...input, ...change });

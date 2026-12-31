@@ -14,6 +14,7 @@ import {
   sum,
   type SQL,
 } from "drizzle-orm";
+import type { PgColumn } from "drizzle-orm/pg-core";
 import { db } from "@/server/db/client";
 import {
   artistProfile,
@@ -81,13 +82,14 @@ export const clipFits = and(
   eq(poolClip.startSeconds, poolEntry.clipStartSeconds),
 );
 
-/** The account behind the workspace is suspended, or may not use the pool. */
-const ownerIsShutOut = sql`exists (
+/** The account behind the workspace in this column is suspended, or may not use the pool. */
+export const ownerShutOutOf = (workspaceId: PgColumn) => sql<boolean>`exists (
   select 1 from ${workspaceMember} join ${user} on ${user.id} = ${workspaceMember.userId}
-  where ${workspaceMember.workspaceId} = ${poolEntry.workspaceId}
+  where ${workspaceMember.workspaceId} = ${workspaceId}
     and ${workspaceMember.role} = 'owner'
     and (${user.suspendedAt} is not null
       or exists (select 1 from ${poolBlock} where ${poolBlock.userId} = ${user.id})))`;
+const ownerIsShutOut = ownerShutOutOf(poolEntry.workspaceId);
 
 export const canBeHeard = and(
   isIn,
@@ -132,6 +134,8 @@ export type PoolStanding =
       endsAt: Date;
       /** The second its short starts at. */
       clipStart: number;
+      /** Whether a listener may start a chat from it. */
+      takesMessages: boolean;
       /** Why listeners cannot hear it all the same. Its place stays taken. */
       silent: FileProblem | null;
     }
@@ -208,6 +212,7 @@ async function standing(
       genres: poolEntry.genres,
       endsAt: poolEntry.endsAt,
       clipStart: poolEntry.clipStartSeconds,
+      takesMessages: poolEntry.takesMessages,
       removedReason: poolEntry.removedReason,
       isIn: sql<boolean>`${isIn}`,
       goesOn: sql<boolean>`${stayGoesOn}`,
@@ -228,8 +233,9 @@ async function standing(
   }
   const silent = fileProblem(found);
   if (last?.isIn) {
-    const { endsAt, clipStart } = last;
-    return { state: "in", genres: knownGenres(last.genres), endsAt, clipStart, silent };
+    const { endsAt, clipStart, takesMessages } = last;
+    const genres = knownGenres(last.genres);
+    return { state: "in", genres, endsAt, clipStart, takesMessages, silent };
   }
   if (last?.rests) return refused("resting", { restsUntil: last.restsUntil });
   if (silent) return refused(silent);
@@ -346,6 +352,7 @@ export async function putInPool(
       ),
       startsAt: sql`now()`,
       endsAt: sql`now() + make_interval(days => ${input.days})`,
+      takesMessages: input.takesMessages,
       rightsConfirmedBy: input.userId,
     });
     return { ok: true };
@@ -383,6 +390,18 @@ export async function moveClip(
   return rows.length > 0;
 }
 
+/** Whether listeners may start a chat from this track. Chats that exist go on. */
+export async function setTakesMessages(
+  workspaceId: string,
+  trackId: string,
+  takesMessages: boolean,
+): Promise<void> {
+  await db()
+    .update(poolEntry)
+    .set({ takesMessages })
+    .where(and(eq(poolEntry.workspaceId, workspaceId), eq(poolEntry.trackId, trackId), stayGoesOn));
+}
+
 export interface PoolTrack {
   entryId: string;
   title: string;
@@ -397,6 +416,8 @@ export interface PoolTrack {
   /** What the feed plays first. With a version, `clip` in the address gives just that part. */
   clip: { startSeconds: number; seconds: number; version: string | null };
   hasArtwork: boolean;
+  /** Whether a listener may start a chat with the artist from it. */
+  takesMessages: boolean;
   /** By the database's clock, so a wrong clock on the phone changes nothing. */
   msLeft: number;
 }
@@ -441,6 +462,7 @@ export async function listPool(options: {
         peaks: trackAudio.peaks,
         highlightSeconds: track.highlightSeconds,
         hasArtwork: sql<boolean>`${track.artworkUrl} is not null`,
+        takesMessages: poolEntry.takesMessages,
         msLeft,
       },
       clipStart: poolEntry.clipStartSeconds,

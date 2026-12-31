@@ -38,6 +38,7 @@ describe("putInPoolSchema", () => {
     expect(putInPoolSchema.parse({ ...sent, secondGenre: "techno", thirdGenre: "house" })).toEqual({
       genres: ["house", "techno"],
       days: 14,
+      takesMessages: false,
     });
   });
 
@@ -46,6 +47,8 @@ describe("putInPoolSchema", () => {
     expect(putInPoolSchema.parse({ ...sent, clipStart: "" }).clipStart).toBeUndefined();
     expect(clipStartSchema.parse({ clipStart: "0" })).toEqual({ clipStart: 0 });
   });
+  it("takes messages when the box is ticked", () =>
+    expect(putInPoolSchema.parse({ ...sent, messages: "yes" }).takesMessages).toBe(true));
 
   it.each([
     ["no main genre", { mainGenre: "" }],

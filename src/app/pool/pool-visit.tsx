@@ -11,13 +11,11 @@ import {
 } from "react";
 import { ReleaseTracker, type ListenTracker } from "@/components/listen/listen-tracker";
 import { useBeacons } from "@/components/listen/use-beacons";
-import type { Answered, CommentState, ContactState, ReactionState } from "./actions";
+import type { Answered, ReactionState } from "./actions";
 
 /** What a listener can do with a track, and what the page knows about it. */
 interface Doings {
   reaction: ReactionState;
-  contact: ContactState;
-  comment: CommentState;
 }
 interface Visit {
   tracker: ReleaseTracker;
@@ -70,11 +68,7 @@ function OneVisit({
   children: ReactNode;
 }) {
   const tracker = useBeacons("/pool", () => new ReleaseTracker(sessionId));
-  const [newest] = useState<Visit["newest"]>(() => ({
-    reaction: new Map(),
-    contact: new Map(),
-    comment: new Map(),
-  }));
+  const [newest] = useState<Visit["newest"]>(() => ({ reaction: new Map() }));
   const visit = useMemo(() => ({ tracker, newest, asOf }), [tracker, newest, asOf]);
   return <VisitContext value={visit}>{children}</VisitContext>;
 }

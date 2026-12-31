@@ -5,6 +5,7 @@ import messages from "@/i18n/messages/en.json";
 import { env, type Env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { EmailSmtpAdapter, type SmtpAccount } from "@/server/channels/email-smtp";
+import type { ListUnsubscribeHeaders } from "@/server/domain/unsubscribe";
 import { takeAccountEmailAllowance } from "@/server/repositories/account-email-limit";
 import type {
   AutomaticChannelAdapter,
@@ -58,7 +59,7 @@ export interface DailyDigestEmail {
 }
 
 export type SystemEmailKind =
-  AccountEmail["kind"] | "dailyDigest" | "ticketAnswered" | "serverAlert" | "pool";
+  AccountEmail["kind"] | "dailyDigest" | "ticketAnswered" | "serverAlert" | "pool" | "poolInbox";
 
 const LOG_SUBJECT: Record<SystemEmailKind, string> = {
   verify: "account email",
@@ -68,6 +69,7 @@ const LOG_SUBJECT: Record<SystemEmailKind, string> = {
   ticketAnswered: "ticket answer email",
   serverAlert: "server alert email",
   pool: "track pool email",
+  poolInbox: "track pool inbox email",
 };
 
 /** Plain text, like the promos: no HTML, images or tracking. */
@@ -173,7 +175,7 @@ function systemOutcomeOf(outcome: SendOutcome): SystemEmailOutcome {
  */
 export async function sendSystemEmail(
   to: { address: string; name: string },
-  email: { subject: string; body: string },
+  email: { subject: string; body: string; headers?: ListUnsubscribeHeaders },
   kind: SystemEmailKind,
   deps: {
     account?: SmtpAccount | null;

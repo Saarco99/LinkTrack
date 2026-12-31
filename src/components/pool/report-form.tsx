@@ -9,7 +9,7 @@ import { useErrorText } from "@/components/use-error-text";
 import { useFirstError } from "@/components/use-first-error";
 import type { FieldErrors, FormValues } from "@/lib/form";
 import {
-  COMMENT_REPORT_REASONS,
+  MESSAGE_REPORT_REASONS,
   REPORT_REASONS,
   REPORT_WORDS_MAX,
 } from "@/server/domain/pool-reports";
@@ -21,10 +21,10 @@ export type ReportState =
       status: "error";
       values: FormValues;
       fieldErrors: FieldErrors;
-      problem: "gone" | "already" | "too_many" | null;
+      problem: "gone" | "already" | "too_many" | "failed" | null;
     };
 
-/** "Report" under a track, or under a comment to the artist: closed until somebody needs it. */
+/** "Report" under a track, or under a message in a chat: closed until somebody needs it. */
 export function ReportForm({
   action,
   about = "track",
@@ -32,8 +32,8 @@ export function ReportForm({
   reported,
 }: {
   action: (state: ReportState, formData: FormData) => Promise<ReportState>;
-  about?: "track" | "comment";
-  /** The track, or who wrote the comment. */
+  about?: "track" | "message";
+  /** The track, or how the message begins. */
   title: string;
   /** They reported it before, and wait for a decision. */
   reported: boolean;
@@ -92,7 +92,7 @@ export function ReportForm({
             defaultValue={values.reason ?? ""}
             options={[
               { value: "", label: t("pick") },
-              ...(about === "track" ? REPORT_REASONS : COMMENT_REPORT_REASONS).map((reason) => ({
+              ...(about === "track" ? REPORT_REASONS : MESSAGE_REPORT_REASONS).map((reason) => ({
                 value: reason,
                 label: t(`reasons.${reason}`),
               })),

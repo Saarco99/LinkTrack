@@ -46,11 +46,10 @@ describe("a listener's own tracks", () => {
   it("lists likes with the newest first, also after a track has left", async () => {
     const [first, second] = [await inThePool("First"), await inThePool("Second")];
     const [mara, jo] = [await createListener(), await createListener()];
-    const press = (userId: string, entry: Entry, reaction: "like" | "wouldPlay" | "contact") =>
+    const press = (userId: string, entry: Entry, reaction: "like" | "wouldPlay") =>
       reactInPool({ userId, entryId: entry.entryId, reaction, on: true });
     await press(mara, first, "like");
     await press(mara, second, "wouldPlay");
-    await press(jo, first, "contact");
     await takeOutOfPool(first.workspaceId, first.trackId);
 
     expect(await likedTracks(mara)).toEqual([
@@ -64,7 +63,7 @@ describe("a listener's own tracks", () => {
       },
       expect.objectContaining({ title: "First", inPool: false, like: true, wouldPlay: false }),
     ]);
-    // Somebody else's page is empty, and contact alone is no like.
+    // Somebody else's page is empty.
     expect(await likedTracks(jo)).toEqual([]);
   });
 

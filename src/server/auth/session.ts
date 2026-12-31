@@ -11,6 +11,7 @@ import {
   poolIsThereFor,
   type ListenerProfile,
 } from "@/server/services/listeners";
+import { workspaceHasChat } from "@/server/services/pool-chats";
 import { getActiveMembership, type Membership } from "@/server/services/workspaces";
 
 interface SignedIn {
@@ -42,6 +43,14 @@ export interface CurrentListener extends SignedIn {
   open: boolean;
   /** Why an admin shut the account out of the pool; `open` is false then. */
   blocked: string | null;
+}
+
+/** Somebody with an inbox in the pool, as a listener, as an artist or as both (ADR-0008). */
+export interface InboxOwner extends SignedIn {
+  /** The workspace whose chats they read; null for somebody who only listens. */
+  workspaceId: string | null;
+  /** Null for an artist to whom the pool is not open any more. */
+  listener: CurrentListener | null;
 }
 
 /*
@@ -78,6 +87,7 @@ const loadMembership = cache(getActiveMembership);
 
 const loadListenerProfile = cache(getListenerProfile);
 const loadPoolBlock = cache(poolBlockReason);
+const loadHasChat = cache(workspaceHasChat);
 
 /**
  * The security boundary for authenticated pages and actions: checks the session
@@ -136,4 +146,32 @@ export async function findListener(): Promise<CurrentListener | null> {
 export async function findPoolListener(): Promise<CurrentListener | null> {
   const listener = await findListener();
   return listener?.open && listener.profile ? listener : null;
+}
+
+/**
+ * The inbox is there for everybody whom the pool is there for, and for an
+ * artist who has a chat although it is not: what people wrote to them stays
+ * readable. They get nothing else of the pool.
+ */
+async function inboxOf(signedIn: SignedIn): Promise<InboxOwner | null> {
+  const [listener, membership] = await Promise.all([
+    listenerSide(signedIn),
+    loadMembership(signedIn.user.id),
+  ]);
+  const workspaceId = membership?.workspaceId ?? null;
+  const isThere = listener !== null || (workspaceId !== null && (await loadHasChat(workspaceId)));
+  return isThere ? { ...signedIn, workspaceId, listener } : null;
+}
+
+/** The security boundary for /pool/inbox alone. Its queries take the user and the workspace. */
+export async function requireInbox(): Promise<InboxOwner> {
+  const signedIn = await loadSession();
+  if (!signedIn) return poolIsOff() ? notFound() : redirect("/sign-in");
+  return (await inboxOf(signedIn)) ?? notFound();
+}
+
+/** The same check for actions and route handlers, which answer instead of redirecting. */
+export async function findInbox(): Promise<InboxOwner | null> {
+  const signedIn = await loadSession();
+  return signedIn && inboxOf(signedIn);
 }

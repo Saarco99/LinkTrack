@@ -47,10 +47,13 @@ import {
   release,
   releaseClick,
   releaseTrack,
+  poolChart,
+  poolChat,
+  poolClip,
   poolEntry,
   poolListen,
-  poolChart,
-  poolClip,
+  poolMessage,
+  poolNotification,
   poolReaction,
   poolReport,
   reply,
@@ -261,6 +264,18 @@ export async function createFullTree(workspaceId: string) {
   await database
     .insert(poolClip)
     .values({ entryId, workspaceId, audioId: randomUUID(), startSeconds: 0 });
+  const chatId = one(
+    await database
+      .insert(poolChat)
+      .values({ workspaceId, listenerUserId: ownerId })
+      .returning({ id: poolChat.id }),
+  ).id;
+  await database
+    .insert(poolMessage)
+    .values({ chatId, workspaceId, fromArtist: false, entryId, body: "Great drop." });
+  await database
+    .insert(poolNotification)
+    .values({ userId: ownerId, kind: "time_over", workspaceId, entryId });
   await database.insert(trackAsset).values({
     workspaceId,
     trackId,

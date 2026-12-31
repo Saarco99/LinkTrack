@@ -3,9 +3,11 @@ import {
   ChevronDown,
   ChevronUp,
   CircleQuestionMark,
+  Clock,
   Contact,
   Contrast,
   Disc3,
+  Ellipsis,
   FastForward,
   Gem,
   Headphones,
@@ -68,4 +70,6 @@ export const LINE_ICONS: Record<PixelIconName, { icon: LucideIcon; filled?: bool
   down: { icon: ChevronDown },
   phone: { icon: Smartphone },
   search: { icon: Search },
+  more: { icon: Ellipsis },
+  clock: { icon: Clock },
 };

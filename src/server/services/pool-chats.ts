@@ -1,0 +1,768 @@
+import "server-only";
+import {
+  and,
+  count,
+  desc,
+  eq,
+  gt,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
+import { processState } from "@/lib/process-state";
+import { createRateLimiter } from "@/lib/rate-limit";
+import { db } from "@/server/db/client";
+import { pgErrorCode } from "@/server/db/errors";
+import {
+  artistProfile,
+  contact,
+  listenerProfile,
+  poolBlock,
+  poolChat,
+  poolEntry,
+  poolMessage,
+  poolReport,
+  track,
+  trackAudio,
+  user,
+} from "@/server/db/schema";
+import { parseContactInput } from "@/server/domain/contacts/contact-input";
+import { contactRoles, type ContactRole } from "@/server/domain/contacts/contact-options";
+import { normalizeEmail } from "@/server/domain/contacts/normalize";
+import type { ListenerRole } from "@/server/domain/listener-profile";
+import {
+  CHAT_MONTHS,
+  IN_A_ROW,
+  isUnread,
+  whyNotStart,
+  whyNotWrite,
+  type Side,
+  type StartProblem,
+  type WriteProblem,
+} from "@/server/domain/pool-chat";
+import { createContact } from "@/server/repositories/contacts";
+import { poolIsThereFor } from "./listeners";
+import { ownerShutOutOf, titleForListener } from "./pool";
+import { lockForListener } from "./pool-results";
+
+/*
+ * Chats between listeners and artists (ADR-0008 section 4). Every function
+ * takes who asks, and its queries find only chats of that person: as the
+ * listener, or as a member of the artist's workspace. A chat of others gets
+ * the same answer as one that does not exist.
+ */
+
+type Transaction = Parameters<Parameters<ReturnType<typeof db>["transaction"]>[0]>[0];
+type Executor = Pick<Transaction, "select">;
+
+/** Who asks. Somebody who is an artist and a listener has both kinds of chats. */
+export interface ChatReader {
+  userId: string;
+  /** The workspace they are a member of, or null. */
+  workspaceId: string | null;
+}
+
+export const MESSAGES_SHOWN = 50;
+export const CHATS_PAGE_SIZE = 20;
+
+export interface ChatMessage {
+  id: string;
+  from: Side;
+  /** Null when an admin deleted the words. */
+  text: string | null;
+  at: string;
+  /** The track it was written from. */
+  track: string | null;
+  /** The reader reported it and waits for a decision. */
+  reported: boolean;
+}
+
+export interface ChatView {
+  /** Null before the first message: the chat is made with it. */
+  id: string | null;
+  /** Which side the reader is on. */
+  side: Side;
+  /** The other person. Null when their name is withheld. */
+  name: string | null;
+  /** The listener's, for the artist. */
+  role: ListenerRole | null;
+  /** For the artist: the listener's address, while they share it. */
+  email: string | null;
+  /** For the artist: their contact with this address. */
+  contactId: string | null;
+  /** For the listener: the artist sees their address now. */
+  sharesEmail: boolean;
+  youBlocked: boolean;
+  /** Why the reader cannot write now. */
+  problem: WriteProblem | StartProblem | null;
+  /** The oldest first. */
+  messages: ChatMessage[];
+  hasOlder: boolean;
+}
+
+const mine = ({ userId, workspaceId }: ChatReader): SQL | undefined =>
+  or(
+    eq(poolChat.listenerUserId, userId),
+    workspaceId === null ? undefined : eq(poolChat.workspaceId, workspaceId),
+  );
+
+/** The account is suspended, or may not use the pool. In a query that joins `user`. */
+const isShutOut = sql<boolean>`(${user.suspendedAt} is not null
+  or exists (select 1 from ${poolBlock} where ${poolBlock.userId} = ${user.id}))`;
+
+const CHAT = {
+  id: poolChat.id,
+  workspaceId: poolChat.workspaceId,
+  listenerUserId: poolChat.listenerUserId,
+  artistReadAt: poolChat.artistReadAt,
+  listenerReadAt: poolChat.listenerReadAt,
+  artistBlockedAt: poolChat.artistBlockedAt,
+  listenerBlockedAt: poolChat.listenerBlockedAt,
+  emailSharedAt: poolChat.emailSharedAt,
+  lastMessageAt: poolChat.lastMessageAt,
+  artistName: artistProfile.displayName,
+  artistShutOut: ownerShutOutOf(poolChat.workspaceId),
+  listenerName: listenerProfile.publicName,
+  listenerRole: listenerProfile.role,
+  listenerEmail: user.email,
+  listenerShutOut: isShutOut,
+};
+
+const chats = (reader: Executor) =>
+  reader
+    .select(CHAT)
+    .from(poolChat)
+    .innerJoin(listenerProfile, eq(listenerProfile.userId, poolChat.listenerUserId))
+    .innerJoin(user, eq(user.id, poolChat.listenerUserId))
+    .leftJoin(artistProfile, eq(artistProfile.workspaceId, poolChat.workspaceId));
+type Chat = Awaited<ReturnType<typeof chats>>[number];
+
+async function findChat(reader: Executor, who: ChatReader, chatId: string): Promise<Chat | null> {
+  const [chat] = await chats(reader).where(and(eq(poolChat.id, chatId), mine(who)));
+  return chat ?? null;
+}
+
+/** The chat, held: two changes at once wait for each other. Read after the wait. */
+async function holdChat(tx: Transaction, who: ChatReader, chatId: string): Promise<Chat | null> {
+  await tx
+    .select({ id: poolChat.id })
+    .from(poolChat)
+    .where(and(eq(poolChat.id, chatId), mine(who)))
+    .for("update");
+  return findChat(tx, who, chatId);
+}
+
+const READ_AT = { artist: "artistReadAt", listener: "listenerReadAt" } as const;
+const fromSide = (fromArtist: boolean): Side => (fromArtist ? "artist" : "listener");
+const sideOf = (chat: { listenerUserId: string }, who: ChatReader): Side =>
+  chat.listenerUserId === who.userId ? "listener" : "artist";
+const blockedBy = (chat: { artistBlockedAt: Date | null; listenerBlockedAt: Date | null }) => ({
+  artist: chat.artistBlockedAt !== null,
+  listener: chat.listenerBlockedAt !== null,
+});
+
+/** Whether the pool is there for an account, and whether it is shut out, by the database. */
+async function standingOf(
+  reader: Executor,
+  userId: string,
+): Promise<{ poolOpen: boolean; shutOut: boolean }> {
+  const [account] = await reader
+    .select({ email: user.email, emailVerified: user.emailVerified, shutOut: isShutOut })
+    .from(user)
+    .where(eq(user.id, userId));
+  if (!account) return { poolOpen: false, shutOut: true };
+  return { poolOpen: poolIsThereFor(account), shutOut: account.shutOut };
+}
+
+async function problemOf(
+  reader: Executor,
+  chat: Chat,
+  who: ChatReader,
+): Promise<WriteProblem | null> {
+  const side = sideOf(chat, who);
+  const { poolOpen, shutOut } = await standingOf(reader, who.userId);
+  const newest = await reader
+    .select({ fromArtist: poolMessage.fromArtist })
+    .from(poolMessage)
+    .where(eq(poolMessage.chatId, chat.id))
+    .orderBy(desc(poolMessage.createdAt), desc(poolMessage.id))
+    .limit(IN_A_ROW);
+  return whyNotWrite({
+    side,
+    poolOpen,
+    shutOut: shutOut || (side === "artist" && chat.artistShutOut),
+    otherShutOut: side === "artist" ? chat.listenerShutOut : chat.artistShutOut,
+    blockedBy: blockedBy(chat),
+    newest: newest.map(({ fromArtist }) => fromSide(fromArtist)),
+  });
+}
+
+/** An artist reads the title as it is now, a listener as their own lists have it. */
+const trackTitle = (side: Side) =>
+  side === "artist" ? sql<string | null>`${track.title}` : titleForListener;
+
+async function messagesOf(
+  chat: Chat,
+  side: Side,
+  before: string | null,
+): Promise<{ messages: ChatMessage[]; hasOlder: boolean }> {
+  const place = sql`(${poolMessage.createdAt}, ${poolMessage.id})`;
+  const edge = sql`(select edge.created_at, edge.id from ${poolMessage} as edge
+    where edge.id = ${before} and edge.chat_id = ${chat.id})`;
+  const rows = await db()
+    .select({
+      id: poolMessage.id,
+      fromArtist: poolMessage.fromArtist,
+      text: poolMessage.body,
+      at: poolMessage.createdAt,
+      track: trackTitle(side),
+      reported: sql<boolean>`exists (
+        select 1 from ${poolReport}
+        where ${poolReport.messageId} = ${poolMessage.id} and ${poolReport.decidedAt} is null)`,
+    })
+    .from(poolMessage)
+    .leftJoin(poolEntry, eq(poolEntry.id, poolMessage.entryId))
+    .leftJoin(track, eq(track.id, poolEntry.trackId))
+    .leftJoin(trackAudio, eq(trackAudio.trackId, track.id))
+    .where(
+      and(eq(poolMessage.chatId, chat.id), before === null ? undefined : sql`${place} < ${edge}`),
+    )
+    .orderBy(desc(poolMessage.createdAt), desc(poolMessage.id))
+    .limit(MESSAGES_SHOWN + 1);
+  return {
+    hasOlder: rows.length > MESSAGES_SHOWN,
+    messages: rows
+      .slice(0, MESSAGES_SHOWN)
+      .reverse()
+      .map(({ fromArtist, at, reported, ...message }) => {
+        const from = fromSide(fromArtist);
+        // Nobody reads here that their own message was reported.
+        return { ...message, from, at: at.toISOString(), reported: reported && from !== side };
+      }),
+  };
+}
+
+async function contactWith(workspaceId: string, email: string): Promise<string | null> {
+  const address = normalizeEmail(email);
+  if (!address.ok) return null;
+  const [found] = await db()
+    .select({ id: contact.id })
+    .from(contact)
+    .where(
+      and(
+        eq(contact.workspaceId, workspaceId),
+        eq(contact.emailNormalized, address.value.normalized),
+      ),
+    )
+    // The error of a query names its values, and Next.js writes it in the log.
+    .catch((error: unknown) => {
+      throw new Error(`looking for a contact failed (${pgErrorCode(error) ?? "unknown"})`);
+    });
+  return found?.id ?? null;
+}
+
+/** The address, only while the listener shares it and may use the pool. */
+const sharedAddress = (chat: Chat): string | null =>
+  chat.emailSharedAt !== null && !chat.listenerShutOut ? chat.listenerEmail : null;
+
+/** The other person's name as this side reads it. */
+const nameFor = (side: Side, chat: Chat): string | null =>
+  side === "artist" ? chat.listenerName : chat.artistShutOut ? null : chat.artistName;
+
+async function viewOf(chat: Chat, who: ChatReader, before: string | null): Promise<ChatView> {
+  const side = sideOf(chat, who);
+  const isArtist = side === "artist";
+  const email = isArtist ? sharedAddress(chat) : null;
+  const [talk, problem, contactId] = await Promise.all([
+    messagesOf(chat, side, before),
+    problemOf(db(), chat, who),
+    email === null ? null : contactWith(chat.workspaceId, email),
+  ]);
+  return {
+    id: chat.id,
+    side,
+    name: nameFor(side, chat),
+    role: isArtist ? chat.listenerRole : null,
+    email,
+    contactId,
+    sharesEmail: !isArtist && chat.emailSharedAt !== null,
+    youBlocked: blockedBy(chat)[side],
+    problem,
+    ...talk,
+  };
+}
+
+/** One chat with its newest messages, or with those just before the message `before`. */
+export async function readChat(
+  who: ChatReader,
+  chatId: string,
+  before: string | null = null,
+): Promise<ChatView | null> {
+  const chat = await findChat(db(), who, chatId);
+  return chat && viewOf(chat, who, before);
+}
+
+async function whyNotStartNow(
+  reader: Executor,
+  userId: string,
+  takesMessages: boolean,
+): Promise<WriteProblem | StartProblem | null> {
+  const { poolOpen, shutOut } = await standingOf(reader, userId);
+  if (shutOut) return "shut_out";
+  if (!poolOpen) return "closed";
+  const [today] = await reader
+    .select({ chats: count() })
+    .from(poolChat)
+    .where(
+      and(
+        eq(poolChat.listenerUserId, userId),
+        gt(poolChat.createdAt, sql`now() - interval '1 day'`),
+      ),
+    );
+  return whyNotStart({ takesMessages, startedToday: today?.chats ?? 0 });
+}
+
+async function chatWith(
+  reader: Executor,
+  userId: string,
+  workspaceId: string,
+): Promise<string | null> {
+  const [chat] = await reader
+    .select({ id: poolChat.id })
+    .from(poolChat)
+    .where(and(eq(poolChat.workspaceId, workspaceId), eq(poolChat.listenerUserId, userId)));
+  return chat?.id ?? null;
+}
+
+/**
+ * The chat with the artist of a track that the listener can hear now, or an
+ * empty one that says whether they may start it. Null when they cannot hear
+ * the track, or it is their own.
+ */
+export async function chatFromTrack(userId: string, entryId: string): Promise<ChatView | null> {
+  const found = await db().transaction(async (tx) => {
+    const entry = await lockForListener(tx, userId, entryId);
+    if (!entry) return null;
+    const chatId = await chatWith(tx, userId, entry.workspaceId);
+    if (chatId !== null) return { chatId };
+    const [artist] = await tx
+      .select({ name: artistProfile.displayName })
+      .from(artistProfile)
+      .where(eq(artistProfile.workspaceId, entry.workspaceId));
+    return {
+      name: artist?.name ?? null,
+      problem: await whyNotStartNow(tx, userId, entry.takesMessages),
+    };
+  });
+  if (!found) return null;
+  if (found.chatId !== undefined) return readChat({ userId, workspaceId: null }, found.chatId);
+  return {
+    id: null,
+    side: "listener",
+    name: found.name,
+    role: null,
+    email: null,
+    contactId: null,
+    sharesEmail: false,
+    youBlocked: false,
+    problem: found.problem,
+    messages: [],
+    hasOlder: false,
+  };
+}
+
+/** Nobody types that fast. It stops two accounts that answer each other without end. */
+const sendLimiter = processState("pool-message-limit", () =>
+  createRateLimiter({ limit: 30, windowMs: 60_000 }),
+);
+
+export type SendResult =
+  | { ok: true; chatId: string }
+  | { ok: false; code: "gone" | "too_fast" | WriteProblem | StartProblem };
+
+/** The caller holds the chat, or has just made it. */
+async function addMessage(
+  tx: Transaction,
+  chat: { id: string; workspaceId: string },
+  message: { id?: string; side: Side; entryId: string | null; text: string },
+): Promise<void> {
+  const [added] = await tx
+    .insert(poolMessage)
+    .values({
+      id: message.id,
+      chatId: chat.id,
+      workspaceId: chat.workspaceId,
+      fromArtist: message.side === "artist",
+      entryId: message.entryId,
+      body: message.text,
+      // The time after the wait for the chat, so that messages stay in order.
+      createdAt: sql`clock_timestamp()`,
+    })
+    .returning({ id: poolMessage.id });
+  if (!added) throw new Error("message insert returned no row");
+  const writtenAt = sql`(select ${poolMessage.createdAt} from ${poolMessage} where ${poolMessage.id} = ${added.id})`;
+  await tx
+    .update(poolChat)
+    // Who writes has read what is there.
+    .set({ lastMessageAt: writtenAt, [READ_AT[message.side]]: writtenAt })
+    .where(eq(poolChat.id, chat.id));
+}
+
+/** Whether this side wrote this message in this chat before. */
+async function isWritten(
+  tx: Transaction,
+  { id, chatId, side }: { id: string; chatId: string; side: Side },
+): Promise<boolean> {
+  const [found] = await tx
+    .select({ id: poolMessage.id })
+    .from(poolMessage)
+    .where(
+      and(
+        eq(poolMessage.id, id),
+        eq(poolMessage.chatId, chatId),
+        eq(poolMessage.fromArtist, side === "artist"),
+      ),
+    );
+  return found !== undefined;
+}
+
+/**
+ * Writes in a chat, or to the artist of a track; then the first message makes
+ * the chat. `entryId` is the track the listener writes from. `id` names the
+ * message, so that one sent again after a lost answer is there once.
+ */
+export async function sendMessage(
+  who: ChatReader,
+  input: { id?: string; text: string } & (
+    { chatId: string; entryId?: string | null } | { chatId?: null; entryId: string }
+  ),
+): Promise<SendResult> {
+  if (!sendLimiter.hit(who.userId).allowed) return { ok: false, code: "too_fast" };
+  const { id, text } = input;
+  return db().transaction(async (tx) => {
+    if (input.chatId == null) {
+      // New chats of one listener wait for each other, so the day's number holds.
+      await tx
+        .select({ userId: listenerProfile.userId })
+        .from(listenerProfile)
+        .where(eq(listenerProfile.userId, who.userId))
+        .for("no key update");
+    }
+    // Before the chat is held: leaving the pool holds the listener first, too.
+    const entry = input.entryId ? await lockForListener(tx, who.userId, input.entryId) : null;
+    const about = entry && input.entryId ? { ...entry, id: input.entryId } : null;
+    const chatId = input.chatId ?? (about && (await chatWith(tx, who.userId, about.workspaceId)));
+    if (chatId === null) {
+      if (!about) return { ok: false, code: "gone" };
+      const problem = await whyNotStartNow(tx, who.userId, about.takesMessages);
+      if (problem) return { ok: false, code: problem };
+      const { workspaceId } = about;
+      const [chat] = await tx
+        .insert(poolChat)
+        .values({ workspaceId, listenerUserId: who.userId })
+        .returning({ id: poolChat.id });
+      if (!chat) throw new Error("chat insert returned no row");
+      const message = { id, side: "listener", entryId: about.id, text } as const;
+      await addMessage(tx, { id: chat.id, workspaceId }, message);
+      return { ok: true, chatId: chat.id };
+    }
+    // The rules are asked after the wait for the chat: of two messages at
+    // once, the second one counts the first.
+    const chat = await holdChat(tx, who, chatId);
+    if (!chat) return { ok: false, code: "gone" };
+    const side = sideOf(chat, who);
+    if (id !== undefined && (await isWritten(tx, { id, chatId, side }))) {
+      return { ok: true, chatId };
+    }
+    const problem = await problemOf(tx, chat, who);
+    if (problem) return { ok: false, code: problem };
+    const namesTrack = about?.workspaceId === chat.workspaceId && about.takesMessages;
+    await addMessage(tx, chat, { id, side, entryId: namesTrack ? about.id : null, text });
+    return { ok: true, chatId };
+  });
+}
+
+/**
+ * What the reader has not seen, of all their chats or of these. Nothing from
+ * somebody an admin blocked: an advert in twenty chats would go on calling.
+ */
+async function unreadOf(
+  who: ChatReader,
+  chatIds?: readonly string[],
+): Promise<{ chatId: string; at: Date }[]> {
+  const readAt = sql<Date | null>`case when ${poolChat.listenerUserId} = ${who.userId}
+    then ${poolChat.listenerReadAt} else ${poolChat.artistReadAt} end`.mapWith(
+    poolChat.listenerReadAt,
+  );
+  const rows = await db()
+    .select({
+      chatId: poolChat.id,
+      listenerUserId: poolChat.listenerUserId,
+      artistBlockedAt: poolChat.artistBlockedAt,
+      listenerBlockedAt: poolChat.listenerBlockedAt,
+      artistShutOut: ownerShutOutOf(poolChat.workspaceId),
+      listenerShutOut: isShutOut,
+      readAt,
+      at: poolMessage.createdAt,
+      fromArtist: poolMessage.fromArtist,
+      removedAt: poolMessage.removedAt,
+    })
+    .from(poolMessage)
+    .innerJoin(poolChat, eq(poolChat.id, poolMessage.chatId))
+    .innerJoin(user, eq(user.id, poolChat.listenerUserId))
+    .where(
+      and(
+        mine(who),
+        chatIds ? inArray(poolChat.id, [...chatIds]) : undefined,
+        or(sql`${readAt} is null`, gt(poolMessage.createdAt, sql`${readAt}`)),
+      ),
+    );
+  return rows
+    .filter((row) => {
+      const side = sideOf(row, who);
+      const otherShutOut = side === "artist" ? row.listenerShutOut : row.artistShutOut;
+      const blocked = otherShutOut || Object.values(blockedBy(row)).includes(true);
+      return isUnread(
+        { from: fromSide(row.fromArtist), at: row.at, removed: row.removedAt !== null },
+        { side, readAt: row.readAt, blocked },
+      );
+    })
+    .map(({ chatId, at }) => ({ chatId, at }));
+}
+
+/** When each message was written that the reader has not seen. */
+export const unreadMessages = async (who: ChatReader): Promise<Date[]> =>
+  (await unreadOf(who)).map(({ at }) => at);
+
+/** Everything up to this message is read. A later one, which came in meanwhile, stays new. */
+export async function markChatRead(
+  who: ChatReader,
+  input: { chatId: string; messageId: string },
+): Promise<void> {
+  const chat = await findChat(db(), who, input.chatId);
+  if (!chat) return;
+  const side = READ_AT[sideOf(chat, who)];
+  const seen = sql`(select ${poolMessage.createdAt} from ${poolMessage}
+    where ${poolMessage.id} = ${input.messageId} and ${poolMessage.chatId} = ${chat.id})`;
+  await db()
+    .update(poolChat)
+    // Without such a message, `greatest` keeps what is there.
+    .set({ [side]: sql`greatest(${poolChat[side]}, ${seen})` })
+    .where(and(eq(poolChat.id, chat.id), mine(who)));
+}
+
+export interface ChatSummary {
+  id: string;
+  side: Side;
+  name: string | null;
+  role: ListenerRole | null;
+  /** The newest message; null in a chat where only the address was shared. */
+  last: { from: Side; text: string | null } | null;
+  at: Date;
+  unread: number;
+  /** Nobody can write, because one of the two said so. */
+  blocked: boolean;
+}
+
+/** The reader's chats, the one with the newest message first. */
+export async function listChats(
+  who: ChatReader,
+  page: number,
+): Promise<{ chats: ChatSummary[]; hasMore: boolean }> {
+  const found = await chats(db())
+    .where(mine(who))
+    .orderBy(desc(poolChat.lastMessageAt), poolChat.id)
+    .limit(CHATS_PAGE_SIZE + 1)
+    .offset((page - 1) * CHATS_PAGE_SIZE);
+  const shown = found.slice(0, CHATS_PAGE_SIZE);
+  if (shown.length === 0) return { chats: [], hasMore: false };
+  const ids = shown.map(({ id }) => id);
+  const [last, unread] = await Promise.all([
+    db()
+      .selectDistinctOn([poolMessage.chatId], {
+        chatId: poolMessage.chatId,
+        fromArtist: poolMessage.fromArtist,
+        text: poolMessage.body,
+      })
+      .from(poolMessage)
+      .where(inArray(poolMessage.chatId, ids))
+      .orderBy(poolMessage.chatId, desc(poolMessage.createdAt), desc(poolMessage.id)),
+    unreadOf(who, ids),
+  ]);
+  return {
+    hasMore: found.length > CHATS_PAGE_SIZE,
+    chats: shown.map((chat) => {
+      const side = sideOf(chat, who);
+      const newest = last.find(({ chatId }) => chatId === chat.id);
+      return {
+        id: chat.id,
+        side,
+        name: nameFor(side, chat),
+        role: side === "artist" ? chat.listenerRole : null,
+        last: newest ? { from: fromSide(newest.fromArtist), text: newest.text } : null,
+        at: chat.lastMessageAt,
+        unread: unread.filter(({ chatId }) => chatId === chat.id).length,
+        blocked: Object.values(blockedBy(chat)).includes(true),
+      };
+    }),
+  };
+}
+
+/** Changes a chat of this person. One that then has nothing in it goes. */
+async function changeChat(
+  who: ChatReader,
+  chatId: string,
+  change: (chat: Chat, tx: Transaction) => Promise<Partial<typeof poolChat.$inferInsert> | null>,
+): Promise<boolean> {
+  return db().transaction(async (tx) => {
+    const chat = await holdChat(tx, who, chatId);
+    const changed = chat && (await change(chat, tx));
+    if (!changed) return false;
+    const theChat = eq(poolChat.id, chatId);
+    await tx.update(poolChat).set(changed).where(theChat);
+    const { emailSharedAt, artistBlockedAt, listenerBlockedAt } = poolChat;
+    await tx
+      .delete(poolChat)
+      .where(
+        and(
+          theChat,
+          sql`num_nonnulls(${emailSharedAt}, ${artistBlockedAt}, ${listenerBlockedAt}) = 0`,
+          sql`not exists (select 1 from ${poolMessage} where ${poolMessage.chatId} = ${poolChat.id})`,
+        ),
+      );
+    return true;
+  });
+}
+
+/**
+ * Shows the listener's address to the artist, or takes it back. Taking it back
+ * always works: also when they are blocked, or the pool is closed.
+ */
+export async function shareEmail(input: {
+  userId: string;
+  chatId: string;
+  on: boolean;
+}): Promise<boolean> {
+  const who: ChatReader = { userId: input.userId, workspaceId: null };
+  return changeChat(who, input.chatId, async (chat, tx) => {
+    if (!input.on) return { emailSharedAt: null };
+    const problem = await problemOf(tx, chat, who);
+    if (problem !== null && problem !== "wait") return null;
+    return { emailSharedAt: chat.emailSharedAt ?? new Date() };
+  });
+}
+
+/** Ends the talk for both, or lets it go on. Only who blocked can take it back. */
+export async function blockChat(
+  who: ChatReader,
+  input: { chatId: string; on: boolean },
+): Promise<boolean> {
+  return changeChat(who, input.chatId, async (chat) => {
+    if (sideOf(chat, who) === "artist") {
+      return { artistBlockedAt: input.on ? (chat.artistBlockedAt ?? new Date()) : null };
+    }
+    if (!input.on) return { listenerBlockedAt: null };
+    // Somebody they do not want to hear from does not keep their address.
+    return { listenerBlockedAt: chat.listenerBlockedAt ?? new Date(), emailSharedAt: null };
+  });
+}
+
+const CONTACT_ROLE = Object.fromEntries(contactRoles.map((role) => [role, role])) as Partial<
+  Record<ListenerRole, ContactRole>
+>;
+
+/**
+ * Saves a listener who shares their address as a contact of the artist, who
+ * pressed the button. The contact's id, also when they were one before.
+ */
+export async function saveAsContact(who: ChatReader, chatId: string): Promise<string | null> {
+  const chat = await findChat(db(), who, chatId);
+  const email = chat && sideOf(chat, who) === "artist" ? sharedAddress(chat) : null;
+  if (!chat || email === null) return null;
+  const role = CONTACT_ROLE[chat.listenerRole] ?? "other";
+  const parsed = parseContactInput({ name: chat.listenerName, role, email });
+  if (!parsed.ok) return null;
+  const saved = await createContact(chat.workspaceId, parsed.contact);
+  return saved.ok ? saved.id : contactWith(chat.workspaceId, email);
+}
+
+/** Artists who see this listener's address, for the listener's settings. */
+export async function artistsWithAddress(
+  userId: string,
+): Promise<{ chatId: string; name: string | null }[]> {
+  const found = await chats(db())
+    .where(and(eq(poolChat.listenerUserId, userId), isNotNull(poolChat.emailSharedAt)))
+    .orderBy(desc(poolChat.emailSharedAt), poolChat.id);
+  return found.map((chat) => ({ chatId: chat.id, name: nameFor("listener", chat) }));
+}
+
+export interface TrackWriter {
+  chatId: string;
+  name: string;
+  role: ListenerRole;
+  /** The last message about this stay. */
+  at: Date;
+}
+
+/** More than anybody reads on one page. */
+export const WRITERS_SHOWN = 100;
+
+/**
+ * Listeners who wrote to the artist from the newest stay of a track, and none
+ * who is shut out. Newest first, without words.
+ */
+export async function writersAbout(workspaceId: string, trackId: string): Promise<TrackWriter[]> {
+  const newest = db()
+    .select({ id: poolEntry.id })
+    .from(poolEntry)
+    .where(and(eq(poolEntry.workspaceId, workspaceId), eq(poolEntry.trackId, trackId)))
+    .orderBy(desc(poolEntry.startsAt), desc(poolEntry.createdAt))
+    .limit(1);
+  const at = sql<Date>`max(${poolMessage.createdAt})`.mapWith(poolMessage.createdAt);
+  return db()
+    .select({
+      chatId: poolChat.id,
+      name: listenerProfile.publicName,
+      role: listenerProfile.role,
+      at,
+    })
+    .from(poolMessage)
+    .innerJoin(poolChat, eq(poolChat.id, poolMessage.chatId))
+    .innerJoin(listenerProfile, eq(listenerProfile.userId, poolChat.listenerUserId))
+    .innerJoin(user, eq(user.id, poolChat.listenerUserId))
+    .where(
+      and(
+        eq(poolChat.workspaceId, workspaceId),
+        sql`not ${isShutOut}`,
+        inArray(poolMessage.entryId, newest),
+        eq(poolMessage.fromArtist, false),
+        isNull(poolMessage.removedAt),
+      ),
+    )
+    .groupBy(poolChat.id, listenerProfile.userId)
+    .orderBy(desc(at), poolChat.id)
+    .limit(WRITERS_SHOWN);
+}
+
+/** Whether there is a chat for somebody who has no listener side: then the inbox is there for them. */
+export async function workspaceHasChat(workspaceId: string): Promise<boolean> {
+  const [chat] = await db()
+    .select({ id: poolChat.id })
+    .from(poolChat)
+    .where(eq(poolChat.workspaceId, workspaceId))
+    .limit(1);
+  return chat !== undefined;
+}
+
+/** Deletes chats a year after their last message. */
+export async function deleteOldChats(): Promise<number> {
+  const deleted = await db()
+    .delete(poolChat)
+    .where(lt(poolChat.lastMessageAt, sql`now() - make_interval(months => ${CHAT_MONTHS})`))
+    .returning({ id: poolChat.id });
+  return deleted.length;
+}

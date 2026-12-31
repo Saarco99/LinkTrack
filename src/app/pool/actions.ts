@@ -6,17 +6,16 @@ import { after } from "next/server";
 import { z } from "zod";
 import type { ReportState } from "@/components/pool/report-form";
 import { fieldErrorsOf, readForm, type FieldErrors } from "@/lib/form";
-import { logger } from "@/lib/logger";
-import { findListener, findPoolListener, requireListener } from "@/server/auth/session";
+import { findPoolListener, requireListener } from "@/server/auth/session";
 import { listenerProfileInputSchema } from "@/server/domain/listener-profile";
-import { commentSchema } from "@/server/domain/pool-comment";
-import { COMMENT_MAX, POOL_REACTIONS } from "@/server/domain/pool-reactions";
+import { POOL_REACTIONS } from "@/server/domain/pool-reactions";
 import { REPORT_FIELDS, reportSchema } from "@/server/domain/pool-reports";
 import { leavePool, saveListenerProfile, type LeavePoolResult } from "@/server/services/listeners";
+import { shareEmail } from "@/server/services/pool-chats";
 import { clearHistory } from "@/server/services/pool-history";
 import { sendPoolEmails } from "@/server/services/pool-emails";
 import { reportTrack } from "@/server/services/pool-reports";
-import { reactInPool, writeToArtist } from "@/server/services/pool-results";
+import { reactInPool } from "@/server/services/pool-results";
 import { startArtistSide } from "@/server/services/workspaces";
 
 export type ListenerFormState =
@@ -126,72 +125,22 @@ export async function reactAction(
   return answered({ ...previous, [reaction.data]: on, gone: false });
 }
 
-export interface ContactState {
-  on: boolean;
-  gone: boolean;
-}
-
-/** "Let this artist contact me": shows the artist the email address, until the next press. */
-export async function contactAction(
-  entryId: string,
-  previous: ContactState,
-): Promise<Answered<ContactState>> {
-  const on = !previous.on;
-  // Taking it back works at any time: the pool may be closed, or this account blocked.
-  const listener = await (on ? findPoolListener() : findListener());
-  const id = z.uuid().safeParse(entryId);
-  if (!listener || !id.success) return answered({ ...previous, gone: true });
-  const input = { userId: listener.user.id, entryId: id.data, reaction: "contact" as const, on };
-  return answered((await reactInPool(input)) ? { on, gone: false } : { ...previous, gone: true });
-}
-
-export interface CommentState {
-  /** What the artist reads now. */
-  comment: string | null;
-  /** What was typed, while it could not be saved. */
-  typed: string | null;
-  answer: "saved" | "deleted" | "too_long" | "gone" | "removed" | "failed" | null;
-}
-
-/** Words for the artist. An empty field deletes them. */
-export async function writeToArtistAction(
-  entryId: string,
-  previous: CommentState,
-  formData: FormData,
-): Promise<Answered<CommentState>> {
-  const typed = commentSchema.parse(formData.get("comment"));
-  const listener = await (typed === "" ? findListener() : findPoolListener());
-  const id = z.uuid().safeParse(entryId);
-  if (!listener || !id.success) return answered({ ...previous, typed, answer: "gone" });
-  if (typed.length > COMMENT_MAX) return answered({ ...previous, typed, answer: "too_long" });
-  const comment = typed === "" ? null : typed;
-  const input = { userId: listener.user.id, entryId: id.data, comment };
-  const result = await writeToArtist(input).catch((error: unknown) => {
-    // The error of a query holds its values, and nobody but the artist reads these.
-    logger.error("a comment was not saved", { kind: error instanceof Error ? error.name : "" });
-    return "failed" as const;
-  });
-  if (result !== "saved") return answered({ ...previous, typed, answer: result });
-  return answered({ comment, typed: null, answer: comment === null ? "deleted" : "saved" });
-}
-
-const TAKEN_BACK = ["contact", "comment", "likes"] as const;
-
-/** The same from the listener's settings and their own list, also for tracks that left the pool. */
-export async function takeBackAction(
-  entryId: string,
-  what: (typeof TAKEN_BACK)[number],
-): Promise<void> {
+/** Takes "Like" and "I'd play it" back from the listener's own list, also on tracks that left the pool. */
+export async function takeBackLikesAction(entryId: string): Promise<void> {
   const { user } = await requireListener();
-  const input = z.object({ entryId: z.uuid(), what: z.enum(TAKEN_BACK) });
-  const parsed = input.safeParse({ entryId, what });
-  if (!parsed.success) return;
-  const key = { userId: user.id, entryId: parsed.data.entryId };
-  if (parsed.data.what === "comment") await writeToArtist({ ...key, comment: null });
-  else {
-    const reactions = parsed.data.what === "likes" ? POOL_REACTIONS : (["contact"] as const);
-    for (const reaction of reactions) await reactInPool({ ...key, reaction, on: false });
+  const id = z.uuid().safeParse(entryId);
+  if (!id.success) return;
+  for (const reaction of POOL_REACTIONS) {
+    await reactInPool({ userId: user.id, entryId: id.data, reaction, on: false });
   }
+  refresh();
+}
+
+/** "Stop showing my address" in the settings. */
+export async function hideEmailAction(chatId: string): Promise<void> {
+  const { user } = await requireListener();
+  const id = z.uuid().safeParse(chatId);
+  if (id.success) await shareEmail({ userId: user.id, chatId: id.data, on: false });
   refresh();
 }
 

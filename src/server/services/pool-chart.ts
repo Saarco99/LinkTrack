@@ -16,6 +16,7 @@ import {
 import { knownGenres } from "@/server/domain/genres";
 import {
   CHART_DAYS,
+  CHART_SIZE,
   chartPlaces,
   chartPoints,
   type ChartPlace,
@@ -156,7 +157,22 @@ export async function poolPlaces(workspaceId: string, trackId: string): Promise<
     .innerJoin(poolChart, eq(poolChart.entryId, poolEntry.id))
     .where(and(eq(poolEntry.workspaceId, workspaceId), eq(poolEntry.trackId, trackId), stayGoesOn));
   if (!entry) return [];
-  const chart = await db()
+  const chart = await tracksInChart();
+  return chartPlaces(
+    chart.map((row) => ({ ...row, genres: knownGenres(row.genres) })),
+    entry.id,
+  );
+}
+
+/** The stays in the Top 10 of all genres now. */
+export async function topTenEntries(): Promise<Set<string>> {
+  const chart = await tracksInChart(CHART_SIZE);
+  return new Set(chart.map(({ entryId }) => entryId));
+}
+
+/** Tracks with points that listeners can hear, the first place first. */
+async function tracksInChart(limit?: number) {
+  const chart = db()
     .select({ entryId: poolEntry.id, genres: poolEntry.genres })
     .from(poolChart)
     .innerJoin(poolEntry, eq(poolEntry.id, poolChart.entryId))
@@ -170,8 +186,5 @@ export async function poolPlaces(workspaceId: string, trackId: string): Promise<
     )
     .where(canBeHeard)
     .orderBy(...inChartOrder);
-  return chartPlaces(
-    chart.map((row) => ({ ...row, genres: knownGenres(row.genres) })),
-    entry.id,
-  );
+  return limit === undefined ? chart : chart.limit(limit);
 }

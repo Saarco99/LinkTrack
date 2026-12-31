@@ -3,7 +3,6 @@ import { getTranslations } from "next-intl/server";
 import { DeviceTime } from "@/components/device-time";
 import { Disclosure } from "@/components/disclosure";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { ReportForm } from "@/components/pool/report-form";
 import { PendingButton } from "@/components/pending-button";
 import { buttonVariants } from "@/components/ui/button";
 import { compactPeaks } from "@/server/domain/audio";
@@ -14,17 +13,12 @@ import { trackAudioSrc } from "@/server/domain/stream-copy";
 import type { TrackAudioView } from "@/server/repositories/track-audio";
 import { getPoolStanding, isInPool } from "@/server/services/pool";
 import { poolPlaces } from "@/server/services/pool-chart";
-import {
-  NOTES_SHOWN,
-  notesForArtist,
-  poolResults,
-  type ListenerNote,
-  type PoolResults,
-} from "@/server/services/pool-results";
+import { writersAbout, WRITERS_SHOWN, type TrackWriter } from "@/server/services/pool-chats";
+import { poolResults, type PoolResults } from "@/server/services/pool-results";
 import {
   moveShortAction,
   putInPoolAction,
-  reportCommentAction,
+  setTakesMessagesAction,
   takeOutOfPoolAction,
 } from "./pool-actions";
 import { PutInPoolForm } from "./put-in-pool-form";
@@ -58,12 +52,12 @@ export async function PoolSection({
   const trackId = track.id;
   // Off for most artists for now: then a track page asks one small question.
   if (!open && !(await isInPool(workspaceId, trackId))) return null;
-  const [t, tGenres, standing, results, notes, places] = await Promise.all([
+  const [t, tGenres, standing, results, writers, places] = await Promise.all([
     getTranslations("tracks.pool"),
     getTranslations("genres"),
     getPoolStanding(workspaceId, trackId),
     poolResults(workspaceId, trackId),
-    notesForArtist(workspaceId, trackId),
+    writersAbout(workspaceId, trackId),
     poolPlaces(workspaceId, trackId),
   ]);
   if (!standing) return null;
@@ -101,6 +95,22 @@ export async function PoolSection({
               <p className="text-sm text-muted-foreground">
                 {standing.genres.map((id) => tGenres(id)).join(" · ")}
               </p>
+              <div className="flex flex-col items-start gap-1">
+                <p role="status" className="text-sm">
+                  {t(standing.takesMessages ? "messages.on" : "messages.off")}
+                </p>
+                <form
+                  action={setTakesMessagesAction.bind(null, trackId, !standing.takesMessages)}
+                  aria-describedby="pool-messages-hint"
+                >
+                  <PendingButton variant="outline" size="sm">
+                    {t(standing.takesMessages ? "messages.turnOff" : "messages.turnOn")}
+                  </PendingButton>
+                </form>
+                <p id="pool-messages-hint" className="text-xs text-muted-foreground">
+                  {t("messages.goOn")}
+                </p>
+              </div>
               <div className="flex flex-wrap items-center gap-3">
                 <TakeOutOfPool action={takeOutOfPoolAction.bind(null, trackId)} />
                 {open ? (
@@ -182,7 +192,7 @@ export async function PoolSection({
           {results ? (
             <PoolNumbers results={results} places={places} running={standing.state === "in"} />
           ) : null}
-          {notes.length > 0 ? <PoolNotes notes={notes} /> : null}
+          {writers.length > 0 ? <PoolWriters writers={writers} /> : null}
         </div>
       </Disclosure>
     </section>
@@ -252,50 +262,30 @@ async function PoolNumbers({
   );
 }
 
-/** Listeners who wrote something, or let the artist contact them. Everybody else stays a number. */
-async function PoolNotes({ notes }: { notes: ListenerNote[] }) {
+/** Who wrote to the artist from this track. What they wrote is in the chat, and only there. */
+async function PoolWriters({ writers }: { writers: TrackWriter[] }) {
   const [t, tRoles] = await Promise.all([
-    getTranslations("tracks.pool.notes"),
+    getTranslations("tracks.pool.writers"),
     getTranslations("pool.roles"),
   ]);
   return (
     <div className="flex flex-col gap-3 border-t pt-4">
       <h3 className="font-pixel text-base">{t("title")}</h3>
-      {notes.length < NOTES_SHOWN ? null : (
-        <p className="text-sm text-muted-foreground">{t("newest", { count: NOTES_SHOWN })}</p>
+      {writers.length < WRITERS_SHOWN ? null : (
+        <p className="text-sm text-muted-foreground">{t("newest", { count: WRITERS_SHOWN })}</p>
       )}
-      <ul className="flex flex-col gap-4">
-        {notes.map((note) => (
-          <li key={note.id} className="flex min-w-0 flex-col gap-2 border-s-2 ps-3">
-            <p className="text-sm wrap-anywhere">
-              <bdi className="font-medium">{note.name}</bdi>
-              <span className="text-muted-foreground"> · {tRoles(note.role)} · </span>
-              <DeviceTime at={note.at} className="text-muted-foreground" />
-            </p>
-            {note.comment ? (
-              <p dir="auto" className="max-w-xl wrap-anywhere whitespace-pre-line">
-                {note.comment}
-              </p>
-            ) : null}
-            {note.email ? (
-              <p className="text-sm wrap-anywhere">
-                {t.rich("contact", {
-                  address: () => (
-                    <a href={`mailto:${note.email}`} className="underline underline-offset-4">
-                      {note.email}
-                    </a>
-                  ),
-                })}
-              </p>
-            ) : null}
-            {note.comment ? (
-              <ReportForm
-                about="comment"
-                action={reportCommentAction.bind(null, note.id)}
-                title={note.name}
-                reported={note.reported}
-              />
-            ) : null}
+      <ul className="flex flex-col">
+        {writers.map(({ chatId, name, role, at }) => (
+          <li key={chatId} className="flex min-w-0 flex-wrap items-center gap-x-2 text-sm">
+            <Link
+              href={`/pool/inbox/${chatId}`}
+              className="inline-flex min-h-11 max-w-full items-center wrap-anywhere underline underline-offset-4"
+            >
+              <bdi>{name}</bdi>
+            </Link>
+            <span className="text-muted-foreground">
+              {tRoles(role)} · <DeviceTime at={at} />
+            </span>
           </li>
         ))}
       </ul>

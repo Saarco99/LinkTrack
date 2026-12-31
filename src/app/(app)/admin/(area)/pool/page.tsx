@@ -6,11 +6,11 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { requireAdmin } from "@/server/auth/admin";
-import { listReportedComments, type ReportedComment } from "@/server/services/pool-comment-reports";
+import { listReportedMessages, type ReportedMessage } from "@/server/services/pool-message-reports";
 import { listReportedTracks, type ReportedTrack } from "@/server/services/pool-reports";
 import {
-  deleteCommentAction,
-  keepCommentAction,
+  deleteMessageAction,
+  keepMessageAction,
   keepInPoolAction,
   putBackInPoolAction,
   removeFromPoolAction,
@@ -37,12 +37,12 @@ export default async function AdminPoolPage({ searchParams }: PageProps<"/admin/
   await requireAdmin();
   const view = viewSchema.parse(await searchParams);
   const waiting = view.show === "waiting";
-  const [t, { tracks, ...moreTracks }, { comments, ...moreComments }] = await Promise.all([
+  const [t, { tracks, ...moreTracks }, { messages, ...moreMessages }] = await Promise.all([
     getTranslations("admin.pool"),
     listReportedTracks({ waiting, page: view.page }),
-    listReportedComments({ waiting, page: view.page }),
+    listReportedMessages({ waiting, page: view.page }),
   ]);
-  const hasMore = moreTracks.hasMore || moreComments.hasMore;
+  const hasMore = moreTracks.hasMore || moreMessages.hasMore;
   return (
     <section aria-labelledby="pool-reports-heading" className="flex flex-col gap-4">
       <h2 id="pool-reports-heading" className="font-pixel text-xl">
@@ -72,8 +72,8 @@ export default async function AdminPoolPage({ searchParams }: PageProps<"/admin/
       </nav>
       {/* Read out again after a decision, when the card of the track goes away. */}
       <p role="status" className="text-muted-foreground">
-        {tracks.length + comments.length > 0
-          ? t("onThisPage", { count: tracks.length + comments.length })
+        {tracks.length + messages.length > 0
+          ? t("onThisPage", { count: tracks.length + messages.length })
           : t(waiting ? "noneWaiting" : "noneDecided")}
       </p>
       {tracks.length === 0 ? null : (
@@ -85,13 +85,13 @@ export default async function AdminPoolPage({ searchParams }: PageProps<"/admin/
           ))}
         </ul>
       )}
-      {comments.length === 0 ? null : (
+      {messages.length === 0 ? null : (
         <>
-          <h3 className="font-pixel text-lg">{t("comments")}</h3>
+          <h3 className="font-pixel text-lg">{t("messages")}</h3>
           <ul className="flex flex-col gap-4">
-            {comments.map((comment) => (
-              <li key={comment.id}>
-                <ReportedCommentCard report={comment} />
+            {messages.map((message) => (
+              <li key={message.id}>
+                <ReportedMessageCard report={message} />
               </li>
             ))}
           </ul>
@@ -214,74 +214,79 @@ async function Reported({ track }: { track: ReportedTrack }) {
   );
 }
 
-async function ReportedCommentCard({ report }: { report: ReportedComment }) {
-  // The words that were reported may not be what a decision is about any more.
-  const changed =
-    report.decision === null && report.writer !== null && report.now !== report.comment;
+/** The message as it was reported, with what came just before it. The rest of the chat stays private. */
+async function ReportedMessageCard({ report }: { report: ReportedMessage }) {
   const [t, tReasons, format] = await Promise.all([
     getTranslations("admin.pool"),
     getTranslations("pool.report.reasons"),
     getFormatter(),
   ]);
+  const { writer, reporterEmail, decision } = report;
   return (
     <article className="flex min-w-0 flex-col gap-4 pixel-box border bg-card p-4">
       <header className="min-w-0">
-        <h4 className="font-pixel text-base wrap-anywhere">
-          {t("commentOn", { track: report.track })}
-        </h4>
-        {report.writer ? (
+        <h4 className="font-pixel text-base">{t(`messageFrom.${report.from}`)}</h4>
+        {writer ? (
           <Link
-            href={`/admin/users/${report.writer.userId}`}
+            href={`/admin/users/${writer.userId}`}
             className="text-sm wrap-anywhere underline underline-offset-4"
           >
-            {t("writer", { email: report.writer.email })}
+            {t("writer", { email: writer.email })}
           </Link>
         ) : null}
       </header>
-      <p dir="auto" className="wrap-anywhere whitespace-pre-line">
-        {report.comment ?? t("writerLeft")}
-      </p>
-      {changed ? (
-        <div className="text-sm">
-          <p className="font-medium">{t(report.now === null ? "deletedSince" : "changedSince")}</p>
-          {report.now === null ? null : (
-            <p dir="auto" className="wrap-anywhere whitespace-pre-line">
-              {report.now}
-            </p>
-          )}
+      {report.before.length === 0 ? null : (
+        <div className="flex flex-col gap-2 text-sm text-muted-foreground">
+          <h5 className="font-medium">{t("before")}</h5>
+          <ul className="flex flex-col gap-2">
+            {report.before.map(({ from, text }, at) => (
+              <li key={at} className="wrap-anywhere">
+                <span className="font-medium">{t(`side.${from}`)}</span>
+                <p dir="auto" className="whitespace-pre-line">
+                  {text ?? t("wordsGone")}
+                </p>
+              </li>
+            ))}
+          </ul>
         </div>
-      ) : null}
+      )}
+      <div className="flex flex-col gap-1">
+        <h5 className="text-sm font-medium">{t("message")}</h5>
+        <p dir="auto" className="wrap-anywhere whitespace-pre-line">
+          {report.message ?? t("wordsGone")}
+        </p>
+        {report.isThere || decision !== null ? null : (
+          <p className="text-sm text-muted-foreground">{t("goneSince")}</p>
+        )}
+      </div>
       <div className="border-s-2 ps-3 text-sm">
         <p className="font-medium">
           {tReasons(report.reason)}
-          {report.decision ? (
-            <span className="text-muted-foreground">
-              {" "}
-              · {t(`commentDecision.${report.decision}`)}
-            </span>
+          {decision ? (
+            <span className="text-muted-foreground"> · {t(`messageDecision.${decision}`)}</span>
           ) : null}
         </p>
         {report.words ? <p className="wrap-anywhere whitespace-pre-line">{report.words}</p> : null}
         <p className="text-xs wrap-anywhere text-muted-foreground">
           {t("reportLine", {
-            who: report.reporterEmail ?? t("someone"),
+            who: reporterEmail ?? t("someone"),
             when: format.dateTime(report.createdAt, { dateStyle: "medium", timeStyle: "short" }),
           })}
         </p>
       </div>
-      {report.decision === null ? (
+      {decision === null ? (
         <>
-          {report.writer ? (
+          {report.isThere ? (
             <ReasonForm
-              action={deleteCommentAction.bind(null, report.id)}
-              label={t("commentReason")}
-              hint={t("commentReasonHint")}
-              button={t("deleteComment")}
+              action={deleteMessageAction.bind(null, report.id)}
+              label={t("messageReason")}
+              hint={t("messageReasonHint")}
+              button={t("deleteMessage")}
             />
           ) : null}
-          <form action={keepCommentAction.bind(null, report.id)}>
+          <form action={keepMessageAction.bind(null, report.id)}>
             <PendingButton variant="outline">
-              {t(report.writer ? "keepComment" : "closeReport")}
+              {t(report.isThere ? "keepMessage" : "closeReport")}
             </PendingButton>
           </form>
         </>

@@ -1,5 +1,5 @@
 import "server-only";
-import { aliasedTable, and, desc, eq, isNotNull, lt, not, notExists, or, sql } from "drizzle-orm";
+import { aliasedTable, and, desc, eq, lt, not, notExists, or, sql } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import {
   artistProfile,
@@ -62,7 +62,7 @@ export async function likedTracks(userId: string): Promise<LikedTrack[]> {
     .innerJoin(track, eq(track.id, poolEntry.trackId))
     .leftJoin(trackAudio, eq(trackAudio.trackId, track.id))
     .leftJoin(artistProfile, eq(artistProfile.workspaceId, poolEntry.workspaceId))
-    .where(and(eq(poolReaction.userId, userId), or(isNotNull(likedAt), isNotNull(wouldPlayAt))))
+    .where(eq(poolReaction.userId, userId))
     .orderBy(desc(sql`greatest(${likedAt}, ${wouldPlayAt})`), poolEntry.id)
     .limit(HISTORY_SHOWN);
 }

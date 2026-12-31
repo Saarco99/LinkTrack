@@ -43,6 +43,8 @@ const GLOBAL_TABLES = new Set([
   "listener_profile",
   // Belongs to the account, which may be a listener's; goes with it.
   "pool_block",
+  // The same, for the daily email about the inbox.
+  "pool_inbox_email",
 ]);
 
 async function domainTables(): Promise<string[]> {
