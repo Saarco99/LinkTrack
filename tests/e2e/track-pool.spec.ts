@@ -105,6 +105,8 @@ test("the artist puts a track in, after confirming the rights", async () => {
   await row.getByLabel("Second genre (optional)").selectOption({ label: "Techno" });
   await row.getByRole("radio", { name: "7 days" }).check();
   await expect(row.getByRole("checkbox", { name: /Listeners may write to me/ })).toBeChecked();
+  await expect(row.getByRole("radio", { name: /Ask me each time/ })).toBeChecked();
+  await row.getByRole("radio", { name: /Everybody in the pool/ }).check();
   await fitsPhone(artist);
   await artist.setViewportSize(PHONE);
   await shot(artist, "artist-form");
@@ -116,6 +118,7 @@ test("the artist puts a track in, after confirming the rights", async () => {
   await expect(row.getByText("This field is required.")).toBeVisible();
   await expect(row.getByLabel("Second genre (optional)")).toHaveValue("techno");
   await expect(row.getByRole("radio", { name: "7 days" })).toBeChecked();
+  await expect(row.getByRole("radio", { name: /Everybody in the pool/ })).toBeChecked();
   await rights.check();
   await row.getByRole("button", { name: "Put in the pool" }).click();
   await expect(row.getByText(/Everybody in the pool can hear this track until/)).toBeVisible();
