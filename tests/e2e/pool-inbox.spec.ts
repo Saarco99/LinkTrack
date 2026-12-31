@@ -552,7 +552,13 @@ test("notifications are new once", async () => {
      where entry.workspace_id = $1`,
     [workspaceId],
   );
-  // Two of these, and the message that was sent by keyboard.
+  // Two of these, and the message that was sent by keyboard. The Pool button
+  // of the artist's app says so on every page.
+  await artist.goto("/contacts");
+  const button = artist.getByRole("banner").getByRole("link", { name: "Pool" });
+  await expect(button).toHaveAccessibleName(/Pool\s*3 new/);
+  await fitsPhone(artist);
+  await shot(artist, "pool-button");
   await artist.goto("/pool/inbox");
   await expect(inboxLink(artist)).toHaveAccessibleName(/3 new/);
   await artist.getByRole("link", { name: /^Notifications/ }).click();

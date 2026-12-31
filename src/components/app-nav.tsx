@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { AlertDialog } from "@base-ui/react/alert-dialog";
 // Loaded with the navigation so Chrome's install prompt is caught on any page.
 import "@/components/add-to-home/home-screen-store";
@@ -12,6 +12,7 @@ import { useOptionalAppPlayer } from "@/components/audio/player-context";
 import { tellTabsSignedOut, useOneAccount } from "@/components/auth/use-one-account";
 import { Logo } from "@/components/brand/logo";
 import { PixelIcon, type PixelIconName } from "@/components/pixel/icons";
+import { InboxBadge } from "@/components/pool/inbox-badge";
 import { UploadWidget } from "@/components/uploads/upload-widget";
 import { uploads } from "@/components/uploads/uploads";
 import { Button } from "@/components/ui/button";
@@ -184,7 +185,15 @@ function SignOutQuestion({
   );
 }
 
-function SidebarLink({ item, active }: { item: (typeof MAIN)[number]; active: boolean }) {
+function SidebarLink({
+  item,
+  active,
+  children,
+}: {
+  item: (typeof MAIN)[number];
+  active: boolean;
+  children?: ReactNode;
+}) {
   const t = useTranslations("nav");
   return (
     <Link
@@ -207,6 +216,7 @@ function SidebarLink({ item, active }: { item: (typeof MAIN)[number]; active: bo
         )}
       />
       {t(item.key)}
+      {children}
     </Link>
   );
 }
@@ -280,7 +290,9 @@ export function AppNav({
           <ul className="flex flex-col gap-1">
             {showPool ? (
               <li>
-                <SidebarLink item={POOL} active={false} />
+                <SidebarLink item={POOL} active={false}>
+                  <InboxBadge />
+                </SidebarLink>
               </li>
             ) : null}
             <li>
@@ -321,11 +333,14 @@ export function AppNav({
             {showPool ? (
               <Link
                 href={POOL.href}
-                aria-label={t("pool")}
                 title={t("pool")}
-                className="grid size-10 place-items-center text-muted-foreground hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                className="relative grid size-10 place-items-center text-muted-foreground hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
               >
                 <PixelIcon name={POOL.icon} />
+                <span className="sr-only">{t("pool")}</span>
+                <span className="absolute end-0 top-0">
+                  <InboxBadge />
+                </span>
               </Link>
             ) : null}
             <Link
