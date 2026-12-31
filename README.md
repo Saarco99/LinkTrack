@@ -114,6 +114,7 @@ Go to **[linktrack.app](https://linktrack.app)**, create a free account and star
 - **Send by hand:** a list for SoundCloud, Trackstack, Instagram and WhatsApp. Open the first chat, paste and send. After that, one press marks it as sent, copies the next person's message and opens their chat. Show one channel at a time, or work with the keyboard.
 - **No email account needed:** a campaign can go out by hand only, and email can join later.
 - **One contact, several channels:** each with its own private link.
+- **Send later:** approve your emails now and pick how long LinkTrack waits, for everyone or only for some people.
 - **Inbox check:** a live checklist of common spam signals, with personal fixes.
 - **Follow-up drafts:** after seven days of silence, always reviewed by you.
 - **Release day:** private links become Out now pages with your store buttons, plus a drafted thank-you note.
@@ -128,6 +129,7 @@ Go to **[linktrack.app](https://linktrack.app)**, create a free account and star
 ### Listening pages
 
 - **A page per recipient:** waveform player, feedback and a "Will you play it?" question.
+- **Best moment:** pick it once, and one press takes the listener to that part of the track.
 - **Link controls:** expiry, revoking, play limits, and optional feedback before download.
 - **Downloads:** off by default and tagged for DJ software. WAV and MP3 downloads carry each person's own hidden mark; FLAC and AIFF uploads are downloaded as WAV.
 - **Find the leak:** drop a leaked file in to see whose copy it was (it names the copy, not the person).

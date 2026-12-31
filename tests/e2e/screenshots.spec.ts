@@ -54,20 +54,36 @@ async function seedLibrary(workspaceId: string): Promise<{ trackTitle: string }>
   return { trackTitle };
 }
 
-/** Peaks shaped like a club track: intro, groove, break, drop, outro. The same every time. */
+/** Peaks shaped like a club track: intro, groove, break, build, drop, outro. The same every time. */
 function trackPeaks(): number[] {
-  const parts = [
-    { until: 0.14, level: 0.42 },
-    { until: 0.42, level: 0.74 },
-    { until: 0.56, level: 0.28 },
-    { until: 0.88, level: 0.92 },
-    { until: 1, level: 0.45 },
-  ];
-  return Array.from({ length: 2000 }, (_, index) => {
-    const level = parts.find((part) => index / 2000 < part.until)?.level ?? 0.4;
-    const beat = 0.72 + 0.28 * Math.abs(Math.sin(index * 2.399));
-    return Number((level * beat).toFixed(3));
-  });
+  /** Where each part starts, and how loud it is there; loudness runs from one to the next. */
+  const shape = [
+    [0, 0.2],
+    [0.1, 0.42],
+    [0.16, 0.66],
+    [0.4, 0.74],
+    [0.42, 0.3],
+    [0.5, 0.22],
+    [0.57, 0.6],
+    [0.58, 0.9],
+    [0.84, 0.95],
+    [0.88, 0.6],
+    [1, 0.12],
+  ] as const;
+  const loudness = (at: number) => {
+    const next = Math.max(
+      1,
+      shape.findIndex(([start]) => start >= at),
+    );
+    const [[from, low], [to, high]] = [shape[next - 1]!, shape[next]!];
+    return low + ((at - from) / (to - from)) * (high - low);
+  };
+  // Every bar of the player stands for about 25 values: each group gets a level of its own.
+  const varied = (group: number) =>
+    0.68 + 0.32 * Math.abs(Math.sin(group * 12.9898) * Math.cos(group * 4.1));
+  return Array.from({ length: 2000 }, (_, index) =>
+    Number((loudness(index / 2000) * varied(Math.floor(index / 25))).toFixed(3)),
+  );
 }
 
 /** A listening page with its own names and a track that has been uploaded. */
