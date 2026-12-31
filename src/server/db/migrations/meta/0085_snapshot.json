@@ -1,5 +1,5 @@
 {
-  "id": "1628f15d-16fe-4656-9ddc-de07d4cbf630",
+  "id": "16bca875-c396-4584-9abf-09c6d1e85f54",
   "prevId": "0e49ed7c-cb10-42c9-b7a3-827c8c9d45a3",
   "version": "7",
   "dialect": "postgresql",
@@ -10625,7 +10625,7 @@
           "typeSchema": "public",
           "primaryKey": false,
           "notNull": true,
-          "default": "'nobody'"
+          "default": "'ask'"
         },
         "download_file": {
           "name": "download_file",

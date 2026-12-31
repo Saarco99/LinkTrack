@@ -82,8 +82,8 @@ export const poolEntry = pgTable(
     closedAt: timestamp({ withTimezone: true }),
     /** Whether a listener may start a chat from it. */
     takesMessages: boolean().notNull().default(true),
-    /** Who may download it, and which file. Without the artist's word, nobody. */
-    downloads: poolDownloads().notNull().default("nobody"),
+    /** Who may download it, and which file. A question gives nobody a file, so it is the start. */
+    downloads: poolDownloads().notNull().default("ask"),
     downloadFile: poolDownloadFile().notNull().default("mp3"),
     /** Taken out by an admin, with the reason the artist reads. Only an admin puts it back. */
     removedAt: timestamp({ withTimezone: true }),

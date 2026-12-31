@@ -12,7 +12,7 @@ CREATE TABLE "pool_download" (
 ALTER TABLE "download_mark" DROP CONSTRAINT "download_mark_owner_check";--> statement-breakpoint
 ALTER TABLE "download_mark" ADD COLUMN "listener_user_id" uuid;--> statement-breakpoint
 ALTER TABLE "download_mark" ADD COLUMN "from_pool" boolean DEFAULT false NOT NULL;--> statement-breakpoint
-ALTER TABLE "pool_entry" ADD COLUMN "downloads" "pool_downloads" DEFAULT 'nobody' NOT NULL;--> statement-breakpoint
+ALTER TABLE "pool_entry" ADD COLUMN "downloads" "pool_downloads" DEFAULT 'ask' NOT NULL;--> statement-breakpoint
 ALTER TABLE "pool_entry" ADD COLUMN "download_file" "pool_download_file" DEFAULT 'mp3' NOT NULL;--> statement-breakpoint
 ALTER TABLE "pool_entry" ADD COLUMN "gone_downloaders" integer DEFAULT 0 NOT NULL;--> statement-breakpoint
 ALTER TABLE "pool_message" ADD COLUMN "asks_download" boolean DEFAULT false NOT NULL;--> statement-breakpoint

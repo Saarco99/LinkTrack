@@ -75,7 +75,7 @@ Three rules of ADR-0007 stand in the way: no downloads, one comment that nobody 
 ### 6. Downloads
 
 - The artist decides for each track: **ask me each time** (the default), everybody in the pool, or nobody. It can be changed at any time and counts from then on.
-- A track that can be downloaded shows a Download button in the feed. When the artist wants to be asked, the button is in the track's menu.
+- A track that can be downloaded shows a Download button in the feed. When the artist wants to be asked, the button is in the track's menu, which has one row for each thing to do: ask for a download, share, not for me, report.
 - The artist picks the file: the upload as it is, or the MP3 copy.
 - **A download always comes with a name.** The artist sees who asked, who downloaded and when, and the page says so before the press. "An artist sees numbers" stays true for listening.
 - **The copy is marked** as that listener's, in the same way as downloads of private links (`docs/marked-downloads.md`), so the leak finder can name it. As there, a file that could be marked is marked or not sent.
@@ -127,7 +127,7 @@ ADR-0007 §3 lets what a listener does in the pool belong to a user instead of a
 
 ### Downloads stay off unless the artist says yes
 
-ADR-0007 §4 allowed the pool because it gave no files. That is replaced: a track in the pool can leave as a file, and only after an answer from its artist, to one person or for everybody. "Ask me each time" is the start and gives nobody a file by itself, so CLAUDE.md rule 3 holds. Tracks that are in the pool when this ships keep "no downloads" until their artist chooses, because they were told that there are none.
+ADR-0007 §4 allowed the pool because it gave no files. That is replaced: a track in the pool can leave as a file, and only after an answer from its artist, to one person or for everybody. "Ask me each time" is the start and gives nobody a file by itself, so CLAUDE.md rule 3 holds. It holds for tracks that are in the pool when this ships as well: a question is a message, which their artist could get before.
 
 ## Consequences
 

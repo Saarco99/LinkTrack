@@ -135,7 +135,7 @@ describe("who may download", () => {
     expect(await downloadsOf(listener)).toBe(0);
   });
 
-  it("keeps a stay without an answer at nobody", async () => {
+  it("asks the artist also about a track that was in before they could choose", async () => {
     const { workspaceId, trackId } = await inThePool();
     await db().delete(poolEntry);
     const [old] = await db()
@@ -149,12 +149,8 @@ describe("who may download", () => {
       })
       .returning();
     const listener = await createRegular();
-    expect(old).toMatchObject({ downloads: "nobody", downloadFile: "mp3" });
-    expect(await offer(listener, old!.id)).toBeNull();
-    expect(await askForDownload(listener, { entryId: old!.id, words: "" })).toEqual({
-      ok: false,
-      code: "gone",
-    });
+    expect(old).toMatchObject({ downloads: "ask", downloadFile: "mp3" });
+    expect(await offer(listener, old!.id)).toMatchObject({ state: "ask" });
     expect((await start(listener, old!.id)).ok).toBe(false);
   });
 
