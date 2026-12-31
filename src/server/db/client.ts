@@ -21,6 +21,10 @@ function newPool(): Pool {
       code: error.code,
     }),
   );
+  // The pool listens only while nobody uses a connection. One that closes in the
+  // middle of a transaction reports it to the connection itself, and its next
+  // query then fails, which is where the caller hears of it.
+  pool.on("connect", (client) => client.on("error", () => undefined));
   return pool;
 }
 

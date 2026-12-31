@@ -1,6 +1,7 @@
+import { sql } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { logger } from "@/lib/logger";
-import { getPool } from "./client";
+import { db, getPool } from "./client";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -21,6 +22,22 @@ describe("a database that closes idle connections", () => {
         code: "57P01",
       }),
     );
+    await expect(pool.query("select 1 as one")).resolves.toMatchObject({ rows: [{ one: 1 }] });
+  });
+});
+
+describe("a database that closes a connection in the middle of a transaction", () => {
+  // Without a listener on the connection itself, Node ends the whole process.
+  it("fails that transaction only", async () => {
+    const pool = getPool();
+    const broken = db().transaction(async (tx) => {
+      const { rows } = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
+      await pool.query("select pg_terminate_backend($1)", [rows[0]?.pid]);
+      // Long enough for the closed connection to report itself between two queries.
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      await tx.execute(sql`select 1`);
+    });
+    await expect(broken).rejects.toThrow();
     await expect(pool.query("select 1 as one")).resolves.toMatchObject({ rows: [{ one: 1 }] });
   });
 });
