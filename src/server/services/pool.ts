@@ -19,6 +19,12 @@ import { createRateLimiter } from "@/lib/rate-limit";
 import { AUDIO_CONTENT_TYPES } from "@/server/domain/audio";
 import { GENRES, knownGenres, type Genre } from "@/server/domain/genres";
 import { POOL_REST_DAYS, poolTracksAllowed, type PutInPoolInput } from "@/server/domain/pool";
+import {
+  POOL_DOWNLOAD_FILES,
+  POOL_DOWNLOADS,
+  type PoolDownloadFile,
+  type PoolDownloads,
+} from "@/server/domain/pool-download";
 import { clipWindow, cutVersion, firstClipStart, lastClipStart } from "@/server/domain/pool-clip";
 import { workspacesWithSameMailbox } from "@/server/repositories/same-mailbox";
 import { serveArtwork } from "./listening-media";
@@ -112,6 +118,9 @@ export type PoolStanding =
       clipStart: number;
       /** Whether a listener may start a chat from it. */
       takesMessages: boolean;
+      /** Who may download it, and which file. */
+      downloads: PoolDownloads;
+      downloadFile: PoolDownloadFile;
       /** Why listeners cannot hear it all the same. Its place stays taken. */
       silent: FileProblem | null;
     }
@@ -189,6 +198,8 @@ async function standing(
       endsAt: poolEntry.endsAt,
       clipStart: poolEntry.clipStartSeconds,
       takesMessages: poolEntry.takesMessages,
+      downloads: poolEntry.downloads,
+      downloadFile: poolEntry.downloadFile,
       removedReason: poolEntry.removedReason,
       isIn: sql<boolean>`${isIn}`,
       goesOn: sql<boolean>`${stayGoesOn}`,
@@ -209,9 +220,17 @@ async function standing(
   }
   const silent = fileProblem(found);
   if (last?.isIn) {
-    const { endsAt, clipStart, takesMessages } = last;
-    const genres = knownGenres(last.genres);
-    return { state: "in", genres, endsAt, clipStart, takesMessages, silent };
+    const { endsAt, clipStart, takesMessages, downloads, downloadFile } = last;
+    return {
+      state: "in",
+      genres: knownGenres(last.genres),
+      endsAt,
+      clipStart,
+      takesMessages,
+      downloads,
+      downloadFile,
+      silent,
+    };
   }
   if (last?.rests) return refused("resting", { restsUntil: last.restsUntil });
   if (silent) return refused(silent);
@@ -329,6 +348,8 @@ export async function putInPool(
       startsAt: sql`now()`,
       endsAt: sql`now() + make_interval(days => ${input.days})`,
       takesMessages: input.takesMessages,
+      downloads: input.downloads ?? POOL_DOWNLOADS[0],
+      downloadFile: input.downloadFile ?? POOL_DOWNLOAD_FILES[0],
       rightsConfirmedBy: input.userId,
     });
     return { ok: true };
@@ -376,6 +397,23 @@ export async function setTakesMessages(
     .update(poolEntry)
     .set({ takesMessages })
     .where(and(eq(poolEntry.workspaceId, workspaceId), eq(poolEntry.trackId, trackId), stayGoesOn));
+}
+
+/**
+ * Who may download this track from now on, and which file. A download that
+ * runs ends with the next look at this, and so does a yes when it is nobody.
+ */
+export async function setDownloads(
+  workspaceId: string,
+  trackId: string,
+  choice: { downloads: PoolDownloads; downloadFile: PoolDownloadFile },
+): Promise<boolean> {
+  const changed = await db()
+    .update(poolEntry)
+    .set(choice)
+    .where(and(eq(poolEntry.workspaceId, workspaceId), eq(poolEntry.trackId, trackId), stayGoesOn))
+    .returning({ id: poolEntry.id });
+  return changed.length > 0;
 }
 
 export interface PoolTrack {

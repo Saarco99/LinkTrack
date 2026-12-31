@@ -3,8 +3,8 @@ import { AUDIO_CONTENT_TYPES } from "./audio";
 /*
  * Listening pages and the artist's players stream an MP3 copy of an uploaded
  * WAV, FLAC or AIFF, made in the background. Listeners hear nothing else; the
- * artist may hear a WAV or FLAC before its copy is there. Downloads never give
- * the copy.
+ * artist may hear a WAV or FLAC before its copy is there. A download gives the
+ * upload, except in the track pool, where the artist picks one of the two.
  */
 
 /** Only some browsers play AIFF, so not even its artist is sent one. */

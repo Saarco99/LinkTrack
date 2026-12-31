@@ -267,6 +267,7 @@ async function TrackDetail({
         track={track}
         audio={audio}
         open={poolIsThereFor(user)}
+        marksOn={marksOn}
       />
 
       <section aria-labelledby="assets-heading" className="flex flex-col gap-4">

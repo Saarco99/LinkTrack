@@ -46,12 +46,13 @@ async function shot(page: Page, name: string) {
   await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
 }
 
-/** Presses "More" on the track, and gives the window with sharing and reporting. */
+/** Presses "More" on the track, and gives the window. Its name changes with the place in it. */
 async function openMore(page: Page, title: string) {
   await inFeed(page, title)
     .getByRole("button", { name: `More for ${title}` })
     .click();
-  return page.getByRole("dialog", { name: title });
+  await expect(page.getByRole("dialog", { name: title })).toBeVisible();
+  return page.getByRole("dialog");
 }
 
 /** The genres that have a track, in their window. */
@@ -105,6 +106,8 @@ test("the artist puts a track in, after confirming the rights", async () => {
   await row.getByLabel("Second genre (optional)").selectOption({ label: "Techno" });
   await row.getByRole("radio", { name: "7 days" }).check();
   await expect(row.getByRole("checkbox", { name: /Listeners may write to me/ })).toBeChecked();
+  await expect(row.getByRole("radio", { name: /Ask me each time/ })).toBeChecked();
+  await row.getByRole("radio", { name: /Everybody in the pool/ }).check();
   await fitsPhone(artist);
   await artist.setViewportSize(PHONE);
   await shot(artist, "artist-form");
@@ -116,6 +119,7 @@ test("the artist puts a track in, after confirming the rights", async () => {
   await expect(row.getByText("This field is required.")).toBeVisible();
   await expect(row.getByLabel("Second genre (optional)")).toHaveValue("techno");
   await expect(row.getByRole("radio", { name: "7 days" })).toBeChecked();
+  await expect(row.getByRole("radio", { name: /Everybody in the pool/ })).toBeChecked();
   await rights.check();
   await row.getByRole("button", { name: "Put in the pool" }).click();
   await expect(row.getByText(/Everybody in the pool can hear this track until/)).toBeVisible();
@@ -370,7 +374,7 @@ test("a listener reports it, an admin takes it out and puts it back", async ({ b
   await listener.goto("/pool");
   const card = inFeed(listener, "Night Drive");
   const more = await openMore(listener, "Night Drive");
-  await more.getByRole("button", { name: "Report Night Drive" }).click();
+  await more.getByRole("button", { name: /^Report/ }).click();
   await expect(more.getByLabel("What is wrong?")).toBeFocused();
   await more.getByLabel("What is wrong?").selectOption({ label: "Something else" });
   await more.getByRole("button", { name: "Send report" }).click();
@@ -385,6 +389,9 @@ test("a listener reports it, an admin takes it out and puts it back", async ({ b
   const answer = more.getByText("Thank you, your report arrived.");
   await expect(answer).toBeVisible();
   await expect(answer).toBeFocused();
+  await more.getByRole("button", { name: "Back" }).click();
+  await expect(more.getByText("You reported this already.")).toBeVisible();
+  await expect(more.getByRole("button", { name: /^Report/ })).toHaveCount(0);
   await listener.reload();
   await openMore(listener, "Night Drive");
   await expect(more.getByText("You reported this already.")).toBeVisible();

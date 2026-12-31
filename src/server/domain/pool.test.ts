@@ -32,13 +32,23 @@ describe("closestGenre", () => {
 });
 
 describe("putInPoolSchema", () => {
-  const sent = { mainGenre: "house", secondGenre: "", thirdGenre: "", days: "14", rights: "yes" };
+  const sent = {
+    mainGenre: "house",
+    secondGenre: "",
+    thirdGenre: "",
+    days: "14",
+    downloads: "ask",
+    downloadFile: "mp3",
+    rights: "yes",
+  };
 
   it("keeps the main genre first, and each one once", () => {
     expect(putInPoolSchema.parse({ ...sent, secondGenre: "techno", thirdGenre: "house" })).toEqual({
       genres: ["house", "techno"],
       days: 14,
       takesMessages: false,
+      downloads: "ask",
+      downloadFile: "mp3",
     });
   });
 
@@ -54,6 +64,8 @@ describe("putInPoolSchema", () => {
     ["no main genre", { mainGenre: "" }],
     ["a genre that is not on the list", { secondGenre: "klezmer" }],
     ["another time", { days: "365" }],
+    ["no word about downloads", { downloads: undefined }],
+    ["a file there is not", { downloadFile: "stems" }],
     ["the rights not confirmed", { rights: undefined }],
     ["a start before the beginning", { clipStart: "-1" }],
     ["half a second", { clipStart: "1.5" }],

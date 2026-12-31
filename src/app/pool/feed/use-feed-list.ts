@@ -151,7 +151,15 @@ export function useFeedList({
     setKnown((now) => ({ ...now, tracks: new Map(now.tracks).set(entryId, track) }));
   }, []);
 
-  return { items, need, failed, put, refresh };
+  /** Changes a track that is here. A late answer never brings one back that has gone. */
+  const change = useCallback((entryId: string, update: (track: LoadedTrack) => LoadedTrack) => {
+    setKnown((now) => {
+      const track = now.tracks.get(entryId);
+      return track ? { ...now, tracks: new Map(now.tracks).set(entryId, update(track)) } : now;
+    });
+  }, []);
+
+  return { items, need, failed, put, change, refresh };
 }
 
 /** Asks for the next tracks as somebody gets near them. */

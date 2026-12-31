@@ -4,11 +4,22 @@
  * a value in the database's list.
  */
 
-export const POOL_NEWS_KINDS = ["liked_ends", "top_ten", "listeners", "time_over"] as const;
+export const POOL_NEWS_KINDS = [
+  "liked_ends",
+  "top_ten",
+  "listeners",
+  "time_over",
+  "download_allowed",
+] as const;
 export type PoolNewsKind = (typeof POOL_NEWS_KINDS)[number];
 
 /** Kinds for a listener. They go when the listener side does; the others are the artist's. */
-export const LISTENER_NEWS = ["liked_ends"] as const satisfies readonly PoolNewsKind[];
+export const LISTENER_NEWS = [
+  "liked_ends",
+  "download_allowed",
+] as const satisfies readonly PoolNewsKind[];
+export const isForListener = (kind: PoolNewsKind): kind is (typeof LISTENER_NEWS)[number] =>
+  LISTENER_NEWS.some((one) => one === kind);
 
 export const LISTENER_STEPS = [10, 25, 50, 100, 250, 500, 1000] as const;
 /** "Leaves within a day". */

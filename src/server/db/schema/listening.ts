@@ -23,6 +23,7 @@ import { campaignRecipient, message } from "./campaigns";
 import { contact, suppressionChannel } from "./contacts";
 import { timestamps, workspaceIdColumn } from "./columns";
 import { track } from "./library";
+import { listenerProfile } from "./pool";
 import { workspace } from "./workspace";
 
 export const willPlay = pgEnum("will_play", ["yes", "maybe", "no"]);
@@ -560,16 +561,23 @@ export const catalogFormerToken = pgTable(
 /**
  * The inaudible mark in one person's downloads of one track. It is random, so
  * a leaked file tells a stranger nothing; only this row says whose copy it
- * was, and it goes with the link.
+ * was, and it goes with the link. A listener of the pool who leaves takes
+ * only their name off it.
  */
 export const downloadMark = pgTable(
   "download_mark",
   {
     id: uuid().primaryKey().defaultRandom(),
     workspaceId: workspaceIdColumn(),
-    /** Whose copy: a listening link's recipient, or a contact's catalog. Exactly one is set. */
+    /**
+     * Whose copy: a listening link's recipient, a contact's catalog, or a
+     * listener of the track pool. Exactly one is set.
+     */
     listenLinkId: uuid(),
     catalogLinkId: uuid(),
+    /** Null again once that listener has left: then only `from_pool` is known. */
+    listenerUserId: uuid().references(() => listenerProfile.userId, { onDelete: "set null" }),
+    fromPool: boolean().notNull().default(false),
     trackId: uuid().notNull(),
     /** 16 random bytes as lowercase hex, the form audiowmark takes and gives. */
     mark: text().notNull(),
@@ -600,9 +608,13 @@ export const downloadMark = pgTable(
       columns: [table.workspaceId, table.catalogLinkId],
       foreignColumns: [catalogLink.workspaceId, catalogLink.id],
     }).onDelete("cascade"),
+    unique("download_mark_listener_user_id_track_id_key").on(table.listenerUserId, table.trackId),
     check(
       "download_mark_owner_check",
-      sql`(${table.listenLinkId} is null) <> (${table.catalogLinkId} is null)`,
+      sql`case when ${table.fromPool}
+        then num_nonnulls(${table.listenLinkId}, ${table.catalogLinkId}) = 0
+        else ${table.listenerUserId} is null
+          and num_nonnulls(${table.listenLinkId}, ${table.catalogLinkId}) = 1 end`,
     ),
     foreignKey({
       name: "download_mark_track_fk",

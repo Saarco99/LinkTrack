@@ -1,20 +1,22 @@
 "use client";
 
+import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
-import { PixelIcon } from "@/components/pixel/icons";
-import { ReportForm } from "@/components/pool/report-form";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { PixelIcon, type PixelIconName } from "@/components/pixel/icons";
+import { ReportForm, type ReportState } from "@/components/pool/report-form";
 import { Button } from "@/components/ui/button";
-import { useHydrated } from "@/components/use-hydrated";
+import { cn } from "@/lib/utils";
 import type { FeedTrack } from "@/server/services/pool-feed";
 import { reportTrackAction } from "../actions";
+import { AskForDownload } from "./ask-for-download";
 import { FeedSheet } from "./feed-sheet";
 
 function Share({ track }: { track: FeedTrack }) {
   const t = useTranslations("pool.feed.share");
   const [copied, setCopied] = useState(false);
-  const inBrowser = useHydrated();
-  if (!inBrowser) return null;
+  const copy = useRef<HTMLButtonElement>(null);
+  useEffect(() => copy.current?.focus(), []);
   // Neither the title nor the artist: whoever gets the link has no account yet.
   const url = `${window.location.origin}/pool?track=${track.entryId}`;
   return (
@@ -22,6 +24,7 @@ function Share({ track }: { track: FeedTrack }) {
       <p className="w-full border bg-background p-3 text-sm wrap-anywhere">{url}</p>
       <div className="flex flex-wrap gap-3">
         <Button
+          ref={copy}
           type="button"
           onClick={() =>
             void navigator.clipboard.writeText(url).then(
@@ -50,40 +53,165 @@ function Share({ track }: { track: FeedTrack }) {
   );
 }
 
-/** Behind "More": share, "Not for me" and report. */
+const ROW =
+  "grid min-h-14 w-full grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 py-3 text-start";
+const PRESS =
+  "hover:text-primary-ink focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none";
+
+function Words({ icon, hint, children }: { icon: PixelIconName; hint?: string; children: string }) {
+  return (
+    <>
+      <PixelIcon name={icon} className="size-5" />
+      <span>{children}</span>
+      {hint ? <span className="col-start-2 text-sm text-muted-foreground">{hint}</span> : null}
+    </>
+  );
+}
+
+type Place = "share" | "ask" | "report";
+
+/**
+ * Behind "More": one row for each thing to do. Share, the question for a
+ * download and a report have a place of their own, with a way back.
+ */
 export function MoreSheet({
   track,
   open,
   onClose,
   onHide,
+  listenerName,
+  onAnswer,
+  onDownload,
+  onReported,
 }: {
   track: FeedTrack;
   open: boolean;
   onClose: () => void;
   onHide: () => void;
+  listenerName: string;
+  onAnswer: (state: "asked" | "open", waited: boolean) => void;
+  onDownload: () => void;
+  onReported: () => void;
 }) {
   const t = useTranslations("pool.feed");
+  const tReport = useTranslations("pool.report");
+  const [place, setPlace] = useState<Place | null>(null);
+  const rows = useRef<HTMLUListElement>(null);
+  const cameFrom = useRef<Place | null>(null);
+  // Back at the rows, the keyboard stands where it was. That row may be gone by now.
+  useEffect(() => {
+    if (place !== null || cameFrom.current === null) return;
+    const row = rows.current?.querySelector<HTMLElement>(`[data-place=${cameFrom.current}]`);
+    (row ?? rows.current?.querySelector<HTMLElement>("button, a"))?.focus();
+    cameFrom.current = null;
+  }, [place]);
+  const back = () => {
+    cameFrom.current = place;
+    setPlace(null);
+  };
+  const row = (to: Place, icon: PixelIconName, words: string, hint?: string): ReactNode => (
+    <li>
+      <button
+        type="button"
+        data-place={to}
+        onClick={() => setPlace(to)}
+        className={cn(ROW, PRESS, to === "report" && "text-destructive")}
+      >
+        <Words icon={icon} {...(hint ? { hint } : {})}>
+          {words}
+        </Words>
+      </button>
+    </li>
+  );
+  const titles: Record<Place, string> = {
+    share: t("share.title", { track: track.title }),
+    ask: t("download.askTitle", { track: track.title }),
+    report: tReport("title.track"),
+  };
+  const { download } = track;
+  // Told from here and not from the form, which may be closed when the answer comes.
+  const report = async (state: ReportState, formData: FormData) => {
+    const answer = await reportTrackAction(track.entryId, state, formData);
+    if (answer.status === "sent" || (answer.status === "error" && answer.problem === "already")) {
+      onReported();
+    }
+    return answer;
+  };
+
   return (
-    <FeedSheet open={open} onClose={onClose} title={track.title}>
-      <Share track={track} />
-      {track.own ? null : (
-        <>
-          <button
-            type="button"
-            onClick={onHide}
-            className="grid min-h-14 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 border-y py-3 text-start hover:text-primary-ink focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-          >
-            <PixelIcon name="hide" className="size-5" />
-            <span>{t("hide")}</span>
-            <span className="col-start-2 text-sm text-muted-foreground">{t("hideHint")}</span>
-          </button>
-          <ReportForm
-            action={reportTrackAction.bind(null, track.entryId)}
-            title={track.title}
-            reported={track.reported}
-          />
-        </>
-      )}
+    <FeedSheet
+      open={open}
+      onClose={onClose}
+      title={place === null ? track.title : titles[place]}
+      onBack={place === null ? undefined : back}
+    >
+      {place === "share" ? <Share track={track} /> : null}
+      {place === "ask" ? (
+        <AskForDownload track={track} listenerName={listenerName} onAnswer={onAnswer} />
+      ) : null}
+      {place === "report" ? (
+        <ReportForm
+          action={report}
+          title={track.title}
+          // What the form says comes from its answer, which the row learns of a moment before.
+          reported={false}
+          onCancel={back}
+        />
+      ) : null}
+      {place === null ? (
+        <ul ref={rows} className="flex flex-col divide-y border-t">
+          {track.own ? (
+            <li>
+              {/* Closed on the way: Next.js keeps the feed as it was for the way back. */}
+              <Link
+                href={`/tracks/${track.own.trackId}`}
+                onClick={onClose}
+                className={cn(ROW, PRESS)}
+              >
+                <Words icon="bars" hint={t("ownHint")}>
+                  {t("own")}
+                </Words>
+              </Link>
+            </li>
+          ) : null}
+          {download?.state === "open" ? (
+            <li>
+              <button type="button" onClick={onDownload} className={cn(ROW, PRESS)}>
+                <Words icon="download" hint={t("download.format", { format: download.format })}>
+                  {t("download.button")}
+                </Words>
+              </button>
+            </li>
+          ) : null}
+          {download?.state === "ask"
+            ? row("ask", "download", t("download.ask"), t("download.askHint"))
+            : null}
+          {download?.state === "asked" ? (
+            <li className={ROW}>
+              <Words icon="download" hint={t("download.askedHint")}>
+                {t("download.askedRow")}
+              </Words>
+            </li>
+          ) : null}
+          {row("share", "share", t("share.button"))}
+          {track.own ? null : (
+            <li>
+              <button type="button" onClick={onHide} className={cn(ROW, PRESS)}>
+                <Words icon="hide" hint={t("hideHint")}>
+                  {t("hide")}
+                </Words>
+              </button>
+            </li>
+          )}
+          {track.own ? null : track.reported ? (
+            <li className={ROW}>
+              <Words icon="flag">{tReport("errors.already")}</Words>
+            </li>
+          ) : (
+            row("report", "flag", tReport("button"), tReport("private.track"))
+          )}
+        </ul>
+      ) : null}
     </FeedSheet>
   );
 }

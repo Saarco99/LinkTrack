@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
+import type { ReactNode } from "react";
 import { DeviceTime } from "@/components/device-time";
 import { Disclosure } from "@/components/disclosure";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { PendingButton } from "@/components/pending-button";
 import { buttonVariants } from "@/components/ui/button";
 import { compactPeaks } from "@/server/domain/audio";
+import type { ListenerRole } from "@/server/domain/listener-profile";
 import { closestGenre } from "@/server/domain/pool";
 import type { ChartPlace } from "@/server/domain/pool-chart";
 import { firstClipStart, lastClipStart } from "@/server/domain/pool-clip";
@@ -14,10 +16,17 @@ import type { TrackAudioView } from "@/server/repositories/track-audio";
 import { getPoolStanding, isInPool } from "@/server/services/pool";
 import { poolPlaces } from "@/server/services/pool-chart";
 import { writersAbout, WRITERS_SHOWN, type TrackWriter } from "@/server/services/pool-chats";
+import {
+  PEOPLE_SHOWN,
+  trackDownloads,
+  type TrackDownloads,
+} from "@/server/services/pool-downloads";
 import { poolResults, type PoolResults } from "@/server/services/pool-results";
+import { ChangeDownloads } from "./download-fields";
 import {
   moveShortAction,
   putInPoolAction,
+  setDownloadsAction,
   setTakesMessagesAction,
   takeOutOfPoolAction,
 } from "./pool-actions";
@@ -35,6 +44,7 @@ export async function PoolSection({
   track,
   audio,
   open,
+  marksOn,
 }: {
   workspaceId: string;
   /** With the genre as the artist typed it. */
@@ -48,16 +58,19 @@ export async function PoolSection({
   audio: TrackAudioView | null;
   /** Whether the pool is open to this artist. */
   open: boolean;
+  /** Whether this server can put a listener's mark into a copy. */
+  marksOn: boolean;
 }) {
   const trackId = track.id;
   // Off for most artists for now: then a track page asks one small question.
   if (!open && !(await isInPool(workspaceId, trackId))) return null;
-  const [t, tGenres, standing, results, writers, places] = await Promise.all([
+  const [t, tGenres, standing, results, writers, downloads, places] = await Promise.all([
     getTranslations("tracks.pool"),
     getTranslations("genres"),
     getPoolStanding(workspaceId, trackId),
     poolResults(workspaceId, trackId),
     writersAbout(workspaceId, trackId),
+    trackDownloads(workspaceId, trackId),
     poolPlaces(workspaceId, trackId),
   ]);
   if (!standing) return null;
@@ -124,6 +137,12 @@ export async function PoolSection({
                   start={Math.min(standing.clipStart, lastClipStart(shortTrack.durationMs))}
                 />
               ) : null}
+              <ChangeDownloads
+                action={setDownloadsAction.bind(null, trackId)}
+                downloads={standing.downloads}
+                downloadFile={standing.downloadFile}
+                marksOn={marksOn}
+              />
             </>
           ) : (
             <>
@@ -135,6 +154,7 @@ export async function PoolSection({
                   action={putInPoolAction.bind(null, trackId)}
                   suggested={closestGenre(track.genre)}
                   allowed={standing.allowed ?? 1}
+                  marksOn={marksOn}
                   short={
                     shortTrack && {
                       track: shortTrack,
@@ -190,6 +210,10 @@ export async function PoolSection({
             <PoolNumbers results={results} places={places} running={standing.state === "in"} />
           ) : null}
           {writers.length > 0 ? <PoolWriters writers={writers} /> : null}
+          <PoolDownloads
+            downloads={downloads}
+            canAnswer={standing.state === "in" && standing.downloads !== "nobody"}
+          />
         </div>
       </Disclosure>
     </section>
@@ -261,31 +285,116 @@ async function PoolNumbers({
 
 /** Who wrote to the artist from this track. What they wrote is in the chat, and only there. */
 async function PoolWriters({ writers }: { writers: TrackWriter[] }) {
-  const [t, tRoles] = await Promise.all([
+  const t = await getTranslations("tracks.pool.writers");
+  return (
+    <People
+      title={t("title")}
+      newest={writers.length < WRITERS_SHOWN ? null : t("newest", { count: WRITERS_SHOWN })}
+      people={writers.map((writer) => ({
+        ...writer,
+        key: writer.chatId,
+        says: <DeviceTime at={writer.at} />,
+      }))}
+    />
+  );
+}
+
+/** Who asked for the file, and who has it. A download from the pool always comes with a name. */
+async function PoolDownloads({
+  downloads: { asked, downloaded, left },
+  canAnswer,
+}: {
+  downloads: TrackDownloads;
+  /** A yes would still give somebody the file. */
+  canAnswer: boolean;
+}) {
+  const [t, tWriters] = await Promise.all([
+    getTranslations("tracks.pool.downloads"),
     getTranslations("tracks.pool.writers"),
-    getTranslations("pool.roles"),
   ]);
+  const newest = (shown: number) =>
+    shown < PEOPLE_SHOWN ? null : tWriters("newest", { count: PEOPLE_SHOWN });
+  return (
+    <>
+      {asked.length > 0 ? (
+        <People
+          title={t("asked")}
+          newest={newest(asked.length)}
+          people={asked.map(({ answer, ...person }) => ({
+            ...person,
+            key: person.userId,
+            says: (
+              <>
+                <DeviceTime at={person.at} /> · {t(answer ?? (canAnswer ? "waiting" : "over"))}
+              </>
+            ),
+          }))}
+        />
+      ) : null}
+      {downloaded.length > 0 || left > 0 ? (
+        <People
+          title={t("downloaded")}
+          newest={newest(downloaded.length)}
+          people={downloaded.map(({ times, ...person }) => ({
+            ...person,
+            key: person.userId,
+            says: t.rich("times", { count: times, date: () => <DeviceTime at={person.at} /> }),
+          }))}
+          after={left > 0 ? t("left", { count: left }) : null}
+        />
+      ) : null}
+    </>
+  );
+}
+
+/** A list of listeners, each with a way to their chat when there is one. */
+async function People({
+  title,
+  newest,
+  people,
+  after = null,
+}: {
+  title: string;
+  /** Said when the list stops before the end. */
+  newest: string | null;
+  people: {
+    key: string;
+    name: string;
+    role: ListenerRole;
+    chatId: string | null;
+    says: ReactNode;
+  }[];
+  after?: string | null;
+}) {
+  const tRoles = await getTranslations("pool.roles");
   return (
     <div className="flex flex-col gap-3 border-t pt-4">
-      <h3 className="font-pixel text-base">{t("title")}</h3>
-      {writers.length < WRITERS_SHOWN ? null : (
-        <p className="text-sm text-muted-foreground">{t("newest", { count: WRITERS_SHOWN })}</p>
-      )}
-      <ul className="flex flex-col">
-        {writers.map(({ chatId, name, role, at }) => (
-          <li key={chatId} className="flex min-w-0 flex-wrap items-center gap-x-2 text-sm">
-            <Link
-              href={`/pool/inbox/${chatId}`}
-              className="inline-flex min-h-11 max-w-full items-center wrap-anywhere underline underline-offset-4"
-            >
-              <bdi>{name}</bdi>
-            </Link>
-            <span className="text-muted-foreground">
-              {tRoles(role)} · <DeviceTime at={at} />
-            </span>
-          </li>
-        ))}
-      </ul>
+      <h3 className="font-pixel text-base">{title}</h3>
+      {newest ? <p className="text-sm text-muted-foreground">{newest}</p> : null}
+      {people.length > 0 ? (
+        <ul className="flex flex-col">
+          {people.map(({ key, name, role, chatId, says }) => (
+            <li key={key} className="flex min-w-0 flex-wrap items-center gap-x-2 text-sm">
+              {chatId ? (
+                <Link
+                  href={`/pool/inbox/${chatId}`}
+                  className="inline-flex min-h-11 max-w-full items-center wrap-anywhere underline underline-offset-4"
+                >
+                  <bdi>{name}</bdi>
+                </Link>
+              ) : (
+                <span className="inline-flex min-h-11 max-w-full items-center wrap-anywhere">
+                  <bdi>{name}</bdi>
+                </span>
+              )}
+              <span className="text-muted-foreground">
+                {tRoles(role)} · {says}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {after ? <p className="text-sm text-muted-foreground">{after}</p> : null}
     </div>
   );
 }

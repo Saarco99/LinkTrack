@@ -112,6 +112,8 @@ export async function reportMessage(
         and(
           eq(poolMessage.chatId, message.chatId),
           lt(poolMessage.createdAt, sql`${message.createdAt}::timestamptz`),
+          // A question for a download that came without words.
+          sql`${poolMessage.body} is distinct from ''`,
         ),
       )
       .orderBy(desc(poolMessage.createdAt), desc(poolMessage.id))

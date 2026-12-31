@@ -21,6 +21,7 @@ import {
   artistNewsDue,
   LEAVES_SOON_HOURS,
   LISTENER_NEWS,
+  isForListener as isListenerNews,
   messagesToEmail,
   NEWS_DAYS,
   OVER_IS_NEWS_HOURS,
@@ -192,7 +193,7 @@ async function tellArtists(): Promise<number> {
       inTopTen: inTopTen.has(entryId),
       listeners,
       told: told.flatMap(({ kind, number, ...one }) =>
-        one.userId === ownerId && one.entryId === entryId && kind !== "liked_ends"
+        one.userId === ownerId && one.entryId === entryId && !isListenerNews(kind)
           ? [{ kind, number }]
           : [],
       ),

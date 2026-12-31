@@ -528,8 +528,23 @@ test("sharing gives the address of the track, and nothing else", async () => {
   });
   await openFeed(phone, `${NEWEST}&track=${glasshouse}`);
   await inFeed(phone, "Glasshouse").getByRole("button", { name: "More for Glasshouse" }).click();
-  const more = phone.getByRole("dialog", { name: "Glasshouse" });
+  const more = phone.getByRole("dialog");
+  await expect(more.getByRole("listitem")).toHaveText([
+    /^Ask for a download/,
+    "Share",
+    /^Not for me/,
+    /^Report/,
+  ]);
   await shot(phone, "more-phone");
+  const share = more.getByRole("button", { name: "Share" });
+  await share.press("Enter");
+  await expect(more.getByRole("button", { name: "Copy the link" })).toBeFocused();
+  // One step back, and the keyboard stands where it was.
+  await more.getByRole("button", { name: "Back" }).click();
+  await expect(share).toBeFocused();
+  await share.click();
+  await expect(more).toHaveAccessibleName("Share Glasshouse");
+  await shot(phone, "share-phone");
   const address = `${E2E_MAIL_BASE_URL}/pool?track=${glasshouse}`;
   await more.getByRole("button", { name: "Copy the link" }).click();
   await expect(more.getByText("Copied", { exact: true })).toBeVisible();
@@ -682,6 +697,15 @@ test("a listener reads three numbers, and the artist all of them, without a name
   await shot(artist, "numbers-phone");
   await artist.keyboard.press("Escape");
   await shot(artist, "own-phone");
+  await own.getByRole("button", { name: "More for Night Drive" }).click();
+  const more = artist.getByRole("dialog");
+  await expect(more.getByRole("listitem")).toHaveText([/^What listeners can do/, "Share"]);
+  await shot(artist, "own-more-phone");
+  await more.getByRole("link", { name: /^What listeners can do/ }).click();
+  await expect(artist.getByRole("heading", { name: "Track pool" })).toBeVisible();
+  await artist.goBack();
+  await expect(own.getByRole("button", { name: "See all numbers" })).toBeVisible();
+  await expect(more).toHaveCount(0);
   await artist.setViewportSize(COMPUTER);
   await artist.keyboard.press("ArrowDown");
   await inFeed(artist, "Glasshouse").getByRole("button", { name: "See all numbers" }).click();

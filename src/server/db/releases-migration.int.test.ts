@@ -200,6 +200,7 @@ const CORRECTED: Record<string, Record<string, unknown>> = {
 
 /** Added columns that start with a value other than null. */
 const ADDED_DEFAULTS: Record<string, unknown> = {
+  from_pool: false,
   release_thanks: false,
   normal_page: false,
 };
@@ -259,7 +260,8 @@ describe("campaigns from before releases, after the migration", () => {
       feedback: ["favorite_track_id", "comment_question"],
       // From 0036: marks made before short marks keep theirs and get none.
       // From 0049: marks made from a listening link have no catalog link.
-      download_mark: ["short_mark", "catalog_link_id"],
+      // From 0085: marks made before the pool had downloads are not from there.
+      download_mark: ["short_mark", "catalog_link_id", "listener_user_id", "from_pool"],
     });
   });
 

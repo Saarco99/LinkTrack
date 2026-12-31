@@ -13,7 +13,7 @@ import { FormError } from "@/components/form-error";
 import { Button } from "@/components/ui/button";
 import { formatPlayTime } from "@/server/domain/audio";
 import { CLIP_SECONDS, lastClipStart } from "@/server/domain/pool-clip";
-import type { MoveShortState } from "./pool-actions";
+import type { SavedState } from "./pool-actions";
 
 /** A track that is long enough to choose a part of, with a waveform to choose on. */
 export type ShortTrack = PlayerQueueTrack & { peaks: readonly number[]; durationMs: number };
@@ -171,7 +171,7 @@ export function MoveShort({
   track,
   start,
 }: {
-  action: (state: MoveShortState, formData: FormData) => Promise<MoveShortState>;
+  action: (state: SavedState, formData: FormData) => Promise<SavedState>;
   track: ShortTrack;
   start: number;
 }) {
@@ -179,7 +179,7 @@ export function MoveShort({
   const [chosen, setChosen] = useState(start);
   // The answer belongs to the place that was sent, not to one chosen since.
   const [answer, send, pending] = useActionState<
-    { state: MoveShortState; start: number | null },
+    { state: SavedState; start: number | null },
     FormData
   >(
     async (previous, formData) => ({

@@ -23,6 +23,7 @@ import {
   type RoleCount,
 } from "@/server/domain/pool-feed";
 import { canBeHeard, inChartOrder, poolTracks, type PoolTrack } from "./pool";
+import { downloadOffers, type DownloadOffer } from "./pool-downloads";
 import { inOrderForYou } from "./pool-for-you";
 import { openReportsOf } from "./pool-reports";
 import { isOwn, stayNumbers, type PoolResults } from "./pool-results";
@@ -124,6 +125,8 @@ export async function feedOrder(
 export interface OwnTrackNumbers extends PoolResults {
   /** Its place in the Top 10 of all genres. */
   place: number | null;
+  /** Leads to their page of it. */
+  trackId: string;
   roles: RoleCount<ListenerRole>[];
 }
 
@@ -134,6 +137,8 @@ export interface FeedTrack extends PoolTrack {
   heard: boolean;
   /** They reported it and wait for a decision. */
   reported: boolean;
+  /** What there is to download, or to ask for. Null: nothing, as on their own track. */
+  download: DownloadOffer | null;
   /** Their own track: nothing to press, and all of its numbers. */
   own: OwnTrackNumbers | null;
 }
@@ -157,9 +162,10 @@ export async function feedTracks(
   entryIds: readonly string[],
 ): Promise<FeedTrack[]> {
   if (entryIds.length === 0) return [];
-  const [tracks, reported, rows] = await Promise.all([
+  const [tracks, reported, downloads, rows] = await Promise.all([
     poolTracks(entryIds),
     openReportsOf(userId, entryIds),
+    downloadOffers(userId, entryIds),
     db()
       .select({
         entryId: poolEntry.id,
@@ -170,6 +176,7 @@ export async function feedTracks(
         },
         heard: heardBy(userId),
         isOwn: isOwn(userId),
+        trackId: poolEntry.trackId,
       })
       .from(poolEntry)
       .leftJoin(
@@ -181,18 +188,20 @@ export async function feedTracks(
   const chart = rows.some((row) => row.isOwn) ? await topTen(null) : [];
   const about = new Map(
     await Promise.all(
-      rows.map(async ({ entryId, numbers, isOwn: own, ...theirs }) => {
+      rows.map(async ({ entryId, numbers, isOwn: own, trackId, ...theirs }) => {
         const at = chart.findIndex((row) => row.entryId === entryId);
         return [
           entryId,
           {
             ...theirs,
             reported: reported.has(entryId),
+            download: downloads.get(entryId) ?? null,
             numbers: shownNumbers(numbers),
             own: own
               ? {
                   ...numbers,
                   place: at < 0 ? null : at + 1,
+                  trackId,
                   roles: rolesShown(await rolesOf(entryId), numbers.listeners),
                 }
               : null,

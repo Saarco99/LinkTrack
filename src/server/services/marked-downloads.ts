@@ -10,6 +10,7 @@ import { audioFormatOf } from "@/server/domain/audio";
 import { readFlacInfo, unpackedBytes } from "@/server/domain/flac";
 import { subjectOf } from "@/server/domain/campaign-subject";
 import { markedFormatFor, markedFormatOf, type MarkedFormat } from "@/server/domain/leaks/marking";
+import { listenerFile } from "@/server/domain/stream-copy";
 import { fileNameFromUrl } from "@/server/domain/listening/http";
 import {
   ensureDownloadMark,
@@ -110,8 +111,29 @@ export async function loadDownloadSource(
       markedFormat: markedFormatFor(fileName),
     };
   }
+  return loadUploadSource(workspaceId, trackId, "upload");
+}
+
+/** The uploaded file, or the MP3 that listeners hear of it. No link counts here. */
+export async function loadUploadSource(
+  workspaceId: string,
+  trackId: string,
+  which: "upload" | "mp3",
+): Promise<(DownloadSource & { kind: "upload" }) | null> {
   const upload = await getTrackAudio(workspaceId, trackId);
   if (!upload) return null;
+  if (which === "mp3") {
+    const copy = listenerFile(upload);
+    return (
+      copy && {
+        kind: "upload",
+        id: copy.storageKey,
+        file: { path: uploadPath(copy.storageKey), format: "mp3" },
+        packed: null,
+        markedFormat: "mp3",
+      }
+    );
+  }
   const format = audioFormatOf(upload.contentType);
   const packedKey = upload.packedAt === null ? null : packedKeyOf(upload.storageKey);
   return {

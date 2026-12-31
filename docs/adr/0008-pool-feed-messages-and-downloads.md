@@ -65,7 +65,8 @@ Three rules of ADR-0007 stand in the way: no downloads, one comment that nobody 
 
 ### 5. Notifications
 
-- They are in the inbox, next to the messages: somebody asks for a download; the artist said yes; a track you liked leaves within a day; your track reached the Top 10; 10, 25, 50, 100, 250, 500 or 1,000 people listened to your track; your track's time is over.
+- They are in the inbox, next to the messages: the artist said yes to a download; a track you liked leaves within a day; your track reached the Top 10; 10, 25, 50, 100, 250, 500 or 1,000 people listened to your track; your track's time is over.
+- A question for a download is a message in the chat, so it counts there as unread and is not a second notification.
 - The steps count only people who are listeners now and still have their listening. The number on the track page also has those who left or cleared it, as totals without names, and one person who clears and plays again every day adds one there each time. So the news of a step may come later than the number on the page.
 - Each one is stored once, belongs to one person and is deleted after 60 days.
 - **One email a day at most**, only when a message or a question for a download waits unread, with numbers and no words from the chat. It can be turned off in the inbox and with a link in the email.
@@ -74,12 +75,25 @@ Three rules of ADR-0007 stand in the way: no downloads, one comment that nobody 
 ### 6. Downloads
 
 - The artist decides for each track: **ask me each time** (the default), everybody in the pool, or nobody. It can be changed at any time and counts from then on.
-- A track that can be downloaded shows a Download button in the feed. When the artist wants to be asked, the button is in the track's menu.
+- A track that can be downloaded shows a Download button in the feed. When the artist wants to be asked, the button is in the track's menu, which has one row for each thing to do: ask for a download, share, not for me, report.
 - The artist picks the file: the upload as it is, or the MP3 copy.
 - **A download always comes with a name.** The artist sees who asked, who downloaded and when, and the page says so before the press. "An artist sees numbers" stays true for listening.
 - **The copy is marked** as that listener's, in the same way as downloads of private links (`docs/marked-downloads.md`), so the leak finder can name it. As there, a file that could be marked is marked or not sent.
-- "Not now" is not told to the listener.
+- "Not now" is not told to the listener. A yes may still come after it.
 - Downloads stop when the track leaves the pool. At most 20 a day for one listener.
+
+How it is built (2026-12-31, #326):
+
+- **A question is a message** (`pool_message.asks_download`) with a few words or none, once for each track and chat. Blocks, reports, the unread number, the daily email and the 12 months of a chat hold for it without more rules. It follows the limits of messages: 3 in a row and 20 new chats a day. "Allow" is an answer, so the listener can write again; "Not now" is not, because the listener would notice. It can be asked also where the artist takes no messages about the track, because "Ask me each time" invites it.
+- **A yes stays** while the track is in the pool. The artist ends it with "Nobody", with a block, or by taking the track out. A block by either side ends downloads and questions between the two.
+- **The MP3 copy is the start**, and the upload leaves only when the artist picks it. A Dropbox link of the track is never used: the artist put in what the pool plays.
+- **The first day and the promise of section 8 hold here too.** The 20 a day are counted by the UTC day, apart from the full tracks. The place is taken in the database, under a lock on the listener, after the copy is ready: a copy that fails costs nothing, and several presses at once cannot pass the limit. Going on with a download that broke off does not count again.
+- **Everything that is not allowed gets one answer**: a track that left, one that never was, no yes, a block, the first day, the limit. The page asks separately for what concerns the listener's own account.
+- **The address of the file** is signed, works for a few minutes, and only for the account that pressed. Every request for it asks for the permission and the blocks again, also while the file goes out.
+- **Leaving the pool** deletes who downloaded what. The artist keeps a number of people who have left. The mark stays, without the account and without times, so that the leak finder can still say that a copy came from the pool, from somebody who left. This is another choice than for private links, whose marks go with the link: here the listener decides to leave, and that must not make a copy untraceable to the pool. The track or the workspace takes the marks along.
+- **"Clear my history" keeps downloads.** They are the artist's record of who has the file, and the page says so. They go after 12 months, or when the listener leaves. After 12 months the times beside the mark go too; the mark stays with the account.
+- **One copy at a time for each listener.** The server makes all marked copies in one queue, also those of private links, so nobody may fill it.
+- Leaving and joining again starts the day's number again, as with the limits for listening. Accepted: without a workspace the account is deleted, and a new one waits a day.
 
 ### 7. Sharing
 
@@ -113,7 +127,7 @@ ADR-0007 §3 lets what a listener does in the pool belong to a user instead of a
 
 ### Downloads stay off unless the artist says yes
 
-ADR-0007 §4 allowed the pool because it gave no files. That is replaced: a track in the pool can leave as a file, and only after an answer from its artist, to one person or for everybody. "Ask me each time" is the start and gives nobody a file by itself, so CLAUDE.md rule 3 holds. Tracks that are in the pool when this ships keep "no downloads" until their artist chooses, because they were told that there are none.
+ADR-0007 §4 allowed the pool because it gave no files. That is replaced: a track in the pool can leave as a file, and only after an answer from its artist, to one person or for everybody. "Ask me each time" is the start and gives nobody a file by itself, so CLAUDE.md rule 3 holds. It holds for tracks that are in the pool when this ships as well: a question is a message, which their artist could get before. Where the artist had turned messages off, it starts at "Nobody".
 
 ## Consequences
 

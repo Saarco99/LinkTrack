@@ -4,10 +4,12 @@ import { env } from "@/lib/env";
 import { db } from "@/server/db/client";
 import {
   artistProfile,
+  downloadMark,
   listenerProfile,
   poolBlock,
   poolChat,
   poolChatBlock,
+  poolDownload,
   poolEntry,
   poolHidden,
   poolInboxEmail,
@@ -24,6 +26,7 @@ import type { ListenerProfileInput, ListenerRole } from "@/server/domain/listene
 import { poolOpenTo } from "@/server/domain/pool-access";
 import type { Side } from "@/server/domain/pool-chat";
 import { LISTENER_NEWS } from "@/server/domain/pool-news";
+import { forgetListenerMarks } from "@/server/repositories/download-marks";
 import { keepTotalsOf } from "@/server/repositories/pool-totals";
 
 type Transaction = Parameters<Parameters<ReturnType<typeof db>["transaction"]>[0]>[0];
@@ -154,6 +157,31 @@ export async function listenerData(userId: string, workspaceId: string | null = 
     )
     .where(eq(poolReaction.userId, userId))
     .orderBy(asc(poolEntry.title), asc(poolEntry.id));
+  const downloaded = await db()
+    .select({ track: poolEntry.title, downloadedAt: poolDownload.downloadedAt })
+    .from(poolDownload)
+    .innerJoin(
+      poolEntry,
+      and(
+        eq(poolEntry.workspaceId, poolDownload.workspaceId),
+        eq(poolEntry.id, poolDownload.entryId),
+      ),
+    )
+    .where(eq(poolDownload.userId, userId))
+    .orderBy(asc(poolDownload.downloadedAt), asc(poolDownload.id));
+  // Outlasts the downloads: which tracks have a copy that leads to this account.
+  const markedCopies = await db()
+    .selectDistinctOn([downloadMark.trackId], { track: poolEntry.title })
+    .from(downloadMark)
+    .innerJoin(
+      poolEntry,
+      and(
+        eq(poolEntry.workspaceId, downloadMark.workspaceId),
+        eq(poolEntry.trackId, downloadMark.trackId),
+      ),
+    )
+    .where(eq(downloadMark.listenerUserId, userId))
+    .orderBy(asc(downloadMark.trackId), desc(poolEntry.startsAt));
   // By the title it had in the pool: its artist may call it something else now.
   const notForMe = await db()
     .selectDistinctOn([poolHidden.trackId], {
@@ -207,20 +235,40 @@ export async function listenerData(userId: string, workspaceId: string | null = 
     .where(eq(poolInboxEmail.userId, userId));
   const chats = await chatsWithArtists(userId);
   const chatsWithListeners = workspaceId === null ? [] : await chatsWithListenersOf(workspaceId);
+  const downloadedByListeners = workspaceId === null ? [] : await downloadsOf(workspaceId);
   const blockedWithoutChat = workspaceId === null ? [] : await blocksWithoutChat(workspaceId);
   const email = inboxEmail ?? { turnedOffAt: null, lastSentAt: null };
   return {
     ...row,
     heard,
     pressed,
+    downloaded,
+    markedCopies,
     notForMe,
     chats,
     chatsWithListeners,
+    downloadedByListeners,
     blockedWithoutChat,
     notifications,
     inboxEmail: email,
     reports,
   };
+}
+
+/** Who downloaded this artist's tracks in the pool, as the artist sees them. */
+async function downloadsOf(workspaceId: string) {
+  return db()
+    .select({
+      track: poolEntry.title,
+      listener: listenerProfile.publicName,
+      role: listenerProfile.role,
+      downloadedAt: poolDownload.downloadedAt,
+    })
+    .from(poolDownload)
+    .innerJoin(poolEntry, eq(poolEntry.id, poolDownload.entryId))
+    .innerJoin(listenerProfile, eq(listenerProfile.userId, poolDownload.userId))
+    .where(eq(poolDownload.workspaceId, workspaceId))
+    .orderBy(asc(poolDownload.downloadedAt), asc(poolDownload.id));
 }
 
 /** What this listener and artists wrote to each other. */
@@ -283,12 +331,16 @@ async function withMessages<Chat extends { id: string }>(
   whose: SQL,
   names: Record<Side, string>,
 ) {
+  const isArtists = names.artist === "you";
   const messages = await db()
     .select({
       chatId: poolMessage.chatId,
       fromArtist: poolMessage.fromArtist,
       track: poolEntry.title,
       text: poolMessage.body,
+      asksForDownload: poolMessage.asksDownload,
+      allowedAt: poolMessage.allowedAt,
+      declinedAt: poolMessage.declinedAt,
       sentAt: poolMessage.createdAt,
       deletedByUsAt: poolMessage.removedAt,
     })
@@ -301,12 +353,15 @@ async function withMessages<Chat extends { id: string }>(
   return chats.map(({ id, ...chat }) => ({
     ...chat,
     messages: (messagesOf.get(id) ?? []).map(
-      ({ fromArtist, track, text, sentAt, deletedByUsAt }) => ({
+      ({ fromArtist, track, text, asksForDownload, allowedAt, declinedAt, sentAt, ...rest }) => ({
         from: names[fromArtist ? "artist" : "listener"],
         track,
         text,
+        ...(asksForDownload ? { asksForDownload, allowedAt } : {}),
+        // The listener is not told of a "Not now", here neither.
+        ...(asksForDownload && isArtists ? { declinedAt } : {}),
         sentAt,
-        deletedByUsAt,
+        deletedByUsAt: rest.deletedByUsAt,
       }),
     ),
   }));
@@ -339,6 +394,7 @@ export async function leavePool(input: {
       .for("update");
     await keepTotalsOf(tx, input.userId);
     await clearReportedWords(tx, input.userId);
+    await forgetListenerMarks(tx, input.userId);
     const [membership] = await tx
       .select({ workspaceId: workspaceMember.workspaceId })
       .from(workspaceMember)
