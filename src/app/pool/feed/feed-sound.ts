@@ -61,6 +61,15 @@ const LAP_SECONDS = 1;
 /** Closer than this, two players sound as one. */
 const IN_STEP_SECONDS = 0.08;
 
+/** A player that is started at its very end begins again at 0, so nobody gets closer to it than this. */
+const BEFORE_END_SECONDS = 0.2;
+const place = (audio: HTMLAudioElement, seconds: number) => {
+  const { duration } = audio;
+  audio.currentTime = Number.isFinite(duration)
+    ? Math.min(seconds, Math.max(0, duration - BEFORE_END_SECONDS))
+    : seconds;
+};
+
 const wholeAddress = ({ entryId }: FeedSoundTrack) => `/pool/tracks/${entryId}/audio`;
 /** Of the short that the server cuts for this request, whether it has a file or not. */
 const cutAddress = (track: FeedSoundTrack) =>
@@ -298,11 +307,11 @@ export class FeedSound {
   }
 
   #jump(deck: Deck, seconds: number): void {
-    const place = Math.max(0, seconds - deck.offset);
+    const wanted = Math.max(0, seconds - deck.offset);
     if (deck.audio.readyState >= HAVE_METADATA) {
       deck.pending = null;
-      deck.audio.currentTime = place;
-    } else deck.pending = place;
+      place(deck.audio, wanted);
+    } else deck.pending = wanted;
     deck.last = seconds;
   }
 
@@ -375,7 +384,7 @@ export class FeedSound {
     const on = (event: string, heard: () => void) => audio.addEventListener(event, heard);
     on("loadedmetadata", () => {
       if (deck.pending === null) return;
-      audio.currentTime = deck.pending;
+      place(audio, deck.pending);
       deck.pending = null;
     });
     on("canplay", () => {

@@ -12,6 +12,7 @@ class FakeAudio extends EventTarget {
   readyState = 0;
   error: object | null = null;
   loads = 0;
+  duration = Number.NaN;
   /** The name of the error `play()` is refused with. */
   refuse: string | null = null;
   #src: string | null = null;
@@ -402,6 +403,19 @@ describe("the whole track", () => {
     expect(full.currentTime).toBe(200);
     expect(audible()).toEqual([whole("one")]);
     expect(heard).toContain("seek one 200");
+  });
+
+  it("ends when somebody pressed at its end while it was loading, and does not begin again", async () => {
+    await playing(ONE, TWO);
+    sound.hear(true);
+    sound.seek(240);
+    const full = holding(whole("one"));
+    full.duration = 240;
+    await full.arrive();
+    expect(full.currentTime).toBeCloseTo(239.8);
+    expect(audible()).toEqual([whole("one")]);
+    await full.end(240);
+    expect(heard.at(-1)).toBe("end one");
   });
 
   it("leaves the short playing when it cannot be loaded", async () => {
