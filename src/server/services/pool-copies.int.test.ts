@@ -192,9 +192,7 @@ describe("a listener in the middle of a track", () => {
     const [row] = await db().select().from(poolCopy);
     await rm(path.join(uploads, row!.storageKey!));
     expect(await hear(copy, "bytes=3-")).toBe(404);
-    // The worker starts again, and until it made another one the track plays as without it.
-    expect(await forgetFailedPoolFiles()).toBe(1);
-    expect(await hear(copy, "bytes=3-")).toBe(404);
+    // The page asks for the track again, and until there is another copy it plays as without one.
     expect(await hear(await version())).toBe(POOL_FILE.toString());
     expect((await tend()).made).toBe(1);
     expect(await version()).not.toBe(copy);

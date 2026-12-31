@@ -11,12 +11,11 @@ import { audioLimits } from "./audio";
 export const FULL_TRACKS_A_DAY = 40;
 
 /**
- * From here on a track counts as one of them: about a minute at 128 kbit/s,
- * which is how the pool sends them. Chrome loads a little more than this before
- * it plays anything (1.02 MB, measured 2026-12-31), so asking for a track counts
- * it. More than this would leave that out, and whole tracks of a low bitrate.
+ * From here on a track counts as one of them: 25 seconds at 128 kbit/s, which
+ * is how the pool sends them. A browser loads more than this before it plays
+ * anything (Chrome 1.02 MB, measured 2026-12-31), so asking for a track counts it.
  */
-export const FULL_FROM_BYTES = 1_000_000;
+export const FULL_FROM_BYTES = 400_000;
 
 /** Loads of a full track that nobody played are kept this long, for `HEAVY_TRACKS`. */
 export const LOADS_KEPT_DAYS = 30;

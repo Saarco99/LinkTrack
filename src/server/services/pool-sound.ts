@@ -4,7 +4,7 @@ import { logger } from "@/lib/logger";
 import { processState } from "@/lib/process-state";
 import { findMp3Part, type FileSpan } from "@/server/audio/mp3-part";
 import { db } from "@/server/db/client";
-import { listenerProfile, poolBlock, poolListen, user } from "@/server/db/schema";
+import { listenerProfile, poolBlock, poolCopy, poolListen, user } from "@/server/db/schema";
 import { AUDIO_CONTENT_TYPES } from "@/server/domain/audio";
 import { ENTRY_BYTES_A_DAY, LISTENER_BYTES_A_DAY } from "@/server/domain/pool";
 import { clipWindow, cutVersion } from "@/server/domain/pool-clip";
@@ -21,6 +21,7 @@ import { uploadPath } from "@/server/storage/uploads";
 import { counted, unavailableResponse } from "./listening-media";
 import { poolBlockReason } from "./listeners";
 import { openEntry, today, tooMany } from "./pool";
+import { isMissing } from "./pool-files";
 import { audioResponse, filePartResponse } from "./track-audio";
 
 const log = logger.child({ component: "pool-sound" });
@@ -174,7 +175,17 @@ function soundOf(entry: OpenEntry, isShort: boolean, version: string): Send | nu
   if (version === uploadVersion(audioId)) {
     return entry.oldFileKept ? file(entry.streamKey ?? entry.storageKey) : null;
   }
-  return copyKey !== null && version === entry.copyVersion ? file(copyKey) : null;
+  if (copyKey === null || version !== entry.copyVersion) return null;
+  return async (range) => {
+    const response = await file(copyKey)(range);
+    if (response?.status === 404 && (await isMissing(uploadPath(copyKey)))) {
+      // The page asks for the track again and gets the file from before, and
+      // the worker makes another copy.
+      await db().delete(poolCopy).where(eq(poolCopy.version, version));
+      log.warn("a copy of a full track is gone");
+    }
+    return response;
+  };
 }
 
 /**
