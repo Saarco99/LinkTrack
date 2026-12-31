@@ -7,7 +7,7 @@ import { fieldErrorsOf, readForm } from "@/lib/form";
 import { logger } from "@/lib/logger";
 import { processState } from "@/lib/process-state";
 import { createRateLimiter } from "@/lib/rate-limit";
-import { findInbox, requireInbox, type InboxOwner } from "@/server/auth/session";
+import { findInbox, type InboxOwner } from "@/server/auth/session";
 import { messageSchema } from "@/server/domain/pool-message";
 import { REPORT_FIELDS, reportSchema } from "@/server/domain/pool-reports";
 import {
@@ -71,8 +71,12 @@ export type SendAnswer =
   | { ok: true; chat: ChatView }
   | {
       ok: false;
-      code: Extract<SendResult, { ok: false }>["code"] | "empty" | "too_long" | "failed";
+      code:
+        Extract<SendResult, { ok: false }>["code"] | "empty" | "too_long" | "failed" | "signed_out";
     };
+
+/** The chat after a change; "gone" when it worked and nothing is left of it. Null when it did not work. */
+export type ChatChange = ChatView | "gone" | null;
 
 const sendSchema = z.union([
   z.object({ id, chatId: id, entryId: id.nullable() }),
@@ -90,7 +94,8 @@ export async function sendMessageAction(input: {
 }): Promise<SendAnswer> {
   const who = await whoAsks();
   const where = sendSchema.safeParse(input);
-  if (!who || !where.success) return { ok: false, code: "gone" };
+  if (!who) return { ok: false, code: "signed_out" };
+  if (!where.success) return { ok: false, code: "gone" };
   const text = messageSchema.safeParse(input.text);
   if (!text.success) {
     const tooLong = text.error.issues[0]?.message === "too_long";
@@ -128,21 +133,25 @@ export async function readNewsAction(newestId: string): Promise<InboxCount | nul
 
 const switchSchema = z.object({ chatId: id, on: z.boolean() });
 
-/** "Share my email address", and taking it back. Null when that did not work. */
-export async function shareEmailAction(chatId: string, on: boolean): Promise<ChatView | null> {
+/** A chat that held nothing but a shared address goes with it. */
+const chatAfter = async (who: ChatReader, chatId: string): Promise<ChatChange> =>
+  (await readChat(who, chatId)) ?? "gone";
+
+/** "Share my email address", and taking it back. */
+export async function shareEmailAction(chatId: string, on: boolean): Promise<ChatChange> {
   const who = await whoMayChange();
   const input = switchSchema.safeParse({ chatId, on });
   if (!who || !input.success) return null;
   if (!(await shareEmail({ userId: who.userId, ...input.data }))) return null;
-  return readChat(who, input.data.chatId);
+  return chatAfter(who, input.data.chatId);
 }
 
-export async function blockChatAction(chatId: string, on: boolean): Promise<ChatView | null> {
+export async function blockChatAction(chatId: string, on: boolean): Promise<ChatChange> {
   const who = await whoMayChange();
   const input = switchSchema.safeParse({ chatId, on });
   if (!who || !input.success) return null;
   if (!(await blockChat(who, input.data))) return null;
-  return readChat(who, input.data.chatId);
+  return chatAfter(who, input.data.chatId);
 }
 
 /** "Save as a contact", for an artist whose listener shares their address. */
@@ -188,10 +197,11 @@ export async function reportMessageAction(
   return { status: "sent" };
 }
 
-/** The switch for the daily email. Answers how it stands now. */
-export async function setInboxEmailAction(on: boolean): Promise<boolean> {
-  const { user } = await requireInbox();
-  const wanted = z.boolean().parse(on);
-  await setInboxEmail(user.id, wanted);
-  return wanted;
+/** The switch for the daily email. Answers how it stands now, and null when that did not work. */
+export async function setInboxEmailAction(on: boolean): Promise<boolean | null> {
+  const who = await whoMayChange();
+  const wanted = z.boolean().safeParse(on);
+  if (!who || !wanted.success) return null;
+  await setInboxEmail(who.userId, wanted.data);
+  return wanted.data;
 }

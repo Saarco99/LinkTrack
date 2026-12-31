@@ -90,6 +90,11 @@ async function fitsPhone(page: Page) {
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
     expect(wider, dir).toBeLessThanOrEqual(0);
+    // A sheet and the messages in it scroll by themselves, so the page does not know.
+    for (const box of await page.locator('[role="dialog"], [role="log"]').all()) {
+      const over = await box.evaluate((element) => element.scrollWidth - element.clientWidth);
+      expect(over, dir).toBeLessThanOrEqual(0);
+    }
   }
   await page.evaluate(() => (document.documentElement.dir = "ltr"));
   await page.setViewportSize(PHONE);
@@ -272,7 +277,7 @@ test("the artist sees the address after the button only, and can save the listen
   await expect(artist.getByRole("link", { name: /@/ })).toHaveCount(0, ARRIVES);
 });
 
-test("a message is reported, and the admin reads only what came just before", async ({
+test("a message is reported, and the admin reads it with what came just before", async ({
   browser,
 }) => {
   await artist.goto(`/pool/inbox/${chatId}`);
@@ -345,6 +350,86 @@ test("a message whose answer is lost is there once, and nothing says that it fai
   expect(await countMessages()).toBe(before + 1);
 });
 
+test("words stay when the chat is closed while a message fails, and go out once", async () => {
+  const before = await countMessages();
+  const words = "I play on Friday.";
+  await listener.goto("/pool");
+  const card = listener.getByRole("listitem").filter({ hasText: "Glass Harbour" });
+  const open = card.getByRole("button", { name: "Write to the artist of Glass Harbour" });
+  await open.click();
+  const chat = listener.getByRole("dialog", { name: "Nova Lights" });
+  const field = chat.getByLabel("Message to Nova Lights");
+  await field.fill(words);
+  let fail = () => {};
+  const closed = new Promise<void>((resolve) => (fail = resolve));
+  await listener.route("**/pool", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    await closed;
+    await route.abort();
+  });
+  const sent = listener.waitForRequest((request) => request.method() === "POST");
+  await chat.getByRole("button", { name: "Send" }).click();
+  await sent;
+  await chat.getByRole("button", { name: "Close" }).click();
+  await expect(chat).toHaveCount(0);
+  const failed = listener.waitForEvent("requestfailed", (request) => request.method() === "POST");
+  fail();
+  await failed;
+  await listener.unroute("**/pool");
+  await open.click();
+  await expect(field).toHaveValue(words);
+  await chat.getByRole("button", { name: "Send" }).click();
+  await expect(chat.getByRole("log").getByText(words)).toHaveCount(1);
+  await expect(field).toHaveValue("");
+  expect(await countMessages()).toBe(before + 1);
+  await listener.keyboard.press("Escape");
+});
+
+test("a new message waits below for somebody who reads further up", async () => {
+  await artist.goto(`/pool/inbox/${chatId}`);
+  await artist.setViewportSize({ width: 320, height: 480 });
+  const log = artist.getByRole("log");
+  await expect(log.getByText("I play on Friday.")).toBeInViewport();
+  await log.evaluate((box) => (box.scrollTop = 0));
+  await listener.goto(`/pool/inbox/${chatId}`);
+  await listener.getByLabel("Message to Nova Lights").fill("Are you there?");
+  await listener.getByRole("button", { name: "Send" }).click();
+  const below = artist.getByRole("button", { name: "New message" });
+  await expect(below).toBeVisible(ARRIVES);
+  expect(await log.evaluate((box) => box.scrollTop)).toBe(0);
+  const unread = async () => {
+    const [row] = await queryMail<{ unread: boolean }>(
+      "select last_message_at > artist_read_at as unread from pool_chat where id = $1",
+      [chatId],
+    );
+    return row!.unread;
+  };
+  expect(await unread()).toBe(true);
+  await below.click();
+  await expect(log.getByText("Are you there?")).toBeInViewport();
+  await expect(below).toHaveCount(0);
+  await expect.poll(unread).toBe(false);
+  await artist.setViewportSize(PHONE);
+});
+
+test("somebody signed out meanwhile hears so, and goes on after signing in", async () => {
+  const cookies = await listener.context().cookies();
+  await listener.context().clearCookies();
+  await expect(listener.getByText("You are signed out. Sign in again")).toBeVisible(ARRIVES);
+  await expect(listener.getByRole("log").getByText("Are you there?")).toBeVisible();
+  const field = listener.getByLabel("Message to Nova Lights");
+  await field.fill("One more thing.");
+  await listener.getByRole("button", { name: "Send" }).click();
+  await expect(listener.getByText("You are signed out, so that was not sent.")).toBeVisible();
+  await expect(field).toHaveValue("One more thing.");
+  await listener.context().addCookies(cookies);
+  await listener.getByRole("button", { name: "Send" }).click();
+  await expect(listener.getByRole("log").getByText("One more thing.")).toBeVisible();
+  await expect(listener.getByText("You are signed out.")).toHaveCount(0);
+  // The number on a page that stays open: the artist reads the chat, so nothing is new here.
+  await expect(inboxLink(listener)).toHaveText("Inbox");
+});
+
 test("works by keyboard alone on a small phone, and without motion for who wants none", async () => {
   await listener.emulateMedia({ reducedMotion: "reduce" });
   await listener.setViewportSize({ width: 320, height: 700 });
@@ -385,7 +470,9 @@ test("works by keyboard alone on a small phone, and without motion for who wants
   await listener.keyboard.press("Enter");
   await goTo("Stop sharing");
   await listener.keyboard.press("Enter");
-  await expect(chat.getByText(/does not see your email address any more/)).toBeVisible();
+  await expect(
+    chat.getByText(/does not show Nova Lights your email address any more/),
+  ).toBeVisible();
 
   // The messages scroll, so they take the focus as well.
   await listener.keyboard.press("Tab");

@@ -14,6 +14,13 @@ CREATE TABLE "pool_chat" (
 	CONSTRAINT "pool_chat_workspace_id_listener_key" UNIQUE("workspace_id","listener_user_id")
 );
 --> statement-breakpoint
+CREATE TABLE "pool_chat_block" (
+	"workspace_id" uuid NOT NULL,
+	"user_id" uuid NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "pool_chat_block_workspace_id_user_id_pk" PRIMARY KEY("workspace_id","user_id")
+);
+--> statement-breakpoint
 CREATE TABLE "pool_inbox_email" (
 	"user_id" uuid PRIMARY KEY NOT NULL,
 	"turned_off_at" timestamp with time zone,
@@ -87,6 +94,8 @@ UPDATE "pool_report" SET "message_from_artist" = false, "entry_id" = null WHERE 
 DELETE FROM "pool_reaction" WHERE num_nonnulls("liked_at", "would_play_at") = 0;--> statement-breakpoint
 ALTER TABLE "pool_chat" ADD CONSTRAINT "pool_chat_workspace_id_workspace_id_fk" FOREIGN KEY ("workspace_id") REFERENCES "public"."workspace"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "pool_chat" ADD CONSTRAINT "pool_chat_listener_user_id_listener_profile_user_id_fk" FOREIGN KEY ("listener_user_id") REFERENCES "public"."listener_profile"("user_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "pool_chat_block" ADD CONSTRAINT "pool_chat_block_workspace_id_workspace_id_fk" FOREIGN KEY ("workspace_id") REFERENCES "public"."workspace"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "pool_chat_block" ADD CONSTRAINT "pool_chat_block_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "pool_inbox_email" ADD CONSTRAINT "pool_inbox_email_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "pool_message" ADD CONSTRAINT "pool_message_workspace_id_workspace_id_fk" FOREIGN KEY ("workspace_id") REFERENCES "public"."workspace"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "pool_message" ADD CONSTRAINT "pool_message_chat_fk" FOREIGN KEY ("workspace_id","chat_id") REFERENCES "public"."pool_chat"("workspace_id","id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -96,12 +105,14 @@ ALTER TABLE "pool_notification" ADD CONSTRAINT "pool_notification_workspace_id_w
 ALTER TABLE "pool_notification" ADD CONSTRAINT "pool_notification_about_user_id_listener_profile_user_id_fk" FOREIGN KEY ("about_user_id") REFERENCES "public"."listener_profile"("user_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "pool_notification" ADD CONSTRAINT "pool_notification_entry_fk" FOREIGN KEY ("workspace_id","entry_id") REFERENCES "public"."pool_entry"("workspace_id","id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "pool_chat_listener_user_id_idx" ON "pool_chat" USING btree ("listener_user_id");--> statement-breakpoint
+CREATE INDEX "pool_chat_block_user_id_idx" ON "pool_chat_block" USING btree ("user_id");--> statement-breakpoint
 CREATE INDEX "pool_message_chat_id_created_at_idx" ON "pool_message" USING btree ("chat_id","created_at");--> statement-breakpoint
 CREATE INDEX "pool_message_entry_id_idx" ON "pool_message" USING btree ("entry_id");--> statement-breakpoint
 CREATE INDEX "pool_notification_entry_id_idx" ON "pool_notification" USING btree ("entry_id");--> statement-breakpoint
 ALTER TABLE "pool_report" ADD CONSTRAINT "pool_report_message_fk" FOREIGN KEY ("workspace_id","message_id") REFERENCES "public"."pool_message"("workspace_id","id") ON DELETE SET NULL ("message_id") ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "pool_report" ADD CONSTRAINT "pool_report_writer_user_id_user_id_fk" FOREIGN KEY ("writer_user_id") REFERENCES "public"."user"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 CREATE UNIQUE INDEX "pool_report_open_message_key" ON "pool_report" USING btree ("message_id") WHERE "pool_report"."decided_at" is null and "pool_report"."about_message";--> statement-breakpoint
+CREATE INDEX "pool_report_message_id_idx" ON "pool_report" USING btree ("message_id");--> statement-breakpoint
 CREATE INDEX "pool_report_writer_idx" ON "pool_report" USING btree ("writer_user_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "pool_report_open_key" ON "pool_report" USING btree ("entry_id","reporter_user_id") WHERE "pool_report"."decided_at" is null and not "pool_report"."about_message";--> statement-breakpoint
 ALTER TABLE "pool_reaction" DROP COLUMN "id";--> statement-breakpoint

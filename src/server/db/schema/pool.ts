@@ -233,6 +233,25 @@ export const poolChat = pgTable(
   ],
 );
 
+/**
+ * An artist does not want to hear from this account. It outlives the chat: a
+ * listener who leaves the pool and joins again cannot start a new one.
+ */
+export const poolChatBlock = pgTable(
+  "pool_chat_block",
+  {
+    workspaceId: workspaceIdColumn(),
+    userId: uuid()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.workspaceId, table.userId] }),
+    index("pool_chat_block_user_id_idx").on(table.userId),
+  ],
+);
+
 export const poolMessage = pgTable(
   "pool_message",
   {
@@ -380,6 +399,7 @@ export const poolReport = pgTable(
     uniqueIndex("pool_report_open_message_key")
       .on(table.messageId)
       .where(sql`${table.decidedAt} is null and ${table.aboutMessage}`),
+    index("pool_report_message_id_idx").on(table.messageId),
     index("pool_report_writer_idx").on(table.writerUserId),
     index("pool_report_entry_id_idx").on(table.entryId),
     index("pool_report_reporter_idx").on(table.reporterUserId, table.createdAt),

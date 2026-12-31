@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq, inArray, not, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, not, sql, type SQL } from "drizzle-orm";
 import { env } from "@/lib/env";
 import { db } from "@/server/db/client";
 import {
@@ -7,6 +7,7 @@ import {
   listenerProfile,
   poolBlock,
   poolChat,
+  poolChatBlock,
   poolEntry,
   poolInboxEmail,
   poolListen,
@@ -183,6 +184,7 @@ export async function listenerData(userId: string, workspaceId: string | null = 
     .where(eq(poolInboxEmail.userId, userId));
   const chats = await chatsWithArtists(userId);
   const chatsWithListeners = workspaceId === null ? [] : await chatsWithListenersOf(workspaceId);
+  const blockedWithoutChat = workspaceId === null ? [] : await blocksWithoutChat(workspaceId);
   const email = inboxEmail ?? { turnedOffAt: null, lastSentAt: null };
   return {
     ...row,
@@ -190,6 +192,7 @@ export async function listenerData(userId: string, workspaceId: string | null = 
     pressed,
     chats,
     chatsWithListeners,
+    blockedWithoutChat,
     notifications,
     inboxEmail: email,
     reports,
@@ -230,6 +233,25 @@ async function chatsWithListenersOf(workspaceId: string) {
     .where(theirs)
     .orderBy(asc(poolChat.createdAt), asc(poolChat.id));
   return withMessages(chats, theirs, { listener: "listener", artist: "you" });
+}
+
+/**
+ * The artist's blocks that no chat shows any more. Without a name: whoever
+ * left the pool and came back did not write to this artist again.
+ */
+async function blocksWithoutChat(workspaceId: string): Promise<{ blockedAt: Date }[]> {
+  return db()
+    .select({ blockedAt: poolChatBlock.createdAt })
+    .from(poolChatBlock)
+    .leftJoin(
+      poolChat,
+      and(
+        eq(poolChat.workspaceId, poolChatBlock.workspaceId),
+        eq(poolChat.listenerUserId, poolChatBlock.userId),
+      ),
+    )
+    .where(and(eq(poolChatBlock.workspaceId, workspaceId), isNull(poolChat.id)))
+    .orderBy(asc(poolChatBlock.createdAt));
 }
 
 async function withMessages<Chat extends { id: string }>(

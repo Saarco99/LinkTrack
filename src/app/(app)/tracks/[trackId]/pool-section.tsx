@@ -99,11 +99,8 @@ export async function PoolSection({
                 <p role="status" className="text-sm">
                   {t(standing.takesMessages ? "messages.on" : "messages.off")}
                 </p>
-                <form
-                  action={setTakesMessagesAction.bind(null, trackId, !standing.takesMessages)}
-                  aria-describedby="pool-messages-hint"
-                >
-                  <PendingButton variant="outline" size="sm">
+                <form action={setTakesMessagesAction.bind(null, trackId, !standing.takesMessages)}>
+                  <PendingButton variant="outline" size="sm" aria-describedby="pool-messages-hint">
                     {t(standing.takesMessages ? "messages.turnOff" : "messages.turnOn")}
                   </PendingButton>
                 </form>

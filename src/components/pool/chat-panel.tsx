@@ -10,6 +10,7 @@ import {
   saveContactAction,
   sendMessageAction,
   shareEmailAction,
+  type ChatChange,
   type SendAnswer,
 } from "@/app/pool/inbox/actions";
 import { ArtistAvatar } from "@/components/artist-avatar";
@@ -33,7 +34,7 @@ import {
 import type { ChatMessage, ChatView } from "@/server/services/pool-chats";
 import { setInboxCount } from "./inbox-badge";
 import { ReportForm } from "./report-form";
-import { useChat } from "./use-chat";
+import { useChat, type ChatTrouble } from "./use-chat";
 
 /** A chat, or a track in the pool whose artist somebody writes to. */
 export type WhichChat =
@@ -74,21 +75,28 @@ function OneChat({
   const tRoles = useTranslations("pool.roles");
   const { state, change, loadOlder, lookedAt } = useChat(which, initial);
   const [isReporting, setReporting] = useState(false);
+  const [isAtTheEnd, setAtTheEnd] = useState(true);
+  /** What somebody did that ended the chat, instead of only that it is not there. */
+  const [ended, setEnded] = useState<string | null>(null);
   const known = state.known;
   const chat = known?.chat ?? null;
   const name = chat?.name ?? t("someArtist");
 
-  // What is on the screen is read, once for each new message.
+  // What is on the screen is read, once for each new message. Nobody reads
+  // the end of the chat further up, or while they pick what to report.
   const chatId = chat?.id ?? null;
   const newestForMe = known?.messages.findLast(({ from }) => from !== chat?.side)?.id;
+  const isInView = isAtTheEnd && !isReporting;
+  const [seen, setSeen] = useState(newestForMe);
+  if (isInView && seen !== newestForMe) setSeen(newestForMe);
   useEffect(() => {
-    if (!lookedAt || !chatId || !newestForMe) return;
+    if (!lookedAt || !isInView || !chatId || !newestForMe) return;
     readChatAction(chatId, newestForMe).then(
       (answer) => answer && setInboxCount(answer),
       // The next message, or the next visit, says it again.
       () => undefined,
     );
-  }, [lookedAt, chatId, newestForMe]);
+  }, [lookedAt, isInView, chatId, newestForMe]);
 
   return (
     <div className={cn("flex min-h-0 min-w-0 flex-col", className)}>
@@ -96,7 +104,7 @@ function OneChat({
         {chat ? <ArtistAvatar name={name} pictureId={null} /> : null}
         <div className="me-auto min-w-0">
           <Heading id={headingId} className="font-pixel text-xl wrap-anywhere">
-            {chat ? <bdi>{name}</bdi> : t(state.status === "gone" ? "goneTitle" : "loading")}
+            {chat ? <bdi>{name}</bdi> : t(HEADINGS[state.status])}
           </Heading>
           {chat ? (
             <p className="text-sm text-muted-foreground">
@@ -126,6 +134,7 @@ function OneChat({
               change={change}
               isReporting={isReporting}
               setReporting={setReporting}
+              onEnded={setEnded}
             />
           ) : null}
           <Talk
@@ -135,10 +144,13 @@ function OneChat({
             hasOlder={known.hasOlder}
             loadOlder={loadOlder}
             isReporting={isReporting}
+            isAtTheEnd={isAtTheEnd}
+            setAtTheEnd={setAtTheEnd}
+            hasUnseen={seen !== newestForMe}
           />
-          {state.status === "open" && state.isLate ? (
+          {state.status === "open" && state.trouble ? (
             <p role="status" className="border-t px-4 py-2 text-sm text-muted-foreground">
-              {t("offline")}
+              <Trouble what={state.trouble} />
             </p>
           ) : null}
           <Composer
@@ -152,11 +164,37 @@ function OneChat({
         </>
       ) : (
         <p role="status" className="p-4 text-muted-foreground">
-          {t(state.status === "gone" ? "gone" : state.status === "offline" ? "offline" : "loading")}
+          {state.status === "offline" || state.status === "signedOut" ? (
+            <Trouble what={state.status} />
+          ) : (
+            (ended ?? t(state.status === "gone" ? "gone" : "loading"))
+          )}
         </p>
       )}
     </div>
   );
+}
+
+const HEADINGS = {
+  open: "loading",
+  loading: "loading",
+  offline: "loading",
+  signedOut: "signedOutTitle",
+  gone: "goneTitle",
+} as const;
+
+/** What keeps new messages away, and what to do about it. */
+function Trouble({ what }: { what: ChatTrouble }) {
+  const t = useTranslations("pool.chat");
+  if (what === "offline") return t("offline");
+  return t.rich("signedOut", {
+    link: (words) => (
+      // Another tab, so that what was typed here stays.
+      <a href="/sign-in" target="_blank" className="underline underline-offset-4">
+        {words}
+      </a>
+    ),
+  });
 }
 
 type Change = ReturnType<typeof useChat>["change"];
@@ -169,11 +207,13 @@ type Doing = "share" | "unshare" | "save" | "block" | "unblock";
 function Option({
   what,
   name,
+  sharesEmail,
   pending,
   onPress,
 }: {
   what: Doing;
   name: string;
+  sharesEmail: boolean;
   pending: boolean;
   onPress: () => void;
 }) {
@@ -182,7 +222,7 @@ function Option({
   return (
     <div className={ROW}>
       <p id={id} className="min-w-0 flex-1 basis-48 text-sm text-muted-foreground">
-        {t(`${what}.text`, { name })}
+        {t(`${what}.text`, { name, shares: sharesEmail ? "yes" : "no" })}
       </p>
       <Button
         type="button"
@@ -205,6 +245,7 @@ function ChatOptions({
   change,
   isReporting,
   setReporting,
+  onEnded,
 }: {
   chat: ChatView;
   name: string;
@@ -212,6 +253,7 @@ function ChatOptions({
   change: Change;
   isReporting: boolean;
   setReporting: (on: boolean) => void;
+  onEnded: (what: string) => void;
 }) {
   const t = useTranslations("pool.chat");
   const id = useId();
@@ -224,17 +266,24 @@ function ChatOptions({
   const mayShare = chat.problem === null || chat.problem === "wait";
 
   /** Does one thing, says what happened, and closes the menu with the focus on its button. */
-  const run = async (what: Doing, work: () => Promise<ChatView | null>) => {
+  const run = async (what: Doing, work: () => Promise<ChatChange>) => {
     if (busy) return;
     setBusy(what);
-    const changed = await change(work).catch(() => null);
+    const changed = await change(work);
     setBusy(null);
-    setAnswer(changed ? t(`${what}.done`, { name }) : t("failed"));
+    const done = t(`${what}.done`, { name });
+    setAnswer(changed ? done : t("failed"));
+    if (changed === "gone") onEnded(done);
     if (!changed) return;
     setOpen(false);
     toggle.current?.focus();
   };
-  const option = (what: Doing) => ({ what, name, pending: busy === what });
+  const option = (what: Doing) => ({
+    what,
+    name,
+    sharesEmail: chat.sharesEmail,
+    pending: busy === what,
+  });
   return (
     // Gives way before the messages and the field do, and scrolls then.
     <div className="flex min-h-12 flex-col overflow-y-auto overscroll-contain border-b">
@@ -351,6 +400,9 @@ function Talk({
   hasOlder,
   loadOlder,
   isReporting,
+  isAtTheEnd,
+  setAtTheEnd,
+  hasUnseen,
 }: {
   name: string;
   messages: ChatMessage[];
@@ -358,10 +410,14 @@ function Talk({
   hasOlder: boolean;
   loadOlder: () => Promise<boolean>;
   isReporting: boolean;
+  isAtTheEnd: boolean;
+  setAtTheEnd: (is: boolean) => void;
+  /** The other person wrote something that was never in view. */
+  hasUnseen: boolean;
 }) {
   const t = useTranslations("pool.chat");
   const log = useRef<HTMLDivElement>(null);
-  const [older, setOlder] = useState<"loading" | "failed" | null>(null);
+  const [older, setOlder] = useState<"loading" | "added" | "failed" | null>(null);
 
   // The newest message stays in view, unless somebody reads further up. What
   // is added above keeps the place they read.
@@ -373,22 +429,27 @@ function Talk({
     if (!box) return;
     const before = shown.current;
     const isMine = messages.at(-1)?.from === chat.side;
-    const wasAtTheEnd = box.scrollTop + box.clientHeight >= before.height - NEAR_THE_END_PX;
-    if (last !== before.last && (before.last === undefined || isMine || wasAtTheEnd)) {
+    const isNew = last !== before.last;
+    if (isNew && (before.last === undefined || isMine || (isAtTheEnd && !isReporting))) {
       box.scrollTop = box.scrollHeight;
     } else if (first !== before.first) {
       box.scrollTop += box.scrollHeight - before.height;
     }
-    shown.current = { first, last, height: box.scrollHeight };
-  }, [first, last, messages, chat.side]);
+    // A report form stays where it is. What came meanwhile is new after it.
+    const waits = isNew && isReporting && !isMine;
+    shown.current = { first, last: waits ? before.last : last, height: box.scrollHeight };
+  }, [first, last, messages, chat.side, isAtTheEnd, isReporting]);
 
-  return (
+  const talk = (
     <div
       ref={log}
       role="log"
       aria-label={t("log", { name })}
       // Older messages and the report forms are no news.
-      aria-live={older === "loading" || isReporting ? "off" : "polite"}
+      aria-live={older === "loading" || older === "added" || isReporting ? "off" : "polite"}
+      onScroll={({ currentTarget: box }) =>
+        setAtTheEnd(box.scrollTop + box.clientHeight >= box.scrollHeight - NEAR_THE_END_PX)
+      }
       // It scrolls, so the keyboard has to get in.
       tabIndex={0}
       className="flex min-h-40 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
@@ -403,7 +464,9 @@ function Talk({
           onClick={async () => {
             setOlder("loading");
             const worked = await loadOlder();
-            setOlder(worked ? null : "failed");
+            setOlder(worked ? "added" : "failed");
+            // Later than the messages, so that a screen reader leaves them alone.
+            if (worked) setTimeout(() => setOlder((now) => (now === "added" ? null : now)), 500);
             // The button may be gone, and the focus with it.
             log.current?.focus({ preventScroll: true });
           }}
@@ -472,6 +535,29 @@ function Talk({
       )}
     </div>
   );
+  return (
+    <>
+      {talk}
+      {hasUnseen && !isReporting ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="m-2 self-center"
+          onClick={() => {
+            const box = log.current;
+            if (!box) return;
+            box.scrollTop = box.scrollHeight;
+            // The button goes, and the focus with it.
+            box.focus({ preventScroll: true });
+          }}
+        >
+          <PixelIcon name="down" />
+          {t("newMessage")}
+        </Button>
+      ) : null}
+    </>
+  );
 }
 
 /** Only addresses of this site can be pressed. */
@@ -495,14 +581,21 @@ function Words({ text }: { text: string }) {
   );
 }
 
+/** A message that got no good answer. Sent again it has the same id, so it is there once. */
+interface Failed {
+  id: string;
+  words: string;
+}
 /** What somebody typed and did not send, while this page is open. */
-const drafts = new Map<string, string>();
+const drafts = new Map<string, { text: string; failed: Failed | null }>();
+/** Nothing that was typed is lost, also not what came after it. */
+const joined = (words: string, since: string) => (since === "" ? words : `${words}\n${since}`);
 const COUNT_FROM = 50;
 const QUICK = ["great", "play", "signed"] as const;
 
 type NotSent = Extract<SendAnswer, { ok: false }>["code"];
 /** What is wrong with the message; the other codes say why nobody can write now. */
-const REFUSED = ["empty", "too_long", "too_fast", "gone", "failed"] as const;
+const REFUSED = ["empty", "too_long", "too_fast", "gone", "failed", "signed_out"] as const;
 const isRefused = (code: NotSent): code is (typeof REFUSED)[number] =>
   REFUSED.some((one) => one === code);
 
@@ -524,10 +617,10 @@ function Composer({
   const t = useTranslations("pool.chat");
   const id = useId();
   const key = chat.id ?? entryId ?? "";
-  const [text, setText] = useState(() => drafts.get(key) ?? "");
+  const [text, setText] = useState(() => drafts.get(key)?.text ?? "");
   const [sending, setSending] = useState<string | null>(null);
   const [error, setError] = useState<NotSent | null>(null);
-  const [failed, setFailed] = useState<{ id: string; words: string } | null>(null);
+  const [failed, setFailed] = useState(() => drafts.get(key)?.failed ?? null);
   // Only the answer was lost, and the message is there: so nothing failed.
   if (failed && messages.some(({ id: arrived }) => arrived === failed.id)) {
     setFailed(null);
@@ -538,8 +631,8 @@ function Composer({
   const notice = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (text === "") drafts.delete(key);
-    else drafts.set(key, text);
-  }, [key, text]);
+    else drafts.set(key, { text, failed });
+  }, [key, text, failed]);
 
   useEffect(() => {
     if (autoFocus && matchMedia("(pointer: fine)").matches) field.current?.focus();
@@ -551,6 +644,11 @@ function Composer({
     // On nothing, or on what is around it, such as a dialog that caught it.
     const isLost = document.activeElement?.contains(notice.current) ?? true;
     if (isShut && wasOpen.current && isLost) notice.current?.focus({ preventScroll: true });
+    // The answer takes the notice away again. A phone would open its keyboard over the chat.
+    const isLostAgain = document.activeElement?.contains(field.current) ?? true;
+    if (!isShut && !wasOpen.current && isLostAgain && matchMedia("(pointer: fine)").matches) {
+      field.current?.focus({ preventScroll: true });
+    }
     wasOpen.current = !isShut;
   }, [isShut]);
 
@@ -569,13 +667,14 @@ function Composer({
     await change(async () => {
       answer = await sendMessageAction({ id: message.id, chatId: chat.id, entryId, text: words });
       return answer.ok ? answer.chat : null;
-    }).catch(() => null);
+    });
     setSending(null);
     setFailed(answer.ok ? null : message);
     if (answer.ok) return;
     setError(answer.code);
-    // Nothing that was typed is lost, also not what came after it.
-    setText((since) => (since === "" ? words : `${words}\n${since}`));
+    setText((since) => joined(words, since));
+    // Also for somebody who closed the chat meanwhile and opens it again.
+    drafts.set(key, { text: joined(words, drafts.get(key)?.text ?? ""), failed: message });
   };
 
   const whyNot = (problem: WriteProblem | StartProblem) =>
@@ -606,7 +705,7 @@ function Composer({
           {sending}
         </p>
       )}
-      {messages.length === 0 && sending === null && text === "" ? (
+      {chat.side === "listener" && messages.length === 0 && sending === null && text === "" ? (
         <div role="group" aria-label={t("quick.label")} className="flex flex-wrap gap-2">
           {QUICK.map((words) => (
             <Button
@@ -641,8 +740,9 @@ function Composer({
           onChange={(event) => setText(event.target.value)}
           onKeyDown={(event) => {
             // A phone's Enter begins a new line, and one that ends a word in Japanese sends nothing.
-            const isPlain =
-              event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing;
+            // Safari says so only with the old key code.
+            const isWord = event.nativeEvent.isComposing || event.keyCode === 229;
+            const isPlain = event.key === "Enter" && !event.shiftKey && !isWord;
             if (!isPlain || !matchMedia("(pointer: fine)").matches) return;
             event.preventDefault();
             void send();
@@ -655,7 +755,7 @@ function Composer({
           aria-label={t("send")}
           aria-busy={sending !== null || undefined}
         >
-          <PixelIcon name="send" />
+          <PixelIcon name="dart" className="rtl:-scale-x-100" />
         </Button>
       </div>
       <div id={`${id}-says`} className="flex flex-col gap-1 empty:hidden">

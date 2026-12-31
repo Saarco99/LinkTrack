@@ -14,6 +14,7 @@ import {
   track,
   trackAudio,
   user,
+  workspace,
   workspaceMember,
 } from "@/server/db/schema";
 import {
@@ -138,15 +139,19 @@ export async function makePoolNews(): Promise<number | null> {
 }
 
 async function tellArtists(): Promise<number> {
-  const listened = sql`(select count(distinct ${poolListen.userId}) from ${poolListen}
-    where ${poolListen.entryId} = ${poolEntry.id} and ${poolListen.played} and not ${poolListen.counted})`;
+  // Only people who are listeners now. Those who left are totals without a
+  // name, so one person who clears their listening every day would be a crowd.
+  const listeners = sql<number>`(select count(distinct ${poolListen.userId}) from ${poolListen}
+    where ${poolListen.entryId} = ${poolEntry.id} and ${poolListen.played} and not ${poolListen.counted})`.mapWith(
+    Number,
+  );
   const stays = await db()
     .select({
       entryId: poolEntry.id,
       workspaceId: poolEntry.workspaceId,
       ownerId: workspaceMember.userId,
       over: sql<boolean>`${poolEntry.endsAt} <= now()`,
-      listeners: sql<number>`${poolEntry.goneListeners} + ${listened}`.mapWith(Number),
+      listeners,
     })
     .from(poolEntry)
     .innerJoin(
@@ -228,15 +233,28 @@ type NewNews = Pick<
 >;
 const SAVED_AT_ONCE = 500;
 
+/**
+ * Leaves out rows whose account, workspace or stay was deleted since they were
+ * read. One that is held right now is left out too, and not waited for: the
+ * next run has it, if it is still there.
+ */
 async function save(rows: readonly NewNews[]): Promise<number> {
   let saved = 0;
   for (let start = 0; start < rows.length; start += SAVED_AT_ONCE) {
-    const added = await db()
-      .insert(poolNotification)
-      .values(rows.slice(start, start + SAVED_AT_ONCE))
-      .onConflictDoNothing()
-      .returning({ id: poolNotification.id });
-    saved += added.length;
+    const batch = JSON.stringify(rows.slice(start, start + SAVED_AT_ONCE));
+    const added = await db().execute(sql`
+      insert into ${poolNotification} (user_id, kind, entry_id, workspace_id, number)
+      select ${user.id}, due.kind, ${poolEntry.id}, ${workspace.id}, due.number
+      from jsonb_to_recordset(${batch}::jsonb) as due(
+        "userId" uuid, kind pool_news_kind, "entryId" uuid, "workspaceId" uuid, number integer
+      )
+      join ${workspace} on ${workspace.id} = due."workspaceId"
+      join ${user} on ${user.id} = due."userId"
+      join ${poolEntry} on ${poolEntry.workspaceId} = ${workspace.id} and ${poolEntry.id} = due."entryId"
+      for key share of ${workspace}, ${user}, ${poolEntry} skip locked
+      on conflict do nothing
+    `);
+    saved += added.rowCount ?? 0;
   }
   return saved;
 }
@@ -254,7 +272,7 @@ const notADayAgo = or(
 
 /** People with a message they have not seen, whose last email is a day old and who want one. */
 async function peopleToEmail() {
-  const { artistReadAt, listenerReadAt } = poolChat;
+  const { artistReadAt, listenerReadAt, lastMessageAt } = poolChat;
   const readAt = sql`case when ${poolMessage.fromArtist} then ${listenerReadAt} else ${artistReadAt} end`;
   return db()
     .selectDistinct({
@@ -281,6 +299,13 @@ async function peopleToEmail() {
     .leftJoin(poolInboxEmail, eq(poolInboxEmail.userId, user.id))
     .where(
       and(
+        // Most chats are read to the end by both: their messages need no look.
+        or(
+          isNull(artistReadAt),
+          isNull(listenerReadAt),
+          gt(lastMessageAt, artistReadAt),
+          gt(lastMessageAt, listenerReadAt),
+        ),
         or(sql`${readAt} is null`, sql`${poolMessage.createdAt} > ${readAt}`),
         isNull(poolInboxEmail.turnedOffAt),
         notADayAgo,
@@ -290,14 +315,27 @@ async function peopleToEmail() {
     );
 }
 
-/** Takes the day's email for this person. Null when another run did, or they turned it off. */
-async function claimEmail(userId: string): Promise<string | null> {
+/** The database's time, which messages have too. Null when the account was deleted meanwhile. */
+async function timeFor(userId: string): Promise<Date | null> {
+  const [row] = await db()
+    .select({ now: sql<Date>`now()`.mapWith(poolMessage.createdAt) })
+    .from(user)
+    .where(eq(user.id, userId));
+  return row?.now ?? null;
+}
+
+/**
+ * Takes the day's email for this person. Null when another run did, or they
+ * turned it off. `countedFrom` is from just before the count: a message saved
+ * after it is a reason for the next email.
+ */
+async function claimEmail(userId: string, countedFrom: Date): Promise<string | null> {
   const [claimed] = await db()
     .insert(poolInboxEmail)
-    .values({ userId, lastSentAt: sql`now()` })
+    .values({ userId, lastSentAt: countedFrom })
     .onConflictDoUpdate({
       target: poolInboxEmail.userId,
-      set: { lastSentAt: sql`now()` },
+      set: { lastSentAt: countedFrom },
       setWhere: and(isNull(poolInboxEmail.turnedOffAt), notADayAgo),
     })
     .returning({ offKey: poolInboxEmail.offKey });
@@ -321,10 +359,12 @@ export async function sendInboxEmails(
     if (!poolIsThereFor(person)) continue;
     const membership = await getActiveMembership(userId);
     const who: ChatReader = { userId, workspaceId: membership?.workspaceId ?? null };
+    const countedFrom = await timeFor(userId);
+    if (countedFrom === null) continue;
     const messages = messagesToEmail({ waiting: await unreadMessages(who), emailedAt, now });
     if (messages === 0) continue;
     const notifications = await unreadNews(userId);
-    const offKey = await claimEmail(userId);
+    const offKey = await claimEmail(userId, countedFrom);
     if (offKey === null) continue;
     const email = composeInboxEmail({
       name,

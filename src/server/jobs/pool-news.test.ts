@@ -9,11 +9,13 @@ const step = <Result>(name: string, result: Result) =>
     return result;
   });
 const info = vi.fn();
-const log = { ...logger, info };
+const error = vi.fn();
+const log = { ...logger, info, error };
 
 beforeEach(() => {
   steps.length = 0;
   info.mockReset();
+  error.mockReset();
 });
 
 it("deletes what is old, makes what is new, and only then writes emails that count it", async () => {
@@ -33,4 +35,17 @@ it("only deletes while the pool is off", async () => {
     notifications: null,
   });
   expect(steps).toEqual(["tidy", "make"]);
+});
+
+it("still writes the emails when no notifications could be made, and then fails", async () => {
+  const broken = new TypeError("Failed query: insert … params: a name");
+  const make = vi.fn(async () => Promise.reject(broken));
+  const deps = { tidy: step("tidy", 0), make, email: step("email", 3) };
+  await expect(runPoolNews({ ...deps, logger: log })).rejects.toBe(broken);
+  expect(steps).toEqual(["tidy", "email"]);
+  expect(error.mock.calls).toEqual([["pool notifications failed", { error: "TypeError" }]]);
+  expect(info).toHaveBeenCalledWith(
+    "pool inboxes looked after",
+    expect.objectContaining({ emails: 3 }),
+  );
 });

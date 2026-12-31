@@ -10189,6 +10189,89 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.pool_chat_block": {
+      "name": "pool_chat_block",
+      "schema": "",
+      "columns": {
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "pool_chat_block_user_id_idx": {
+          "name": "pool_chat_block_user_id_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "pool_chat_block_workspace_id_workspace_id_fk": {
+          "name": "pool_chat_block_workspace_id_workspace_id_fk",
+          "tableFrom": "pool_chat_block",
+          "tableTo": "workspace",
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "pool_chat_block_user_id_user_id_fk": {
+          "name": "pool_chat_block_user_id_user_id_fk",
+          "tableFrom": "pool_chat_block",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "pool_chat_block_workspace_id_user_id_pk": {
+          "name": "pool_chat_block_workspace_id_user_id_pk",
+          "columns": [
+            "workspace_id",
+            "user_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.pool_entry": {
       "name": "pool_entry",
       "schema": "",
@@ -11244,6 +11327,21 @@
           ],
           "isUnique": true,
           "where": "\"pool_report\".\"decided_at\" is null and \"pool_report\".\"about_message\"",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "pool_report_message_id_idx": {
+          "name": "pool_report_message_id_idx",
+          "columns": [
+            {
+              "expression": "message_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
           "concurrently": false,
           "method": "btree",
           "with": {}

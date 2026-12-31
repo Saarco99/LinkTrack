@@ -1823,20 +1823,22 @@
       "goneTitle": "Chat not found",
       "gone": "This chat is not there any more, or the track has left the pool.",
       "offline": "No connection right now. It keeps trying.",
+      "signedOutTitle": "You are signed out",
+      "signedOut": "You are signed out. <link>Sign in again</link> to go on with this chat.",
       "close": "Close",
       "options": "Options",
       "openContact": "Open the contact",
       "sharesEmail": "They can see your email address.",
       "hasEmail": "{name} shares an email address with you.",
       "share": {
-        "text": "Show {name} your email address. You can take it back later.",
+        "text": "Show {name} your email address. You can hide it again later, but they may have saved it by then.",
         "button": "Share my email address",
         "done": "{name} can see your email address now."
       },
       "unshare": {
-        "text": "Hide your email address again. They may have written it down already.",
+        "text": "Hide your email address again. They may have saved it already.",
         "button": "Stop sharing",
-        "done": "{name} does not see your email address any more."
+        "done": "LinkTrack does not show {name} your email address any more."
       },
       "save": {
         "text": "Keep {name} and the address in your contacts.",
@@ -1844,7 +1846,7 @@
         "done": "{name} is in your contacts now."
       },
       "block": {
-        "text": "Nobody can write here any more. {name} gets no message about it.",
+        "text": "Nobody can write here any more. {name} gets no message about it.{shares, select, yes { They will not see your email address here any more.} other {}}",
         "button": "Block",
         "done": "You blocked {name}."
       },
@@ -1862,7 +1864,8 @@
       "failed": "That did not work. Try again.",
       "log": "Messages with {name}",
       "older": "Show older messages",
-      "privacyListener": "{name} sees your listener name and what you do, not your email address. You can write 3 messages, then wait for an answer.",
+      "newMessage": "New message",
+      "privacyListener": "{name} sees your listener name and your role, for example DJ. They do not see your email address. You can write 3 messages, then wait for an answer.",
       "privacyArtist": "No messages here yet.",
       "about": "About <track></track>",
       "deleted": "LinkTrack deleted this message.",
@@ -1883,7 +1886,8 @@
         "too_long": "Use at most {max} characters.",
         "too_fast": "That was a lot at once. Wait a minute and send it again.",
         "gone": "This chat or this track is not there any more, so that was not sent.",
-        "failed": "That was not sent. Your words are still here. Try again."
+        "failed": "That was not sent. Your words are still here. Try again.",
+        "signed_out": "You are signed out, so that was not sent. Your words are still here."
       },
       "problems": {
         "closed": "The pool is closed right now. You can read your messages, but not write.",
@@ -1954,7 +1958,7 @@
       "none": "No artist sees your email address. You can share it in a chat.",
       "stop": "Stop showing my address",
       "stopLabel": "Stop showing my address to {artist}",
-      "stopped": "{artist} does not see your address any more."
+      "stopped": "LinkTrack does not show {artist} your address any more."
     },
     "mine": {
       "title": "My tracks",

@@ -1,12 +1,14 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import type { InboxCount } from "@/server/services/pool-news";
+import { useIsLookedAt } from "./use-is-looked-at";
 
 /*
  * How much is new in the inbox. The server says it with the page; reading a
- * chat or the notifications says it again, without a new page.
+ * chat or the notifications says it again, without a new page. A layout stays
+ * while somebody moves around, so the number also asks by itself.
  */
 let newest: InboxCount | null = null;
 const watching = new Set<() => void>();
@@ -29,6 +31,31 @@ export function useInboxCount(fromServer: InboxCount): InboxCount {
     () => null,
   );
   return kept && kept.at > fromServer.at ? kept : fromServer;
+}
+
+const ASK_EVERY_MS = 60_000;
+/** Several numbers on one page ask once. */
+let askedAt = 0;
+
+function useFreshCount(): void {
+  const lookedAt = useIsLookedAt();
+  useEffect(() => {
+    if (!lookedAt) return;
+    const ask = async () => {
+      if (Date.now() - askedAt < ASK_EVERY_MS / 2) return;
+      askedAt = Date.now();
+      try {
+        const answer = await fetch("/pool/inbox/count", { cache: "no-store" });
+        // It comes from this site alone.
+        if (answer.ok) setInboxCount((await answer.json()) as InboxCount);
+      } catch {
+        // The next question comes in a minute.
+      }
+    };
+    void ask();
+    const timer = setInterval(ask, ASK_EVERY_MS);
+    return () => clearInterval(timer);
+  }, [lookedAt]);
 }
 
 const MOST_SHOWN = 99;
@@ -54,6 +81,9 @@ export function InboxBadge({
   part?: "messages" | "notifications";
 }) {
   const { messages, notifications } = useInboxCount(count);
+  useFreshCount();
+  // What one part of the page has just heard, every other part shows too.
+  useEffect(() => setInboxCount(count), [count]);
   if (part) return <NewCount value={part === "messages" ? messages : notifications} />;
   return <NewCount value={messages + notifications} />;
 }

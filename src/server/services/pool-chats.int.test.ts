@@ -9,6 +9,7 @@ import {
   listenerProfile,
   poolBlock,
   poolChat,
+  poolChatBlock,
   poolEntry,
   poolMessage,
   poolNotification,
@@ -246,6 +247,25 @@ describe("the limits", () => {
     expect(await texts(mara, chatId)).toHaveLength(3);
   });
 
+  it("know a first message that is sent again after the track has left", async () => {
+    const { workspaceId, trackId, entryId, artist } = await inThePool();
+    const [mara, jo] = [await listener(), await listener()];
+    const first = { id: randomUUID(), entryId, text: "Hi" };
+    const sent = await sendMessage(mara, first);
+    expect(sent).toMatchObject({ ok: true });
+    await takeOutOfPool(workspaceId, trackId);
+    expect(await sendMessage(mara, first)).toEqual(sent);
+    const gone = { ok: false, code: "gone" };
+    // Another message, and the same id from somebody who did not write it.
+    expect(await sendMessage(mara, { ...first, id: randomUUID() })).toEqual(gone);
+    expect(await sendMessage(jo, first)).toEqual(gone);
+    const chatId = sent.ok ? sent.chatId : "";
+    const answer = randomUUID();
+    await sendMessage(artist, { id: answer, chatId, text: "Thank you!" });
+    expect(await sendMessage(mara, { ...first, id: answer })).toEqual(gone);
+    expect(await texts(mara, chatId)).toEqual(["listener: Hi", "artist: Thank you!"]);
+  });
+
   it("let a listener start so many chats a day", async () => {
     const { workspaceId, entryId, chatId, mara } = await talk();
     const others = await Promise.all(Array.from({ length: CHATS_A_DAY - 2 }, createArtist));
@@ -317,6 +337,71 @@ describe("a block", () => {
     expect(await readChat(who, chatId)).toMatchObject({ youBlocked: true });
     await blockChat(who, { chatId, on: false });
     expect(await say(who)).toMatchObject({ ok: true });
+  });
+
+  it("by the artist holds when the chat is gone and the listener joins again", async () => {
+    const artist = await createArtist();
+    const { mara, chatId, entryId } = await talk(artist);
+    // An artist who listens has an account that stays when they leave the pool.
+    const rosa = { userId: (await createArtist()).userId, workspaceId: null };
+    const join = () =>
+      saveListenerProfile(rosa.userId, { publicName: "Rosa", role: "dj", genres: ["techno"] });
+    const leave = () => leavePool({ userId: rosa.userId, signedInAt: new Date() });
+    const write = () => sendMessage(rosa, { entryId, text: "Hi" });
+    const blocks = () =>
+      db()
+        .select({ userId: poolChatBlock.userId })
+        .from(poolChatBlock)
+        .where(eq(poolChatBlock.workspaceId, artist.workspaceId));
+    await join();
+    const sent = await write();
+    const rosasChat = { chatId: sent.ok ? sent.chatId : "" };
+    await blockChat(artist, { ...rosasChat, on: true });
+    await blockChat(artist, { ...rosasChat, on: true });
+    expect(await blocks()).toEqual([{ userId: rosa.userId }]);
+    await leave();
+    await join();
+    expect(await write()).toEqual({ ok: false, code: "over" });
+    expect(await chatFromTrack(rosa.userId, entryId)).toMatchObject({ id: null, problem: "over" });
+    // Other artists did not block them, and this artist blocked nobody else.
+    const other = await inThePool();
+    expect(await sendMessage(rosa, { entryId: other.entryId, text: "Hi" })).toMatchObject({
+      ok: true,
+    });
+    expect(await sendMessage(mara, { chatId, text: "Hi" })).toMatchObject({ ok: true });
+    // The artist's data says that there is one, and not who came back.
+    const data = await listenerData(artist.userId, artist.workspaceId);
+    expect(data?.blockedWithoutChat).toEqual([{ blockedAt: expect.any(Date) }]);
+    expect((await listenerData(rosa.userId))?.blockedWithoutChat).toEqual([]);
+  });
+
+  it("by the artist holds when the chat was deleted for its age, and not after they lift it", async () => {
+    const { mara, artist, chatId, entryId, say } = await talk();
+    await blockChat(artist, { chatId, on: true });
+    // It is in the chat's own part of the data while there is one.
+    expect(await listenerData(artist.userId, artist.workspaceId)).toMatchObject({
+      chatsWithListeners: [{ blockedByYouAt: expect.any(Date) }],
+      blockedWithoutChat: [],
+    });
+    await blockChat(artist, { chatId, on: false });
+    expect(await say(mara)).toMatchObject({ ok: true });
+    await db().delete(poolChat).where(eq(poolChat.id, chatId));
+    const again = await sendMessage(mara, { entryId, text: "Hi" });
+    expect(again).toMatchObject({ ok: true });
+
+    await blockChat(artist, { chatId: again.ok ? again.chatId : "", on: true });
+    await db()
+      .update(poolChat)
+      .set({ lastMessageAt: sql`now() - interval '13 months'` });
+    expect(await deleteOldChats()).toBe(1);
+    expect(await sendMessage(mara, { entryId, text: "Hi" })).toEqual({ ok: false, code: "over" });
+  });
+
+  it("by the listener is no block by the artist", async () => {
+    const { mara, chatId } = await talk();
+    await blockChat(mara, { chatId, on: true });
+    const blocks = db().select().from(poolChatBlock).where(eq(poolChatBlock.userId, mara.userId));
+    expect(await blocks).toEqual([]);
   });
 
   it("by an admin leaves the chat to read, and nothing to write", async () => {
@@ -436,6 +521,17 @@ describe("what is new", () => {
     await say(artist);
     expect(await unreadMessages(artist)).toEqual([]);
     expect(await unreadMessages(mara)).toHaveLength(1);
+  });
+
+  it("looks only into chats with a message after the last one that was read", async () => {
+    const { artist, chatId } = await talk();
+    const { messages } = (await readChat(artist, chatId))!;
+    await markChatRead(artist, { chatId, messageId: messages[0]!.id });
+    // The time of the chat's last message decides, before any message is read.
+    await db().execute(sql`update pool_message set created_at = created_at + interval '1 second'`);
+    expect(await unreadMessages(artist)).toEqual([]);
+    await db().execute(sql`update pool_chat set last_message_at = now() + interval '1 second'`);
+    expect(await unreadMessages(artist)).toHaveLength(1);
   });
 
   it("has both kinds of chats of somebody who is an artist and a listener", async () => {
@@ -585,6 +681,7 @@ describe("the end of a chat", () => {
         sendMessage(mara, { chatId, entryId, text: "Bye" }),
         say(artist),
         blockChat(artist, { chatId, on: true }),
+        blockChat(artist, { chatId, on: false }),
         leavePool({ userId: mara.userId, signedInAt: new Date() }),
       ]);
       expect(await readChat(artist, chatId)).toBeNull();

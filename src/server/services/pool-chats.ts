@@ -23,12 +23,14 @@ import {
   listenerProfile,
   poolBlock,
   poolChat,
+  poolChatBlock,
   poolEntry,
   poolMessage,
   poolReport,
   track,
   trackAudio,
   user,
+  workspace,
 } from "@/server/db/schema";
 import { parseContactInput } from "@/server/domain/contacts/contact-input";
 import { contactRoles, type ContactRole } from "@/server/domain/contacts/contact-options";
@@ -306,14 +308,21 @@ export async function readChat(
   return chat && viewOf(chat, who, before);
 }
 
+/** Why a listener cannot start a chat with this artist, whom they have none with. */
 async function whyNotStartNow(
   reader: Executor,
   userId: string,
-  takesMessages: boolean,
+  { workspaceId, takesMessages }: { workspaceId: string; takesMessages: boolean },
 ): Promise<WriteProblem | StartProblem | null> {
   const { poolOpen, shutOut } = await standingOf(reader, userId);
   if (shutOut) return "shut_out";
   if (!poolOpen) return "closed";
+  // The artist blocked them in a chat that is gone since.
+  const [block] = await reader
+    .select({ userId: poolChatBlock.userId })
+    .from(poolChatBlock)
+    .where(and(eq(poolChatBlock.workspaceId, workspaceId), eq(poolChatBlock.userId, userId)));
+  if (block) return "over";
   const [today] = await reader
     .select({ chats: count() })
     .from(poolChat)
@@ -355,7 +364,7 @@ export async function chatFromTrack(userId: string, entryId: string): Promise<Ch
       .where(eq(artistProfile.workspaceId, entry.workspaceId));
     return {
       name: artist?.name ?? null,
-      problem: await whyNotStartNow(tx, userId, entry.takesMessages),
+      problem: await whyNotStartNow(tx, userId, entry),
     };
   });
   if (!found) return null;
@@ -430,6 +439,22 @@ async function isWritten(
   return found !== undefined;
 }
 
+/** The chat that this message of the listener is in, whether or not they can still hear the track. */
+async function chatOfWritten(tx: Transaction, userId: string, id: string): Promise<string | null> {
+  const [found] = await tx
+    .select({ chatId: poolMessage.chatId })
+    .from(poolMessage)
+    .innerJoin(poolChat, eq(poolChat.id, poolMessage.chatId))
+    .where(
+      and(
+        eq(poolMessage.id, id),
+        eq(poolMessage.fromArtist, false),
+        eq(poolChat.listenerUserId, userId),
+      ),
+    );
+  return found?.chatId ?? null;
+}
+
 /**
  * Writes in a chat, or to the artist of a track; then the first message makes
  * the chat. `entryId` is the track the listener writes from. `id` names the
@@ -451,6 +476,8 @@ export async function sendMessage(
         .from(listenerProfile)
         .where(eq(listenerProfile.userId, who.userId))
         .for("no key update");
+      const written = id === undefined ? null : await chatOfWritten(tx, who.userId, id);
+      if (written !== null) return { ok: true, chatId: written };
     }
     // Before the chat is held: leaving the pool holds the listener first, too.
     const entry = input.entryId ? await lockForListener(tx, who.userId, input.entryId) : null;
@@ -458,7 +485,7 @@ export async function sendMessage(
     const chatId = input.chatId ?? (about && (await chatWith(tx, who.userId, about.workspaceId)));
     if (chatId === null) {
       if (!about) return { ok: false, code: "gone" };
-      const problem = await whyNotStartNow(tx, who.userId, about.takesMessages);
+      const problem = await whyNotStartNow(tx, who.userId, about);
       if (problem) return { ok: false, code: problem };
       const { workspaceId } = about;
       const [chat] = await tx
@@ -518,6 +545,8 @@ async function unreadOf(
       and(
         mine(who),
         chatIds ? inArray(poolChat.id, [...chatIds]) : undefined,
+        // Most chats are read to the end: their messages need no look.
+        or(sql`${readAt} is null`, gt(poolChat.lastMessageAt, sql`${readAt}`)),
         or(sql`${readAt} is null`, gt(poolMessage.createdAt, sql`${readAt}`)),
       ),
     );
@@ -619,6 +648,15 @@ async function changeChat(
   change: (chat: Chat, tx: Transaction) => Promise<Partial<typeof poolChat.$inferInsert> | null>,
 ): Promise<boolean> {
   return db().transaction(async (tx) => {
+    // A block names both sides. They are held before the chat, as when a
+    // listener leaves or a workspace is deleted, so neither waits for the other.
+    await tx
+      .select({ id: poolChat.id })
+      .from(poolChat)
+      .innerJoin(workspace, eq(workspace.id, poolChat.workspaceId))
+      .innerJoin(user, eq(user.id, poolChat.listenerUserId))
+      .where(and(eq(poolChat.id, chatId), mine(who)))
+      .for("key share", { of: [workspace, user] });
     const chat = await holdChat(tx, who, chatId);
     const changed = chat && (await change(chat, tx));
     if (!changed) return false;
@@ -656,13 +694,25 @@ export async function shareEmail(input: {
   });
 }
 
-/** Ends the talk for both, or lets it go on. Only who blocked can take it back. */
+/**
+ * Ends the talk for both, or lets it go on. Only who blocked can take it back.
+ * The artist's block is also kept beside the chat, which goes when the
+ * listener leaves the pool.
+ */
 export async function blockChat(
   who: ChatReader,
   input: { chatId: string; on: boolean },
 ): Promise<boolean> {
-  return changeChat(who, input.chatId, async (chat) => {
+  return changeChat(who, input.chatId, async (chat, tx) => {
     if (sideOf(chat, who) === "artist") {
+      const { workspaceId, listenerUserId: userId } = chat;
+      if (input.on) {
+        await tx.insert(poolChatBlock).values({ workspaceId, userId }).onConflictDoNothing();
+      } else {
+        await tx
+          .delete(poolChatBlock)
+          .where(and(eq(poolChatBlock.workspaceId, workspaceId), eq(poolChatBlock.userId, userId)));
+      }
       return { artistBlockedAt: input.on ? (chat.artistBlockedAt ?? new Date()) : null };
     }
     if (!input.on) return { listenerBlockedAt: null };
@@ -758,7 +808,7 @@ export async function workspaceHasChat(workspaceId: string): Promise<boolean> {
   return chat !== undefined;
 }
 
-/** Deletes chats a year after their last message. */
+/** Deletes chats a year after their last message. A block by the artist stays. */
 export async function deleteOldChats(): Promise<number> {
   const deleted = await db()
     .delete(poolChat)

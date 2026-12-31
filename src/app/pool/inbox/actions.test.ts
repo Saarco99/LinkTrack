@@ -2,9 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { logger } from "@/lib/logger";
 import { MESSAGE_MAX } from "@/server/domain/pool-chat";
 
-const { findInbox, requireInbox, chats, news, reportMessage, sendPoolEmails } = vi.hoisted(() => ({
+const { findInbox, chats, news, reportMessage, sendPoolEmails } = vi.hoisted(() => ({
   findInbox: vi.fn(),
-  requireInbox: vi.fn(),
   chats: {
     blockChat: vi.fn(),
     markChatRead: vi.fn(),
@@ -18,7 +17,7 @@ const { findInbox, requireInbox, chats, news, reportMessage, sendPoolEmails } = 
   sendPoolEmails: vi.fn(),
 }));
 vi.mock("next/server", () => ({ after: (task: () => unknown) => task() }));
-vi.mock("@/server/auth/session", () => ({ findInbox, requireInbox }));
+vi.mock("@/server/auth/session", () => ({ findInbox }));
 vi.mock("@/server/services/pool-chats", () => chats);
 vi.mock("@/server/services/pool-news", () => news);
 vi.mock("@/server/services/pool-message-reports", () => ({ reportMessage }));
@@ -55,7 +54,6 @@ beforeEach(() => {
   vi.resetAllMocks();
   const owner = { user: { id: "mara" }, workspaceId: "ws-1", listener: null };
   findInbox.mockResolvedValue(owner);
-  requireInbox.mockResolvedValue(owner);
   chats.sendMessage.mockResolvedValue({ ok: true, chatId: ID });
   chats.readChat.mockResolvedValue(chat);
   chats.shareEmail.mockResolvedValue(true);
@@ -66,11 +64,10 @@ beforeEach(() => {
 
 it("does nothing for a signed-out visitor, or an account without an inbox", async () => {
   findInbox.mockResolvedValue(null);
-  requireInbox.mockRejectedValue(new Error("not found"));
   const text = "Great drop.";
   expect(await actions.sendMessageAction({ id: SENT, chatId: ID, entryId: null, text })).toEqual({
     ok: false,
-    code: "gone",
+    code: "signed_out",
   });
   expect(await actions.readChatAction(ID, OTHER)).toBeNull();
   expect(await actions.readNewsAction(ID)).toBeNull();
@@ -80,7 +77,7 @@ it("does nothing for a signed-out visitor, or an account without an inbox", asyn
   expect(await actions.reportMessageAction(ID, idle, report("illegal"))).toMatchObject({
     problem: "gone",
   });
-  await expect(actions.setInboxEmailAction(true)).rejects.toThrow("not found");
+  expect(await actions.setInboxEmailAction(true)).toBeNull();
   expectNothing();
 });
 
@@ -107,7 +104,7 @@ it("does nothing with an id that is none, and never asks the database for it", a
     problem: "gone",
   });
   // @ts-expect-error As above.
-  await expect(actions.setInboxEmailAction("yes")).rejects.toThrow();
+  expect(await actions.setInboxEmailAction("yes")).toBeNull();
   expectNothing();
 });
 
@@ -183,6 +180,13 @@ it("shows the chat again after a change, and nothing when it was not theirs to c
   expect(chats.readChat).not.toHaveBeenCalled();
 });
 
+it("says that a change worked when nothing is left of the chat after it", async () => {
+  // It held only a shared address.
+  chats.readChat.mockResolvedValue(null);
+  expect(await actions.shareEmailAction(ID, false)).toBe("gone");
+  expect(await actions.blockChatAction(ID, false)).toBe("gone");
+});
+
 it("stops a program that presses without end", async () => {
   const owner = { user: { id: "a-program" }, workspaceId: null, listener: null };
   findInbox.mockResolvedValue(owner);
@@ -194,6 +198,7 @@ it("stops a program that presses without end", async () => {
   expect(await actions.shareEmailAction(ID, true)).toBeNull();
   expect(await actions.blockChatAction(ID, true)).toBeNull();
   expect(await actions.saveContactAction(ID)).toBeNull();
+  expect(await actions.setInboxEmailAction(true)).toBeNull();
   expectNothing();
 });
 

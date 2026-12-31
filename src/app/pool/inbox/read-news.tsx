@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { setInboxCount } from "@/components/pool/inbox-badge";
-import { useIsLookedAt } from "@/components/pool/use-chat";
+import { useIsLookedAt } from "@/components/pool/use-is-looked-at";
 import { readNewsAction } from "./actions";
 
 /** Notifications are read once somebody has the list in front of them. The marks stay until the next visit. */

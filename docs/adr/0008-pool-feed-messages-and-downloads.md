@@ -45,6 +45,7 @@ Three rules of ADR-0007 stand in the way: no downloads, one comment that nobody 
 - The artist sees the listener's public name and role. The email address shows only after "Share my email address", and a second press takes it back. Then the artist can save the listener as a contact. Nobody becomes a contact on their own.
 - An artist can turn messages off for a track.
 - Either side can block the other: nobody can write in that chat any more, and no notification is sent about it.
+- **An artist's block outlasts the chat.** It is kept beside it (`pool_chat_block`: the workspace, the account and the time, nothing else), because the chat goes when the listener leaves the pool and 12 months after its last message. Somebody who leaves and joins again with the same account cannot write to that artist. Once the chat is gone, the artist has no place to lift the block, so it stays until the account or the workspace is deleted. Accepted: an account without a workspace is deleted when it leaves, and its block with it, so that person can sign up again and write once more. Remembering who they were would mean keeping the address of somebody who asked to be deleted.
 - Either side can **report** a message. The report keeps the words and what was written just before. An admin reads a chat only through a report, and only that part of it. An admin can delete a message, as with comments until now.
 - An account that is blocked from the pool can read its chats and not write.
 - A chat goes with the listener side, with the artist's workspace, and 12 months after its last message.
@@ -54,6 +55,7 @@ Three rules of ADR-0007 stand in the way: no downloads, one comment that nobody 
 ### 5. Notifications
 
 - They are in the inbox, next to the messages: somebody asks for a download; the artist said yes; a track you liked leaves within a day; your track reached the Top 10; 10, 25, 50, 100, 250, 500 or 1,000 people listened to your track; your track's time is over.
+- The steps count only people who are listeners now and still have their listening. The number on the track page also has those who left or cleared it, as totals without names, and one person who clears and plays again every day adds one there each time. So the news of a step may come later than the number on the page.
 - Each one is stored once, belongs to one person and is deleted after 60 days.
 - **One email a day at most**, only when a message or a question for a download waits unread, with numbers and no words from the chat. It can be turned off in the inbox and with a link in the email.
 - An open chat asks for new messages every few seconds while the page is in front. Notifications on the phone's lock screen are not part of this.

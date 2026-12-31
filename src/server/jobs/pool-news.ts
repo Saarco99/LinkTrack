@@ -13,7 +13,9 @@ export interface PoolNewsRun {
 
 /**
  * Looks after the inboxes of the pool. A second run adds nothing: a
- * notification is there once, and an email goes out once a day at most.
+ * notification is there once, and an email goes out once a day at most. The
+ * emails are about messages, so they go out also when no notifications could be
+ * made; the run fails after them.
  */
 export async function runPoolNews(deps: {
   /** Also while the pool is off. */
@@ -23,9 +25,21 @@ export async function runPoolNews(deps: {
   logger: Logger;
 }): Promise<PoolNewsRun> {
   const oldChats = await deps.tidy();
-  const notifications = await deps.make();
-  const emails = notifications === null ? 0 : await deps.email();
+  let notifications: number | null = null;
+  let failure: { error: unknown } | null = null;
+  try {
+    notifications = await deps.make();
+  } catch (error) {
+    failure = { error };
+    // The error of a query names its values.
+    deps.logger.error("pool notifications failed", {
+      error: error instanceof Error ? error.name : "unknown",
+    });
+  }
+  const poolIsOff = notifications === null && failure === null;
+  const emails = poolIsOff ? 0 : await deps.email();
   const result = { oldChats, notifications, emails };
   deps.logger.info("pool inboxes looked after", { ...result });
+  if (failure) throw failure.error;
   return result;
 }

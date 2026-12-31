@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { rm } from "node:fs/promises";
-import { eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createArtist, createListener, createUploaded } from "@tests/integration/pool";
 import { db } from "@/server/db/client";
@@ -13,12 +13,16 @@ import {
   poolListen,
   poolMessage,
   poolNotification,
+  track as trackTable,
   user,
+  workspace,
 } from "@/server/db/schema";
 import { leavePool, listenerData, saveListenerProfile } from "./listeners";
 import * as listeners from "./listeners";
 import { putInPool, takeOutOfPool } from "./pool";
+import * as chart from "./pool-chart";
 import { blockChat, markChatRead, readChat, sendMessage, type ChatReader } from "./pool-chats";
+import * as chats from "./pool-chats";
 import {
   countNew,
   deleteOldNews,
@@ -97,9 +101,40 @@ describe("news for the artist", () => {
       },
     ]);
     expect(await newsOf(other.userId)).toEqual([]);
-    // Somebody who leaves still counts, and makes no second one.
+    // A step stays told when somebody leaves, and is not told again.
     await leavePool({ userId: people[0]!, signedInAt: new Date() });
     expect(await makePoolNews()).toBe(0);
+  });
+
+  it("counts for a step only people who are listeners now", async () => {
+    const track = await inThePool();
+    // One person who clears their listening and plays again adds one here each day.
+    await db().update(poolEntry).set({ goneListeners: 9 }).where(eq(poolEntry.id, track.entryId));
+    await played(track, [await createListener()]);
+    expect(await makePoolNews()).toBe(0);
+  });
+
+  it("does not stop for a track or an account that is deleted meanwhile", async () => {
+    const [stays, noTrack, noWorkspace, noAccount, deletedNow] = await Promise.all(
+      Array.from({ length: 5 }, () => inThePool()),
+    );
+    for (const track of [stays, noTrack, noWorkspace, noAccount, deletedNow]) {
+      await endsIn(track!, "-1 hour");
+    }
+    // Between reading the stays and saving what is due.
+    vi.spyOn(chart, "topTenEntries").mockImplementation(async () => {
+      await db().delete(trackTable).where(eq(trackTable.id, noTrack!.trackId));
+      await db().delete(workspace).where(eq(workspace.id, noWorkspace!.workspaceId));
+      await db().delete(user).where(eq(user.id, noAccount!.userId));
+      return new Set();
+    });
+    await db().transaction(async (tx) => {
+      // This one is not finished: the job does not wait for it.
+      await tx.delete(trackTable).where(eq(trackTable.id, deletedNow!.trackId));
+      expect(await makePoolNews()).toBe(1);
+    });
+    expect(await newsOf(stays!.userId)).toEqual(["time_over"]);
+    expect(await newsOf(deletedNow!.userId)).toEqual([]);
   });
 
   it("tells about the Top 10 and the end once each", async () => {
@@ -301,6 +336,58 @@ describe("the daily email", () => {
       await addressOf(artist.userId),
       await addressOf(mara.userId),
     ]);
+  });
+
+  it("comes again for a message that was saved while the last one was made", async () => {
+    const { artist, mara, say } = await talk();
+    await hoursPass(2);
+    const count = chats.unreadMessages;
+    const counting = vi.spyOn(chats, "unreadMessages").mockImplementation(async (who) => {
+      const waiting = await count(who);
+      await say(mara, "One more thing.");
+      return waiting;
+    });
+    const { send, to, run } = mailer();
+    await run();
+    counting.mockRestore();
+    expect(to()).toEqual([await addressOf(artist.userId)]);
+    expect(send.mock.calls[0]![1].subject).toContain("1 new message");
+    await hoursPass(25);
+    await run();
+    expect(send.mock.calls[1]?.[1].subject).toContain("2 new messages");
+  });
+
+  it("does not stop for an account that is deleted while others get theirs", async () => {
+    const all = [await talk(), await talk(), await talk()];
+    await hoursPass(2);
+    const { send, to, run } = mailer();
+    let deleted = false;
+    send.mockImplementation(async ({ address }) => {
+      const others = await Promise.all(all.map(({ userId }) => addressOf(userId).catch(() => "")));
+      const next = all[others.findIndex((other) => other !== address)]!;
+      if (!deleted) await db().delete(user).where(eq(user.id, next.userId));
+      deleted = true;
+      return arrived;
+    });
+    expect(await run()).toBe(2);
+    expect(to()).toHaveLength(2);
+  });
+
+  it("asks only for people in chats with a message after the last one they read", async () => {
+    const { artist, mara, chatId } = await talk();
+    await hoursPass(2);
+    const { messages } = (await readChat(artist, chatId))!;
+    await markChatRead(artist, { chatId, messageId: messages[0]!.id });
+    // Both read all of it: the chat's own times say so, whatever its messages say.
+    await db()
+      .update(poolChat)
+      .set({ lastMessageAt: sql`${poolChat.artistReadAt}` })
+      .where(and(eq(poolChat.id, chatId), eq(poolChat.listenerUserId, mara.userId)));
+    await db().execute(sql`update pool_message set created_at = created_at + interval '1 second'`);
+    const counting = vi.spyOn(chats, "unreadMessages");
+    const { run } = mailer();
+    await run();
+    expect(counting).not.toHaveBeenCalled();
   });
 
   it("does not go for a message that was read, or in a chat that is blocked", async () => {

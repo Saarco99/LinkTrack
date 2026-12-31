@@ -49,6 +49,7 @@ import {
   releaseTrack,
   poolChart,
   poolChat,
+  poolChatBlock,
   poolClip,
   poolEntry,
   poolListen,
@@ -270,6 +271,7 @@ export async function createFullTree(workspaceId: string) {
       .values({ workspaceId, listenerUserId: ownerId })
       .returning({ id: poolChat.id }),
   ).id;
+  await database.insert(poolChatBlock).values({ workspaceId, userId: ownerId });
   await database
     .insert(poolMessage)
     .values({ chatId, workspaceId, fromArtist: false, entryId, body: "Great drop." });
