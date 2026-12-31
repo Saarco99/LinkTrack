@@ -1,6 +1,6 @@
 # ADR-0007: Listener accounts and a time-limited track pool
 
-- **Status:** Accepted
+- **Status:** Accepted. ADR-0008 changes comments, who sees numbers, and downloads (sections 3, 4, 5 and 8)
 - **Date:** 2026-12-29
 - **Deciders:** maintainer
 - **Adds to:** ADR-0001 (every account has a workspace) and ADR-0003 (every domain table is scoped by workspace)

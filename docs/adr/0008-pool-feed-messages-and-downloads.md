@@ -1,0 +1,109 @@
+# ADR-0008: The pool as a feed, with messages and downloads
+
+- **Status:** Accepted
+- **Date:** 2026-12-31
+- **Deciders:** maintainer
+- **Changes:** ADR-0007, sections 3 (comments, who sees numbers), 4 and 5 (downloads) and 8 (reports about comments). Everything else there stays.
+
+## Context
+
+The track pool (ADR-0007) is a list of players with 20 tracks on a page. The maintainer wants people who come to the pool to get a page like the short-video feeds they know: one track fills the screen, a swipe brings the next one, and it plays by itself. They also asked for downloads that the artist allows, a chat in place of the single comment, notifications, and three of a track's numbers in the feed.
+
+Three rules of ADR-0007 stand in the way: no downloads, one comment that nobody can answer, and numbers that only the artist sees. This record says what replaces them.
+
+## Decision
+
+### 1. The feed
+
+- `/pool` shows **one track per screen** and replaces the list. New, Top 10, Ending soon and Genre stay.
+- **The track you see is the one you hear.** The first sound needs a press, because browsers ask for one. After it, a track starts when it stands still, and the one before it stops at once.
+- The same two `<audio>` elements play every track: one is heard while the other has the next sound ready. Phones let only an element that was pressed once start by itself, so the first press starts both.
+- **Tracks the listener has not heard come first**, and the end of the feed says so. More tracks load before the end is reached. The page asks for what follows the last track it has, not for a page number, so nothing repeats or is left out while tracks come and go.
+- "Not for me" takes a track out of this listener's feed. It says nothing to the artist and gives the track no bad mark. The settings bring hidden tracks back.
+- **Pages of the pool have a bar of their own at the top** (feed, inbox, my tracks, you) and none at the bottom. In the artist's app, the way in is a Pool button next to Help, with the number of new messages and notifications.
+- `?track=` opens the feed at one track. A track that has left says so.
+
+### 2. The 45 seconds
+
+- The feed plays **45 seconds of each track**, and plays them again until the listener swipes. This is called the **short**. A switch says **Short / Full track**, and the full track goes on from the same moment.
+- Each stay stores where its 45 seconds start. The artist picks it when the track goes in and may change it later. The first offer is the track's best moment, and without one the loudest 45 seconds of its waveform. A track of 45 seconds or less plays whole.
+- **The 45 seconds are a file of their own**, made by the worker, so they start at once and cost little traffic. Until the file is there, the feed plays the light copy from that moment. The file goes when the stay ends.
+- **Hearing the 45 seconds again adds nothing** to how far somebody got: each part of a track counts once. A play stays more than 5 seconds of real listening. "Went on to the full track" is a number of its own: pressed, and more than 5 seconds heard after it.
+- The points of the Top 10 do not change. The extra point needs three quarters of the **whole** track.
+
+### 3. Numbers in the feed
+
+- **Every listener sees three numbers** of a track: how many people listened, liked it and would play it. They show from 5 listeners on. Below that, the feed says that few people know the track.
+- **Everything else is for the artist**, on their own tracks: how many went on to the full track, how many heard three quarters of it, and who listens by role (DJs, producers and so on), never by name. A role with fewer than 3 people is counted under "others". Places in the Top 10 stay visible to every listener, as before.
+
+### 4. Messages
+
+- **A chat between one listener and one artist** replaces the comment. The listener starts it, from a track that is in the pool. It goes on after the track has left.
+- An artist cannot write first to somebody who only listened. A question for a download counts as a start.
+- Text only, 500 characters. No files and no pictures. Links to this LinkTrack can be pressed; other addresses are plain text.
+- **At most 3 messages in a row without an answer**, and at most 20 new chats a day for one listener.
+- The artist sees the listener's public name and role. The email address shows only after "Share my email address", and a second press takes it back. Then the artist can save the listener as a contact. Nobody becomes a contact on their own.
+- An artist can turn messages off for a track.
+- Either side can block the other: nobody can write in that chat any more, and no notification is sent about it.
+- Either side can **report** a message. The report keeps the words and what was written just before. An admin reads a chat only through a report, and only that part of it. An admin can delete a message, as with comments until now.
+- An account that is blocked from the pool can read its chats and not write.
+- A chat goes with the listener side, with the artist's workspace, and 12 months after its last message.
+- Comments and "Let this artist contact me" that exist today become chats.
+- An artist without a listener side can read and answer in the inbox, but not listen.
+
+### 5. Notifications
+
+- They are in the inbox, next to the messages: somebody asks for a download; the artist said yes; a track you liked leaves within a day; your track reached the Top 10; 10, 25, 50, 100, 250, 500 or 1,000 people listened to your track; your track's time is over.
+- Each one is stored once, belongs to one person and is deleted after 60 days.
+- **One email a day at most**, only when a message or a question for a download waits unread, with numbers and no words from the chat. It can be turned off in the inbox and with a link in the email.
+- An open chat asks for new messages every few seconds while the page is in front. Notifications on the phone's lock screen are not part of this.
+
+### 6. Downloads
+
+- The artist decides for each track: **ask me each time** (the default), everybody in the pool, or nobody. It can be changed at any time and counts from then on.
+- A track that can be downloaded shows a Download button in the feed. When the artist wants to be asked, the button is in the track's menu.
+- The artist picks the file: the upload as it is, or the MP3 copy.
+- **A download always comes with a name.** The artist sees who asked, who downloaded and when, and the page says so before the press. "An artist sees numbers" stays true for listening.
+- **The copy is marked** as that listener's, in the same way as downloads of private links (`docs/marked-downloads.md`), so the leak finder can name it. As there, a file that could be marked is marked or not sent.
+- "Not now" is not told to the listener.
+- Downloads stop when the track leaves the pool. At most 20 a day for one listener.
+
+### 7. Sharing
+
+- "Share" gives the address of the track in the pool, `/pool?track=…`. Somebody without an account gets a page to join for free that names **neither the title nor the artist**, and it plays nothing. After joining they land on the track. Previews in messengers say only that it is a track in the LinkTrack pool.
+- LinkTrack counts no shares: a press on Share does not prove that anything was sent.
+
+## Steps
+
+Each step is a pull request of its own and stays behind `POOL_MODE`:
+
+1. The 45 seconds and the artist's choice of them.
+2. The feed, its numbers and the Pool button.
+3. Messages and notifications.
+4. Downloads and questions for them.
+
+The published privacy page and terms must cover messages, names with downloads and numbers in the feed before `POOL_MODE=open`.
+
+### Who the new data belongs to
+
+ADR-0007 §3 lets what a listener does in the pool belong to a user instead of a workspace. The same line holds here: a listener's hidden tracks belong to **their user**, and a notification belongs to the person it is for, on either side. A chat, a question for a download and a download belong to **both sides**: the row carries the artist's `workspaceId` and the listener's user, and each side reads it only through its own.
+
+### Downloads stay off unless the artist says yes
+
+ADR-0007 §4 allowed the pool because it gave no files. That is replaced: a track in the pool can leave as a file, and only after an answer from its artist, to one person or for everybody. "Ask me each time" is the start and gives nobody a file by itself, so CLAUDE.md rule 3 holds. Tracks that are in the pool when this ships keep "no downloads" until their artist chooses, because they were told that there are none.
+
+## Consequences
+
+- Listeners and artists can talk, so somebody has to read reports about messages. The answer time stays 3 working days.
+- LinkTrack stores private messages for the first time. They are in the listener's own data download, never in a log, and an admin sees none without a report.
+- A track in the pool may now leave it as a file. The mark tells whose copy it was; it does not stop anybody.
+- More files on the disk: the 45 seconds of each stay, and a marked copy for each person who downloads, made when they ask and kept for a day. With "everybody may download" that can be one full-size file per person, so the disk needs an eye when a track is popular.
+
+## Alternatives considered
+
+- **Keeping the list next to the feed.** Two pages with the same tracks to build and to explain.
+- **Starting every track at its beginning.** Simple, but electronic music often begins with a minute of drums, and people swipe after seconds.
+- **Going on to the next track after 45 seconds.** Good without hands, but it takes away the moment in which somebody decides to hear the whole track.
+- **Cutting the 45 seconds out of the light copy at each request.** Saves a file, but a phone then needs several requests before the first sound.
+- **Comments with answers under a track, for everybody to read.** A public discussion about unreleased music that somebody has to watch.
+- **An outside chat service.** Gives private messages and names to a third party.
