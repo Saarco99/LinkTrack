@@ -10,7 +10,8 @@ An ADR records a decision that is hard to reverse: the stack, the data model, th
 | [0004](0004-license-fsl.md) | License under FSL-1.1-ALv2 | Accepted (self-hosting consequence superseded by ADR-0006) |
 | [0005](0005-personal-copies-and-hosted-licence.md) | Personal copies and the hosted licence | Accepted |
 | [0006](0006-hosted-only.md) | linktrack.app is the only supported way to use LinkTrack | Accepted |
-| [0007](0007-listener-accounts-and-track-pool.md) | Listener accounts and a time-limited track pool | Accepted |
+| [0007](0007-listener-accounts-and-track-pool.md) | Listener accounts and a time-limited track pool | Accepted (comments, numbers and downloads changed by ADR-0008) |
+| [0008](0008-pool-feed-messages-and-downloads.md) | The pool as a feed, with messages and downloads | Accepted |
 
 ## Writing a new ADR
 
