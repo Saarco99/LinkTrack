@@ -86,7 +86,7 @@ The published privacy page and terms must cover messages, names with downloads a
 
 ### Who the new data belongs to
 
-ADR-0007 §3 lets what a listener does in the pool belong to a user instead of a workspace. The same line holds here: a listener's hidden tracks, notifications and read marks belong to **their user**. A chat, a question for a download and a download belong to **both sides**: the row carries the artist's `workspaceId` and the listener's user, and each side reads it only through its own. An artist's notifications belong to the workspace.
+ADR-0007 §3 lets what a listener does in the pool belong to a user instead of a workspace. The same line holds here: a listener's hidden tracks belong to **their user**, and a notification belongs to the person it is for, on either side. A chat, a question for a download and a download belong to **both sides**: the row carries the artist's `workspaceId` and the listener's user, and each side reads it only through its own.
 
 ### Downloads stay off unless the artist says yes
 
