@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { audioLimits } from "./audio";
 import { GENRES, type Genre } from "./genres";
 import type { EffectivePlan } from "./plans";
 
@@ -32,6 +33,14 @@ const optionalGenre = z.preprocess(
   z.enum(GENRES, { error: "invalidChoice" }).nullable(),
 );
 
+const clipStart = z.coerce
+  .number({ error: "invalidChoice" })
+  .int({ error: "invalidChoice" })
+  .min(0, { error: "invalidChoice" })
+  .max(audioLimits.maxDurationMs / 1000, { error: "invalidChoice" });
+/** Where the short of a track that is in starts from now on. */
+export const clipStartSchema = z.object({ clipStart });
+
 export const putInPoolSchema = z
   .object({
     mainGenre: z.enum(GENRES, { error: "required" }),
@@ -40,13 +49,21 @@ export const putInPoolSchema = z
     days: z.coerce
       .number()
       .refine((days) => POOL_DAYS.some((offered) => offered === days), { error: "invalidChoice" }),
+    /** Missing for a track without a waveform to choose on, or too short for it. */
+    clipStart: z.preprocess((value) => (value === "" ? undefined : value), clipStart.optional()),
     rights: z.literal("yes", { error: "required" }),
   })
-  .transform(({ mainGenre, secondGenre, thirdGenre, days }) => ({
+  .transform(({ mainGenre, secondGenre, thirdGenre, days, clipStart }) => ({
     genres: [...new Set([mainGenre, secondGenre, thirdGenre])].filter((id) => id !== null),
     days,
+    clipStart,
   }));
-export type PutInPoolInput = z.output<typeof putInPoolSchema>;
+export interface PutInPoolInput {
+  genres: Genre[];
+  days: number;
+  /** Where its short starts, in seconds; worked out when the artist chose nothing. */
+  clipStart?: number | undefined;
+}
 
 const words = (text: string) =>
   text

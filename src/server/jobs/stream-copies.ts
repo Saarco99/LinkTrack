@@ -5,7 +5,8 @@ import type { Logger } from "@/lib/logger";
  * WAV, FLAC and AIFF files.
  * A sweep every minute picks up new uploads; the run at worker start also
  * makes the copies of files uploaded before this existed. Then the same sweep
- * keeps older WAV and AIFF uploads as FLAC, so the two never run at once.
+ * cuts the shorts of pool tracks and keeps older WAV and AIFF uploads as
+ * FLAC, so no two of them ever run at once.
  */
 
 export const STREAM_COPY_QUEUE = "tracks.stream-copies";
@@ -22,12 +23,17 @@ export const STREAM_COPY_QUEUE_OPTIONS = {
 
 export async function runStreamCopySweep(deps: {
   make: () => Promise<{ made: number; failed: number }>;
+  clips: () => Promise<{ made: number; failed: number; removed: number }>;
   pack: () => Promise<{ packed: number; kept: number; removed: number }>;
   logger: Logger;
 }): Promise<void> {
   const result = await deps.make();
   // Every minute, and nearly always with nothing to do: only work is logged.
   if (result.made > 0 || result.failed > 0) deps.logger.info("stream copies made", result);
+  const clips = await deps.clips();
+  if (clips.made > 0 || clips.failed > 0 || clips.removed > 0) {
+    deps.logger.info("shorts of pool tracks tended", clips);
+  }
   const packing = await deps.pack();
   if (packing.packed > 0 || packing.kept > 0 || packing.removed > 0) {
     deps.logger.info("uploads kept as FLAC", packing);

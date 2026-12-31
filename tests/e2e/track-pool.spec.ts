@@ -504,3 +504,99 @@ test("the player goes when the time ends, and after Take it out now", async () =
   await listener.reload();
   await expect(listener.getByText("There are no tracks yet.")).toBeVisible();
 });
+
+/** Where the sound is that plays on the page now, in seconds. */
+const heardAt = (page: Page) =>
+  page.locator("audio").evaluateAll((all) => {
+    const playing = (all as HTMLAudioElement[]).find((audio) => !audio.paused);
+    return playing ? playing.currentTime : null;
+  });
+
+test("the artist chooses the short before and after the track goes in", async ({ page }) => {
+  const { workspaceId } = await signInAsNewMember(page, {
+    ownWorkspace: true,
+    secondInstance: true,
+  });
+  await queryMail(
+    `update "user" set email_verified = true
+     where id = (select user_id from workspace_member where workspace_id = $1)`,
+    [workspaceId],
+  );
+  await page.setViewportSize(PHONE);
+  await page.goto("/tracks/new");
+  await page.getByLabel("Title", { exact: true }).fill("Low Tide");
+  await page.getByLabel("Genre").fill("Techno");
+  await page.getByRole("button", { name: "Create track" }).click();
+  await expect(page).toHaveURL(/\/tracks\/[0-9a-f-]{36}$/);
+  const trackId = page.url().split("/").at(-1) ?? "";
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "low-tide.wav",
+    mimeType: "audio/wav",
+    buffer: pulseWav(120),
+  });
+  await expect(page.getByRole("slider", { name: "Position in Low Tide" })).toBeVisible();
+  // The suite runs no worker. A browser plays a WAV under any name.
+  await storeStreamCopy(workspaceId, trackId, pulseWav(120), queryMail);
+  await queryMail("update track set highlight_seconds = 60 where id = $1", [trackId]);
+  await page.reload();
+
+  const row = await openDisclosure(page, "Track pool");
+  const short = row.getByRole("slider", { name: /^The short/ });
+  // It starts at the best moment, and stops where 45 seconds still fit.
+  await expect(row.getByText("From 1:00 to 1:45")).toBeVisible();
+  await short.press("ArrowRight");
+  await expect(short).toHaveAttribute("aria-valuetext", "From 1:01 to 1:46");
+  await short.press("End");
+  await expect(row.getByText("From 1:15 to 2:00")).toBeVisible();
+
+  // Dragged a third of the waveform to the left: 40 seconds earlier.
+  const box = (await short.locator("..").boundingBox())!;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(box.x + box.width * 0.8, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * (0.8 - 1 / 3), y, { steps: 5 });
+  await page.mouse.up();
+  await expect(row.getByText(/^From 0:3[456] to 1:[12]\d$/)).toBeVisible();
+  const chosen = Number(await short.inputValue());
+
+  await row.getByRole("button", { name: "Hear the short" }).click();
+  await expect.poll(() => heardAt(page)).toBeGreaterThan(chosen);
+  expect(await heardAt(page)).toBeLessThan(chosen + 5);
+  await shot(page, "short-form-phone");
+  // At its end it stops by itself.
+  await page.locator("audio").evaluateAll((all, end) => {
+    for (const audio of all as HTMLAudioElement[]) if (!audio.paused) audio.currentTime = end;
+  }, chosen + 44.5);
+  await expect.poll(() => heardAt(page)).toBeNull();
+  await expect(row.getByRole("button", { name: "Hear the short" })).toBeVisible();
+  // Moving the window stops it too.
+  await row.getByRole("button", { name: "Hear the short" }).click();
+  await expect.poll(() => heardAt(page)).toBeGreaterThan(chosen);
+  await short.press("ArrowRight");
+  await expect.poll(() => heardAt(page)).toBeNull();
+  await expect(row.getByRole("button", { name: "Hear the short" })).toBeVisible();
+  await short.press("ArrowLeft");
+
+  // Error state: what was chosen stays when the rights are missing.
+  await row.getByRole("button", { name: "Put in the pool" }).click();
+  await expect(row.getByText("This field is required.")).toBeVisible();
+  await expect(short).toHaveValue(String(chosen));
+  await row.getByRole("checkbox", { name: /I own the rights/ }).check();
+  await row.getByRole("button", { name: "Put in the pool" }).click();
+  await expect(row.getByText(/Everybody in the pool can hear this track until/)).toBeVisible();
+  await expect(short).toHaveValue(String(chosen));
+
+  await short.press("Home");
+  await row.getByRole("button", { name: "Save the short" }).click();
+  await expect(row.getByText("Saved. New listeners start there now.")).toBeVisible();
+  await shot(page, "short-in-phone");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await shot(page, "short-in-desktop");
+  // "Saved" is about the place that was sent, not about one chosen since.
+  await short.press("ArrowRight");
+  await expect(row.getByText("Saved. New listeners start there now.")).toBeHidden();
+  await page.reload();
+  await expect(short).toHaveValue("0");
+
+  await fitsPhone(page);
+});

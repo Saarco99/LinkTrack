@@ -1,0 +1,102 @@
+import { decodeStep } from "./marking-tool";
+import { findProgram, ProgramError, readProgram, runPipe } from "./programs";
+import {
+  fadedInto,
+  frameBytes,
+  PLAIN_HEADER_BYTES,
+  plainHeaderFormat,
+  plainHeaderSoundBytes,
+  plainWav,
+} from "./wav";
+
+/*
+ * The short of a pool track as a small MP3 of its own (ADR-0008, section
+ * 2), so that the feed starts it at once. It is cut from the upload and not
+ * from the lighter copy, which would be made into an MP3 a second time.
+ */
+
+/** Good enough to choose a track by, and less than half of what the lighter copy weighs. */
+export const CLIP_KBITS = 192;
+
+/** The end of a long file is read all the same, on a slow, shared core. */
+const TIMEOUT_MS = 5 * 60_000;
+/** 45 seconds at 192 kHz with 32 bits and 8 channels, and some room. */
+const MAX_BYTES = 320 * 1024 ** 2;
+
+export interface ClipEncoder {
+  /** Writes `seconds` of any uploaded file, from `startSeconds` on, to `output`. */
+  encode(job: {
+    input: string;
+    output: string;
+    startSeconds: number;
+    seconds: number;
+    signal?: AbortSignal;
+  }): Promise<void>;
+}
+
+/**
+ * That part of a WAV as it is unpacked, as a WAV of its own that begins and
+ * ends in silence. A part past the end moves forward to the last seconds.
+ * Fails when the sound breaks off before the part is whole.
+ */
+export async function cutOut(
+  wav: AsyncIterable<Buffer>,
+  part: { startSeconds: number; seconds: number },
+): Promise<Buffer> {
+  let head: Buffer | null = Buffer.alloc(0);
+  let format = null;
+  let skip = 0;
+  let missing = 0;
+  const kept: Buffer[] = [];
+  for await (const piece of wav) {
+    let sound = piece;
+    if (head !== null) {
+      head = Buffer.concat([head, piece]);
+      if (head.length < PLAIN_HEADER_BYTES) continue;
+      const header = head.subarray(0, PLAIN_HEADER_BYTES);
+      format = plainHeaderFormat(header);
+      if (format === null) break;
+      const size = frameBytes(format);
+      const frames = Math.floor(plainHeaderSoundBytes(header) / size);
+      const wanted = Math.min(frames, Math.round(part.seconds * format.sampleRate));
+      const start = Math.min(frames - wanted, Math.round(part.startSeconds * format.sampleRate));
+      skip = start * size;
+      missing = wanted * size;
+      if (missing === 0 || missing > MAX_BYTES) throw new ProgramError("failed");
+      sound = head.subarray(PLAIN_HEADER_BYTES);
+      head = null;
+    }
+    const skipped = Math.min(skip, sound.length);
+    skip -= skipped;
+    const taken = sound.subarray(skipped, skipped + missing);
+    missing -= taken.length;
+    if (taken.length > 0) kept.push(taken);
+    if (missing === 0) break;
+  }
+  if (format === null || missing > 0) throw new ProgramError("failed");
+  const sound = Buffer.concat(kept);
+  return plainWav(fadedInto(Buffer.alloc(sound.length), sound, format), format);
+}
+
+export function createClipEncoder(programs: { audiowmark: string; lame: string }): ClipEncoder {
+  return {
+    async encode({ input, output, startSeconds, seconds, signal }) {
+      const unpacked = readProgram(decodeStep(programs.audiowmark, input), TIMEOUT_MS, signal);
+      const clip = await cutOut(unpacked, { startSeconds, seconds });
+      async function* sound() {
+        yield clip;
+      }
+      const args = ["--quiet", "-b", String(CLIP_KBITS), "--noreplaygain", "-", output];
+      await runPipe([{ command: programs.lame, args }], TIMEOUT_MS, { signal, input: sound() });
+    },
+  };
+}
+
+/** An encoder with the programs on `searchPath`, or null without both of them. */
+export async function findClipEncoder(searchPath: string | undefined): Promise<ClipEncoder | null> {
+  const [lame, audiowmark] = await Promise.all([
+    findProgram("lame", searchPath ?? ""),
+    findProgram("audiowmark", searchPath ?? ""),
+  ]);
+  return lame === null || audiowmark === null ? null : createClipEncoder({ lame, audiowmark });
+}

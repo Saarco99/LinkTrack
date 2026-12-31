@@ -264,8 +264,8 @@ async function TrackDetail({
 
       <PoolSection
         workspaceId={membership.workspaceId}
-        trackId={track.id}
-        genre={track.genre}
+        track={track}
+        audio={audio}
         open={poolIsThereFor(user)}
       />
 

@@ -2318,6 +2318,16 @@
       "noGenre": "None",
       "howLong": "How long",
       "days": "{count, plural, one {# day} other {# days}}",
+      "short": {
+        "label": "The short: 45 seconds that people hear first",
+        "hint": "Drag the bright part to the best moment. People can go on to the full track from there.",
+        "times": "From {from} to {to}",
+        "hear": "Hear the short",
+        "stop": "Stop the short",
+        "save": "Save the short",
+        "saved": "Saved. New listeners start there now.",
+        "failed": "The short was not saved. Try again."
+      },
       "warning": "This is not a private link. Somebody could record what they hear, so use the pool only for a track you are happy to let strangers hear.",
       "rights": "I own the rights to this track, or everybody who does agreed to this.",
       "putIn": "Put in the pool",

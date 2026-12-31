@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { db } from "@/server/db/client";
-import { track, trackAudio, workspace } from "@/server/db/schema";
+import { poolClip, track, trackAudio, workspace } from "@/server/db/schema";
 import {
   AUDIO_CONTENT_TYPES,
   audioFormatOf,
@@ -11,6 +11,7 @@ import {
 import { fitsStorage } from "@/server/domain/storage-limit";
 import { packedKeyOf } from "@/server/storage/uploads";
 import { removeAudioOf, type AudioRemoval } from "./audio-removal";
+import type { Executor } from "./messages";
 import { workspaceUploadBytes } from "./storage-usage";
 
 export interface TrackAudioView {
@@ -123,6 +124,15 @@ function keysOf(row: { storageKey: string; streamKey: string | null } | undefine
   return [row.storageKey, row.streamKey, packedKeyOf(row.storageKey)].filter((key) => key !== null);
 }
 
+/** What the pool cut from an upload goes with it, at once. */
+async function deleteClipsOf(tx: Executor, workspaceId: string, audioId: string) {
+  const rows = await tx
+    .delete(poolClip)
+    .where(and(eq(poolClip.workspaceId, workspaceId), eq(poolClip.audioId, audioId)))
+    .returning({ key: poolClip.storageKey });
+  return rows.flatMap(({ key }) => (key === null ? [] : [key]));
+}
+
 /**
  * Records a new file for a track, replacing the old one. Returns the new row's
  * id and the old files' keys, which the caller deletes once this has committed.
@@ -162,13 +172,18 @@ export async function replaceTrackAudio(
     const [old] = await tx
       .delete(trackAudio)
       .where(and(eq(trackAudio.workspaceId, workspaceId), eq(trackAudio.trackId, trackId)))
-      .returning({ storageKey: trackAudio.storageKey, streamKey: trackAudio.streamKey });
+      .returning({
+        id: trackAudio.id,
+        storageKey: trackAudio.storageKey,
+        streamKey: trackAudio.streamKey,
+      });
+    const clips = old ? await deleteClipsOf(tx, workspaceId, old.id) : [];
     const [row] = await tx
       .insert(trackAudio)
       .values({ workspaceId, trackId, ...file })
       .returning({ id: trackAudio.id });
     if (!row) throw new Error("track_audio insert returned nothing");
-    return { id: row.id, replacedKeys: keysOf(old) };
+    return { id: row.id, replacedKeys: [...keysOf(old), ...clips] };
   });
 }
 
@@ -203,8 +218,12 @@ export async function deleteTrackAudio(
     const [row] = await tx
       .delete(trackAudio)
       .where(and(eq(trackAudio.workspaceId, workspaceId), eq(trackAudio.trackId, trackId)))
-      .returning({ storageKey: trackAudio.storageKey, streamKey: trackAudio.streamKey });
-    return row ? keysOf(row) : null;
+      .returning({
+        id: trackAudio.id,
+        storageKey: trackAudio.storageKey,
+        streamKey: trackAudio.streamKey,
+      });
+    return row ? [...keysOf(row), ...(await deleteClipsOf(tx, workspaceId, row.id))] : null;
   });
 }
 

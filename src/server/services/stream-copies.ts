@@ -25,7 +25,7 @@ import { newStorageKey, uploadPath } from "@/server/storage/uploads";
 const log = logger.child({ component: "stream-copies" });
 
 /** A half-made copy carries this ending until it is complete. */
-const ENCODING_SUFFIX = ".encoding";
+export const ENCODING_SUFFIX = ".encoding";
 /** Longer than one copy may take, so a copy still being made is never removed. */
 const LEFTOVER_AGE_MS = 60 * 60 * 1000;
 /** One run's share of time; the next run, a minute later, goes on with the rest. */

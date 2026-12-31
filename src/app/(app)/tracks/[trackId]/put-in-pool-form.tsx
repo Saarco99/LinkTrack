@@ -10,17 +10,21 @@ import { useFirstError } from "@/components/use-first-error";
 import { GENRES, type Genre } from "@/server/domain/genres";
 import { DEFAULT_POOL_DAYS, POOL_DAYS } from "@/server/domain/pool";
 import type { PutInPoolState } from "./pool-actions";
+import { ShortPicker, type ShortTrack } from "./short-picker";
 
 /** Genres, time and rights. `suggested` comes from the genre typed for the track. */
 export function PutInPoolForm({
   action,
   suggested,
   allowed,
+  short,
 }: {
   action: (state: PutInPoolState, formData: FormData) => Promise<PutInPoolState>;
   suggested: Genre | null;
   /** How many tracks the plan lets in at once. */
   allowed: number;
+  /** Null for a track with nothing to choose: too short, or without a waveform. */
+  short: { track: ShortTrack; first: number } | null;
 }) {
   const t = useTranslations("tracks.pool");
   const tGenres = useTranslations("genres");
@@ -68,6 +72,7 @@ export function PutInPoolForm({
           ))}
         </div>
       </fieldset>
+      {short ? <ShortPicker track={short.track} first={short.first} /> : null}
       <p className="border-s-2 border-signal ps-3 text-sm">{t("warning")}</p>
       <CheckboxField
         id="rights"

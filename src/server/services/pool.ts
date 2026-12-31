@@ -19,6 +19,7 @@ import {
   artistProfile,
   poolBlock,
   poolChart,
+  poolClip,
   poolEntry,
   poolListen,
   track,
@@ -40,6 +41,7 @@ import {
   type PutInPoolInput,
 } from "@/server/domain/pool";
 import { CHART_SIZE } from "@/server/domain/pool-chart";
+import { clipWindow, firstClipStart, lastClipStart } from "@/server/domain/pool-clip";
 import { workspacesWithSameMailbox } from "@/server/repositories/same-mailbox";
 import { counted, serveArtwork, unavailableResponse } from "./listening-media";
 import { poolBlockReason } from "./listeners";
@@ -63,12 +65,20 @@ export const stayGoesOn = and(isNull(poolEntry.closedAt), gt(poolEntry.endsAt, s
  * transaction began, so one that waited for another's lock would not count
  * what the other just put in.
  */
-const isIn = and(stayGoesOn, isNull(poolEntry.removedAt));
+export const isIn = and(stayGoesOn, isNull(poolEntry.removedAt));
 
 /** The lighter copy, or an upload that is as light. The original of anything else stays private. */
 export const hasPlayableFile = or(
   sql`${trackAudio.streamKey} is not null`,
   eq(trackAudio.contentType, AUDIO_CONTENT_TYPES.mp3),
+);
+
+/** The file of a stay's short, once there is one of its present start and upload. */
+export const clipFits = and(
+  eq(poolClip.workspaceId, poolEntry.workspaceId),
+  eq(poolClip.entryId, poolEntry.id),
+  eq(poolClip.audioId, trackAudio.id),
+  eq(poolClip.startSeconds, poolEntry.clipStartSeconds),
 );
 
 /** The account behind the workspace is suspended, or may not use the pool. */
@@ -120,6 +130,8 @@ export type PoolStanding =
       state: "in";
       genres: Genre[];
       endsAt: Date;
+      /** The second its short starts at. */
+      clipStart: number;
       /** Why listeners cannot hear it all the same. Its place stays taken. */
       silent: FileProblem | null;
     }
@@ -195,6 +207,7 @@ async function standing(
     .select({
       genres: poolEntry.genres,
       endsAt: poolEntry.endsAt,
+      clipStart: poolEntry.clipStartSeconds,
       removedReason: poolEntry.removedReason,
       isIn: sql<boolean>`${isIn}`,
       goesOn: sql<boolean>`${stayGoesOn}`,
@@ -215,7 +228,8 @@ async function standing(
   }
   const silent = fileProblem(found);
   if (last?.isIn) {
-    return { state: "in", genres: knownGenres(last.genres), endsAt: last.endsAt, silent };
+    const { endsAt, clipStart } = last;
+    return { state: "in", genres: knownGenres(last.genres), endsAt, clipStart, silent };
   }
   if (last?.rests) return refused("resting", { restsUntil: last.restsUntil });
   if (silent) return refused(silent);
@@ -264,6 +278,23 @@ export async function isInPool(workspaceId: string, trackId: string): Promise<bo
   return row !== undefined;
 }
 
+async function soundOf(reader: Reader, workspaceId: string, trackId: string) {
+  const [row] = await reader
+    .select({
+      title: track.title,
+      highlightSeconds: track.highlightSeconds,
+      durationMs: trackAudio.durationMs,
+      peaks: trackAudio.peaks,
+    })
+    .from(track)
+    .innerJoin(
+      trackAudio,
+      and(eq(trackAudio.workspaceId, track.workspaceId), eq(trackAudio.trackId, track.id)),
+    )
+    .where(and(eq(track.workspaceId, workspaceId), eq(track.id, trackId)));
+  return row ?? null;
+}
+
 export type PutInPoolResult = { ok: true } | { ok: false; code: PoolProblem | "not_found" };
 
 /**
@@ -301,15 +332,18 @@ export async function putInPool(
           isNull(poolEntry.closedAt),
         ),
       );
-    const [{ title } = { title: "" }] = await tx
-      .select({ title: track.title })
-      .from(track)
-      .where(and(eq(track.workspaceId, workspaceId), eq(track.id, trackId)));
+    const sound = await soundOf(tx, workspaceId, trackId);
+    // It has a file, or it would have been refused above.
+    if (!sound) return { ok: false, code: "no_file" };
     await tx.insert(poolEntry).values({
       workspaceId,
       trackId,
-      title,
+      title: sound.title,
       genres: input.genres,
+      clipStartSeconds: Math.min(
+        input.clipStart ?? firstClipStart(sound),
+        lastClipStart(sound.durationMs),
+      ),
       startsAt: sql`now()`,
       endsAt: sql`now() + make_interval(days => ${input.days})`,
       rightsConfirmedBy: input.userId,
@@ -330,6 +364,25 @@ export async function takeOutOfPool(workspaceId: string, trackId: string): Promi
     .where(and(eq(poolEntry.workspaceId, workspaceId), eq(poolEntry.trackId, trackId), stayGoesOn));
 }
 
+/**
+ * Moves the short of a track that is in. The feed plays the new part at
+ * once from the lighter copy, until the worker has made its file.
+ */
+export async function moveClip(
+  workspaceId: string,
+  trackId: string,
+  startSeconds: number,
+): Promise<boolean> {
+  const sound = await soundOf(db(), workspaceId, trackId);
+  if (!sound) return false;
+  const rows = await db()
+    .update(poolEntry)
+    .set({ clipStartSeconds: Math.min(startSeconds, lastClipStart(sound.durationMs)) })
+    .where(and(eq(poolEntry.workspaceId, workspaceId), eq(poolEntry.trackId, trackId), isIn))
+    .returning({ id: poolEntry.id });
+  return rows.length > 0;
+}
+
 export interface PoolTrack {
   entryId: string;
   title: string;
@@ -341,6 +394,8 @@ export interface PoolTrack {
   durationMs: number | null;
   peaks: number[] | null;
   highlightSeconds: number | null;
+  /** What the feed plays first. With a version, `clip` in the address gives just that part. */
+  clip: { startSeconds: number; seconds: number; version: string | null };
   hasArtwork: boolean;
   /** By the database's clock, so a wrong clock on the phone changes nothing. */
   msLeft: number;
@@ -388,6 +443,9 @@ export async function listPool(options: {
         hasArtwork: sql<boolean>`${track.artworkUrl} is not null`,
         msLeft,
       },
+      clipStart: poolEntry.clipStartSeconds,
+      clipVersion: sql<string | null>`case when ${poolClip.storageKey} is not null
+        then ${poolClip.version} end`,
       workedOutAt: poolChart.workedOutAt,
     })
     .from(poolEntry)
@@ -401,6 +459,7 @@ export async function listPool(options: {
     )
     .leftJoin(artistProfile, eq(artistProfile.workspaceId, poolEntry.workspaceId))
     .leftJoin(poolChart, eq(poolChart.entryId, poolEntry.id))
+    .leftJoin(poolClip, clipFits)
     .where(
       and(
         canBeHeard,
@@ -413,9 +472,11 @@ export async function listPool(options: {
     .limit(size + 1)
     .offset(top ? 0 : (options.page - 1) * size);
   return {
-    tracks: rows
-      .slice(0, size)
-      .map((row) => ({ ...row.track, genres: knownGenres(row.track.genres) })),
+    tracks: rows.slice(0, size).map((row) => ({
+      ...row.track,
+      genres: knownGenres(row.track.genres),
+      clip: { ...clipWindow(row.clipStart, row.track.durationMs), version: row.clipVersion },
+    })),
     hasMore: !top && rows.length > size,
     workedOutAt: top ? (rows[0]?.workedOutAt ?? null) : null,
   };
@@ -455,6 +516,8 @@ async function openEntry(entryId: string) {
       artworkUrl: track.artworkUrl,
       streamKey: trackAudio.streamKey,
       storageKey: trackAudio.storageKey,
+      clipKey: poolClip.storageKey,
+      clipVersion: poolClip.version,
     })
     .from(poolEntry)
     .innerJoin(
@@ -465,6 +528,7 @@ async function openEntry(entryId: string) {
       trackAudio,
       and(eq(trackAudio.workspaceId, track.workspaceId), eq(trackAudio.trackId, track.id)),
     )
+    .leftJoin(poolClip, clipFits)
     .where(and(eq(poolEntry.id, entryId), canBeHeard));
   return row ?? null;
 }
@@ -527,15 +591,22 @@ export async function streamPoolAudio(input: {
   entryId: string;
   userId: string;
   range: string | null;
+  /** Only the short, in the file that the page was told of. */
+  clipVersion?: string | null;
 }): Promise<Response> {
-  const { entryId, userId } = input;
+  const { entryId, userId, clipVersion = null } = input;
   const entry = await openEntry(entryId);
   if (!entry) return unavailableResponse();
+  const wanted = clipVersion === null ? (entry.streamKey ?? entry.storageKey) : entry.clipKey;
+  // The rest of one part must never come out of another one's file.
+  if (wanted === null || (clipVersion !== null && clipVersion !== entry.clipVersion)) {
+    return unavailableResponse();
+  }
   if ((openAnswers.get(userId) ?? 0) >= OPEN_ANSWERS_EACH) return tooMany();
   if (await overTodaysLimit(entryId, userId)) return tooMany();
   const { workspaceId } = entry;
   const response = await audioResponse(
-    { storageKey: entry.streamKey ?? entry.storageKey, contentType: AUDIO_CONTENT_TYPES.mp3 },
+    { storageKey: wanted, contentType: AUDIO_CONTENT_TYPES.mp3 },
     input.range,
   );
   if (!response.ok) return response;
