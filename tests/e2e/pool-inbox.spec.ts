@@ -7,6 +7,7 @@ import { openDisclosure } from "./support/disclosure";
 import { becomeListener } from "./support/listener";
 import { queryMail } from "./support/mail-database";
 import { signInAsNewMember } from "./support/member";
+import { inFeed, soundOf, watchSound } from "./support/pool-feed";
 import { storeStreamCopy } from "./support/stream-copy";
 
 // Runs against the second instance (playwright.config.ts), where the pool is
@@ -39,6 +40,7 @@ test.beforeAll(async ({ browser }) => {
     workspaceId,
     "Nova Lights",
   ]);
+  await watchSound(listener);
   await becomeListener(listener, "Mara Voss");
   const [owner] = await queryMail<{ id: string }>(
     `select user_id as id from listener_profile where public_name = 'Mara Voss'
@@ -113,7 +115,7 @@ test("an empty inbox says how a chat begins, also to an artist who never listene
   await listener.setViewportSize(PHONE);
   await listener.goto("/pool/inbox");
   await expect(listener.getByRole("heading", { name: "Inbox", level: 1 })).toBeVisible();
-  await expect(listener.getByText(/^No messages yet\. Press "Write to the artist"/)).toBeVisible();
+  await expect(listener.getByText(/^No messages yet\. Press "Message"/)).toBeVisible();
   await expect(inboxLink(listener)).toHaveText("Inbox");
   await fitsPhone(listener);
   await shot(listener, "empty-messages");
@@ -128,18 +130,13 @@ test("an empty inbox says how a chat begins, also to an artist who never listene
 
 test("a listener writes three messages while the track plays, and then waits", async () => {
   await listener.goto("/pool");
-  const card = listener.getByRole("listitem").filter({ hasText: "Glass Harbour" });
-  await card.getByRole("button", { name: "Play Glass Harbour" }).first().click();
-  // Not by its role: the chat hides the page behind it from a screen reader.
-  const player = listener.locator("li", { hasText: "Glass Harbour" }).locator("audio");
-  const playing = () =>
-    player.evaluate((audio: HTMLAudioElement) => {
-      return audio.paused ? -1 : audio.currentTime;
-    });
+  const card = inFeed(listener, "Glass Harbour");
+  await card.getByRole("button", { name: "Play Glass Harbour" }).click();
+  const playing = async () => (await soundOf(listener))?.at ?? -1;
   await expect.poll(playing).toBeGreaterThan(0.3);
   const before = await playing();
 
-  await card.getByRole("button", { name: "Write to the artist of Glass Harbour" }).click();
+  await card.getByRole("button", { name: "Message about Glass Harbour" }).click();
   const chat = listener.getByRole("dialog", { name: "Nova Lights" });
   const field = chat.getByLabel("Message to Nova Lights");
   await expect(field).toBeFocused();
@@ -267,7 +264,7 @@ test("the artist sees the address after the button only, and can save the listen
     /^\/contacts\//,
   );
 
-  await listener.getByRole("link", { name: "Settings" }).click();
+  await listener.getByRole("link", { name: "You", exact: true }).click();
   const shown = listener.getByRole("region", { name: "Artists who see your email address" });
   await expect(shown.getByRole("link", { name: "Nova Lights" })).toBeVisible();
   await fitsPhone(listener);
@@ -441,8 +438,8 @@ test("works by keyboard alone on a small phone, and without motion for who wants
   await listener.emulateMedia({ reducedMotion: "reduce" });
   await listener.setViewportSize({ width: 320, height: 700 });
   await listener.goto("/pool");
-  const card = listener.getByRole("listitem").filter({ hasText: "Glass Harbour" });
-  const open = card.getByRole("button", { name: "Write to the artist of Glass Harbour" });
+  const card = inFeed(listener, "Glass Harbour");
+  const open = card.getByRole("button", { name: "Message about Glass Harbour" });
   await open.focus();
   await listener.keyboard.press("Enter");
   const chat = listener.getByRole("dialog", { name: "Nova Lights" });
@@ -574,7 +571,9 @@ test("notifications are new once", async () => {
   await shot(listener, "notifications-listener");
   await news.getByRole("link").click();
   await expect(listener).toHaveURL(/\/pool\?track=/);
-  await expect(listener.getByRole("button", { name: "Play Glass Harbour" }).first()).toBeVisible();
+  await expect(
+    inFeed(listener, "Glass Harbour").getByRole("button", { name: "Play Glass Harbour" }),
+  ).toBeVisible();
 });
 
 test("the daily email goes off in the inbox, and from the email without signing in", async ({
