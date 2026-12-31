@@ -56,7 +56,7 @@ Each person gets one row in `download_mark` per track, made on first download, s
 
 ## Marking flow
 
-What happens when a recipient presses Download on a listening page (`/l/[token]/download`) or a catalog page (`/c/[token]/download`).
+What happens when a recipient presses Download on a listening page (`/l/[token]/download`) or a catalog page (`/c/[token]/download`). The track pool goes the same way with other checks: see [Downloads from the track pool](#downloads-from-the-track-pool).
 
 ```mermaid
 flowchart TD
@@ -91,7 +91,7 @@ flowchart TD
 
 1. **Checks.** `startDownload` in `src/server/services/listening.ts` (or `startCatalogDownload` in `catalog-page.ts`) opens the link and checks downloads are allowed, the track is not out yet, and feedback is in when the campaign asks for it first. Every refusal gives the same answer, so a token cannot be probed.
 2. **Source.** `loadDownloadSource` picks a Dropbox link the artist added on purpose over the uploaded file. Its `markedFormat` comes from `markedFormatFor` (see [Formats](#formats-that-can-be-marked)).
-3. **Mark.** `prepareDownload` in `src/server/services/marked-downloads.ts` calls `ensureDownloadMark`. The owner is either the listening link or the catalog link.
+3. **Mark.** `prepareDownload` in `src/server/services/marked-downloads.ts` calls `ensureDownloadMark`. The owner is the listening link, the catalog link or, in the track pool, the listener.
 4. **Kept copy or new copy.** The copy's name is the mark id plus a hash of the source, so the same person and file always map to one copy. Requests for the same copy that arrive together share one run.
 5. **Mark plan.** `planFor` looks up `mark_plan` by track and audio (the upload's storage key, or the SHA-256 of a Dropbox file, since a link can point to a new file at any time). If none exists, `planMarks` in `src/server/audio/short-marks.ts` listens to the master once and picks window sets of 4, 6, 8 and 12 windows in quiet parts with enough midrange (`src/server/domain/leaks/windows.ts`). The first plan stored for a file stays, so every copy has its marks in the same places.
 6. **Short mark.** `addShortMark` cuts the windows out, joins them into one clip, marks it with `audiowmark --short 20`, fades the result back in, and checks it can still be read after a 96 kbit/s MP3. It uses the smallest set that passes.
@@ -99,6 +99,16 @@ flowchart TD
 8. **Output.** WAV, FLAC and AIFF leave as WAV with the same rate and depth. Everything else becomes MP3 at 320 kbit/s through LAME (`src/server/audio/marking-tool.ts`).
 9. **Count.** Only after the copy is ready, and only for a session a page beacon created, not a bot and not the artist, is the download counted and `recordMarkedDownload` sets `firstDownloadedAt` / `lastDownloadedAt`. The artist previewing a recipient's page gets that person's copy without a first download being recorded.
 10. **Hand-off.** The route redirects to `/download/file` with a signed grant. That route calls `prepareDownload` again, which finds the kept copy, so a resumed download gets the same bytes. An ID3 tag is added on the way out (`taggedDownloadResponse` in `src/server/services/track-audio.ts`).
+
+### Downloads from the track pool
+
+`POST /pool/tracks/[entryId]/download` makes the copy and answers with the signed address; `GET` sends the file (`src/server/services/pool-downloads.ts`, ADR-0008 section 6). What differs from a private link:
+
+- **Who may.** A signed-in listener, for a track that is in the pool now, when its artist lets everybody download or said yes to this listener, and nobody blocked the other. The first day, the promise and 20 downloads a day hold as well.
+- **Source.** The upload or its MP3 copy, as the artist chose (`loadUploadSource`), never a Dropbox link.
+- **Count.** One row in `pool_download`, written under a lock once the copy is ready, with everything checked again. A resumed download adds none.
+- **Mark.** The listener's own for that track, apart from the mark of a private link to the same person. The leak finder gives the public name and says that the copy came from the pool.
+- **A listener who leaves** takes the name and the times off the mark (`forgetListenerMarks`). The mark stays, and the leak finder says that the copy went to a listener who has left.
 
 ### The "marked or not sent" rule
 
@@ -263,7 +273,7 @@ Defined in `src/server/db/schema/listening.ts`.
 
 | Table           | What it holds                                                                                                    |
 | --------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `download_mark` | One row per person and track: owner (listening link **or** catalog link, exactly one), `mark`, `shortMark`, first and last download time. Deleted with its link. |
+| `download_mark` | One row per person and track: owner (listening link, catalog link **or** listener of the track pool), `mark`, `shortMark`, first and last download time. Deleted with its link; one from the pool (`from_pool`) loses its owner and times when the listener leaves, and goes with the track. |
 | `mark_plan`     | Where one master file carries its short marks: track, audio id, length, window sets and a loudness outline (one byte per 50 ms). Deleted with its track. |
 | `watermark_key` | The workspace's marking key, encrypted.                                                                          |
 
@@ -320,7 +330,7 @@ A FLAC or AIFF upload is unpacked by audiowmark when a copy is made; the master 
 - **No audio URLs, tokens or marks in logs.** `MarkingError` and `ProgramError` carry only a reason (`timeout`, `stopped`, `failed`), never paths, keys or marks. The logger also redacts tokens and query strings (`src/lib/logger.ts`).
 - **Leak results name people, so they are kept for one hour only.** They are the output of the check's job in pg-boss's table, which the worker's sweep deletes an hour after the check ended (pg-boss keeps no archive). The job's data holds only the workspace and the file's name. LinkTrack never stores an error in a job: a check that fails ends with a reason such as `unreadable`, and pg-boss's own note on a job it failed says only why (a lost heartbeat, a timeout). The uploaded file is always deleted, by the worker after the check, or by the sweep when a worker or web process stopped halfway.
 - **One workspace only.** Every lookup is scoped by `workspaceId`, and each workspace has its own key, so another workspace can neither read its marks nor match them. An integration test checks that another workspace learns nothing.
-- **Recipients are told.** The listening page says the download is marked, beside the button and in its privacy notice, only when it really is.
+- **Recipients are told.** The listening page says the download is marked, beside the button and in its privacy notice, only when it really is. The track pool says it before the press.
 
 ## How to test
 
@@ -354,6 +364,7 @@ A FLAC or AIFF upload is unpacked by audiowmark when a copy is made; the master 
 | `src/server/audio/wav.ts` | Reading and writing WAV sound, the 10 ms fades around marked windows |
 | `src/server/audio/programs.ts`                         | Starting the programs safely: no shell, no secrets, lower priority     |
 | `src/server/services/listening.ts`, `catalog-page.ts`  | Download start for listening and catalog pages, counting               |
+| `src/server/services/pool-downloads.ts`                | Downloads from the track pool: who may, the limit, who downloaded      |
 | `src/server/services/listening-media.ts`               | Serving the file behind a signed grant, the retry answer               |
 | `src/app/l/[token]/download/`, `src/app/c/[token]/download/` | Download routes and retry pages                                  |
 | `src/app/(app)/leaks/`                                 | Find the leak page and upload form                                     |

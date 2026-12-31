@@ -79,7 +79,7 @@ export function MoreSheet({
           <button
             type="button"
             onClick={onHide}
-            className="grid min-h-14 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 border-y py-3 text-start hover:text-primary-ink focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+            className="grid min-h-14 shrink-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 border-y py-3 text-start hover:text-primary-ink focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
           >
             <PixelIcon name="hide" className="size-5" />
             <span>{t("hide")}</span>
