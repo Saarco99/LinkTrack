@@ -63,7 +63,7 @@ export const poolEntry = pgTable(
     title: text().notNull(),
     /** Ids from domain/genres.ts: the main one first, then up to two more. */
     genres: text().array().notNull(),
-    /** The second its best part starts at (domain/pool-clip.ts), as the artist chose it. */
+    /** The second its short starts at (domain/pool-clip.ts), as the artist chose it. */
     clipStartSeconds: integer().notNull().default(0),
     startsAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     endsAt: timestamp({ withTimezone: true }).notNull(),
@@ -108,7 +108,7 @@ export const poolEntry = pgTable(
 );
 
 /**
- * The best part of a stay as a small file of its own, made by the worker. It
+ * The short of a stay as a small file of its own, made by the worker. It
  * counts only while it fits the stay's start and the track's present upload.
  */
 export const poolClip = pgTable(

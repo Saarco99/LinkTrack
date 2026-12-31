@@ -38,7 +38,7 @@ const clipStart = z.coerce
   .int({ error: "invalidChoice" })
   .min(0, { error: "invalidChoice" })
   .max(audioLimits.maxDurationMs / 1000, { error: "invalidChoice" });
-/** Where the best part of a track that is in starts from now on. */
+/** Where the short of a track that is in starts from now on. */
 export const clipStartSchema = z.object({ clipStart });
 
 export const putInPoolSchema = z
@@ -61,7 +61,7 @@ export const putInPoolSchema = z
 export interface PutInPoolInput {
   genres: Genre[];
   days: number;
-  /** Where its best part starts, in seconds; worked out when the artist chose nothing. */
+  /** Where its short starts, in seconds; worked out when the artist chose nothing. */
   clipStart?: number | undefined;
 }
 

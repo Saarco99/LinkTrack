@@ -73,7 +73,7 @@ export const hasPlayableFile = or(
   eq(trackAudio.contentType, AUDIO_CONTENT_TYPES.mp3),
 );
 
-/** The file of a stay's best part, once there is one of its present start and upload. */
+/** The file of a stay's short, once there is one of its present start and upload. */
 export const clipFits = and(
   eq(poolClip.workspaceId, poolEntry.workspaceId),
   eq(poolClip.entryId, poolEntry.id),
@@ -130,7 +130,7 @@ export type PoolStanding =
       state: "in";
       genres: Genre[];
       endsAt: Date;
-      /** The second its best part starts at. */
+      /** The second its short starts at. */
       clipStart: number;
       /** Why listeners cannot hear it all the same. Its place stays taken. */
       silent: FileProblem | null;
@@ -365,7 +365,7 @@ export async function takeOutOfPool(workspaceId: string, trackId: string): Promi
 }
 
 /**
- * Moves the best part of a track that is in. The feed plays the new part at
+ * Moves the short of a track that is in. The feed plays the new part at
  * once from the lighter copy, until the worker has made its file.
  */
 export async function moveClip(
@@ -591,7 +591,7 @@ export async function streamPoolAudio(input: {
   entryId: string;
   userId: string;
   range: string | null;
-  /** Only the best part, in the file that the page was told of. */
+  /** Only the short, in the file that the page was told of. */
   clipVersion?: string | null;
 }): Promise<Response> {
   const { entryId, userId, clipVersion = null } = input;

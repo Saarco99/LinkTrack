@@ -4,7 +4,7 @@ import { unavailableResponse } from "@/server/services/listening-media";
 import { streamPoolAudio } from "@/server/services/pool";
 
 /**
- * One piece of a track in the pool, or of its best part (`?clip=`). The address
+ * One piece of a track in the pool, or of its short (`?clip=`). The address
  * holds only the entry's id and the part's version: the session, the listener
  * and the entry's time are checked for every piece.
  */

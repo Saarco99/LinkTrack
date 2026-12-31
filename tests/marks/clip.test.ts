@@ -10,7 +10,7 @@ import { aiffFrom, flacFrom } from "./generated-formats";
 import { noiseWav } from "./generated-sound";
 
 /*
- * The best part of a pool track with the real programs that the worker image
+ * The short of a pool track with the real programs that the worker image
  * ships. Without them this fails on purpose: a skipped check would look like a
  * passed one.
  */
@@ -48,7 +48,7 @@ function loudness(wav: Buffer): number[] {
   });
 }
 
-describe.each(["wav", "flac", "aiff", "mp3"] as const)("the best part of a %s upload", (format) => {
+describe.each(["wav", "flac", "aiff", "mp3"] as const)("the short of a %s upload", (format) => {
   it("is the right 45 seconds, as a light MP3", async () => {
     const wav = noiseWav(SECONDS, { level });
     const input = path.join(dir, `upload.${format}`);

@@ -1,20 +1,20 @@
 import { audioLimits } from "./audio";
 
 /*
- * The best part of a pool track: the 45 seconds that its artist chose for
+ * The short of a pool track: the 45 seconds that its artist chose for
  * people to hear first (ADR-0008, section 2). Starts are full seconds, as the
  * artist picks them.
  */
 
 export const CLIP_SECONDS = 45;
 
-/** The latest second the best part may start at; 0 for a track that is no longer than it. */
+/** The latest second the short may start at; 0 for a track that is no longer than it. */
 export function lastClipStart(durationMs: number | null): number {
   if (durationMs === null) return audioLimits.maxDurationMs / 1000;
   return Math.max(0, Math.floor(durationMs / 1000) - CLIP_SECONDS);
 }
 
-/** What is heard of a track, wherever its best part was set to start. */
+/** What is heard of a track, wherever its short was set to start. */
 export function clipWindow(
   startSeconds: number,
   durationMs: number | null,

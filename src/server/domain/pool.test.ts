@@ -41,7 +41,7 @@ describe("putInPoolSchema", () => {
     });
   });
 
-  it("takes the start of the best part in full seconds, or none", () => {
+  it("takes the start of the short in full seconds, or none", () => {
     expect(putInPoolSchema.parse({ ...sent, clipStart: "83" }).clipStart).toBe(83);
     expect(putInPoolSchema.parse({ ...sent, clipStart: "" }).clipStart).toBeUndefined();
     expect(clipStartSchema.parse({ clipStart: "0" })).toEqual({ clipStart: 0 });

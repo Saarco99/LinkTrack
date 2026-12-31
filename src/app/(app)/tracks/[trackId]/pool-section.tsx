@@ -6,8 +6,12 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { ReportForm } from "@/components/pool/report-form";
 import { PendingButton } from "@/components/pending-button";
 import { buttonVariants } from "@/components/ui/button";
+import { compactPeaks } from "@/server/domain/audio";
 import { closestGenre } from "@/server/domain/pool";
 import type { ChartPlace } from "@/server/domain/pool-chart";
+import { firstClipStart, lastClipStart } from "@/server/domain/pool-clip";
+import { trackAudioSrc } from "@/server/domain/stream-copy";
+import type { TrackAudioView } from "@/server/repositories/track-audio";
 import { getPoolStanding, isInPool } from "@/server/services/pool";
 import { poolPlaces } from "@/server/services/pool-chart";
 import {
@@ -17,8 +21,14 @@ import {
   type ListenerNote,
   type PoolResults,
 } from "@/server/services/pool-results";
-import { putInPoolAction, reportCommentAction, takeOutOfPoolAction } from "./pool-actions";
+import {
+  moveShortAction,
+  putInPoolAction,
+  reportCommentAction,
+  takeOutOfPoolAction,
+} from "./pool-actions";
 import { PutInPoolForm } from "./put-in-pool-form";
+import { MoveShort } from "./short-picker";
 import { TakeOutOfPool } from "./take-out-of-pool";
 
 /**
@@ -28,17 +38,24 @@ import { TakeOutOfPool } from "./take-out-of-pool";
  */
 export async function PoolSection({
   workspaceId,
-  trackId,
-  genre,
+  track,
+  audio,
   open,
 }: {
   workspaceId: string;
-  trackId: string;
-  /** The genre as the artist typed it for the track. */
-  genre: string | null;
+  /** With the genre as the artist typed it. */
+  track: {
+    id: string;
+    title: string;
+    genre: string | null;
+    artworkUrl: string | null;
+    highlightSeconds: number | null;
+  };
+  audio: TrackAudioView | null;
   /** Whether the pool is open to this artist. */
   open: boolean;
 }) {
+  const trackId = track.id;
   // Off for most artists for now: then a track page asks one small question.
   if (!open && !(await isInPool(workspaceId, trackId))) return null;
   const [t, tGenres, standing, results, notes, places] = await Promise.all([
@@ -50,6 +67,7 @@ export async function PoolSection({
     poolPlaces(workspaceId, trackId),
   ]);
   if (!standing) return null;
+  const shortTrack = shortTrackOf(track, audio);
   // Somebody else's decision: the artist sees it without opening anything.
   const decided =
     standing.state === "out" && (standing.problem === "removed" || standing.problem === "blocked")
@@ -92,6 +110,13 @@ export async function PoolSection({
                 ) : null}
               </div>
               <p className="text-xs text-muted-foreground">{t("takeOutNote")}</p>
+              {shortTrack && open && !standing.silent ? (
+                <MoveShort
+                  action={moveShortAction.bind(null, trackId)}
+                  track={shortTrack}
+                  start={Math.min(standing.clipStart, lastClipStart(shortTrack.durationMs))}
+                />
+              ) : null}
             </>
           ) : (
             <>
@@ -101,8 +126,18 @@ export async function PoolSection({
               {standing.problem === null ? (
                 <PutInPoolForm
                   action={putInPoolAction.bind(null, trackId)}
-                  suggested={closestGenre(genre)}
+                  suggested={closestGenre(track.genre)}
                   allowed={standing.allowed ?? 1}
+                  short={
+                    shortTrack && {
+                      track: shortTrack,
+                      first: firstClipStart({
+                        durationMs: shortTrack.durationMs,
+                        highlightSeconds: track.highlightSeconds,
+                        peaks: audio?.peaks ?? null,
+                      }),
+                    }
+                  }
                 />
               ) : (
                 <>
@@ -152,6 +187,26 @@ export async function PoolSection({
       </Disclosure>
     </section>
   );
+}
+
+/** The track to choose the 45 seconds on, or null when there is nothing to choose. */
+function shortTrackOf(
+  track: { id: string; title: string; artworkUrl: string | null },
+  audio: TrackAudioView | null,
+) {
+  const peaks = compactPeaks(audio?.peaks ?? null);
+  if (!audio || !peaks || audio.durationMs === null || lastClipStart(audio.durationMs) === 0) {
+    return null;
+  }
+  return {
+    id: track.id,
+    href: `/tracks/${track.id}`,
+    src: trackAudioSrc(track.id, audio),
+    title: track.title,
+    artworkUrl: track.artworkUrl,
+    peaks,
+    durationMs: audio.durationMs,
+  };
 }
 
 const NUMBERS = ["listeners", "plays", "heardMost", "likes", "wouldPlay"] as const;

@@ -20,7 +20,7 @@ describe("runStreamCopySweep", () => {
     info.mockClear();
     const cut = { made: 0, failed: 0, removed: 1 };
     await runStreamCopySweep({ ...nothing, clips: async () => cut });
-    expect(info).toHaveBeenCalledExactlyOnceWith("best parts of pool tracks tended", cut);
+    expect(info).toHaveBeenCalledExactlyOnceWith("shorts of pool tracks tended", cut);
   });
 });
 

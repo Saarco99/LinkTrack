@@ -13,7 +13,7 @@ import { clipFits, isIn } from "./pool";
 import { ENCODING_SUFFIX } from "./stream-copies";
 
 /*
- * The worker cuts the best part of every track in the pool into a small file
+ * The worker cuts the short of every track in the pool into a small file
  * (ADR-0008, section 2) and deletes it when the stay ends. Until the file is
  * there, or when it cannot be made, the feed plays the lighter copy instead.
  */
@@ -125,7 +125,7 @@ async function makeClip(
     if (signal?.aborted) return "stopped";
     const older = await saveClip(work, null);
     if (older !== null) await deleteUpload(older);
-    log.warn("could not cut the best part of a track", {
+    log.warn("could not cut the short of a track", {
       reason: error instanceof ProgramError ? error.reason : "error",
     });
     return "failed";

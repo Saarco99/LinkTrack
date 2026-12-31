@@ -63,7 +63,7 @@ const filesOf = async (workspaceId: string) =>
 beforeEach(() => db().delete(poolEntry));
 afterAll(() => rm(uploads, { recursive: true, force: true }));
 
-describe("where the best part starts", () => {
+describe("where the short starts", () => {
   it.each([
     ["the artist's choice", { clipStart: 60, highlight: 90 }, 60],
     ["the best moment without one", { highlight: 90 }, 90],
@@ -76,7 +76,7 @@ describe("where the best part starts", () => {
   });
 });
 
-describe("the file of the best part", () => {
+describe("the file of the short", () => {
   it("is made once and sent to listeners under its version", async () => {
     const { shown, hear, workspaceId } = await inPool({ clipStart: 60 });
     expect(await tend(null)).toEqual({ made: 0, failed: 0, removed: 0 });

@@ -6,15 +6,15 @@ import { z } from "zod";
 import type { ReportState } from "@/components/pool/report-form";
 import { fieldErrorsOf, readForm, type FieldErrors, type FormValues } from "@/lib/form";
 import { requireMember } from "@/server/auth/session";
-import { putInPoolSchema } from "@/server/domain/pool";
+import { clipStartSchema, putInPoolSchema } from "@/server/domain/pool";
 import { REPORT_FIELDS, reportSchema } from "@/server/domain/pool-reports";
 import { poolIsThereFor } from "@/server/services/listeners";
-import { putInPool, takeOutOfPool, type PoolProblem } from "@/server/services/pool";
+import { moveClip, putInPool, takeOutOfPool, type PoolProblem } from "@/server/services/pool";
 import { reportComment } from "@/server/services/pool-comment-reports";
 import { sendPoolEmails } from "@/server/services/pool-emails";
 
 const idSchema = z.uuid();
-const FIELDS = ["mainGenre", "secondGenre", "thirdGenre", "days", "rights"];
+const FIELDS = ["mainGenre", "secondGenre", "thirdGenre", "days", "clipStart", "rights"];
 
 export type PutInPoolState =
   | { status: "idle" }
@@ -43,6 +43,22 @@ export async function putInPoolAction(
   if (!result.ok) return refused(result.code);
   refresh();
   return { status: "idle" };
+}
+
+export type MoveShortState = "idle" | "saved" | "error";
+
+/** The artist chose other 45 seconds for a track that is in. */
+export async function moveShortAction(
+  trackId: string,
+  _previous: MoveShortState,
+  formData: FormData,
+): Promise<MoveShortState> {
+  const { membership } = await requireMember();
+  const parsed = clipStartSchema.safeParse({ clipStart: formData.get("clipStart") });
+  if (!idSchema.safeParse(trackId).success || !parsed.success) return "error";
+  if (!(await moveClip(membership.workspaceId, trackId, parsed.data.clipStart))) return "error";
+  refresh();
+  return "saved";
 }
 
 /** Works while the pool is closed too: a track can always be taken back. */

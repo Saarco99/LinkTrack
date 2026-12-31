@@ -10,7 +10,7 @@ import {
 } from "./wav";
 
 /*
- * The best part of a pool track as a small MP3 of its own (ADR-0008, section
+ * The short of a pool track as a small MP3 of its own (ADR-0008, section
  * 2), so that the feed starts it at once. It is cut from the upload and not
  * from the lighter copy, which would be made into an MP3 a second time.
  */
