@@ -5800,7 +5800,10 @@
         "taken_out": "Deleted",
         "kept": "Message stayed"
       },
-      "closeReport": "Close the report"
+      "closeReport": "Close the report",
+      "loaders": "Loads a lot, plays little",
+      "loadersExplain": "These accounts got many full tracks in the last {days} days and played less than half of them. That can be a program that copies tracks, or a bad connection. Nothing happens by itself: open the account to look closer or to block it from the pool.",
+      "loaded": "Got {loaded, plural, one {# full track} other {# full tracks}}, played {played}"
     }
   },
   "heatMap": {

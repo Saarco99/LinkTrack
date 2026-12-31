@@ -6,8 +6,10 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { requireAdmin } from "@/server/auth/admin";
+import { LOADS_KEPT_DAYS } from "@/server/domain/pool-full-track";
 import { listReportedMessages, type ReportedMessage } from "@/server/services/pool-message-reports";
 import { listReportedTracks, type ReportedTrack } from "@/server/services/pool-reports";
+import { listHeavyLoaders } from "@/server/services/pool-sound";
 import {
   deleteMessageAction,
   keepMessageAction,
@@ -37,10 +39,11 @@ export default async function AdminPoolPage({ searchParams }: PageProps<"/admin/
   await requireAdmin();
   const view = viewSchema.parse(await searchParams);
   const waiting = view.show === "waiting";
-  const [t, { tracks, ...moreTracks }, { messages, ...moreMessages }] = await Promise.all([
+  const [t, { tracks, ...moreTracks }, { messages, ...moreMessages }, loaders] = await Promise.all([
     getTranslations("admin.pool"),
     listReportedTracks({ waiting, page: view.page }),
     listReportedMessages({ waiting, page: view.page }),
+    waiting && view.page === 1 ? listHeavyLoaders() : [],
   ]);
   const hasMore = moreTracks.hasMore || moreMessages.hasMore;
   return (
@@ -115,6 +118,27 @@ export default async function AdminPoolPage({ searchParams }: PageProps<"/admin/
           </Link>
         ) : null}
       </div>
+      {loaders.length === 0 ? null : (
+        <>
+          <h3 className="font-pixel text-lg">{t("loaders")}</h3>
+          <p className="max-w-prose text-sm text-muted-foreground">
+            {t("loadersExplain", { days: LOADS_KEPT_DAYS })}
+          </p>
+          <ul className="flex flex-col gap-3">
+            {loaders.map(({ userId, email, tracks: loaded, played }) => (
+              <li key={userId} className="min-w-0 border-s-2 ps-3 text-sm">
+                <Link
+                  href={`/admin/users/${userId}`}
+                  className="wrap-anywhere underline underline-offset-4"
+                >
+                  {email}
+                </Link>
+                <p className="text-muted-foreground">{t("loaded", { loaded, played })}</p>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </section>
   );
 }
