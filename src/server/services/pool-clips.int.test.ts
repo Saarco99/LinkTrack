@@ -80,7 +80,7 @@ describe("where the short starts", () => {
   ])("is %s", async (_, change, startSeconds) => {
     const { shown } = await inPool(change);
     const seconds = "durationMs" in change ? 30 : 45;
-    expect((await shown()).clip).toEqual({ startSeconds, seconds, version: null });
+    expect((await shown()).clip).toEqual({ startSeconds, seconds, version: `cut-${startSeconds}` });
   });
 });
 
@@ -116,8 +116,8 @@ describe("the file of the short", () => {
     await tend();
     const before = (await shown()).clip.version;
     expect(await moveClip(workspaceId, trackId, 100)).toBe(true);
-    // The feed plays the lighter copy from there until the worker comes by.
-    expect((await shown()).clip).toEqual({ startSeconds: 100, seconds: 45, version: null });
+    // The server cuts it for each listener until the worker comes by.
+    expect((await shown()).clip).toEqual({ startSeconds: 100, seconds: 45, version: "cut-100" });
     expect(await hear(before)).toBe(404);
     expect((await tend()).made).toBe(1);
     const after = (await shown()).clip.version;
@@ -181,7 +181,7 @@ describe("the file of the short", () => {
       ok: true,
     });
     expect(await filesOf(replaced.workspaceId)).toBe(1);
-    expect((await replaced.shown()).clip.version).toBeNull();
+    expect((await replaced.shown()).clip.version).toMatch(/^cut-/);
     expect((await tend()).made).toBe(1);
 
     const removed = await inPool();
@@ -194,7 +194,7 @@ describe("the file of the short", () => {
     const { shown, workspaceId } = await inPool();
     expect(await tend(broken)).toEqual({ made: 0, failed: 1, removed: 0 });
     expect(await tend()).toEqual({ made: 0, failed: 0, removed: 0 });
-    expect((await shown()).clip.version).toBeNull();
+    expect((await shown()).clip.version).toBe("cut-0");
     expect(await filesOf(workspaceId)).toBe(2);
     expect(await forgetFailedClips()).toBe(1);
     expect((await tend()).made).toBe(1);

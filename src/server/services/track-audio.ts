@@ -18,7 +18,11 @@ import {
   type AudioTagFields,
   type FilePart,
 } from "@/server/domain/audio-tags";
-import { attachmentDisposition, resolveByteRange } from "@/server/domain/listening/http";
+import {
+  attachmentDisposition,
+  resolveByteRange,
+  type ByteRange,
+} from "@/server/domain/listening/http";
 import { uploadRoom } from "@/server/domain/storage-limit";
 import { streamSources } from "@/server/domain/stream-copy";
 import { checkUpload, type UploadProblem } from "@/server/domain/upload-check";
@@ -231,27 +235,46 @@ export async function audioResponse(
   rangeHeader: string | null,
 ): Promise<Response> {
   const opened = await openUpload(audio.storageKey, (size) => resolveByteRange(rangeHeader, size));
-  const base = {
-    "Accept-Ranges": "bytes",
-    "Cache-Control": "private, no-store",
-    "X-Content-Type-Options": "nosniff",
-  };
   if (opened === null) {
     log.warn("an uploaded file is missing from storage");
     return new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });
   }
-  if (opened === "unsatisfiable") {
-    return new Response(null, { status: 416, headers: base });
-  }
-  const { range, sizeBytes } = opened;
+  if (opened === "unsatisfiable") return unsatisfiable();
+  return soundResponse(opened.body, audio.contentType, opened);
+}
+
+const SOUND_HEADERS = {
+  "Accept-Ranges": "bytes",
+  "Cache-Control": "private, no-store",
+  "X-Content-Type-Options": "nosniff",
+};
+const unsatisfiable = () => new Response(null, { status: 416, headers: SOUND_HEADERS });
+
+function soundResponse(
+  body: BodyInit,
+  contentType: string,
+  { range, sizeBytes }: { range: ByteRange | null; sizeBytes: number },
+): Response {
   const headers = new Headers({
-    ...base,
-    "Content-Type": audio.contentType,
+    ...SOUND_HEADERS,
+    "Content-Type": contentType,
     "Content-Disposition": "inline",
     "Content-Length": String(range ? range.end - range.start + 1 : sizeBytes),
   });
   if (range) headers.set("Content-Range", `bytes ${range.start}-${range.end}/${sizeBytes}`);
-  return new Response(opened.body, { status: range ? 206 : 200, headers });
+  return new Response(body, { status: range ? 206 : 200, headers });
+}
+
+/** The same for sound that is in memory. */
+export function bytesResponse(
+  bytes: Buffer<ArrayBuffer>,
+  contentType: string,
+  rangeHeader: string | null,
+): Response {
+  const range = resolveByteRange(rangeHeader, bytes.length);
+  if (range === "unsatisfiable") return unsatisfiable();
+  const wanted = range ? bytes.subarray(range.start, range.end + 1) : bytes;
+  return soundResponse(wanted, contentType, { range, sizeBytes: bytes.length });
 }
 
 /**

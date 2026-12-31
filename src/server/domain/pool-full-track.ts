@@ -9,8 +9,7 @@ export const FULL_TRACKS_A_DAY = 40;
 
 /**
  * From here on a track counts as one of them: about a minute at 320 kbit/s.
- * The short of a track without a file of its own comes out of the full one,
- * and is less.
+ * Somebody who only looked in for a moment has the others left.
  */
 export const FULL_FROM_BYTES = 2_500_000;
 
@@ -63,12 +62,6 @@ export function paceOf(fileBytes: number, durationMs: number | null): Pace {
     : FASTEST_PLAYING;
   return { bytesPerSecond: playing * TIMES_PLAYING_SPEED, atOnce: playing * AT_ONCE_SECONDS };
 }
-
-/**
- * For somebody without full tracks, while a short has no file that plays: this
- * much of the full one in a day, about a minute.
- */
-export const shortBudget = ({ atOnce }: Pace): number => Math.min(FULL_FROM_BYTES, atOnce);
 
 /** What one listener already got of one track beyond its pace, at a moment. */
 export type Ahead = { bytes: number; at: number };

@@ -19,7 +19,7 @@ import { createRateLimiter } from "@/lib/rate-limit";
 import { AUDIO_CONTENT_TYPES } from "@/server/domain/audio";
 import { GENRES, knownGenres, type Genre } from "@/server/domain/genres";
 import { POOL_REST_DAYS, poolTracksAllowed, type PutInPoolInput } from "@/server/domain/pool";
-import { clipWindow, firstClipStart, lastClipStart } from "@/server/domain/pool-clip";
+import { clipWindow, cutVersion, firstClipStart, lastClipStart } from "@/server/domain/pool-clip";
 import { workspacesWithSameMailbox } from "@/server/repositories/same-mailbox";
 import { serveArtwork } from "./listening-media";
 import { poolBlockReason } from "./listeners";
@@ -390,8 +390,8 @@ export interface PoolTrack {
   peaks: number[] | null;
   bpm: number | null;
   musicalKey: string | null;
-  /** What the feed plays first. With a version, `clip` in the address gives just that part. */
-  clip: { startSeconds: number; seconds: number; version: string | null };
+  /** What the feed plays first: `version` is for `clip` in the address of its sound. */
+  clip: { startSeconds: number; seconds: number; version: string };
   hasArtwork: boolean;
   /** Whether a listener may start a chat with the artist from it. */
   takesMessages: boolean;
@@ -445,11 +445,14 @@ export async function poolTracks(entryIds: readonly string[]): Promise<PoolTrack
     .leftJoin(artistProfile, eq(artistProfile.workspaceId, poolEntry.workspaceId))
     .leftJoin(poolClip, clipFits)
     .where(and(inArray(poolEntry.id, [...entryIds]), canBeHeard));
-  return rows.map((row) => ({
-    ...row.track,
-    genres: knownGenres(row.track.genres),
-    clip: { ...clipWindow(row.clipStart, row.track.durationMs), version: row.clipVersion },
-  }));
+  return rows.map((row) => {
+    const part = clipWindow(row.clipStart, row.track.durationMs);
+    return {
+      ...row.track,
+      genres: knownGenres(row.track.genres),
+      clip: { ...part, version: row.clipVersion ?? cutVersion(part.startSeconds) },
+    };
+  });
 }
 
 /** The genres that have a track now, in the order of the list. */
@@ -488,6 +491,7 @@ export async function openEntry(entryId: string) {
       streamKey: trackAudio.streamKey,
       storageKey: trackAudio.storageKey,
       durationMs: trackAudio.durationMs,
+      clipStart: poolEntry.clipStartSeconds,
       clipKey: poolClip.storageKey,
       clipVersion: poolClip.version,
     })

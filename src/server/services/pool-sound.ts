@@ -1,10 +1,13 @@
 import "server-only";
 import { and, count, desc, eq, gte, ne, notExists, sql, sum } from "drizzle-orm";
+import { logger } from "@/lib/logger";
 import { processState } from "@/lib/process-state";
+import { cutMp3 } from "@/server/audio/mp3-part";
 import { db } from "@/server/db/client";
 import { listenerProfile, poolBlock, poolListen, user } from "@/server/db/schema";
 import { AUDIO_CONTENT_TYPES } from "@/server/domain/audio";
 import { ENTRY_BYTES_A_DAY, LISTENER_BYTES_A_DAY } from "@/server/domain/pool";
+import { clipWindow, cutVersion } from "@/server/domain/pool-clip";
 import {
   FULL_FROM_BYTES,
   fullTrackAccess,
@@ -13,15 +16,17 @@ import {
   nextPiece,
   paceOf,
   PROMISE_VERSION,
-  shortBudget,
   type Ahead,
   type FullTrackAccess,
   type Pace,
 } from "@/server/domain/pool-full-track";
+import { uploadPath } from "@/server/storage/uploads";
 import { counted, unavailableResponse, type Pacer } from "./listening-media";
 import { poolBlockReason } from "./listeners";
 import { openEntry, today, tooMany } from "./pool";
-import { audioResponse } from "./track-audio";
+import { audioResponse, bytesResponse } from "./track-audio";
+
+const log = logger.child({ component: "pool-sound" });
 
 /*
  * The sound of the track pool: which part somebody gets, how fast, and how
@@ -83,21 +88,6 @@ async function isTooMuchToday(entryId: string, userId: string): Promise<boolean>
   return (listener?.bytes ?? 0) >= LISTENER_BYTES_A_DAY || (entry?.bytes ?? 0) >= ENTRY_BYTES_A_DAY;
 }
 
-/** What this listener got today of the full file of one stay. */
-async function fullBytesToday(entryId: string, userId: string): Promise<number> {
-  const [row] = await db()
-    .select({ bytes: poolListen.fullBytes })
-    .from(poolListen)
-    .where(
-      and(
-        eq(poolListen.entryId, entryId),
-        eq(poolListen.userId, userId),
-        eq(poolListen.day, today),
-      ),
-    );
-  return row?.bytes ?? 0;
-}
-
 async function addPoolBytes(
   row: { entryId: string; workspaceId: string; userId: string },
   bytes: number,
@@ -136,35 +126,6 @@ function takePlace(userId: string): (() => void) | null {
   };
 }
 
-/** The open answers of one short that comes out of the full file. */
-interface OpenShort {
-  answers: number;
-  /** What the database had when the first of them began. */
-  before: Promise<number>;
-  /** What all of them sent since. It counts here until the last one has ended. */
-  bytes: number;
-}
-const openShorts = processState("pool-open-shorts", () => new Map<string, OpenShort>());
-
-/** Joins them first and reads after it, so that no answer that just ended is missed. */
-function joinShort(entryId: string, userId: string) {
-  const key = `${userId} ${entryId}`;
-  const together = openShorts.get(key) ?? {
-    answers: 0,
-    before: fullBytesToday(entryId, userId),
-    bytes: 0,
-  };
-  together.answers += 1;
-  openShorts.set(key, together);
-  return {
-    together,
-    leave: () => {
-      together.answers -= 1;
-      if (together.answers === 0) openShorts.delete(key);
-    },
-  };
-}
-
 /** How far each listener is ahead of the pace, for each track: many requests share it. */
 const aheadOfPace = processState("pool-pace", () => new Map<string, Ahead>());
 /** After this long somebody has all their room back, at any pace. */
@@ -191,24 +152,21 @@ function slowedTo(pace: Pace, key: string): Pacer {
   };
 }
 
-/** The same, until so much went out with all the answers that share `together`. */
-function upTo(most: number, together: { bytes: number }, pacer: Pacer): Pacer {
-  return {
-    take(pieceBytes) {
-      if (together.bytes >= most) return null;
-      together.bytes += pieceBytes;
-      return pacer.take(pieceBytes);
-    },
-    giveBack(pieceBytes) {
-      together.bytes -= pieceBytes;
-      pacer.giveBack(pieceBytes);
-    },
-  };
-}
-
 /** The whole file's size: an answer to a range says it after the slash. */
 const fileBytesOf = ({ headers }: Response) =>
   Number(headers.get("content-range")?.split("/")[1] ?? headers.get("content-length"));
+
+/** The worker has not made the file of this short, or could not, or it is gone. */
+async function cutShort(entry: NonNullable<Awaited<ReturnType<typeof openEntry>>>) {
+  const { clipStart, durationMs } = entry;
+  const file = uploadPath(entry.streamKey ?? entry.storageKey);
+  try {
+    return await cutMp3(file, clipWindow(clipStart, durationMs), durationMs);
+  } catch {
+    log.warn("could not read the sound of a short");
+    return null;
+  }
+}
 
 /**
  * Sound of a pool track for a signed-in listener, whom the caller checked. The
@@ -220,57 +178,46 @@ export async function streamPoolAudio(input: {
   entryId: string;
   userId: string;
   range: string | null;
-  /** Only the short, in the file that the page was told of. */
+  /** Only the short, as the page was told of it. */
   clipVersion?: string | null;
   /** The visitor's request, which ends when they leave. */
   signal?: AbortSignal;
 }): Promise<Response> {
-  const { entryId, userId, clipVersion = null } = input;
+  const { entryId, userId, clipVersion = null, range } = input;
   // Before anything is waited for, or many requests at once would all find a place.
-  const freePlace = takePlace(userId);
-  if (!freePlace) return tooMany();
-  let leave = freePlace;
+  const leave = takePlace(userId);
+  if (!leave) return tooMany();
   let isRunning = false;
   try {
     const entry = await openEntry(entryId);
     if (!entry) return unavailableResponse();
+    const { workspaceId, durationMs } = entry;
     const isShort = clipVersion !== null;
-    const wanted = isShort ? entry.clipKey : (entry.streamKey ?? entry.storageKey);
+    const { startSeconds } = clipWindow(entry.clipStart, durationMs);
+    const isCut = clipVersion === cutVersion(startSeconds);
     // The rest of one part must never come out of another one's file.
-    if (wanted === null || (isShort && clipVersion !== entry.clipVersion)) {
+    if (isShort && !isCut && (clipVersion !== entry.clipVersion || entry.clipKey === null)) {
       return unavailableResponse();
     }
     const [isTooMuch, access] = await Promise.all([
       isTooMuchToday(entryId, userId),
       isShort ? null : readFullTrackAccess(userId, entryId),
     ]);
-    if (isTooMuch) return tooMany();
-    const { workspaceId } = entry;
-    const response = await audioResponse(
-      { storageKey: wanted, contentType: AUDIO_CONTENT_TYPES.mp3 },
-      input.range,
-    );
-    if (!response.ok || !response.body) return response;
-    let pacer: Pacer | undefined;
-    if (!isShort) {
-      const pace = paceOf(fileBytesOf(response), entry.durationMs);
-      pacer = slowedTo(pace, `${userId} ${entryId}`);
-      if (access?.state !== "open") {
-        // The page asks for this when the short's own file does not play: it is
-        // not made yet, the artist moved it, or the connection was lost.
-        const { together, leave: leaveShort } = joinShort(entryId, userId);
-        leave = () => {
-          freePlace();
-          leaveShort();
-        };
-        const most = shortBudget(pace) - (await together.before);
-        if (together.bytes >= most) {
-          await response.body.cancel();
-          return tooMany();
-        }
-        pacer = upTo(most, together, pacer);
-      }
+    if (isTooMuch || (!isShort && access?.state !== "open")) return tooMany();
+    const contentType = AUDIO_CONTENT_TYPES.mp3;
+    let response: Response;
+    if (isCut) {
+      const cut = await cutShort(entry);
+      if (!cut) return unavailableResponse();
+      response = bytesResponse(cut, contentType, range);
+    } else {
+      const storageKey = (isShort ? entry.clipKey : entry.streamKey) ?? entry.storageKey;
+      response = await audioResponse({ storageKey, contentType }, range);
     }
+    if (!response.ok || !response.body) return response;
+    const pacer = isShort
+      ? undefined
+      : slowedTo(paceOf(fileBytesOf(response), durationMs), `${userId} ${entryId}`);
     isRunning = true;
     return counted(workspaceId, response, {
       pace: pacer,

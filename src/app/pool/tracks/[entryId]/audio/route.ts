@@ -11,7 +11,10 @@ import { streamPoolAudio } from "@/server/services/pool-sound";
 export async function GET(request: Request, context: RouteContext<"/pool/tracks/[entryId]/audio">) {
   const listener = await findPoolListener();
   const entryId = z.uuid().safeParse((await context.params).entryId);
-  const clip = z.uuid().nullable().safeParse(new URL(request.url).searchParams.get("clip"));
+  const clip = z
+    .union([z.uuid(), z.string().regex(/^cut-\d{1,5}$/)])
+    .nullable()
+    .safeParse(new URL(request.url).searchParams.get("clip"));
   if (!listener || !entryId.success || !clip.success) return unavailableResponse();
   return streamPoolAudio({
     entryId: entryId.data,

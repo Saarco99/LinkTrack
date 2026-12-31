@@ -131,7 +131,7 @@ export const poolClip = pgTable(
     /** What it was cut from, and where. */
     audioId: uuid().notNull(),
     startSeconds: integer().notNull(),
-    /** Null when it could not be made; the feed then plays the lighter copy from there. */
+    /** Null when it could not be made; the server then cuts the lighter copy for each listener. */
     storageKey: text(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },

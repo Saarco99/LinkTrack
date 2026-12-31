@@ -103,7 +103,7 @@ async function relayDropbox(
 }
 
 export interface Pacer {
-  take(pieceBytes: number): number | null;
+  take(pieceBytes: number): number;
   /** The piece never went out: somebody dropped the answer while it waited. */
   giveBack(pieceBytes: number): void;
 }
@@ -184,10 +184,6 @@ export function counted(
             return;
           }
           const waitMs = pace ? pace.take(chunk.value.byteLength) : 0;
-          if (waitMs === null) {
-            await source.cancel();
-            throw new Error("no longer allowed");
-          }
           if (waitMs > 0) {
             await new Promise<void>((resolve) => {
               const timer = setTimeout(resolve, waitMs);

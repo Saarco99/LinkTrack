@@ -1,3 +1,5 @@
+import { cutVersion } from "@/server/domain/pool-clip";
+
 /*
  * The sound of the feed (ADR-0008, sections 1 and 2). Two players take turns:
  * one is heard while the other has the next sound ready, so a swipe or a press
@@ -6,8 +8,8 @@
 
 export interface FeedSoundTrack {
   entryId: string;
-  /** Its short: `version` names the small file, or null while there is none. */
-  clip: { startSeconds: number; seconds: number; version: string | null };
+  /** Its short, and what `clip` is in the address of its sound. */
+  clip: { startSeconds: number; seconds: number; version: string };
 }
 
 export interface FeedSoundState {
@@ -59,11 +61,10 @@ const LAP_SECONDS = 1;
 /** Closer than this, two players sound as one. */
 const IN_STEP_SECONDS = 0.08;
 
-const addressOf = (track: FeedSoundTrack, full: boolean) => {
-  const whole = `/pool/tracks/${track.entryId}/audio`;
-  const { version } = track.clip;
-  return full || version === null ? whole : `${whole}?clip=${version}`;
-};
+const wholeAddress = ({ entryId }: FeedSoundTrack) => `/pool/tracks/${entryId}/audio`;
+/** Of the short that the server cuts for this request, whether it has a file or not. */
+const cutAddress = (track: FeedSoundTrack) =>
+  `${wholeAddress(track)}?clip=${cutVersion(track.clip.startSeconds)}`;
 
 export class FeedSound {
   readonly #events: FeedSoundEvents;
@@ -78,8 +79,8 @@ export class FeedSound {
   #swiping = false;
   /** Where each track was left. */
   readonly #left = new Map<string, { seconds: number; full: boolean }>();
-  /** A short whose file did not play, so the whole track's file stands in for it. */
-  readonly #withoutClip = new Set<string>();
+  /** Shorts whose file did not play, so the server cuts them anew. */
+  readonly #cutAnew = new Set<string>();
   #state: FeedSoundState = {
     entryId: null,
     full: false,
@@ -201,11 +202,6 @@ export class FeedSound {
     // Asked for by mistake: what is heard is still the right one.
     if (this.#front.full === full) return;
     const { startSeconds } = track.clip;
-    if (this.#addressOf(track, full) === this.#addressOf(track, !full)) {
-      this.#front.full = full;
-      if (!full) this.#jump(this.#front, startSeconds);
-      return this.play();
-    }
     this.#load(this.#back, track, full, full ? this.#at(this.#front) : startSeconds);
     if (this.#state.playing) {
       // The old one plays on until the new one is heard.
@@ -230,19 +226,13 @@ export class FeedSound {
     if (this.#state.started) this.play();
   }
 
-  /** Called while a sound plays, as often as the page is drawn: a short without its own file ends here. */
+  /** Called while a sound plays, as often as the page is drawn. */
   tick(): void {
     const { track, full, audio } = this.#front;
     if (track === null || audio.paused || this.#front.pending !== null) return;
     const now = this.#at(this.#front);
-    const { startSeconds, seconds } = track.clip;
-    if (!full && !audio.loop && now >= startSeconds + seconds) {
-      this.#jump(this.#front, startSeconds);
-      this.#lap(track.entryId);
-    } else if (!full && now < this.#front.last - LAP_SECONDS) {
-      this.#lap(track.entryId);
-    }
-    this.#front.last = this.#at(this.#front);
+    if (!full && now < this.#front.last - LAP_SECONDS) this.#events.onLap?.(track.entryId);
+    this.#front.last = now;
     this.#events.onProgress?.(track.entryId, this.#front.last, full);
   }
 
@@ -257,12 +247,10 @@ export class FeedSound {
     this.#set({ entryId: null, playing: false, waiting: false });
   }
 
-  #lap(entryId: string): void {
-    this.#events.onLap?.(entryId);
-  }
-
   #addressOf(track: FeedSoundTrack, full: boolean): string {
-    return addressOf(track, full || this.#withoutClip.has(track.entryId));
+    if (full) return wholeAddress(track);
+    if (this.#cutAnew.has(track.entryId)) return cutAddress(track);
+    return `${wholeAddress(track)}?clip=${track.clip.version}`;
   }
 
   #at(deck: Deck): number {
@@ -320,12 +308,11 @@ export class FeedSound {
 
   #load(deck: Deck, track: FeedSoundTrack, full: boolean, at: number, again = false): void {
     const src = this.#addressOf(track, full);
-    const own = src.includes("?clip=");
     const { startSeconds, seconds } = track.clip;
     deck.track = track;
     deck.full = full;
-    deck.offset = own ? startSeconds : 0;
-    deck.audio.loop = own;
+    deck.offset = full ? 0 : startSeconds;
+    deck.audio.loop = !full;
     if (again || deck.audio.getAttribute("src") !== src) {
       deck.audio.preload = "auto";
       deck.audio.src = src;
@@ -425,12 +412,6 @@ export class FeedSound {
     on("ended", () => {
       const { track } = deck;
       if (deck !== this.#front || track === null) return;
-      if (!deck.full) {
-        // The file ended a moment before the short did.
-        this.#jump(deck, track.clip.startSeconds);
-        this.#lap(track.entryId);
-        return this.#start(deck);
-      }
       this.#set({ playing: false, waiting: false });
       this.#events.onEnd?.(track.entryId);
     });
@@ -440,9 +421,9 @@ export class FeedSound {
   #onError(deck: Deck): void {
     const { track, audio } = deck;
     if (track === null || !audio.getAttribute("src")) return;
-    if (!deck.full && !this.#withoutClip.has(track.entryId) && track.clip.version !== null) {
-      // The artist moved the short, or its file is not there yet.
-      this.#withoutClip.add(track.entryId);
+    if (!deck.full && this.#addressOf(track, false) !== cutAddress(track)) {
+      // Its file is gone, or another one took its place.
+      this.#cutAnew.add(track.entryId);
       this.#load(deck, track, false, this.#at(deck));
       if (deck === this.#front && (this.#state.playing || this.#state.waiting)) this.#start(deck);
       return;
@@ -450,7 +431,7 @@ export class FeedSound {
     const { entryId } = track;
     if (deck === this.#front) {
       // The next press tries the short's own file again.
-      if (!deck.full) this.#withoutClip.delete(entryId);
+      if (!deck.full) this.#cutAnew.delete(entryId);
       this.#set({ playing: false, waiting: false, failed: true });
       if (deck.full) this.#events.onRefused?.(entryId);
       return;

@@ -36,12 +36,17 @@ export async function createListener() {
 /** A listener who may hear full tracks: not new any more, and they gave the promise. */
 export async function createRegular() {
   const userId = await createListener();
+  await openFullTracks(userId);
+  return userId;
+}
+
+/** Their first day is over, and they gave the promise. */
+export async function openFullTracks(userId: string): Promise<void> {
   await db()
     .update(user)
     .set({ createdAt: sql`now() - interval '3 days'` })
     .where(eq(user.id, userId));
   await agreeToPromise(userId);
-  return userId;
 }
 
 /** What is in the pool now, for somebody who has heard nothing of it. */

@@ -7,6 +7,7 @@ import {
   POOL_FILE,
   createArtist,
   createRegular,
+  openFullTracks,
   createUploaded,
   inTheFeed,
 } from "@tests/integration/pool";
@@ -351,6 +352,7 @@ describe("listening", () => {
     const trackId = await createUploaded(artist.workspaceId);
     await put(artist, trackId);
     await saveListenerProfile(artist.userId, { publicName: "Nova", role: "producer", genres: [] });
+    await openFullTracks(artist.userId);
     await (await stream(await entryOf(trackId), artist.userId)).arrayBuffer();
     await expect.poll(() => db().select().from(poolListen)).toHaveLength(1);
     await leavePool({ userId: artist.userId, signedInAt: new Date() });

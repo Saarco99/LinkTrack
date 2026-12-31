@@ -6,7 +6,6 @@ import {
   nextPiece,
   paceOf,
   PROMISE_VERSION,
-  shortBudget,
   type Ahead,
 } from "./pool-full-track";
 
@@ -91,10 +90,5 @@ describe("the pace of a full track", () => {
     for (const unknown of [paceOf(SIZE, 0), paceOf(SIZE, null), paceOf(Number.NaN, 1000)]) {
       expect(unknown).toEqual(pace);
     }
-  });
-
-  it("leaves about a minute for a short without a file, whatever the file is", () => {
-    expect(shortBudget(pace)).toBe(60 * 40_000);
-    expect(shortBudget(paceOf(360 * 16_000, 360_000))).toBe(60 * 16_000);
   });
 });
