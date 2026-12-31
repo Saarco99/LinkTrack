@@ -6,8 +6,8 @@ import { z } from "zod";
 import { fieldErrorsOf, readForm, type FormState } from "@/lib/form";
 import { requireAdmin } from "@/server/auth/admin";
 import { adminReasonSchema } from "@/server/domain/pool-reports";
-import { decideAboutComment } from "@/server/services/pool-comment-reports";
 import { sendPoolEmails } from "@/server/services/pool-emails";
+import { decideAboutMessage } from "@/server/services/pool-message-reports";
 import {
   blockFromPool,
   keepInPool,
@@ -54,8 +54,8 @@ export async function removeFromPoolAction(
   return { status: "saved" };
 }
 
-/** Deletes a comment a listener wrote to an artist, and tells both of them. */
-export async function deleteCommentAction(
+/** Deletes a message from a chat, and tells who wrote it and who reported it. */
+export async function deleteMessageAction(
   reportId: string,
   _previous: FormState,
   formData: FormData,
@@ -66,25 +66,25 @@ export async function deleteCommentAction(
   if (!parsed.success) return { status: "error", values, fieldErrors: fieldErrorsOf(parsed.error) };
   const { reason } = parsed.data;
   const done = idSchema.safeParse(reportId).success
-    ? await decideAboutComment({ reportId, adminUserId: user.id, deleteBecause: reason })
+    ? await decideAboutMessage({ reportId, adminUserId: user.id, deleteBecause: reason })
     : null;
   if (!done) return { status: "error", values, fieldErrors: {}, formError: TOO_LATE };
-  const { track, writer, reporter } = done;
+  const { writer, reporter } = done;
   after(async () => {
-    if (writer) await sendPoolEmails([writer], { kind: "commentDeleted", track, reason });
-    if (reporter) await sendPoolEmails([reporter], { kind: "commentGone", track });
+    if (writer) await sendPoolEmails([writer], { kind: "messageDeleted", reason });
+    if (reporter) await sendPoolEmails([reporter], { kind: "messageGone" });
   });
   refresh();
   return { status: "saved" };
 }
 
-export async function keepCommentAction(reportId: string): Promise<void> {
+export async function keepMessageAction(reportId: string): Promise<void> {
   const { user } = await requireAdmin();
   if (!idSchema.safeParse(reportId).success) return;
-  const done = await decideAboutComment({ reportId, adminUserId: user.id, deleteBecause: null });
+  const done = await decideAboutMessage({ reportId, adminUserId: user.id, deleteBecause: null });
   if (done?.reporter) {
-    const { track, reporter } = done;
-    after(() => sendPoolEmails([reporter], { kind: "commentStays", track }));
+    const { reporter } = done;
+    after(() => sendPoolEmails([reporter], { kind: "messageStays" }));
   }
   refresh();
 }

@@ -12,10 +12,15 @@ const APP = fileURLToPath(new URL(".", import.meta.url));
 const ASKS = /\b(?:requireMember|findMember|requireAdmin)\(/;
 /** The pool belongs to listeners, with or without a workspace. */
 const ASKS_LISTENER = /\b(?:requireListener|findListener|findPoolListener)\(/;
-const asksOf = (file: string) => (file.startsWith("pool/") ? ASKS_LISTENER : ASKS);
+/** The inbox, and the file with what is in it, are also there for an artist without a listener side (ADR-0008). */
+const ASKS_INBOX = /\b(?:requireInbox|findInbox)\(/;
+const isInbox = (file: string) => /^pool\/(?:inbox|my-data)\//.test(file);
+const asksOf = (file: string) =>
+  isInbox(file) ? ASKS_INBOX : file.startsWith("pool/") ? ASKS_LISTENER : ASKS;
 
 /** What people without an account reach, and what guards it instead. */
 const PUBLIC = [
+  /^\(auth\)\/pool-email\/\[key\]\//, // the secret in the daily email about messages: it only turns that off
   /^\(auth\)\/sign-up\/actions\.ts$/, // before there is an account
   /^[cl]\/\[token\]\//, // the secret in a listening or catalog link
   /^api\/auth\//, // Better Auth: signing in and up
@@ -103,7 +108,12 @@ it("every route asks for a member, or is public", () => {
 it("every page of the pool asks for a listener", () => {
   const files = filesUnder("pool", /^page\.tsx$/);
   expect(files.length).toBeGreaterThan(2);
-  expect(files.filter((file) => !ASKS_LISTENER.test(read(file)))).toEqual([]);
+  expect(files.filter((file) => !asksOf(file).test(read(file)))).toEqual([]);
+});
+
+it("lets nobody but the inbox, and the layout around it, in without a listener side", () => {
+  const files = filesUnder(".", /(?<!\.test)\.tsx?$/).filter((file) => ASKS_INBOX.test(read(file)));
+  expect(files.filter((file) => !isInbox(file))).toEqual(["pool/layout.tsx"]);
 });
 
 it("every page of the artist app asks for a member", () => {

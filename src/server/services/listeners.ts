@@ -1,12 +1,18 @@
 import "server-only";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, not, sql, type SQL } from "drizzle-orm";
 import { env } from "@/lib/env";
 import { db } from "@/server/db/client";
 import {
+  artistProfile,
   listenerProfile,
   poolBlock,
+  poolChat,
+  poolChatBlock,
   poolEntry,
+  poolInboxEmail,
   poolListen,
+  poolMessage,
+  poolNotification,
   poolReaction,
   poolReport,
   user,
@@ -15,7 +21,11 @@ import {
 import { knownGenres, type Genre } from "@/server/domain/genres";
 import type { ListenerProfileInput, ListenerRole } from "@/server/domain/listener-profile";
 import { poolOpenTo } from "@/server/domain/pool-access";
+import type { Side } from "@/server/domain/pool-chat";
+import { LISTENER_NEWS } from "@/server/domain/pool-news";
 import { keepTotalsOf } from "@/server/repositories/pool-totals";
+
+type Transaction = Parameters<Parameters<ReturnType<typeof db>["transaction"]>[0]>[0];
 
 /** Leaving needs a sign-in from the last day, not a forgotten session. */
 const FRESH_SESSION_MS = 24 * 60 * 60 * 1000;
@@ -80,8 +90,11 @@ export async function saveListenerProfile(
     });
 }
 
-/** The account, its listener side and what was heard in the pool, for "Download my data". */
-export async function listenerData(userId: string) {
+/**
+ * The account, its listener side and what it did in the pool, for "Download my
+ * data". With the workspace of an artist, also what listeners and they wrote.
+ */
+export async function listenerData(userId: string, workspaceId: string | null = null) {
   const [row] = await db()
     .select({
       account: {
@@ -99,7 +112,7 @@ export async function listenerData(userId: string) {
       },
     })
     .from(user)
-    .innerJoin(listenerProfile, eq(listenerProfile.userId, user.id))
+    .leftJoin(listenerProfile, eq(listenerProfile.userId, user.id))
     .where(eq(user.id, userId));
   if (!row) return null;
   const heard = await db()
@@ -123,10 +136,6 @@ export async function listenerData(userId: string) {
       track: poolEntry.title,
       likedAt: poolReaction.likedAt,
       wouldPlayAt: poolReaction.wouldPlayAt,
-      letArtistContactMeAt: poolReaction.contactAt,
-      comment: poolReaction.comment,
-      commentedAt: poolReaction.commentedAt,
-      commentDeletedByUsAt: poolReaction.commentRemovedAt,
     })
     .from(poolReaction)
     .innerJoin(
@@ -142,21 +151,141 @@ export async function listenerData(userId: string) {
     .select({
       sentAt: poolReport.createdAt,
       about: sql<
-        "track" | "comment"
-      >`case when ${poolReport.aboutComment} then 'comment' else 'track' end`,
+        "track" | "message"
+      >`case when ${poolReport.aboutMessage} then 'message' else 'track' end`,
       track: poolEntry.title,
+      message: poolReport.message,
       reason: poolReport.reason,
       words: poolReport.words,
       decision: poolReport.decision,
     })
     .from(poolReport)
-    .innerJoin(
+    .leftJoin(
       poolEntry,
       and(eq(poolEntry.workspaceId, poolReport.workspaceId), eq(poolEntry.id, poolReport.entryId)),
     )
     .where(eq(poolReport.reporterUserId, userId))
     .orderBy(asc(poolReport.createdAt));
-  return { ...row, heard, pressed, reports };
+  const notifications = await db()
+    .select({
+      kind: poolNotification.kind,
+      track: poolEntry.title,
+      number: poolNotification.number,
+      createdAt: poolNotification.createdAt,
+      readAt: poolNotification.readAt,
+    })
+    .from(poolNotification)
+    .innerJoin(poolEntry, eq(poolEntry.id, poolNotification.entryId))
+    .where(eq(poolNotification.userId, userId))
+    .orderBy(asc(poolNotification.createdAt), asc(poolNotification.id));
+  const [inboxEmail] = await db()
+    .select({ turnedOffAt: poolInboxEmail.turnedOffAt, lastSentAt: poolInboxEmail.lastSentAt })
+    .from(poolInboxEmail)
+    .where(eq(poolInboxEmail.userId, userId));
+  const chats = await chatsWithArtists(userId);
+  const chatsWithListeners = workspaceId === null ? [] : await chatsWithListenersOf(workspaceId);
+  const blockedWithoutChat = workspaceId === null ? [] : await blocksWithoutChat(workspaceId);
+  const email = inboxEmail ?? { turnedOffAt: null, lastSentAt: null };
+  return {
+    ...row,
+    heard,
+    pressed,
+    chats,
+    chatsWithListeners,
+    blockedWithoutChat,
+    notifications,
+    inboxEmail: email,
+    reports,
+  };
+}
+
+/** What this listener and artists wrote to each other. */
+async function chatsWithArtists(userId: string) {
+  const mine = eq(poolChat.listenerUserId, userId);
+  const chats = await db()
+    .select({
+      id: poolChat.id,
+      artist: artistProfile.displayName,
+      startedAt: poolChat.createdAt,
+      emailSharedAt: poolChat.emailSharedAt,
+      blockedByYouAt: poolChat.listenerBlockedAt,
+    })
+    .from(poolChat)
+    .leftJoin(artistProfile, eq(artistProfile.workspaceId, poolChat.workspaceId))
+    .where(mine)
+    .orderBy(asc(poolChat.createdAt), asc(poolChat.id));
+  return withMessages(chats, mine, { listener: "you", artist: "artist" });
+}
+
+/** The same from the artist's side. The listener's address is not theirs to take along. */
+async function chatsWithListenersOf(workspaceId: string) {
+  const theirs = eq(poolChat.workspaceId, workspaceId);
+  const chats = await db()
+    .select({
+      id: poolChat.id,
+      listener: listenerProfile.publicName,
+      role: listenerProfile.role,
+      startedAt: poolChat.createdAt,
+      blockedByYouAt: poolChat.artistBlockedAt,
+    })
+    .from(poolChat)
+    .innerJoin(listenerProfile, eq(listenerProfile.userId, poolChat.listenerUserId))
+    .where(theirs)
+    .orderBy(asc(poolChat.createdAt), asc(poolChat.id));
+  return withMessages(chats, theirs, { listener: "listener", artist: "you" });
+}
+
+/**
+ * The artist's blocks that no chat shows any more. Without a name: whoever
+ * left the pool and came back did not write to this artist again.
+ */
+async function blocksWithoutChat(workspaceId: string): Promise<{ blockedAt: Date }[]> {
+  return db()
+    .select({ blockedAt: poolChatBlock.createdAt })
+    .from(poolChatBlock)
+    .leftJoin(
+      poolChat,
+      and(
+        eq(poolChat.workspaceId, poolChatBlock.workspaceId),
+        eq(poolChat.listenerUserId, poolChatBlock.userId),
+      ),
+    )
+    .where(and(eq(poolChatBlock.workspaceId, workspaceId), isNull(poolChat.id)))
+    .orderBy(asc(poolChatBlock.createdAt));
+}
+
+async function withMessages<Chat extends { id: string }>(
+  chats: Chat[],
+  whose: SQL,
+  names: Record<Side, string>,
+) {
+  const messages = await db()
+    .select({
+      chatId: poolMessage.chatId,
+      fromArtist: poolMessage.fromArtist,
+      track: poolEntry.title,
+      text: poolMessage.body,
+      sentAt: poolMessage.createdAt,
+      deletedByUsAt: poolMessage.removedAt,
+    })
+    .from(poolMessage)
+    .innerJoin(poolChat, eq(poolChat.id, poolMessage.chatId))
+    .leftJoin(poolEntry, eq(poolEntry.id, poolMessage.entryId))
+    .where(whose)
+    .orderBy(asc(poolMessage.createdAt), asc(poolMessage.id));
+  const messagesOf = Map.groupBy(messages, ({ chatId }) => chatId);
+  return chats.map(({ id, ...chat }) => ({
+    ...chat,
+    messages: (messagesOf.get(id) ?? []).map(
+      ({ fromArtist, track, text, sentAt, deletedByUsAt }) => ({
+        from: names[fromArtist ? "artist" : "listener"],
+        track,
+        text,
+        sentAt,
+        deletedByUsAt,
+      }),
+    ),
+  }));
 }
 
 export type LeavePoolResult =
@@ -185,11 +314,7 @@ export async function leavePool(input: {
       .where(eq(listenerProfile.userId, input.userId))
       .for("update");
     await keepTotalsOf(tx, input.userId);
-    // What they wrote goes with them, also where it was reported.
-    await tx
-      .update(poolReport)
-      .set({ comment: null, commentUserId: null })
-      .where(eq(poolReport.commentUserId, input.userId));
+    await clearReportedWords(tx, input.userId);
     const [membership] = await tx
       .select({ workspaceId: workspaceMember.workspaceId })
       .from(workspaceMember)
@@ -197,16 +322,40 @@ export async function leavePool(input: {
       .limit(1);
     if (membership) {
       await tx.delete(listenerProfile).where(eq(listenerProfile.userId, input.userId));
-      // A report stays for whoever decides about it, without a name on it.
       await tx
-        .update(poolReport)
-        .set({ reporterUserId: null })
+        .delete(poolNotification)
         .where(
-          and(eq(poolReport.reporterUserId, input.userId), eq(poolReport.aboutComment, false)),
+          and(
+            eq(poolNotification.userId, input.userId),
+            inArray(poolNotification.kind, [...LISTENER_NEWS]),
+          ),
         );
     } else {
       await tx.delete(user).where(eq(user.id, input.userId));
     }
     return { ok: true, accountDeleted: !membership };
   });
+}
+
+/**
+ * What a listener wrote goes with them, also where it was reported. A report
+ * stays for whoever decides about it, without their name on it.
+ */
+async function clearReportedWords(tx: Transaction, userId: string): Promise<void> {
+  const byListener = not(poolReport.messageFromArtist);
+  await tx
+    .update(poolReport)
+    .set({ message: null, messagesBefore: null, writerUserId: null })
+    .where(and(eq(poolReport.writerUserId, userId), byListener));
+  // The talk before an artist's message has their words in it, too. Reports
+  // that they made as an artist keep the name.
+  await tx
+    .update(poolReport)
+    .set({ messagesBefore: null, reporterUserId: null })
+    .where(
+      and(
+        eq(poolReport.reporterUserId, userId),
+        sql`${poolReport.messageFromArtist} is distinct from false`,
+      ),
+    );
 }

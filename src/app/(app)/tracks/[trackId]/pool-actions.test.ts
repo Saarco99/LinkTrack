@@ -1,69 +1,88 @@
 import { beforeEach, expect, it, vi } from "vitest";
 
-const { requireMember, reportComment, sendPoolEmails } = vi.hoisted(() => ({
+const { requireMember, isThere, putInPool, setTakesMessages, takeOutOfPool } = vi.hoisted(() => ({
   requireMember: vi.fn(),
-  reportComment: vi.fn(),
-  sendPoolEmails: vi.fn(),
+  isThere: vi.fn(),
+  putInPool: vi.fn(),
+  setTakesMessages: vi.fn(),
+  takeOutOfPool: vi.fn(),
 }));
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
-vi.mock("next/server", () => ({ after: (task: () => unknown) => task() }));
 vi.mock("@/server/auth/session", () => ({ requireMember }));
-vi.mock("@/server/services/listeners", () => ({ poolIsThereFor: () => true }));
-vi.mock("@/server/services/pool", () => ({ putInPool: vi.fn(), takeOutOfPool: vi.fn() }));
-vi.mock("@/server/services/pool-comment-reports", () => ({ reportComment }));
-vi.mock("@/server/services/pool-emails", () => ({ sendPoolEmails }));
+vi.mock("@/server/services/listeners", () => ({ poolIsThereFor: isThere }));
+vi.mock("@/server/services/pool", () => ({ putInPool, setTakesMessages, takeOutOfPool }));
 
-const { reportCommentAction } = await import("./pool-actions");
+const { putInPoolAction, setTakesMessagesAction, takeOutOfPoolAction } =
+  await import("./pool-actions");
 
 const ID = "7f1d1c4e-2f43-4a59-9d0a-0f4b8a2d6c11";
 const idle = { status: "idle" } as const;
-const reporter = { address: "nova@example.com", name: "Nova" };
-const admin = { address: "admin@example.com", name: "Admin" };
 
-function form(reason: string, words = ""): FormData {
+function form(fields: Record<string, string>): FormData {
   const formData = new FormData();
-  formData.set("reason", reason);
-  formData.set("words", words);
+  for (const [name, value] of Object.entries(fields)) formData.set(name, value);
   return formData;
 }
+const filledIn = { mainGenre: "techno", days: "14", rights: "yes" };
 
 beforeEach(() => {
   vi.resetAllMocks();
   requireMember.mockResolvedValue({ user: { id: "nova" }, membership: { workspaceId: "ws-1" } });
+  isThere.mockReturnValue(true);
+  putInPool.mockResolvedValue({ ok: true });
 });
 
-it("reports a comment of the own workspace, and tells the reporter and the admins", async () => {
-  reportComment.mockResolvedValue({ ok: true, track: "Night Drive", reporter, admins: [admin] });
-  expect(await reportCommentAction(ID, idle, form("misleading"))).toEqual({ status: "sent" });
-  expect(reportComment).toHaveBeenCalledWith(
-    expect.objectContaining({
-      workspaceId: "ws-1",
-      userId: "nova",
-      noteId: ID,
-      reason: "misleading",
-    }),
-  );
-  await vi.waitFor(() => expect(sendPoolEmails).toHaveBeenCalledTimes(2));
-  expect(sendPoolEmails.mock.calls).toEqual([
-    [[reporter], { kind: "commentReported", track: "Night Drive" }],
-    [[admin], { kind: "newCommentReport", track: "Night Drive" }],
+it("puts a track in with messages on or off, as the box says", async () => {
+  expect(await putInPoolAction(ID, idle, form({ ...filledIn, messages: "yes" }))).toEqual(idle);
+  expect(await putInPoolAction(ID, idle, form(filledIn))).toEqual(idle);
+  const track = { workspaceId: "ws-1", trackId: ID, userId: "nova", genres: ["techno"], days: 14 };
+  expect(putInPool.mock.calls).toEqual([
+    [{ ...track, takesMessages: true }],
+    [{ ...track, takesMessages: false }],
   ]);
 });
 
-it("needs a reason, and says when the comment is gone", async () => {
-  expect(await reportCommentAction(ID, idle, form("other"))).toMatchObject({
-    status: "error",
-    problem: null,
-    values: { reason: "other" },
-    fieldErrors: { words: "required" },
-  });
-  expect(await reportCommentAction("not-an-id", idle, form("illegal"))).toMatchObject({
-    problem: "gone",
-  });
-  expect(reportComment).not.toHaveBeenCalled();
-  reportComment.mockResolvedValue({ ok: false, code: "already" });
-  expect(await reportCommentAction(ID, idle, form("illegal"))).toMatchObject({
-    problem: "already",
-  });
-  expect(sendPoolEmails).not.toHaveBeenCalled();
+it("keeps the box as it was when something else is missing", async () => {
+  expect(
+    await putInPoolAction(ID, idle, form({ mainGenre: "techno", days: "14", messages: "yes" })),
+  ).toMatchObject({ values: { messages: "yes" }, fieldErrors: { rights: "required" } });
+  expect(putInPool).not.toHaveBeenCalled();
+});
+
+it("puts nothing in for somebody the pool is closed to", async () => {
+  isThere.mockReturnValue(false);
+  expect(await putInPoolAction(ID, idle, form(filledIn))).toMatchObject({ problem: "not_found" });
+  expect(putInPool).not.toHaveBeenCalled();
+});
+
+it("turns messages on and off, and takes a track out, in the own workspace only", async () => {
+  // Also while the pool is closed: what is in can always be changed back.
+  isThere.mockReturnValue(false);
+  await setTakesMessagesAction(ID, false);
+  await setTakesMessagesAction(ID, true);
+  await takeOutOfPoolAction(ID);
+  expect(setTakesMessages.mock.calls).toEqual([
+    ["ws-1", ID, false],
+    ["ws-1", ID, true],
+  ]);
+  expect(takeOutOfPool.mock.calls).toEqual([["ws-1", ID]]);
+});
+
+it("ignores what the page never sends", async () => {
+  await setTakesMessagesAction("not-an-id", true);
+  // @ts-expect-error A Server Action gets whatever a browser sends.
+  await setTakesMessagesAction(ID, "yes");
+  await takeOutOfPoolAction("not-an-id");
+  expect(setTakesMessages).not.toHaveBeenCalled();
+  expect(takeOutOfPool).not.toHaveBeenCalled();
+});
+
+it("does nothing for somebody who is not a member", async () => {
+  requireMember.mockRejectedValue(new Error("sign in"));
+  await expect(putInPoolAction(ID, idle, form(filledIn))).rejects.toThrow("sign in");
+  await expect(setTakesMessagesAction(ID, true)).rejects.toThrow("sign in");
+  await expect(takeOutOfPoolAction(ID)).rejects.toThrow("sign in");
+  expect(putInPool).not.toHaveBeenCalled();
+  expect(setTakesMessages).not.toHaveBeenCalled();
+  expect(takeOutOfPool).not.toHaveBeenCalled();
 });

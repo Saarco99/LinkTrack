@@ -1700,6 +1700,7 @@
     "nav": {
       "label": "Pool",
       "artist": "My music",
+      "inbox": "Inbox",
       "mine": "My tracks",
       "settings": "Settings",
       "signOut": "Sign out"
@@ -1718,12 +1719,12 @@
     },
     "welcome": {
       "title": "Tell us who you are",
-      "text": "Artists see how many people like their track, not who. Your name shows only when you write a comment or let an artist contact you.",
+      "text": "Artists see how many people like their track, not who. Your name shows only when you write to an artist.",
       "submit": "Continue"
     },
     "profile": {
       "publicName": "Name artists see",
-      "publicNameHint": "Next to a comment you write.",
+      "publicNameHint": "Next to the messages you write to artists.",
       "role": "I am a",
       "pickRole": "Choose one",
       "genres": "Genres you like",
@@ -1771,11 +1772,11 @@
       "button": "Report",
       "buttonLabel": {
         "track": "Report {title}",
-        "comment": "Report the comment by {title}"
+        "message": "Report the message that begins with: {title}"
       },
       "title": {
         "track": "What is wrong with this track?",
-        "comment": "What is wrong with this comment?"
+        "message": "What is wrong with this message?"
       },
       "reasons": {
         "not_theirs": "This is not their music",
@@ -1788,11 +1789,11 @@
       "words": "Tell us more",
       "wordsHint": {
         "track": "For example, whose music it is and where to find it. Needed for \"Something else\".",
-        "comment": "Needed for \"Something else\"."
+        "message": "Needed for \"Something else\"."
       },
       "private": {
         "track": "The artist never sees who reported.",
-        "comment": "LinkTrack reads it and decides. Whoever wrote it can guess that the report is from you, because only you read the comment."
+        "message": "LinkTrack reads this message and the 5 before it, and decides. Whoever wrote it can guess that the report is from you."
       },
       "send": "Send report",
       "cancel": "Cancel",
@@ -1800,10 +1801,11 @@
       "errors": {
         "gone": {
           "track": "This track has left the pool already.",
-          "comment": "This comment is gone already."
+          "message": "This message is gone already."
         },
         "already": "You reported this already. We will email you what we decided.",
-        "too_many": "You sent many reports today. Try again tomorrow."
+        "too_many": "You sent many reports today. Try again tomorrow.",
+        "failed": "That did not work. Try again."
       }
     },
     "blocked": {
@@ -1818,27 +1820,130 @@
       "wouldPlay": "I'd play it",
       "gone": "This track has left the pool, so that did not count."
     },
-    "write": {
-      "open": "Write to the artist",
-      "openLabel": "Write to the artist of {track}",
+    "chat": {
+      "write": "Write to the artist",
+      "writeLabel": "Write to the artist of {track}",
+      "someArtist": "LinkTrack artist",
+      "artist": "Artist",
+      "loading": "Getting the chat…",
+      "goneTitle": "Chat not found",
+      "gone": "This chat is not there any more, or the track has left the pool.",
+      "offline": "No connection right now. It keeps trying.",
+      "signedOutTitle": "You are signed out",
+      "signedOut": "You are signed out. <link>Sign in again</link> to go on with this chat.",
       "close": "Close",
-      "closeLabel": "Close: write to the artist of {track}",
-      "comment": "Your comment",
-      "commentHint": "Only the artist reads this, with your listener name. Empty it and save to delete it.",
-      "save": "Save comment",
-      "contact": "Let this artist contact me",
-      "contactHint": "Off. If you press this, the artist gets your name and your email address.",
-      "contactOnHint": "On: the artist sees your name and your email address. Press again to take it back. They may have written it down already.",
-      "wrote": "You wrote to the artist.",
-      "contactOn": "The artist can contact you.",
-      "answers": {
-        "saved": "Saved. The artist can read it now.",
-        "deleted": "Your comment is deleted.",
+      "options": "Options",
+      "openContact": "Open the contact",
+      "sharesEmail": "They can see your email address.",
+      "hasEmail": "{name} shares an email address with you.",
+      "share": {
+        "text": "Show {name} your email address. You can hide it again later, but they may have saved it by then.",
+        "button": "Share my email address",
+        "done": "{name} can see your email address now."
+      },
+      "unshare": {
+        "text": "Hide your email address again. They may have saved it already.",
+        "button": "Stop sharing",
+        "done": "LinkTrack does not show {name} your email address any more."
+      },
+      "save": {
+        "text": "Keep {name} and the address in your contacts.",
+        "button": "Save as a contact",
+        "done": "{name} is in your contacts now."
+      },
+      "block": {
+        "text": "Nobody can write here any more. {name} gets no message about it.{shares, select, yes { They will not see your email address here any more.} other {}}",
+        "button": "Block",
+        "done": "You blocked {name}."
+      },
+      "unblock": {
+        "text": "Let {name} write here again.",
+        "button": "Unblock",
+        "done": "You can write to each other again."
+      },
+      "report": {
+        "text": "Tell LinkTrack about a message that is not OK.",
+        "button": "Report a message",
+        "pick": "Press \"Report\" under the message.",
+        "stop": "Stop reporting"
+      },
+      "failed": "That did not work. Try again.",
+      "log": "Messages with {name}",
+      "older": "Show older messages",
+      "newMessage": "New message",
+      "privacyListener": "{name} sees your listener name and your role, for example DJ. They do not see your email address. You can write 3 messages, then wait for an answer.",
+      "privacyArtist": "No messages here yet.",
+      "about": "About <track></track>",
+      "deleted": "LinkTrack deleted this message.",
+      "from": "{name}:",
+      "fromYou": "You:",
+      "quick": {
+        "label": "Ideas for your first message",
+        "great": "Great track!",
+        "play": "I would play this.",
+        "signed": "Is this signed?"
+      },
+      "field": "Message to {name}",
+      "placeholder": "Write a message",
+      "send": "Send",
+      "left": "{count, plural, one {# character left} other {# characters left}}",
+      "errors": {
+        "empty": "Write something first.",
         "too_long": "Use at most {max} characters.",
-        "gone": "This track has left the pool, so that was not saved.",
-        "removed": "LinkTrack deleted your comment on this track, so you cannot write another one here. We sent you the reason by email.",
-        "failed": "That did not work. Your words are still here. Try again."
+        "too_fast": "That was a lot at once. Wait a minute and send it again.",
+        "gone": "This chat or this track is not there any more, so that was not sent.",
+        "failed": "That was not sent. Your words are still here. Try again.",
+        "signed_out": "You are signed out, so that was not sent. Your words are still here."
+      },
+      "problems": {
+        "closed": "The pool is closed right now. You can read your messages, but not write.",
+        "shut_out": "Your account cannot use the pool. You can read your messages, but not write.",
+        "you_blocked": "You blocked {name}. Unblock them under Options to write again.",
+        "over": "You cannot write here any more.",
+        "wait": "You sent {count} messages. You can write again when {name} answers.",
+        "messages_off": "This artist takes no messages about this track.",
+        "too_many_chats": "You wrote to {most} new artists today. Write to this one tomorrow."
       }
+    },
+    "inbox": {
+      "title": "Inbox",
+      "parts": "Parts of the inbox",
+      "messages": "Messages",
+      "notifications": "Notifications",
+      "new": "{count, plural, one {# new} other {# new}}",
+      "noneListener": "No messages yet. Press \"Write to the artist\" on a track in the pool to start a chat.",
+      "noneArtist": "No messages yet. Listeners can write to you from your tracks in the pool, and you can write to artists from theirs.",
+      "noneNew": "Nothing new. We tell you here when a track you like leaves the pool soon, and how your own tracks do.",
+      "onlyAddress": "Shares an email address with you.",
+      "onlyYourAddress": "Can see your email address.",
+      "you": "You: <text></text>",
+      "ended": "Closed",
+      "back": "Back to the inbox"
+    },
+    "inboxEmail": {
+      "title": "Email about new messages",
+      "text": "Once a day at most, and only when a message waits for you. It says how many, never who or what.",
+      "turnOn": "Turn it on",
+      "turnOff": "Turn it off",
+      "isOn": "The email is on.",
+      "isOff": "The email is off.",
+      "failed": "That did not work. Try again."
+    },
+    "news": {
+      "new": "New:",
+      "liked_ends": "<track></track> leaves the pool within a day. You liked it.",
+      "top_ten": "<track></track> is in the Top 10.",
+      "listeners": "{count, plural, one {# person} other {# people}} played <track></track>.",
+      "time_over": "The time of <track></track> in the pool is over.",
+      "withheld": "A track that is not available any more"
+    },
+    "emailOff": {
+      "title": "Turn off the email about new messages?",
+      "text": "You get no more emails about messages waiting in the track pool. The messages stay in your inbox, and you can turn the email on again there.",
+      "confirm": "Turn it off",
+      "error": "That did not work. Try again in a few minutes.",
+      "doneTitle": "The email is off",
+      "doneText": "You get no more emails about new messages in the track pool. You can turn it on again in your inbox."
     },
     "chart": {
       "place": "Place {place}",
@@ -1854,17 +1959,12 @@
       }
     },
     "shown": {
-      "title": "What artists got from you",
-      "text": "You can take this back at any time, also after a track has left the pool. An artist may have written it down already.",
-      "none": "Nothing. No artist has your name or your email address from the pool.",
-      "contact": "You let this artist see your name and your email address.",
+      "title": "Artists who see your email address",
+      "text": "You can take it back at any time. An artist may have written it down already.",
+      "none": "No artist sees your email address. You can share it in a chat.",
       "stop": "Stop showing my address",
-      "stopLabel": "Stop showing my address to the artist of {track}",
-      "stopped": "The artist does not see your address any more: {track}",
-      "delete": "Delete the comment",
-      "deleteLabel": "Delete the comment on {track}",
-      "deleted": "Comment deleted: {track}",
-      "withheld": "A track that is not available any more"
+      "stopLabel": "Stop showing my address to {artist}",
+      "stopped": "LinkTrack does not show {artist} your address any more."
     },
     "mine": {
       "title": "My tracks",
@@ -2375,16 +2475,24 @@
         "heardMost": "Heard three quarters or more",
         "likes": "Likes",
         "wouldPlay": "\"I'd play it\"",
-        "note": "A play is more than 5 seconds, once per person and day. You see a name only when a listener writes to you or lets you contact them. Your own listening does not count, and your private links are counted apart.",
+        "note": "A play is more than 5 seconds, once per person and day. You see a name only when a listener writes to you. Your own listening does not count, and your private links are counted apart.",
         "places": {
           "all": "Place {place} in the Top 10",
           "genre": "Place {place} in the Top 10 of {genre}"
         }
       },
-      "notes": {
-        "title": "From listeners",
-        "contact": "You can write to them: <address></address>",
+      "writers": {
+        "title": "Who wrote to you",
         "newest": "The newest {count}."
+      },
+      "messages": {
+        "allow": "Listeners may write to me about this track",
+        "allowHint": "Their messages are in your inbox in the pool. You can change this later, and block anybody.",
+        "on": "Listeners can write to you about this track.",
+        "off": "Listeners cannot write to you about this track.",
+        "turnOn": "Take messages",
+        "turnOff": "Take no messages",
+        "goOn": "Chats that you have already go on either way."
       }
     }
   },
@@ -5022,7 +5130,8 @@
     "catalog": "more from the vault..",
     "notFound": "lost the signal..",
     "pageVersions": "right words for each ear..",
-    "poolMine": "the ones that stayed with you.."
+    "poolMine": "the ones that stayed with you..",
+    "poolInbox": "who wrote back.."
   },
   "accountEmails": {
     "verify": {
@@ -5453,8 +5562,8 @@
         "pool_reports_closed": "Pool reports closed, track stays",
         "pool_blocked": "Blocked from the pool",
         "pool_unblocked": "Pool block lifted",
-        "pool_comment_deleted": "Comment in the pool deleted",
-        "pool_comment_kept": "Reported comment stays"
+        "pool_message_deleted": "Message in the pool deleted",
+        "pool_message_kept": "Reported message stays"
       }
     },
     "twoFactor": {
@@ -5530,7 +5639,7 @@
     },
     "pool": {
       "heading": "Reports from the track pool",
-      "explain": "What listeners reported about tracks, and artists about comments. Whoever reported gets an email with your decision. Nobody is told who reported a track.",
+      "explain": "What people reported about tracks, and about messages between listeners and artists. Whoever reported gets an email with your decision. Nobody is told who reported.",
       "filterLabel": "Show",
       "waiting": "Waiting",
       "decided": "Decided",
@@ -5562,20 +5671,28 @@
       "tooLate": "Nothing changed: it is gone, or another admin decided first. Your reason was not sent.",
       "previous": "Previous",
       "next": "Next",
-      "comments": "Comments to artists",
-      "commentOn": "Comment on {track}",
-      "writer": "Written by {email}",
-      "writerLeft": "The listener has left, and the comment went with them.",
-      "commentReason": "Reason for whoever wrote it",
-      "commentReasonHint": "They read this in an email. The artist who reported it only reads that the comment is gone.",
-      "deleteComment": "Delete the comment",
-      "keepComment": "Keep it, close the report",
-      "commentDecision": {
-        "taken_out": "Deleted",
-        "kept": "Comment stayed"
+      "messages": "Messages between listeners and artists",
+      "messageFrom": {
+        "listener": "Message from a listener",
+        "artist": "Message from an artist"
       },
-      "changedSince": "The listener changed it since. The artist reads this now, and this is what you would delete:",
-      "deletedSince": "The listener deleted it since. If you delete it too, they cannot write another one on this track.",
+      "writer": "Written by {email}",
+      "before": "Just before it",
+      "side": {
+        "listener": "Listener",
+        "artist": "Artist"
+      },
+      "message": "The message",
+      "wordsGone": "These words are gone: LinkTrack deleted them, or whoever wrote them has left.",
+      "goneSince": "It is not in the chat any more.",
+      "messageReason": "Reason for whoever wrote it",
+      "messageReasonHint": "They read this in an email. Whoever reported it only reads that the message is gone.",
+      "deleteMessage": "Delete the message",
+      "keepMessage": "Keep it, close the report",
+      "messageDecision": {
+        "taken_out": "Deleted",
+        "kept": "Message stayed"
+      },
       "closeReport": "Close the report"
     }
   },
@@ -6070,25 +6187,33 @@
       "subject": "A track in the pool was reported",
       "body": "Hi {name},\n\na listener reported \"{track}\" in the track pool. Read it and decide here:\n\n{adminUrl}"
     },
-    "commentReported": {
+    "messageReported": {
       "subject": "Your report arrived",
-      "body": "Hi {name},\n\nthank you for your report about a comment on \"{track}\" in the LinkTrack pool. We will read it and email you what we decided."
+      "body": "Hi {name},\n\nthank you for your report about a message in the LinkTrack pool. We will read it and email you what we decided."
     },
-    "commentGone": {
-      "subject": "We deleted the comment you reported",
-      "body": "Hi {name},\n\nyou reported a comment on \"{track}\" in the LinkTrack pool. We read your report and deleted the comment.\n\nThank you for telling us."
+    "messageGone": {
+      "subject": "We deleted the message you reported",
+      "body": "Hi {name},\n\nyou reported a message in the LinkTrack pool. We read your report and deleted the message.\n\nThank you for telling us."
     },
-    "commentStays": {
+    "messageStays": {
       "subject": "We read your report",
-      "body": "Hi {name},\n\nyou reported a comment on \"{track}\" in the LinkTrack pool. We read your report and decided that the comment can stay.\n\nIf you know something we should look at again, write to us: {contact}"
+      "body": "Hi {name},\n\nyou reported a message in the LinkTrack pool. We read your report and decided that the message can stay. You can block the person in the chat, then nobody can write there any more.\n\nIf you know something we should look at again, write to us: {contact}"
     },
-    "commentDeleted": {
-      "subject": "We deleted your comment",
-      "body": "Hi {name},\n\nwe deleted the comment you wrote to the artist of \"{track}\" in the LinkTrack pool.\n\nWhy: {reason}\n\nIf you think this is wrong, tell us and we will look again: {contact}"
+    "messageDeleted": {
+      "subject": "We deleted a message you wrote",
+      "body": "Hi {name},\n\nwe deleted a message that you wrote in the LinkTrack pool.\n\nWhy: {reason}\n\nIf you think this is wrong, tell us and we will look again: {contact}"
     },
-    "newCommentReport": {
-      "subject": "A comment in the pool was reported",
-      "body": "Hi {name},\n\nan artist reported a comment on \"{track}\" in the track pool. Read it and decide here:\n\n{adminUrl}"
+    "newMessageReport": {
+      "subject": "A message in the pool was reported",
+      "body": "Hi {name},\n\nsomebody reported a message in the track pool. Read it and decide here:\n\n{adminUrl}"
+    },
+    "inbox": {
+      "subject": "{count, plural, one {# new message} other {# new messages}} in the LinkTrack pool",
+      "greeting": "Hi {name},",
+      "messages": "{count, plural, one {# new message waits} other {# new messages wait}} for you in the track pool.",
+      "notifications": "There {count, plural, one {is # new notification} other {are # new notifications}}, too.",
+      "read": "Read and answer here: {url}",
+      "off": "You get this email once a day at most, and only when a message waits. Turn it off: {url}"
     }
   }
 }

@@ -37,7 +37,7 @@ export const CLIENT_MESSAGES = {
     "player",
   ],
   /** Signing in and up. */
-  auth: ["auth"],
+  auth: ["auth", "pool.emailOff"],
   /** The listener side, `/pool`. */
   pool: [
     "auth.errors",
@@ -47,11 +47,13 @@ export const CLIENT_MESSAGES = {
     "genres",
     "player",
     "pool.becomeArtist",
+    "pool.chat",
+    "pool.inbox",
+    "pool.inboxEmail",
     "pool.leave",
     "pool.profile",
     "pool.report",
     "pool.reactions",
-    "pool.write",
     "pool.roles",
     "pool.takeBack",
     "pool.track",
@@ -119,7 +121,6 @@ export const CLIENT_MESSAGES = {
     "tracks.form",
     "tracks.import",
     "tracks.pool",
-    "pool.report",
     "tracks.releaseDay.form",
     "tracks.reports",
     "tracks.status",

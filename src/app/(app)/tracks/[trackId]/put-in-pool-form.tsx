@@ -34,7 +34,11 @@ export function PutInPoolForm({
   });
   const form = useFirstError(state);
   const failed = state.status === "error" ? state : null;
-  const values = failed?.values ?? { mainGenre: suggested ?? "", days: String(DEFAULT_POOL_DAYS) };
+  const values = failed?.values ?? {
+    mainGenre: suggested ?? "",
+    days: String(DEFAULT_POOL_DAYS),
+    messages: "yes",
+  };
   const error = (name: string) => errorText(failed?.fieldErrors[name]);
   const options = GENRES.map((genre) => ({ value: genre, label: tGenres(genre) }));
   const select = (id: "mainGenre" | "secondGenre" | "thirdGenre", none: string) => (
@@ -73,6 +77,13 @@ export function PutInPoolForm({
         </div>
       </fieldset>
       {short ? <ShortPicker track={short.track} first={short.first} /> : null}
+      <CheckboxField
+        id="messages"
+        value="yes"
+        label={t("messages.allow")}
+        hint={t("messages.allowHint")}
+        defaultChecked={values.messages === "yes"}
+      />
       <p className="border-s-2 border-signal ps-3 text-sm">{t("warning")}</p>
       <CheckboxField
         id="rights"

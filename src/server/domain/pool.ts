@@ -51,18 +51,23 @@ export const putInPoolSchema = z
       .refine((days) => POOL_DAYS.some((offered) => offered === days), { error: "invalidChoice" }),
     /** Missing for a track without a waveform to choose on, or too short for it. */
     clipStart: z.preprocess((value) => (value === "" ? undefined : value), clipStart.optional()),
+    // A box that is not ticked is not sent.
+    messages: z.literal("yes").optional(),
     rights: z.literal("yes", { error: "required" }),
   })
-  .transform(({ mainGenre, secondGenre, thirdGenre, days, clipStart }) => ({
+  .transform(({ mainGenre, secondGenre, thirdGenre, days, clipStart, messages }) => ({
     genres: [...new Set([mainGenre, secondGenre, thirdGenre])].filter((id) => id !== null),
     days,
     clipStart,
+    takesMessages: messages === "yes",
   }));
 export interface PutInPoolInput {
   genres: Genre[];
   days: number;
   /** Where its short starts, in seconds; worked out when the artist chose nothing. */
   clipStart?: number | undefined;
+  /** Left out, listeners may write. */
+  takesMessages?: boolean | undefined;
 }
 
 const words = (text: string) =>

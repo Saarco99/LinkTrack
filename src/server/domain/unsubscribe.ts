@@ -41,6 +41,14 @@ const TOKEN = /^[A-Za-z0-9_-]{22}$/;
 // inject another header line.
 const HEADER_SAFE_URL = /^https?:\/\/[^\s<>,"]+$/;
 
+/** The headers that name this one-click address, or null when a header cannot hold it. */
+export function oneClickHeaders(url: string): ListUnsubscribeHeaders | null {
+  if (!HEADER_SAFE_URL.test(url) || !URL.canParse(url)) return null;
+  return url.startsWith("https://")
+    ? { "List-Unsubscribe": `<${url}>`, "List-Unsubscribe-Post": LIST_UNSUBSCRIBE_POST }
+    : { "List-Unsubscribe": `<${url}>` };
+}
+
 /**
  * The optional one-click headers are per-account. The visible opt-out link
  * remains in every delivered email whether these headers are enabled or not.
@@ -52,16 +60,8 @@ export function listUnsubscribeHeaders(
 ): ListUnsubscribeResult {
   if (!enabled) return { ok: true, headers: {} };
   if (!TOKEN.test(token)) return { ok: false, error: "invalid_token" };
-  const url = oneClickUnsubscribeUrl(appUrl, token);
-  if (!HEADER_SAFE_URL.test(url) || !URL.canParse(url)) {
-    return { ok: false, error: "invalid_app_url" };
-  }
-  return {
-    ok: true,
-    headers: url.startsWith("https://")
-      ? { "List-Unsubscribe": `<${url}>`, "List-Unsubscribe-Post": LIST_UNSUBSCRIBE_POST }
-      : { "List-Unsubscribe": `<${url}>` },
-  };
+  const headers = oneClickHeaders(oneClickUnsubscribeUrl(appUrl, token));
+  return headers ? { ok: true, headers } : { ok: false, error: "invalid_app_url" };
 }
 
 export interface OptOutFooter {

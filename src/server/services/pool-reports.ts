@@ -27,13 +27,13 @@ import { audioResponse } from "./track-audio";
  * report may be read after the stay it was about, when the track is in again.
  */
 
-/** Reports about comments have a service of their own (pool-comment-reports.ts). */
-const aboutTrack = eq(poolReport.aboutComment, false);
+/** Reports about messages have a service of their own (pool-message-reports.ts). */
+const aboutTrack = eq(poolReport.aboutMessage, false);
 
 type Transaction = Parameters<Parameters<ReturnType<typeof db>["transaction"]>[0]>[0];
 
-export type ReportResult =
-  | { ok: true; track: string; reporter: Person; admins: Person[] }
+export type ReportResult<Found = object> =
+  | ({ ok: true; reporter: Person; admins: Person[] } & Found)
   | { ok: false; code: "gone" | "already" | "too_many" };
 
 /** Whether an account sent its reports for today. The caller holds the account's row. */
@@ -58,7 +58,7 @@ export async function adminsToTell(): Promise<Person[]> {
 /** One listener reports one track they can hear now. */
 export async function reportTrack(
   input: { userId: string; entryId: string } & ReportInput,
-): Promise<ReportResult> {
+): Promise<ReportResult<{ track: string }>> {
   const { userId, entryId } = input;
   const result = await db().transaction(async (tx) => {
     // One account's reports wait for each other, so the day's number holds.
@@ -118,7 +118,7 @@ export async function openReportsOf(
         isNull(poolReport.decidedAt),
       ),
     );
-  return new Set(rows.map((row) => row.entryId));
+  return new Set(rows.flatMap((row) => row.entryId ?? []));
 }
 
 // Admin side: a view across every workspace, behind requireAdmin().

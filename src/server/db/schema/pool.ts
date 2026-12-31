@@ -7,6 +7,7 @@ import {
   foreignKey,
   index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   primaryKey,
@@ -17,6 +18,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import { POOL_NEWS_KINDS } from "../../domain/pool-news";
 import { user } from "./auth";
 import { track } from "./library";
 import { workspaceIdColumn } from "./columns";
@@ -37,7 +39,7 @@ export const listenerProfile = pgTable("listener_profile", {
   userId: uuid()
     .primaryKey()
     .references(() => user.id, { onDelete: "cascade" }),
-  /** What artists read next to a comment; not the name of the account. */
+  /** What artists read in a chat; not the name of the account. */
   publicName: text().notNull(),
   role: listenerRole().notNull(),
   /** Ids from domain/genres.ts, checked in the app. */
@@ -69,6 +71,8 @@ export const poolEntry = pgTable(
     endsAt: timestamp({ withTimezone: true }).notNull(),
     /** Taken out, or tidied up after its end so that the track may come back. */
     closedAt: timestamp({ withTimezone: true }),
+    /** Whether a listener may start a chat from it. */
+    takesMessages: boolean().notNull().default(true),
     /** Taken out by an admin, with the reason the artist reads. Only an admin puts it back. */
     removedAt: timestamp({ withTimezone: true }),
     removedReason: text(),
@@ -182,17 +186,8 @@ export const poolReaction = pgTable(
     userId: uuid()
       .notNull()
       .references(() => listenerProfile.userId, { onDelete: "cascade" }),
-    /** What the artist's page names the comment by, in place of the account. */
-    id: uuid().notNull().defaultRandom(),
     likedAt: timestamp({ withTimezone: true }),
     wouldPlayAt: timestamp({ withTimezone: true }),
-    /** "Let this artist contact me": while this is set, the artist sees the email address. */
-    contactAt: timestamp({ withTimezone: true }),
-    /** For the artist only, with the listener's name. */
-    comment: text(),
-    commentedAt: timestamp({ withTimezone: true }),
-    /** An admin deleted the comment; no other one can take its place on this stay. */
-    commentRemovedAt: timestamp({ withTimezone: true }),
   },
   (table) => [
     primaryKey({ columns: [table.entryId, table.userId] }),
@@ -204,14 +199,143 @@ export const poolReaction = pgTable(
     index("pool_reaction_user_id_idx").on(table.userId),
     check(
       "pool_reaction_not_empty_check",
-      sql`num_nonnulls(${table.likedAt}, ${table.wouldPlayAt}, ${table.contactAt}, ${table.comment}, ${table.commentRemovedAt}) > 0`,
+      sql`num_nonnulls(${table.likedAt}, ${table.wouldPlayAt}) > 0`,
     ),
-    check(
-      "pool_reaction_comment_check",
-      sql`(${table.comment} is null) = (${table.commentedAt} is null)`,
-    ),
-    unique("pool_reaction_id_key").on(table.id),
   ],
+);
+
+/**
+ * The talk between one listener and one artist (ADR-0008 section 4). It goes
+ * with the listener side, with the workspace, and a year after its last message.
+ */
+export const poolChat = pgTable(
+  "pool_chat",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    workspaceId: workspaceIdColumn(),
+    listenerUserId: uuid()
+      .notNull()
+      .references(() => listenerProfile.userId, { onDelete: "cascade" }),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    lastMessageAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    /** The time of the newest message each side has seen. */
+    artistReadAt: timestamp({ withTimezone: true }),
+    listenerReadAt: timestamp({ withTimezone: true }),
+    artistBlockedAt: timestamp({ withTimezone: true }),
+    listenerBlockedAt: timestamp({ withTimezone: true }),
+    /** While this is set, the artist sees the listener's email address. */
+    emailSharedAt: timestamp({ withTimezone: true }),
+  },
+  (table) => [
+    unique("pool_chat_workspace_id_id_key").on(table.workspaceId, table.id),
+    unique("pool_chat_workspace_id_listener_key").on(table.workspaceId, table.listenerUserId),
+    index("pool_chat_listener_user_id_idx").on(table.listenerUserId),
+  ],
+);
+
+/**
+ * An artist does not want to hear from this account. It outlives the chat: a
+ * listener who leaves the pool and joins again cannot start a new one.
+ */
+export const poolChatBlock = pgTable(
+  "pool_chat_block",
+  {
+    workspaceId: workspaceIdColumn(),
+    userId: uuid()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.workspaceId, table.userId] }),
+    index("pool_chat_block_user_id_idx").on(table.userId),
+  ],
+);
+
+export const poolMessage = pgTable(
+  "pool_message",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    chatId: uuid().notNull(),
+    workspaceId: workspaceIdColumn(),
+    /** Else from the listener. */
+    fromArtist: boolean().notNull(),
+    /** The track it was written from; null for one from the inbox, and once that stay is deleted. */
+    entryId: uuid(),
+    /** Null once an admin deleted the words. */
+    body: text(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    removedAt: timestamp({ withTimezone: true }),
+  },
+  (table) => [
+    foreignKey({
+      name: "pool_message_chat_fk",
+      columns: [table.workspaceId, table.chatId],
+      foreignColumns: [poolChat.workspaceId, poolChat.id],
+    }).onDelete("cascade"),
+    // In the database: ON DELETE SET NULL ("entry_id"), which drizzle cannot say.
+    foreignKey({
+      name: "pool_message_entry_fk",
+      columns: [table.workspaceId, table.entryId],
+      foreignColumns: [poolEntry.workspaceId, poolEntry.id],
+    }).onDelete("set null"),
+    unique("pool_message_workspace_id_id_key").on(table.workspaceId, table.id),
+    index("pool_message_chat_id_created_at_idx").on(table.chatId, table.createdAt),
+    index("pool_message_entry_id_idx").on(table.entryId),
+    check(
+      "pool_message_removed_check",
+      sql`(${table.body} is null) = (${table.removedAt} is not null)`,
+    ),
+  ],
+);
+
+export const poolNewsKind = pgEnum("pool_news_kind", POOL_NEWS_KINDS);
+
+/** One piece of news for one person (ADR-0008 section 5). Deleted after 60 days. */
+export const poolNotification = pgTable(
+  "pool_notification",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: uuid()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    kind: poolNewsKind().notNull(),
+    workspaceId: workspaceIdColumn(),
+    entryId: uuid().notNull(),
+    /** The listener it is about, for news that names one. */
+    aboutUserId: uuid().references(() => listenerProfile.userId, { onDelete: "cascade" }),
+    /** How many, for news that counts. */
+    number: integer(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    readAt: timestamp({ withTimezone: true }),
+  },
+  (table) => [
+    foreignKey({
+      name: "pool_notification_entry_fk",
+      columns: [table.workspaceId, table.entryId],
+      foreignColumns: [poolEntry.workspaceId, poolEntry.id],
+    }).onDelete("cascade"),
+    // The job may run twice, and tells nobody twice.
+    unique("pool_notification_once_key")
+      .on(table.userId, table.kind, table.entryId, table.aboutUserId, table.number)
+      .nullsNotDistinct(),
+    index("pool_notification_entry_id_idx").on(table.entryId),
+  ],
+);
+
+/** The daily email about the inbox. Without a row it is on, and none was sent yet. */
+export const poolInboxEmail = pgTable(
+  "pool_inbox_email",
+  {
+    userId: uuid()
+      .primaryKey()
+      .references(() => user.id, { onDelete: "cascade" }),
+    turnedOffAt: timestamp({ withTimezone: true }),
+    lastSentAt: timestamp({ withTimezone: true }),
+    /** In the link that turns it off without signing in. It opens nothing else. */
+    offKey: uuid().notNull().defaultRandom(),
+  },
+  (table) => [unique("pool_inbox_email_off_key_key").on(table.offKey)],
 );
 
 export const poolReportReason = pgEnum("pool_report_reason", [
@@ -222,25 +346,37 @@ export const poolReportReason = pgEnum("pool_report_reason", [
 ]);
 export const poolReportDecision = pgEnum("pool_report_decision", ["taken_out", "kept"]);
 
+/** A message in a report, without a name. */
+export interface KeptMessage {
+  fromArtist: boolean;
+  /** Null when an admin had deleted it. */
+  body: string | null;
+}
+
 /**
- * What a listener reported about a track in the pool. The artist never learns
- * who it was. It outlives the reporter's account, without their name: the
- * decision may still be asked about.
+ * What a listener reported about a track in the pool, or one side of a chat
+ * about a message. The artist of a track never learns who it was. It outlives
+ * the reporter's account, without their name: the decision may still be asked
+ * about.
  */
 export const poolReport = pgTable(
   "pool_report",
   {
     id: uuid().primaryKey().defaultRandom(),
     workspaceId: workspaceIdColumn(),
-    entryId: uuid().notNull(),
+    /** The stay of the track; null for a message. */
+    entryId: uuid(),
     reporterUserId: uuid().references(() => user.id, { onDelete: "set null" }),
     reason: poolReportReason().notNull(),
     words: text(),
-    /** About a comment to the artist, reported by the artist; else about the track. */
-    aboutComment: boolean().notNull().default(false),
-    /** Who wrote that comment, and its words as they were reported. Both go when the listener leaves. */
-    commentUserId: uuid().references(() => user.id, { onDelete: "set null" }),
-    comment: text(),
+    /** About a message in a chat, whose id is null once the chat is gone; else about the track. */
+    aboutMessage: boolean().notNull().default(false),
+    messageId: uuid(),
+    messageFromArtist: boolean(),
+    writerUserId: uuid().references(() => user.id, { onDelete: "set null" }),
+    /** The words as they were reported, and what was written just before. A listener who leaves takes them along. */
+    message: text(),
+    messagesBefore: jsonb().$type<KeptMessage[]>(),
     decision: poolReportDecision(),
     decidedAt: timestamp({ withTimezone: true }),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
@@ -251,15 +387,23 @@ export const poolReport = pgTable(
       columns: [table.workspaceId, table.entryId],
       foreignColumns: [poolEntry.workspaceId, poolEntry.id],
     }).onDelete("cascade"),
+    // In the database: ON DELETE SET NULL ("message_id"), which drizzle cannot say.
+    foreignKey({
+      name: "pool_report_message_fk",
+      columns: [table.workspaceId, table.messageId],
+      foreignColumns: [poolMessage.workspaceId, poolMessage.id],
+    }).onDelete("set null"),
     uniqueIndex("pool_report_open_key")
       .on(table.entryId, table.reporterUserId)
-      .where(sql`${table.decidedAt} is null and not ${table.aboutComment}`),
-    uniqueIndex("pool_report_open_comment_key")
-      .on(table.entryId, table.commentUserId)
-      .where(sql`${table.decidedAt} is null and ${table.aboutComment}`),
-    index("pool_report_comment_user_idx").on(table.commentUserId),
+      .where(sql`${table.decidedAt} is null and not ${table.aboutMessage}`),
+    uniqueIndex("pool_report_open_message_key")
+      .on(table.messageId)
+      .where(sql`${table.decidedAt} is null and ${table.aboutMessage}`),
+    index("pool_report_message_id_idx").on(table.messageId),
+    index("pool_report_writer_idx").on(table.writerUserId),
     index("pool_report_entry_id_idx").on(table.entryId),
     index("pool_report_reporter_idx").on(table.reporterUserId, table.createdAt),
+    check("pool_report_about_check", sql`${table.aboutMessage} = (${table.entryId} is null)`),
     check(
       "pool_report_decided_check",
       sql`(${table.decision} is null) = (${table.decidedAt} is null)`,

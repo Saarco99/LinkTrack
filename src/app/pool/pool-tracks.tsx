@@ -12,7 +12,7 @@ import { POOL_ORDERS, timeLeft, type PoolOrder } from "@/server/domain/pool";
 import { listPool, listPoolGenres } from "@/server/services/pool";
 import { openReportsOf } from "@/server/services/pool-reports";
 import { marksOf } from "@/server/services/pool-results";
-import { contactAction, reactAction, reportTrackAction, writeToArtistAction } from "./actions";
+import { reactAction, reportTrackAction } from "./actions";
 import { PoolTrackPlayer } from "./pool-track";
 import { PoolVisit } from "./pool-visit";
 import { Reactions } from "./reactions";
@@ -160,13 +160,9 @@ export async function PoolTracks({ view, userId }: { view: PoolView; userId: str
                       initial={{ like: mark.like, wouldPlay: mark.wouldPlay }}
                       title={track.title}
                     />
-                    <WriteToArtist
-                      entryId={track.entryId}
-                      writeAction={writeToArtistAction.bind(null, track.entryId)}
-                      contactAction={contactAction.bind(null, track.entryId)}
-                      title={track.title}
-                      initial={mark}
-                    />
+                    {track.takesMessages ? (
+                      <WriteToArtist entryId={track.entryId} title={track.title} />
+                    ) : null}
                     <ReportForm
                       action={reportTrackAction.bind(null, track.entryId)}
                       title={track.title}

@@ -12,7 +12,7 @@ import {
   type LikedTrack,
   type PlayedTrack,
 } from "@/server/services/pool-history";
-import { clearHistoryAction, takeBackAction } from "../actions";
+import { clearHistoryAction, takeBackLikesAction } from "../actions";
 import { OwnList, TakeBack } from "../own-list";
 
 export default async function MyTracksPage() {
@@ -55,7 +55,7 @@ async function MyTracks() {
               <TakeBack
                 variant="ghost"
                 size="sm"
-                action={takeBackAction.bind(null, track.entryId, "likes")}
+                action={takeBackLikesAction.bind(null, track.entryId)}
                 label={t("takeBackLabel", { track: track.title ?? t("withheld") })}
                 done={t("takenBack", { track: track.title ?? t("withheld") })}
                 question={track.inPool && open ? undefined : t("takeBackQuestion")}
