@@ -35,6 +35,7 @@ import { FeedTop, type FeedAddress } from "./feed-top";
 import { FullTrackSheet } from "./full-track-sheet";
 import { LockScreen } from "./lock-screen";
 import { MoreSheet } from "./more-sheet";
+import { useDownloads } from "./use-downloads";
 import { ChartRules, ForYouRules, OwnNumbers } from "./own-numbers";
 import { Slide } from "./slide";
 import { theSound, useSoundEvents, useSoundState } from "./the-sound";
@@ -94,7 +95,12 @@ export function Feed({
 }) {
   const t = useTranslations("pool.feed");
   const id = useId();
-  const { items, need, failed, put, refresh } = useFeedList({ feedKey, entryIds, first, load });
+  const { items, need, failed, put, change, refresh } = useFeedList({
+    feedKey,
+    entryIds,
+    first,
+    load,
+  });
   const scroller = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState(0);
   const at = Math.min(place, items.length);
@@ -107,6 +113,7 @@ export function Feed({
   } | null>(null);
   const [taken, setTaken] = useState<{ track: LoadedTrack; failed: boolean } | null>(null);
   const [access, setAccess] = useState(accessBefore);
+  const downloads = useDownloads();
   /** The track that "Undo" brings back, until the feed stands at it. */
   const back = useRef<string | null>(null);
   const sound = useSoundState();
@@ -291,6 +298,28 @@ export function Feed({
 
   const inSheet = sheet === null ? null : (trackOf(sheet.entryId) ?? null);
   const closeSheet = () => setSheet(null);
+  const openDownload = (entryId: string) => {
+    // The first day may be over since the page was made. The server looks again anyway.
+    if (access.state === "new_account" && access.until <= new Date()) setAccess({ state: "open" });
+    setSheet({ what: "download", entryId });
+  };
+  const answerAsk = (entryId: string, state: "asked" | "open") => {
+    change(entryId, (track) =>
+      track.download ? { ...track, download: { ...track.download, state } } : track,
+    );
+    if (state !== "open") return;
+    // No question needed any more: from "More" straight to the download.
+    setSheet((shown) =>
+      shown?.what === "more" && shown.entryId === entryId ? { what: "download", entryId } : shown,
+    );
+  };
+  // A download that failed after its window was closed would end without a word.
+  const lost = items.find(({ entryId, track }) => {
+    const step = downloads.steps.get(entryId);
+    const isSeen = sheet?.what === "download" && sheet.entryId === entryId;
+    if (track === null || isSeen || step === undefined || step === "preparing") return false;
+    return typeof step === "string" || "refused" in step;
+  })?.track;
   const step = (to: number, name: "previous" | "next", icon: "up" | "down"): ReactNode => (
     <button
       type="button"
@@ -359,7 +388,7 @@ export function Feed({
                   listenerName={listenerName}
                   onHear={hear}
                   onChat={() => setSheet({ what: "chat", entryId })}
-                  onDownload={() => setSheet({ what: "download", entryId })}
+                  onDownload={() => openDownload(entryId)}
                   onMore={() => setSheet({ what: "more", entryId })}
                   onNumbers={() => setSheet({ what: "numbers", entryId })}
                 />
@@ -405,6 +434,24 @@ export function Feed({
               </button>
             )}
           </>
+        ) : lost ? (
+          <>
+            <span className="py-3 wrap-anywhere">{t("download.lost", { track: lost.title })}</span>
+            <button
+              type="button"
+              onClick={() => openDownload(lost.entryId)}
+              className="min-h-11 font-pixel underline underline-offset-4 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+            >
+              {t("download.why")}
+            </button>
+            <button
+              type="button"
+              onClick={() => downloads.forget(lost.entryId)}
+              className="min-h-11 font-pixel underline underline-offset-4 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+            >
+              {t("download.dismiss")}
+            </button>
+          </>
         ) : notice && !swiped ? (
           <span className="py-3">{notice}</span>
         ) : null}
@@ -427,12 +474,7 @@ export function Feed({
             onClose={closeSheet}
             onHide={() => void hide(inSheet)}
             listenerName={listenerName}
-            onAsked={() => {
-              const { download } = inSheet;
-              if (download) {
-                put(inSheet.entryId, { ...inSheet, download: { ...download, state: "asked" } });
-              }
-            }}
+            onAnswer={(state) => answerAsk(inSheet.entryId, state)}
           />
           {inSheet.download?.state === "open" ? (
             <DownloadSheet
@@ -441,9 +483,17 @@ export function Feed({
               offer={inSheet.download}
               listenerName={listenerName}
               access={access}
+              step={downloads.steps.get(inSheet.entryId)}
+              onStart={() => void downloads.start(inSheet.entryId)}
               open={sheet?.what === "download"}
-              onClose={closeSheet}
-              onAgreed={() => setAccess({ state: "open" })}
+              onClose={() => {
+                downloads.forget(inSheet.entryId);
+                closeSheet();
+              }}
+              onAgreed={() => {
+                setAccess({ state: "open" });
+                downloads.forget(inSheet.entryId);
+              }}
             />
           ) : null}
           <FullTrackSheet

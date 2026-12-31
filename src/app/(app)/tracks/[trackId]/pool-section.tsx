@@ -210,7 +210,10 @@ export async function PoolSection({
             <PoolNumbers results={results} places={places} running={standing.state === "in"} />
           ) : null}
           {writers.length > 0 ? <PoolWriters writers={writers} /> : null}
-          <PoolDownloads downloads={downloads} />
+          <PoolDownloads
+            downloads={downloads}
+            canAnswer={standing.state === "in" && standing.downloads !== "nobody"}
+          />
         </div>
       </Disclosure>
     </section>
@@ -299,8 +302,11 @@ async function PoolWriters({ writers }: { writers: TrackWriter[] }) {
 /** Who asked for the file, and who has it. A download from the pool always comes with a name. */
 async function PoolDownloads({
   downloads: { asked, downloaded, left },
+  canAnswer,
 }: {
   downloads: TrackDownloads;
+  /** A yes would still give somebody the file. */
+  canAnswer: boolean;
 }) {
   const [t, tWriters] = await Promise.all([
     getTranslations("tracks.pool.downloads"),
@@ -319,7 +325,7 @@ async function PoolDownloads({
             key: person.userId,
             says: (
               <>
-                <DeviceTime at={person.at} /> · {t(answer ?? "waiting")}
+                <DeviceTime at={person.at} /> · {t(answer ?? (canAnswer ? "waiting" : "over"))}
               </>
             ),
           }))}

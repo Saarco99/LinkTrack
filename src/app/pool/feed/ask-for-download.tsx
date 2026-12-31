@@ -11,21 +11,24 @@ import { CHATS_A_DAY, IN_A_ROW, MESSAGE_MAX } from "@/server/domain/pool-chat";
 import type { FeedTrack } from "@/server/services/pool-feed";
 import { askForDownloadAction, type AskAnswer } from "../actions";
 
+type Problem = Exclude<AskAnswer, "asked" | "open">;
+
 /** In "More": a question to the artist for a download, or that it was asked. */
 export function AskForDownload({
   track,
   listenerName,
-  onAsked,
+  onAnswer,
 }: {
   track: FeedTrack;
   listenerName: string;
-  onAsked: () => void;
+  /** Asked, or no question needed: the artist opened it for everybody meanwhile. */
+  onAnswer: (state: "asked" | "open") => void;
 }) {
   const t = useTranslations("pool.feed.download");
   const tChat = useTranslations("pool.chat");
   const id = useId();
   const [open, setOpen] = useState(false);
-  const [problem, setProblem] = useState<Exclude<AskAnswer, "asked"> | null>(null);
+  const [problem, setProblem] = useState<Problem | null>(null);
   const [sending, startSending] = useTransition();
   const field = useRef<HTMLDivElement>(null);
   const says = useRef<HTMLParagraphElement>(null);
@@ -46,11 +49,12 @@ export function AskForDownload({
       const answer = await askForDownloadAction(track.entryId, words).catch(
         () => "failed" as const,
       );
-      setProblem(answer === "asked" ? null : answer);
-      if (answer === "asked") onAsked();
+      const isDone = answer === "asked" || answer === "open";
+      setProblem(isDone ? null : answer);
+      if (isDone) onAnswer(answer);
     });
   const name = track.artist ?? tChat("someArtist");
-  const why = (code: Exclude<AskAnswer, "asked">) =>
+  const why = (code: Problem) =>
     code === "gone" || code === "failed"
       ? t(code)
       : code === "too_fast" || code === "too_long"

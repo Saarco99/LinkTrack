@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { FormError } from "@/components/form-error";
 import { Button } from "@/components/ui/button";
 import {
@@ -81,9 +81,19 @@ export function ChangeDownloads({
   marksOn: boolean;
 }) {
   const t = useTranslations("tracks.pool.downloads");
-  const [state, send, pending] = useActionState(action, "idle");
+  const [answer, send, pending] = useActionState(action, "idle");
+  // The answer belongs to the choice that was sent, not to one made since.
+  const [isChanged, setChanged] = useState(false);
+  const state = isChanged ? "idle" : answer;
   return (
-    <form action={send} className="flex max-w-xl flex-col items-start gap-3 border-t pt-4">
+    <form
+      action={(formData) => {
+        setChanged(false);
+        send(formData);
+      }}
+      onChange={() => setChanged(true)}
+      className="flex max-w-xl flex-col items-start gap-3 border-t pt-4"
+    >
       <DownloadFields
         // React's reset after an action goes back to what the form began with.
         key={`${downloads}-${downloadFile}`}

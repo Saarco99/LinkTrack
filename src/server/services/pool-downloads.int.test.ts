@@ -71,9 +71,13 @@ afterAll(async () => {
 /** The MP3 copy, with room for the made-up mark. */
 const COPY = Buffer.concat([Buffer.from([0xff, 0xfb, 0x90, 0x00]), Buffer.alloc(20_000, 0x55)]);
 
-async function inThePool(downloads?: PoolDownloads, downloadFile?: "upload" | "mp3") {
+async function inThePool(
+  downloads?: PoolDownloads,
+  downloadFile?: "upload" | "mp3",
+  copy: Buffer = COPY,
+) {
   const owner = await createArtist();
-  const trackId = await createUploaded(owner.workspaceId, "Night Drive", COPY);
+  const trackId = await createUploaded(owner.workspaceId, "Night Drive", copy);
   await putInPool({ ...owner, trackId, genres: ["techno"], days: 14, downloads, downloadFile });
   const [entry] = await db().select().from(poolEntry).where(eq(poolEntry.trackId, trackId));
   return { ...owner, artist: owner as ChatReader, trackId, entryId: entry!.id };
@@ -205,6 +209,26 @@ describe("who may download", () => {
     expect(await downloadsOf(listener)).toBe(0);
   });
 
+  it("makes one copy at a time for a listener, also when they stop waiting for it", async () => {
+    tool = createFakeMarkingTool({ delayMs: 400 });
+    const [first, second] = [await inThePool("everybody"), await inThePool("everybody")];
+    const [mara, juno] = [await createRegular(), await createRegular()];
+    const gone = new AbortController();
+    const left = startPoolDownload(
+      { userId: mara, entryId: first.entryId, signal: gone.signal },
+      { tool },
+    );
+    await vi.waitFor(() => expect(tool.added).toHaveLength(1));
+    gone.abort();
+    expect(await start(mara, second.entryId)).toEqual({ ok: false, reason: "not_prepared" });
+    expect(tool.added).toHaveLength(1);
+    // Somebody else is not held up by it.
+    expect((await start(juno, second.entryId)).ok).toBe(true);
+    expect(await left).toEqual({ ok: false, reason: "unavailable" });
+    expect(await downloadsOf(mara)).toBe(0);
+    expect((await start(mara, second.entryId)).ok).toBe(true);
+  });
+
   it("sends the file as it is on a server that marks nothing, and says nothing of marks", async () => {
     const { entryId } = await inThePool("everybody", "upload");
     const listener = await createRegular();
@@ -283,6 +307,54 @@ describe("the address of a download", () => {
   });
 });
 
+describe("a change of mind halfway", () => {
+  const close = (stay: Stay) =>
+    setDownloads(stay.workspaceId, stay.trackId, { downloads: "nobody", downloadFile: "mp3" });
+
+  it("gives nothing when it comes while the copy is made, and counts nothing", async () => {
+    const stay = await inThePool("everybody");
+    const listener = await createRegular();
+    const add = tool.add;
+    tool.add = async (work) => {
+      await close(stay);
+      return add(work);
+    };
+    expect(await start(listener, stay.entryId)).toEqual({ ok: false, reason: "unavailable" });
+    expect(tool.added).toHaveLength(1);
+    expect(await downloadsOf(listener)).toBe(0);
+  });
+
+  it("ends a file that is on its way", async () => {
+    const long = Buffer.concat([COPY, Buffer.alloc(3_000_000, 0x55)]);
+    const stay = await inThePool("everybody", "mp3", long);
+    const listener = await createRegular();
+    const started = await start(listener, stay.entryId);
+    if (!started.ok) throw new Error("no download");
+    const query = new URL(started.location, "http://localhost").searchParams;
+    const response = await sendPoolDownload(
+      {
+        userId: listener,
+        entryId: stay.entryId,
+        expires: query.get("expires"),
+        signature: query.get("signature"),
+        range: null,
+      },
+      { tool },
+    );
+    const reader = response.body!.getReader();
+    expect((await reader.read()).done).toBe(false);
+    await close(stay);
+    const later = performance.now() + 60_000;
+    const clock = vi.spyOn(performance, "now").mockReturnValue(later);
+    await expect(
+      (async () => {
+        while (!(await reader.read()).done);
+      })(),
+    ).rejects.toThrow();
+    clock.mockRestore();
+  });
+});
+
 describe("the day's number", () => {
   async function had(listener: string, stay: Stay, downloads: number, daysAgo = 0) {
     await db()
@@ -301,9 +373,13 @@ describe("the day's number", () => {
     const stay = await inThePool("everybody");
     const listener = await createRegular();
     await had(listener, stay, DOWNLOADS_A_DAY - 2);
-    const answers = await Promise.all(
-      Array.from({ length: 8 }, () => start(listener, stay.entryId)),
-    );
+    const answers: Awaited<ReturnType<typeof start>>[] = [];
+    // One copy at a time gets through, so each round brings one or two.
+    for (let round = 0; round < 3; round += 1) {
+      answers.push(
+        ...(await Promise.all(Array.from({ length: 8 }, () => start(listener, stay.entryId)))),
+      );
+    }
     expect(answers.filter(({ ok }) => ok)).toHaveLength(2);
     expect(await downloadsOf(listener)).toBe(DOWNLOADS_A_DAY);
     expect((await readDownloadAccess(listener, stay.entryId))?.state).toBe("used_up");
@@ -434,6 +510,47 @@ describe("a question for a download", () => {
     expect((await readChat(stay.artist, chatId))?.problem).toBeNull();
   });
 
+  it("is not needed any more once everybody may download", async () => {
+    const stay = await inThePool();
+    const listener = await createRegular();
+    await setDownloads(stay.workspaceId, stay.trackId, {
+      downloads: "everybody",
+      downloadFile: "mp3",
+    });
+    expect(await askForDownload(listener, { entryId: stay.entryId, words: "" })).toEqual({
+      ok: false,
+      code: "open",
+    });
+  });
+
+  it("promises nothing any more after a yes, once nobody may download", async () => {
+    const stay = await inThePool();
+    const listener = await createRegular();
+    const { chatId, messageId } = await ask(listener, stay.entryId);
+    await answerDownload(stay.artist, { messageId, allow: true });
+    const sides = [stay.artist, { userId: listener, workspaceId: null }];
+    const states = async () =>
+      Promise.all(
+        sides.map(async (who) => (await readChat(who, chatId))?.messages.at(-1)?.question),
+      );
+    expect(await states()).toEqual(["allowed", "allowed"]);
+    await setDownloads(stay.workspaceId, stay.trackId, {
+      downloads: "nobody",
+      downloadFile: "mp3",
+    });
+    expect(await states()).toEqual(["over", "over"]);
+  });
+
+  it("does not show the name of somebody an admin shut out", async () => {
+    const stay = await inThePool();
+    const listener = await createRegular();
+    await ask(listener, stay.entryId);
+    const asked = async () => (await trackDownloads(stay.workspaceId, stay.trackId)).asked;
+    expect(await asked()).toHaveLength(1);
+    await db().insert(poolBlock).values({ userId: listener, reason: "An advert as a name" });
+    expect(await asked()).toEqual([]);
+  });
+
   it("cannot be answered once the track has left", async () => {
     const stay = await inThePool();
     const listener = await createRegular();
@@ -546,6 +663,30 @@ describe("what is kept", () => {
     await deleteOldDownloads();
     expect(await downloadsOf(listener)).toBe(1);
     expect(await deleteOldChats()).toBe(0);
+  });
+
+  it("keeps the mark after a year, without its times, and says so to the listener", async () => {
+    const stay = await inThePool("everybody");
+    const listener = await createRegular();
+    const file = await download(listener, stay.entryId);
+    const ofThisCopy = eq(downloadMark.trackId, stay.trackId);
+    const old = sql`now() - interval '13 months'`;
+    await deleteOldDownloads();
+    const [young] = await db().select().from(downloadMark).where(ofThisCopy);
+    expect(young?.lastDownloadedAt).toBeInstanceOf(Date);
+    await db()
+      .update(downloadMark)
+      .set({ firstDownloadedAt: old, lastDownloadedAt: old })
+      .where(ofThisCopy);
+    await db().update(poolDownload).set({ downloadedAt: old });
+    await deleteOldDownloads();
+    expect(await listenerData(listener)).toMatchObject({
+      downloaded: [],
+      markedCopies: [{ track: "Night Drive" }],
+    });
+    expect(await whoseCopy(stay.workspaceId, file!)).toMatchObject({
+      matches: [{ recipientName: "Mara", firstDownloadedAt: null }],
+    });
   });
 
   it("keeps a question and its answer in one row, once for each stay", async () => {

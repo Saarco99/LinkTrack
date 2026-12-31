@@ -4,6 +4,7 @@ import { env } from "@/lib/env";
 import { db } from "@/server/db/client";
 import {
   artistProfile,
+  downloadMark,
   listenerProfile,
   poolBlock,
   poolChat,
@@ -168,6 +169,19 @@ export async function listenerData(userId: string, workspaceId: string | null = 
     )
     .where(eq(poolDownload.userId, userId))
     .orderBy(asc(poolDownload.downloadedAt), asc(poolDownload.id));
+  // Outlasts the downloads: which tracks have a copy that leads to this account.
+  const markedCopies = await db()
+    .selectDistinctOn([downloadMark.trackId], { track: poolEntry.title })
+    .from(downloadMark)
+    .innerJoin(
+      poolEntry,
+      and(
+        eq(poolEntry.workspaceId, downloadMark.workspaceId),
+        eq(poolEntry.trackId, downloadMark.trackId),
+      ),
+    )
+    .where(eq(downloadMark.listenerUserId, userId))
+    .orderBy(asc(downloadMark.trackId), desc(poolEntry.startsAt));
   // By the title it had in the pool: its artist may call it something else now.
   const notForMe = await db()
     .selectDistinctOn([poolHidden.trackId], {
@@ -229,6 +243,7 @@ export async function listenerData(userId: string, workspaceId: string | null = 
     heard,
     pressed,
     downloaded,
+    markedCopies,
     notForMe,
     chats,
     chatsWithListeners,

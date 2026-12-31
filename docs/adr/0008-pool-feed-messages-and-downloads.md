@@ -91,7 +91,8 @@ How it is built (2026-12-31, #326):
 - **Everything that is not allowed gets one answer**: a track that left, one that never was, no yes, a block, the first day, the limit. The page asks separately for what concerns the listener's own account.
 - **The address of the file** is signed, works for a few minutes, and only for the account that pressed. Every request for it asks for the permission and the blocks again, also while the file goes out.
 - **Leaving the pool** deletes who downloaded what. The artist keeps a number of people who have left. The mark stays, without the account and without times, so that the leak finder can still say that a copy came from the pool, from somebody who left. This is another choice than for private links, whose marks go with the link: here the listener decides to leave, and that must not make a copy untraceable to the pool. The track or the workspace takes the marks along.
-- **"Clear my history" keeps downloads.** They are the artist's record of who has the file, and the page says so. They go after 12 months, or when the listener leaves.
+- **"Clear my history" keeps downloads.** They are the artist's record of who has the file, and the page says so. They go after 12 months, or when the listener leaves. After 12 months the times beside the mark go too; the mark stays with the account.
+- **One copy at a time for each listener.** The server makes all marked copies in one queue, also those of private links, so nobody may fill it.
 - Leaving and joining again starts the day's number again, as with the limits for listening. Accepted: without a workspace the account is deleted, and a new one waits a day.
 
 ### 7. Sharing

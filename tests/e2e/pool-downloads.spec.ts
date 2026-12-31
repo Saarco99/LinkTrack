@@ -117,6 +117,10 @@ test("a track that was in before says nothing about downloads until its artist d
   await expect(row.getByRole("radio", { name: /The MP3 copy/ })).toBeHidden();
   await choose(/^Ask me each time/);
   await expect(row.getByRole("radio", { name: /The MP3 copy/ })).toBeChecked();
+  // "Saved" never stands next to a choice that is not.
+  await row.getByRole("radio", { name: /^Everybody/ }).check();
+  await expect(row.getByText("Saved. It counts from now on.")).toHaveCount(0);
+  await row.getByRole("radio", { name: /^Ask me each time/ }).check();
   // This server makes no marks, so nothing says that it does.
   await expect(row.getByText(/inaudible mark/)).toHaveCount(0);
   await fitsSmallPhone(artist, artist.locator("html"));
@@ -162,6 +166,7 @@ test("the artist says not now, which nobody hears, and later yes", async () => {
 
   await listener.goto("/pool/inbox");
   await expect(listener.getByText(/not now/i)).toHaveCount(0);
+  await expect(listener.getByText("You asked for a download: For my set on Friday.")).toBeVisible();
   await listener.getByRole("link", { name: /Avery Bloom/ }).click();
   await expect(listener.getByText("Waits for the artist's answer.")).toBeVisible();
   await expect(listener.getByRole("button", { name: /^Allow/ })).toHaveCount(0);
@@ -234,6 +239,39 @@ test("a copy that fails and the end of the day's number are said in the window",
   expect(await downloads()).toBe(20);
   await shot(listener, "used-up");
   await queryMail("delete from pool_download where user_id = $1", [listenerId]);
+});
+
+test("a copy that fails behind a closed window is still told, and starts only once", async () => {
+  await openFeed(listener);
+  await downloadButton().click();
+  const sheet = downloadSheet();
+  let requests = 0;
+  let fail = () => {};
+  const wait = new Promise<void>((resolve) => (fail = resolve));
+  await listener.route("**/download", async (route) => {
+    requests += 1;
+    await wait;
+    await route.fulfill({ status: 503 });
+  });
+  await sheet.getByRole("button", { name: "Download", exact: true }).click();
+  await expect(sheet.getByText(/^Your copy is being made/)).toBeVisible();
+  await listener.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  // Opened again it still says so, and does not begin a second one.
+  await downloadButton().click();
+  await expect(sheet.getByText(/^Your copy is being made/)).toBeVisible();
+  await listener.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  fail();
+  const lost = listener.getByText(`The download of ${TRACK} did not come.`);
+  await expect(lost).toBeVisible();
+  await shot(listener, "lost");
+  await listener.getByRole("button", { name: "Why" }).click();
+  await expect(sheet.getByText(/^Your copy could not be made just now/)).toBeVisible();
+  expect(requests).toBe(1);
+  await listener.keyboard.press("Escape");
+  await expect(lost).toHaveCount(0);
+  await listener.unroute("**/download");
 });
 
 test("nobody means nobody from that moment, also for an address that was given out", async () => {

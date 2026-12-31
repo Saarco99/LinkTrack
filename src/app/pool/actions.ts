@@ -187,7 +187,7 @@ export async function downloadAccessAction(entryId: string): Promise<FullTrackAc
 }
 
 export type AskAnswer =
-  "asked" | "too_long" | "failed" | Extract<SendResult, { ok: false }>["code"];
+  "asked" | "open" | "too_long" | "failed" | Extract<SendResult, { ok: false }>["code"];
 
 /** "Ask for a download", with a few words or none. */
 export async function askForDownloadAction(entryId: string, words: string): Promise<AskAnswer> {

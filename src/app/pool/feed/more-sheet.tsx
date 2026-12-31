@@ -58,21 +58,21 @@ export function MoreSheet({
   onClose,
   onHide,
   listenerName,
-  onAsked,
+  onAnswer,
 }: {
   track: FeedTrack;
   open: boolean;
   onClose: () => void;
   onHide: () => void;
   listenerName: string;
-  onAsked: () => void;
+  onAnswer: (state: "asked" | "open") => void;
 }) {
   const t = useTranslations("pool.feed");
   return (
     <FeedSheet open={open} onClose={onClose} title={track.title}>
       <Share track={track} />
       {track.download === null || track.download.state === "open" ? null : (
-        <AskForDownload track={track} listenerName={listenerName} onAsked={onAsked} />
+        <AskForDownload track={track} listenerName={listenerName} onAnswer={onAnswer} />
       )}
       {track.own ? null : (
         <>

@@ -1947,7 +1947,9 @@
       "ended": "Closed",
       "back": "Back to the inbox",
       "asks": "Asks for a download",
-      "asksWith": "Asks for a download: <text></text>"
+      "asksWith": "Asks for a download: <text></text>",
+      "youAsked": "You asked for a download",
+      "youAskedWith": "You asked for a download: <text></text>"
     },
     "inboxEmail": {
       "title": "Email about new messages",
@@ -2153,6 +2155,9 @@
         "not_prepared": "Your copy could not be made just now. Try again in a minute.",
         "failed": "That did not work. Try again.",
         "gone": "You cannot download this track any more.",
+        "lost": "The download of {track} did not come.",
+        "why": "Why",
+        "dismiss": "Close",
         "new_account": "On your first day you cannot download yet. Downloads open for you on <time></time>.",
         "used_up": "That was the most you can download in one day. Downloads are back on <time></time>.",
         "ask": "Ask for a download",
@@ -2681,6 +2686,7 @@
         "asked": "Who asked for a download",
         "downloaded": "Who downloaded it",
         "waiting": "Waits for your answer",
+        "over": "Cannot be answered any more",
         "allowed": "You said yes",
         "declined": "You said not now",
         "times": "{count, plural, one {Once} other {# times}}, last <date></date>",

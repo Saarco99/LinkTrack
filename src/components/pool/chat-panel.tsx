@@ -619,7 +619,7 @@ function Talk({
 /** Where a question for a download stands, and the artist's answer to it. */
 function Question({
   messageId,
-  state,
+  state: stateBefore,
   track,
   isMine,
   mayAnswer,
@@ -636,6 +636,10 @@ function Question({
   const t = useTranslations("pool.chat.question");
   const [busy, setBusy] = useState<"allow" | "decline" | null>(null);
   const [failed, setFailed] = useState(false);
+  // The answer to an older message does not come back with the newest ones.
+  const [answered, setAnswered] = useState<"allowed" | "declined" | null>(null);
+  const isOpen = stateBefore === "waiting" || stateBefore === "declined";
+  const state = isOpen && answered !== null ? answered : stateBefore;
   const says = useRef<HTMLParagraphElement>(null);
   const answer = async (allow: boolean) => {
     if (busy) return;
@@ -643,12 +647,13 @@ function Question({
     const changed = await change(() => answerDownloadAction(messageId, allow));
     setBusy(null);
     setFailed(!changed);
+    if (changed) setAnswered(allow ? "allowed" : "declined");
     // The button may be gone, and the focus with it.
     if (changed) says.current?.focus({ preventScroll: true });
   };
   const canAnswer = !isMine && mayAnswer && (state === "waiting" || state === "declined");
   const text = isMine
-    ? t(state === "allowed" ? "allowedToYou" : "waiting")
+    ? t(state === "allowed" ? "allowedToYou" : state === "over" ? "over" : "waiting")
     : state === "waiting"
       ? null
       : t(state);

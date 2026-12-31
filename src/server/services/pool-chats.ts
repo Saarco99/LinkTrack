@@ -125,7 +125,7 @@ const mine = ({ userId, workspaceId }: ChatReader): SQL | undefined =>
   );
 
 /** The account is suspended, or may not use the pool. In a query that joins `user`. */
-const isShutOut = sql<boolean>`(${user.suspendedAt} is not null
+export const isShutOut = sql<boolean>`(${user.suspendedAt} is not null
   or exists (select 1 from ${poolBlock} where ${poolBlock.userId} = ${user.id}))`;
 
 const CHAT = {
@@ -232,7 +232,8 @@ function questionState(
   side: Side,
 ): QuestionState | null {
   if (!message.asksDownload) return null;
-  if (message.allowedAt !== null) return "allowed";
+  // Both know of a yes, so its end gives nothing away.
+  if (message.allowedAt !== null) return message.canDownload ? "allowed" : "over";
   // "Not now" is not told, and neither is anything that would give it away.
   if (side === "listener") return "waiting";
   if (!message.canDownload) return "over";
@@ -582,12 +583,14 @@ export async function sendMessage(
 export async function askForDownload(
   userId: string,
   { entryId, words }: { entryId: string; words: string },
-): Promise<SendResult> {
+): Promise<SendResult | { ok: false; code: "open" }> {
   if (!sendLimiter.hit(userId).allowed) return { ok: false, code: "too_fast" };
   const who: ChatReader = { userId, workspaceId: null };
   return db().transaction(async (tx) => {
     await holdListener(tx, userId);
     const entry = await lockForListener(tx, userId, entryId);
+    // Their artist opened it for everybody since the page was made.
+    if (entry?.downloads === "everybody") return { ok: false, code: "open" };
     if (entry?.downloads !== "ask") return { ok: false, code: "gone" };
     const { workspaceId } = entry;
     const chatId = await chatWith(tx, userId, workspaceId);

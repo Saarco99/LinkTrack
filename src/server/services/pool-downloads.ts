@@ -6,6 +6,7 @@ import { signDownload, verifyDownload } from "@/server/crypto/listening";
 import { db } from "@/server/db/client";
 import {
   artistProfile,
+  downloadMark,
   listenerProfile,
   poolChat,
   poolChatBlock,
@@ -36,6 +37,7 @@ import {
   type MarkingDeps,
 } from "./marked-downloads";
 import { canBeHeard, tooMany } from "./pool";
+import { isShutOut } from "./pool-chats";
 import { isOwn } from "./pool-results";
 
 /*
@@ -170,6 +172,12 @@ const limiter = processState("pool-download-limit", () =>
   createRateLimiter({ limit: 60, windowMs: 60_000 }),
 );
 
+/**
+ * One copy at a time for each listener. All copies of this server are made in
+ * one queue, so somebody who starts many would keep everybody else waiting.
+ */
+const preparing = processState("pool-download-preparing", () => new Set<string>());
+
 export type PoolDownloadStart =
   { ok: true; location: string } | { ok: false; reason: "unavailable" | "not_prepared" };
 const UNAVAILABLE: PoolDownloadStart = { ok: false, reason: "unavailable" };
@@ -198,10 +206,13 @@ export async function startPoolDownload(
   const { trackId } = found.details;
   const source = await loadUploadSource(workspaceId, trackId, downloadFile);
   if (!source) return UNAVAILABLE;
+  // No await between the two lines, and held to the end also when nobody waits any more.
+  if (preparing.has(userId)) return { ok: false, reason: "not_prepared" };
+  preparing.add(userId);
   const prepared = await prepareDownload(
     { workspaceId, owner: { listenerUserId: userId }, trackId, source },
     deps,
-  );
+  ).finally(() => preparing.delete(userId));
   if (prepared.kind === "failed") return { ok: false, reason: "not_prepared" };
   // Nobody waits for it any more, so nobody gets it.
   if (signal?.aborted) return UNAVAILABLE;
@@ -319,9 +330,11 @@ export async function trackDownloads(
       .from(poolMessage)
       .innerJoin(poolChat, eq(poolChat.id, poolMessage.chatId))
       .innerJoin(listenerProfile, eq(listenerProfile.userId, poolChat.listenerUserId))
+      .innerJoin(user, eq(user.id, poolChat.listenerUserId))
       .where(
         and(
           eq(poolMessage.workspaceId, workspaceId),
+          sql`not ${isShutOut}`,
           eq(poolMessage.entryId, stay.id),
           poolMessage.asksDownload,
         ),
@@ -355,9 +368,15 @@ export async function trackDownloads(
   };
 }
 
-/** Deletes who downloaded what after a year. */
+/**
+ * Deletes who downloaded what after a year. The mark stays with the track, or
+ * a copy could no longer be followed to anybody, but its times go as well.
+ */
 export async function deleteOldDownloads(): Promise<void> {
+  const tooOld = sql`now() - make_interval(months => ${DOWNLOAD_MONTHS})`;
+  await db().delete(poolDownload).where(lt(poolDownload.downloadedAt, tooOld));
   await db()
-    .delete(poolDownload)
-    .where(lt(poolDownload.downloadedAt, sql`now() - make_interval(months => ${DOWNLOAD_MONTHS})`));
+    .update(downloadMark)
+    .set({ firstDownloadedAt: null, lastDownloadedAt: null })
+    .where(and(downloadMark.fromPool, lt(downloadMark.lastDownloadedAt, tooOld)));
 }
