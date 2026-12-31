@@ -143,7 +143,7 @@ test("a listener writes three messages while the track plays, and then waits", a
   const chat = listener.getByRole("dialog", { name: "Nova Lights" });
   const field = chat.getByLabel("Message to Nova Lights");
   await expect(field).toBeFocused();
-  await expect(chat.getByText(/not your email address/)).toBeVisible();
+  await expect(chat.getByText(/They do not see your email address/)).toBeVisible();
   await shot(listener, "first-message");
   await chat.getByRole("button", { name: "Great track!" }).click();
   await expect(field).toHaveValue("Great track!");
