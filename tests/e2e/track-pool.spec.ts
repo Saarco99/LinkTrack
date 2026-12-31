@@ -569,6 +569,13 @@ test("the artist chooses the short before and after the track goes in", async ({
   }, chosen + 44.5);
   await expect.poll(() => heardAt(page)).toBeNull();
   await expect(row.getByRole("button", { name: "Hear the short" })).toBeVisible();
+  // Moving the window stops it too.
+  await row.getByRole("button", { name: "Hear the short" }).click();
+  await expect.poll(() => heardAt(page)).toBeGreaterThan(chosen);
+  await short.press("ArrowRight");
+  await expect.poll(() => heardAt(page)).toBeNull();
+  await expect(row.getByRole("button", { name: "Hear the short" })).toBeVisible();
+  await short.press("ArrowLeft");
 
   // Error state: what was chosen stays when the rights are missing.
   await row.getByRole("button", { name: "Put in the pool" }).click();
@@ -585,6 +592,9 @@ test("the artist chooses the short before and after the track goes in", async ({
   await shot(page, "short-in-phone");
   await page.setViewportSize({ width: 1280, height: 900 });
   await shot(page, "short-in-desktop");
+  // "Saved" is about the place that was sent, not about one chosen since.
+  await short.press("ArrowRight");
+  await expect(row.getByText("Saved. New listeners start there now.")).toBeHidden();
   await page.reload();
   await expect(short).toHaveValue("0");
 

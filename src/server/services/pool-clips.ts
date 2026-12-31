@@ -1,10 +1,10 @@
 import "server-only";
 import { mkdir, rename, rm, stat } from "node:fs/promises";
 import path from "node:path";
-import { and, asc, eq, isNull, notExists, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, notExists, sql } from "drizzle-orm";
 import { logger } from "@/lib/logger";
 import { db } from "@/server/db/client";
-import { poolClip, poolEntry, track, trackAudio } from "@/server/db/schema";
+import { poolClip, poolEntry, track, trackAudio, workspace } from "@/server/db/schema";
 import type { ClipEncoder } from "@/server/audio/clip-encoder";
 import { ProgramError } from "@/server/audio/programs";
 import { clipWindow } from "@/server/domain/pool-clip";
@@ -69,7 +69,13 @@ type ClipWork = NonNullable<Awaited<ReturnType<typeof nextClipWork>>>;
 async function saveClip(work: ClipWork, storageKey: string | null): Promise<string | null> {
   const { workspaceId, entryId, audioId, startSeconds } = work;
   return db().transaction(async (tx) => {
-    // The upload first, as its removal does, so that the two never wait for each other.
+    // The workspace first and then the upload, as a new upload does, so that
+    // the two never wait for each other. The insert below needs both anyway.
+    await tx
+      .select({ id: workspace.id })
+      .from(workspace)
+      .where(eq(workspace.id, workspaceId))
+      .for("key share");
     const [upload] = await tx
       .select({ id: trackAudio.id })
       .from(trackAudio)
@@ -97,6 +103,18 @@ async function saveClip(work: ClipWork, storageKey: string | null): Promise<stri
   });
 }
 
+/** A file that stays behind only costs its room, so it never stops the rest. */
+async function deleteFiles(keys: readonly (string | null)[]): Promise<void> {
+  for (const key of keys) {
+    if (key === null) continue;
+    try {
+      await deleteUpload(key);
+    } catch {
+      log.warn("could not delete the file of a short");
+    }
+  }
+}
+
 async function makeClip(
   work: ClipWork,
   encoder: ClipEncoder,
@@ -106,6 +124,7 @@ async function makeClip(
   const output = uploadPath(key);
   const partial = `${output}${ENCODING_SUFFIX}`;
   const packedKey = work.originalRemovedAt === null ? null : packedKeyOf(work.storageKey);
+  let unused: string | null;
   try {
     await mkdir(path.dirname(output), { recursive: true });
     await encoder.encode({
@@ -116,20 +135,21 @@ async function makeClip(
     });
     if ((await stat(partial)).size === 0) throw new ProgramError("failed");
     await rename(partial, output);
-    const unused = await saveClip(work, key);
-    if (unused !== null) await deleteUpload(unused);
-    return "made";
+    unused = await saveClip(work, key);
   } catch (error) {
     await rm(partial, { force: true });
     await rm(output, { force: true });
     if (signal?.aborted) return "stopped";
-    const older = await saveClip(work, null);
-    if (older !== null) await deleteUpload(older);
-    log.warn("could not cut the short of a track", {
-      reason: error instanceof ProgramError ? error.reason : "error",
-    });
+    const reason = error instanceof ProgramError ? error.reason : "error";
+    log.warn("could not cut the short of a track", { reason });
+    // Only the programs can say that this file cannot be cut. Anything else,
+    // such as a database that was away, is tried again at the next run.
+    if (!(error instanceof ProgramError)) return "stopped";
+    await deleteFiles([await saveClip(work, null)]);
     return "failed";
   }
+  await deleteFiles([unused]);
+  return "made";
 }
 
 /** Deletes the parts of stays that are over, and of uploads that are gone. */
@@ -148,7 +168,7 @@ async function removeOldClips(): Promise<number> {
       ),
     )
     .returning({ storageKey: poolClip.storageKey });
-  for (const { storageKey } of rows) if (storageKey !== null) await deleteUpload(storageKey);
+  await deleteFiles(rows.map(({ storageKey }) => storageKey));
   return rows.length;
 }
 
@@ -172,11 +192,27 @@ export async function tendPoolClips(deps: {
   return result;
 }
 
-/** Gives every part that could not be made one more try, at worker start. */
+async function isMissing(storageKey: string): Promise<boolean> {
+  try {
+    await stat(uploadPath(storageKey));
+    return false;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "ENOENT";
+  }
+}
+
+/**
+ * At worker start: gives every part that could not be made one more try, and
+ * makes those again whose file is gone, as after a restored backup.
+ */
 export async function forgetFailedClips(): Promise<number> {
   const rows = await db()
-    .delete(poolClip)
-    .where(isNull(poolClip.storageKey))
-    .returning({ entryId: poolClip.entryId });
-  return rows.length;
+    .select({ version: poolClip.version, storageKey: poolClip.storageKey })
+    .from(poolClip);
+  const again: string[] = [];
+  for (const { version, storageKey } of rows) {
+    if (storageKey === null || (await isMissing(storageKey))) again.push(version);
+  }
+  if (again.length > 0) await db().delete(poolClip).where(inArray(poolClip.version, again));
+  return again.length;
 }

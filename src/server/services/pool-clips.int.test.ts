@@ -1,13 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { POOL_FILE, createArtist, createListener, createUploaded } from "@tests/integration/pool";
 import type { ClipEncoder } from "@/server/audio/clip-encoder";
 import { ProgramError } from "@/server/audio/programs";
 import { db } from "@/server/db/client";
-import { poolClip, poolEntry, track, trackAudio } from "@/server/db/schema";
+import { poolClip, poolEntry, poolListen, track, trackAudio, workspace } from "@/server/db/schema";
+import { LISTENER_BYTES_A_DAY } from "@/server/domain/pool";
 import { listPool, moveClip, putInPool, streamPoolAudio, takeOutOfPool } from "./pool";
 import { forgetFailedClips, tendPoolClips } from "./pool-clips";
 import { removeTrackAudio, uploadTrackAudio } from "./track-audio";
@@ -190,6 +191,74 @@ describe("the file of the short", () => {
     expect(await filesOf(workspaceId)).toBe(2);
     expect(await forgetFailedClips()).toBe(1);
     expect((await tend()).made).toBe(1);
+  });
+
+  it("is made again after a restart when its file is gone", async () => {
+    const { shown, hear } = await inPool({ clipStart: 60 });
+    const kept = await inPool();
+    await tend();
+    const before = (await db().select().from(poolClip)).find((row) => row.startSeconds === 60)!;
+    await rm(path.join(uploads, before.storageKey!));
+    expect(await forgetFailedClips()).toBe(1);
+    expect((await tend()).made).toBe(1);
+    expect(await filesOf(kept.workspaceId)).toBe(3);
+    // The newest is shown first, so take the other one out to read this one.
+    await takeOutOfPool(kept.workspaceId, kept.trackId);
+    expect(await hear((await shown()).clip.version)).toBe("part from 60 for 45");
+  });
+
+  it("is tried again at the next run when something else than the programs failed", async () => {
+    const { workspaceId } = await inPool();
+    const away: ClipEncoder = { encode: () => Promise.reject(new Error("the disk was away")) };
+    expect(await tend(away)).toEqual({ made: 0, failed: 0, removed: 0 });
+    expect(await db().select().from(poolClip)).toEqual([]);
+    expect(await filesOf(workspaceId)).toBe(2);
+    expect((await tend()).made).toBe(1);
+  });
+
+  it("never stands in the way of a new upload that comes while it is saved", async () => {
+    const { workspaceId, trackId } = await inPool();
+    let tending: ReturnType<typeof tend> | undefined;
+    await db().transaction(async (tx) => {
+      // What replacing an upload does, in its order, with the worker in between.
+      await tx.select().from(workspace).where(eq(workspace.id, workspaceId)).for("update");
+      tending = tend();
+      await expect
+        .poll(async () => {
+          const { rows } = await db().execute(
+            sql`select 1 from pg_stat_activity
+                where datname = current_database() and wait_event_type = 'Lock'`,
+          );
+          return rows.length;
+        })
+        .toBe(1);
+      await tx.delete(trackAudio).where(eq(trackAudio.trackId, trackId));
+    });
+    // The database stopped neither: the worker waited, and saw that the upload went.
+    expect(await tending).toEqual({ made: 1, failed: 0, removed: 0 });
+    expect(await db().select().from(poolClip)).toEqual([]);
+    expect(await filesOf(workspaceId)).toBe(2);
+  });
+
+  it("is heard under the same rules as the whole track", async () => {
+    const { shown, hear, workspaceId, trackId, entryId } = await inPool({ clipStart: 60 });
+    await tend();
+    const { version } = (await shown()).clip;
+    const listener = await createListener();
+    const part = "part from 60 for 45";
+    expect(await hear(version, listener)).toBe(part);
+    const counted = async () => {
+      const rows = await db().select().from(poolListen).where(eq(poolListen.userId, listener));
+      return rows.reduce((sum, row) => sum + row.bytesServed, 0);
+    };
+    await expect.poll(counted).toBe(part.length);
+    await db()
+      .update(poolListen)
+      .set({ bytesServed: LISTENER_BYTES_A_DAY })
+      .where(and(eq(poolListen.userId, listener), eq(poolListen.entryId, entryId)));
+    expect(await hear(version, listener)).toBe(429);
+    await takeOutOfPool(workspaceId, trackId);
+    expect(await hear(version, await createListener())).toBe(404);
   });
 });
 

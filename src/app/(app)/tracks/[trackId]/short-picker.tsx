@@ -26,11 +26,23 @@ const DRAG_FROM_PX = 4;
  * to drag, and a slider in the form for the keyboard and screen readers. Time
  * runs from left to right in every language, as on the waveform.
  */
-export function ShortPicker({ track, first }: { track: ShortTrack; first: number }) {
+export function ShortPicker({
+  track,
+  first,
+  onMove,
+}: {
+  track: ShortTrack;
+  first: number;
+  onMove?: (start: number) => void;
+}) {
   const t = useTranslations("tracks.pool.short");
   const player = useOptionalAppPlayer();
   const id = useId();
   const [start, setStart] = useState(first);
+  const moveTo = (second: number) => {
+    setStart(second);
+    onMove?.(second);
+  };
   const drag = useRef<{ fromX: number; from: number; moved: boolean } | null>(null);
   const last = lastClipStart(track.durationMs);
   const seconds = track.durationMs / 1000;
@@ -58,10 +70,10 @@ export function ShortPicker({ track, first }: { track: ShortTrack; first: number
     const distance = event.clientX - held.fromX;
     if (!held.moved && Math.abs(distance) < DRAG_FROM_PX) return;
     held.moved = true;
-    setStart(within(held.from + (distance / event.currentTarget.clientWidth) * seconds));
+    moveTo(within(held.from + (distance / event.currentTarget.clientWidth) * seconds));
   };
   const onPointerUp = () => {
-    if (drag.current && !drag.current.moved) setStart(drag.current.from);
+    if (drag.current && !drag.current.moved) moveTo(drag.current.from);
     drag.current = null;
   };
 
@@ -74,7 +86,7 @@ export function ShortPicker({ track, first }: { track: ShortTrack; first: number
         {t("hint")}
       </p>
       <div className="flex items-center gap-3">
-        {player ? <Preview key={start} player={player} track={track} start={start} /> : null}
+        {player ? <Preview player={player} track={track} start={start} /> : null}
         <div
           dir="ltr"
           onPointerDown={onPointerDown}
@@ -104,7 +116,7 @@ export function ShortPicker({ track, first }: { track: ShortTrack; first: number
             max={last}
             step={1}
             value={start}
-            onChange={(event) => setStart(Number(event.currentTarget.value))}
+            onChange={(event) => moveTo(Number(event.currentTarget.value))}
             aria-describedby={`${id}-hint`}
             aria-valuetext={t("times", times)}
             className="sr-only"
@@ -116,7 +128,7 @@ export function ShortPicker({ track, first }: { track: ShortTrack; first: number
   );
 }
 
-/** Plays just the chosen part in the app's own player. A moved window makes a new one of these. */
+/** Plays just the chosen part in the app's own player, and stops when the window moves. */
 function Preview({
   player,
   track,
@@ -127,25 +139,26 @@ function Preview({
   start: number;
 }) {
   const t = useTranslations("tracks.pool.short");
-  const [started, setStarted] = useState(false);
-  const mine = started && player.track?.id === track.id && player.track.src === track.src;
+  const [heardFrom, setHeardFrom] = useState<number | null>(null);
+  const mine =
+    heardFrom !== null && player.track?.id === track.id && player.track.src === track.src;
   const playing = mine && player.isPlaying;
   const { position, togglePlayback } = player;
   useEffect(() => {
     if (!playing) return;
     return position.subscribe(() => {
-      if (position.get() < (start + CLIP_SECONDS) * 1000) return;
+      if (heardFrom === start && position.get() < (start + CLIP_SECONDS) * 1000) return;
       togglePlayback();
-      setStarted(false);
+      setHeardFrom(null);
     });
-  }, [playing, position, start, togglePlayback]);
+  }, [playing, position, heardFrom, start, togglePlayback]);
   return (
     <PlayButton
       label={t(playing ? "stop" : "hear")}
       playing={playing}
       onClick={() => {
         if (playing) return togglePlayback();
-        setStarted(true);
+        setHeardFrom(start);
         player.seekTrack(track, [track], 0, start * 1000, "always");
       }}
     />
@@ -163,11 +176,23 @@ export function MoveShort({
   start: number;
 }) {
   const t = useTranslations("tracks.pool.short");
-  const [state, send, pending] = useActionState<MoveShortState, FormData>(action, "idle");
+  const [chosen, setChosen] = useState(start);
+  // The answer belongs to the place that was sent, not to one chosen since.
+  const [answer, send, pending] = useActionState<
+    { state: MoveShortState; start: number | null },
+    FormData
+  >(
+    async (previous, formData) => ({
+      state: await action(previous.state, formData),
+      start: Number(formData.get("clipStart")),
+    }),
+    { state: "idle", start: null },
+  );
+  const state = answer.start === chosen ? answer.state : "idle";
   return (
     <form action={send} className="flex max-w-xl flex-col items-start gap-3 border-t pt-4">
       <div className="w-full">
-        <ShortPicker track={track} first={start} />
+        <ShortPicker track={track} first={start} onMove={setChosen} />
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" variant="outline" pending={pending}>
