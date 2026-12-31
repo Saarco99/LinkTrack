@@ -34,7 +34,7 @@ Three rules of ADR-0007 stand in the way: no downloads, one comment that nobody 
 ### 3. Numbers in the feed
 
 - **Every listener sees three numbers** of a track: how many people listened, liked it and would play it. They show from 5 listeners on. Below that, the feed says that few people know the track.
-- **Everything else is for the artist**, on their own tracks: how many went on to the full track, how many heard three quarters of it, the place in the Top 10, and who listens by role (DJs, producers and so on), never by name. A role with fewer than 3 people is counted under "others".
+- **Everything else is for the artist**, on their own tracks: how many went on to the full track, how many heard three quarters of it, and who listens by role (DJs, producers and so on), never by name. A role with fewer than 3 people is counted under "others". Places in the Top 10 stay visible to every listener, as before.
 
 ### 4. Messages
 
@@ -84,12 +84,20 @@ Each step is a pull request of its own and stays behind `POOL_MODE`:
 
 The published privacy page and terms must cover messages, names with downloads and numbers in the feed before `POOL_MODE=open`.
 
+### Who the new data belongs to
+
+ADR-0007 §3 lets what a listener does in the pool belong to a user instead of a workspace. The same line holds here: a listener's hidden tracks, notifications and read marks belong to **their user**. A chat, a question for a download and a download belong to **both sides**: the row carries the artist's `workspaceId` and the listener's user, and each side reads it only through its own. An artist's notifications belong to the workspace.
+
+### Downloads stay off unless the artist says yes
+
+ADR-0007 §4 allowed the pool because it gave no files. That is replaced: a track in the pool can leave as a file, and only after an answer from its artist, to one person or for everybody. "Ask me each time" is the start and gives nobody a file by itself, so CLAUDE.md rule 3 holds. Tracks that are in the pool when this ships keep "no downloads" until their artist chooses, because they were told that there are none.
+
 ## Consequences
 
 - Listeners and artists can talk, so somebody has to read reports about messages. The answer time stays 3 working days.
 - LinkTrack stores private messages for the first time. They are in the listener's own data download, never in a log, and an admin sees none without a report.
 - A track in the pool may now leave it as a file. The mark tells whose copy it was; it does not stop anybody.
-- Two more files for each stay at most: the 45 seconds, and a marked copy that is kept for a while.
+- More files on the disk: the 45 seconds of each stay, and a marked copy for each person who downloads, made when they ask and kept for a day. With "everybody may download" that can be one full-size file per person, so the disk needs an eye when a track is popular.
 
 ## Alternatives considered
 
