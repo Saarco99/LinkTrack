@@ -81,7 +81,15 @@ test("the button fits on the smallest phone", async ({ page }) => {
   await toLight(page).click();
   await expect(toDark(page)).toBeInViewport({ ratio: 1 });
   // The colours fade over, and a picture in between looks wrong.
-  await page.evaluate(() => Promise.all(document.getAnimations().map((one) => one.finished)));
+  // Only the fades: another animation may never end.
+  const fading = () =>
+    page.evaluate(
+      () =>
+        document
+          .getAnimations()
+          .filter((one) => one instanceof CSSTransition && one.playState === "running").length,
+    );
+  await expect.poll(fading).toBe(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   await page.screenshot({ path: test.info().outputPath("light-phone.png") });
 });
