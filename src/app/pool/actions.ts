@@ -6,15 +6,18 @@ import { after } from "next/server";
 import { z } from "zod";
 import type { ReportState } from "@/components/pool/report-form";
 import { fieldErrorsOf, readForm, type FieldErrors } from "@/lib/form";
+import { logger } from "@/lib/logger";
 import { findPoolListener, requireListener } from "@/server/auth/session";
 import { listenerProfileInputSchema } from "@/server/domain/listener-profile";
+import { questionSchema } from "@/server/domain/pool-message";
 import { FEED_BATCH } from "@/server/domain/pool-feed";
 import type { FullTrackAccess } from "@/server/domain/pool-full-track";
 import { POOL_REACTIONS } from "@/server/domain/pool-reactions";
 import { REPORT_FIELDS, reportSchema } from "@/server/domain/pool-reports";
 import { feedTracks, hideTrack, showAgain, type FeedTrack } from "@/server/services/pool-feed";
 import { leavePool, saveListenerProfile, type LeavePoolResult } from "@/server/services/listeners";
-import { shareEmail } from "@/server/services/pool-chats";
+import { askForDownload, shareEmail, type SendResult } from "@/server/services/pool-chats";
+import { readDownloadAccess } from "@/server/services/pool-downloads";
 import { clearHistory } from "@/server/services/pool-history";
 import { setFeedLearns } from "@/server/services/pool-for-you";
 import { sendPoolEmails } from "@/server/services/pool-emails";
@@ -174,6 +177,38 @@ export async function fullTrackAccessAction(entryId: string): Promise<FullTrackA
   const listener = await findPoolListener();
   const id = z.uuid().safeParse(entryId);
   return listener && id.success ? readFullTrackAccess(listener.user.id, id.data) : null;
+}
+
+/** Why a download did not start: about their own account, or null when the track gives them none. */
+export async function downloadAccessAction(entryId: string): Promise<FullTrackAccess | null> {
+  const listener = await findPoolListener();
+  const id = z.uuid().safeParse(entryId);
+  return listener && id.success ? readDownloadAccess(listener.user.id, id.data) : null;
+}
+
+export type AskAnswer =
+  "asked" | "too_long" | "failed" | Extract<SendResult, { ok: false }>["code"];
+
+/** "Ask for a download", with a few words or none. */
+export async function askForDownloadAction(entryId: string, words: string): Promise<AskAnswer> {
+  const listener = await findPoolListener();
+  const id = z.uuid().safeParse(entryId);
+  if (!listener || !id.success) return "gone";
+  const question = questionSchema.safeParse(words);
+  if (!question.success) return "too_long";
+  try {
+    const asked = await askForDownload(listener.user.id, {
+      entryId: id.data,
+      words: question.data,
+    });
+    return asked.ok ? "asked" : asked.code;
+  } catch (error) {
+    // The error of a query holds its values, and the words are among them.
+    logger.error("asking for a download failed", {
+      kind: error instanceof Error ? error.name : "",
+    });
+    return "failed";
+  }
 }
 
 /** They promise not to record what they hear, and not to pass it on. False when it was not saved. */

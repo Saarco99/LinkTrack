@@ -39,12 +39,14 @@ export function Rail({
   state,
   press,
   onChat,
+  onDownload,
   onMore,
 }: {
   track: FeedTrack;
   state: ReactionState;
   press: (formData: FormData) => void;
   onChat: () => void;
+  onDownload: () => void;
   onMore: () => void;
 }) {
   const t = useTranslations("pool.feed");
@@ -107,6 +109,17 @@ export function Rail({
           className={cn(ACTION, PRESS)}
         >
           <Inside icon="chat">{t("message")}</Inside>
+        </button>
+      ) : null}
+      {track.download?.state === "open" ? (
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          aria-label={t("download.buttonLabel", { track: track.title })}
+          onClick={onDownload}
+          className={cn(ACTION, PRESS)}
+        >
+          <Inside icon="download">{t("download.button")}</Inside>
         </button>
       ) : null}
       <button

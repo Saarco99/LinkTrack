@@ -1,4 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
+import { logger } from "@/lib/logger";
+import { MESSAGE_MAX } from "@/server/domain/pool-chat";
 
 const {
   requireListener,
@@ -7,8 +9,12 @@ const {
   shareEmail,
   agreeToPromise,
   readFullTrackAccess,
+  askForDownload,
+  readDownloadAccess,
 } = vi.hoisted(() => ({
   agreeToPromise: vi.fn(),
+  askForDownload: vi.fn(),
+  readDownloadAccess: vi.fn(),
   readFullTrackAccess: vi.fn(),
   requireListener: vi.fn(),
   findPoolListener: vi.fn(),
@@ -23,7 +29,8 @@ vi.mock("@/server/services/listeners", () => ({
   leavePool: vi.fn(),
   saveListenerProfile: vi.fn(),
 }));
-vi.mock("@/server/services/pool-chats", () => ({ shareEmail }));
+vi.mock("@/server/services/pool-chats", () => ({ askForDownload, shareEmail }));
+vi.mock("@/server/services/pool-downloads", () => ({ readDownloadAccess }));
 vi.mock("@/server/services/pool-emails", () => ({ sendPoolEmails: vi.fn() }));
 vi.mock("@/server/services/pool-reports", () => ({ reportTrack: vi.fn() }));
 vi.mock("@/server/services/pool-sound", () => ({ agreeToPromise, readFullTrackAccess }));
@@ -32,6 +39,8 @@ vi.mock("@/server/services/workspaces", () => ({ startArtistSide: vi.fn() }));
 
 const {
   agreeToPromiseAction,
+  askForDownloadAction,
+  downloadAccessAction,
   fullTrackAccessAction,
   hideEmailAction,
   reactAction,
@@ -78,6 +87,46 @@ it("takes the promise and tells of full tracks only for a listener", async () =>
   expect(await agreeToPromiseAction()).toBe(false);
   expect(readFullTrackAccess).toHaveBeenCalledOnce();
   expect(agreeToPromise).toHaveBeenCalledOnce();
+});
+
+it("asks an artist for a download, with a few words or none", async () => {
+  askForDownload.mockResolvedValue({ ok: true, chatId: ID });
+  expect(await askForDownloadAction(ID, "  For my set.\r\nThanks! ")).toBe("asked");
+  expect(await askForDownloadAction(ID, " ")).toBe("asked");
+  expect(askForDownload.mock.calls).toEqual([
+    ["mara", { entryId: ID, words: "For my set.\nThanks!" }],
+    ["mara", { entryId: ID, words: "" }],
+  ]);
+  askForDownload.mockResolvedValue({ ok: false, code: "wait" });
+  expect(await askForDownloadAction(ID, "")).toBe("wait");
+});
+
+it("asks for no download with too many words, a bad id, or signed out", async () => {
+  expect(await askForDownloadAction(ID, "a".repeat(MESSAGE_MAX + 1))).toBe("too_long");
+  expect(await askForDownloadAction("not-an-id", "")).toBe("gone");
+  // @ts-expect-error A Server Action gets whatever a browser sends.
+  expect(await askForDownloadAction(ID, { words: "" })).toBe("too_long");
+  expect(await downloadAccessAction("not-an-id")).toBeNull();
+  findPoolListener.mockResolvedValue(null);
+  expect(await askForDownloadAction(ID, "")).toBe("gone");
+  expect(await downloadAccessAction(ID)).toBeNull();
+  expect(askForDownload).not.toHaveBeenCalled();
+  expect(readDownloadAccess).not.toHaveBeenCalled();
+});
+
+it("writes no words into the log when a question fails", async () => {
+  const log = vi.spyOn(logger, "error").mockImplementation(() => logger);
+  askForDownload.mockRejectedValue(new Error("insert failed: For my set."));
+  expect(await askForDownloadAction(ID, "For my set.")).toBe("failed");
+  expect(JSON.stringify(log.mock.calls)).not.toContain("For my set.");
+  log.mockRestore();
+});
+
+it("tells a listener why a download did not start", async () => {
+  const access = { state: "used_up", until: new Date("2027-01-01T00:00:00Z") };
+  readDownloadAccess.mockResolvedValue(access);
+  expect(await downloadAccessAction(ID)).toEqual(access);
+  expect(readDownloadAccess).toHaveBeenCalledExactlyOnceWith("mara", ID);
 });
 
 it("counts nothing without a listener, a track or a button of the page", async () => {

@@ -29,6 +29,7 @@ import {
 } from "../actions";
 import { usePoolTrackers } from "../pool-visit";
 import styles from "./feed.module.css";
+import { DownloadSheet } from "./download-sheet";
 import { FeedSheet } from "./feed-sheet";
 import { FeedTop, type FeedAddress } from "./feed-top";
 import { FullTrackSheet } from "./full-track-sheet";
@@ -101,7 +102,7 @@ export function Feed({
   const [swiped, setSwiped] = useState(false);
   const [lapped, setLapped] = useState<string | null>(null);
   const [sheet, setSheet] = useState<{
-    what: "more" | "numbers" | "chat" | "full";
+    what: "more" | "numbers" | "chat" | "full" | "download";
     entryId: string;
   } | null>(null);
   const [taken, setTaken] = useState<{ track: LoadedTrack; failed: boolean } | null>(null);
@@ -358,6 +359,7 @@ export function Feed({
                   listenerName={listenerName}
                   onHear={hear}
                   onChat={() => setSheet({ what: "chat", entryId })}
+                  onDownload={() => setSheet({ what: "download", entryId })}
                   onMore={() => setSheet({ what: "more", entryId })}
                   onNumbers={() => setSheet({ what: "numbers", entryId })}
                 />
@@ -424,7 +426,26 @@ export function Feed({
             open={sheet?.what === "more"}
             onClose={closeSheet}
             onHide={() => void hide(inSheet)}
+            listenerName={listenerName}
+            onAsked={() => {
+              const { download } = inSheet;
+              if (download) {
+                put(inSheet.entryId, { ...inSheet, download: { ...download, state: "asked" } });
+              }
+            }}
           />
+          {inSheet.download?.state === "open" ? (
+            <DownloadSheet
+              key={`download-${inSheet.entryId}`}
+              track={inSheet}
+              offer={inSheet.download}
+              listenerName={listenerName}
+              access={access}
+              open={sheet?.what === "download"}
+              onClose={closeSheet}
+              onAgreed={() => setAccess({ state: "open" })}
+            />
+          ) : null}
           <FullTrackSheet
             access={access}
             open={sheet?.what === "full"}

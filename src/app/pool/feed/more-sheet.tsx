@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { useHydrated } from "@/components/use-hydrated";
 import type { FeedTrack } from "@/server/services/pool-feed";
 import { reportTrackAction } from "../actions";
+import { AskForDownload } from "./ask-for-download";
 import { FeedSheet } from "./feed-sheet";
 
 function Share({ track }: { track: FeedTrack }) {
@@ -50,22 +51,29 @@ function Share({ track }: { track: FeedTrack }) {
   );
 }
 
-/** Behind "More": share, "Not for me" and report. */
+/** Behind "More": share, a question for a download, "Not for me" and report. */
 export function MoreSheet({
   track,
   open,
   onClose,
   onHide,
+  listenerName,
+  onAsked,
 }: {
   track: FeedTrack;
   open: boolean;
   onClose: () => void;
   onHide: () => void;
+  listenerName: string;
+  onAsked: () => void;
 }) {
   const t = useTranslations("pool.feed");
   return (
     <FeedSheet open={open} onClose={onClose} title={track.title}>
       <Share track={track} />
+      {track.download === null || track.download.state === "open" ? null : (
+        <AskForDownload track={track} listenerName={listenerName} onAsked={onAsked} />
+      )}
       {track.own ? null : (
         <>
           <button

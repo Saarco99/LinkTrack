@@ -41,6 +41,7 @@ export function Slide({
   listenerName,
   onHear,
   onChat,
+  onDownload,
   onMore,
   onNumbers,
 }: {
@@ -57,6 +58,7 @@ export function Slide({
   listenerName: string;
   onHear: (full: boolean) => void;
   onChat: () => void;
+  onDownload: () => void;
   onMore: () => void;
   onNumbers: () => void;
 }) {
@@ -238,7 +240,14 @@ export function Slide({
           {over ? tTrack("over") : state.gone ? t("gone") : failed ? t("noSound") : null}
         </p>
       </div>
-      <Rail track={track} state={state} press={press} onChat={onChat} onMore={onMore} />
+      <Rail
+        track={track}
+        state={state}
+        press={press}
+        onChat={onChat}
+        onDownload={onDownload}
+        onMore={onMore}
+      />
       <div className={styles.wave}>
         {over ? null : (
           <>
