@@ -11,6 +11,7 @@ import {
   expectSilence,
   expectSound,
   inFeed,
+  NEWEST,
   openFeed,
   putInFeed,
   soundOf,
@@ -346,7 +347,7 @@ test("the short begins again at its end, with a file of its own and without", as
     ["Glasshouse", glasshouse, 10],
     ["Low Tide", lowTide, 0],
   ] as const) {
-    await openFeed(phone, `/pool?track=${entryId}`);
+    await openFeed(phone, `${NEWEST}&track=${entryId}`);
     const track = inFeed(phone, title);
     await track.getByRole("button", { name: `Play ${title}` }).click();
     await expectSound(phone, entryId);
@@ -370,7 +371,7 @@ test("Full track goes on from the same moment, and to the next track at its end"
     ["Night Drive", nightDrive, 30],
     ["Glasshouse", glasshouse, 10],
   ] as const) {
-    await openFeed(phone, `/pool?track=${entryId}`);
+    await openFeed(phone, `${NEWEST}&track=${entryId}`);
     const track = inFeed(phone, title);
     await track.getByRole("button", { name: `Play ${title}` }).click();
     await expect.poll(() => position(track), title).toBeGreaterThanOrEqual(2);
@@ -431,7 +432,7 @@ test("on a locked phone, the next track comes by itself and from the lock screen
       lockScreenHandlers[name]?.({ action: name });
     }, action);
 
-  await openFeed(phone, `/pool?track=${glasshouse}`);
+  await openFeed(phone, `${NEWEST}&track=${glasshouse}`);
   const track = inFeed(phone, "Glasshouse");
   await track.getByRole("button", { name: "Play Glasshouse" }).click();
   await track.getByRole("button", { name: "Full track" }).click();
@@ -520,7 +521,7 @@ test("Not for me takes a track away, and the settings bring it back", async () =
   await expectOnScreen(computer, "Low Tide");
   await computer.keyboard.press("ArrowDown");
   await expectOnScreen(computer, "Night Drive Extended mix");
-  await computer.goto("/pool");
+  await computer.goto(NEWEST);
   await expectOnScreen(computer, "Night Drive Extended mix");
   await expectOneAtATime(computer);
 });
@@ -532,7 +533,7 @@ test("sharing gives the address of the track, and nothing else", async () => {
     Object.assign(window, { shared });
     navigator.share = async (what) => void shared.push(what);
   });
-  await openFeed(phone, `/pool?track=${glasshouse}`);
+  await openFeed(phone, `${NEWEST}&track=${glasshouse}`);
   await inFeed(phone, "Glasshouse").getByRole("button", { name: "More for Glasshouse" }).click();
   const more = phone.getByRole("dialog", { name: "Glasshouse" });
   await shot(phone, "more-phone");
@@ -657,7 +658,7 @@ test("a listener reads three numbers, and the artist all of them, without a name
   expect(await answer!.text()).not.toContain("heardMost");
   expect(await phone.content()).not.toContain("heardMost");
 
-  await artist.goto("/pool");
+  await artist.goto(NEWEST);
   await openPage(artist);
   await artist.getByLabel("I am a").selectOption({ label: "Producer" });
   await artist.getByRole("button", { name: "Continue" }).click();
@@ -729,7 +730,7 @@ test("the feed has an end, and begins again from there", async () => {
   await phone.getByRole("button", { name: "Hear them again" }).click();
   await expectOnScreen(phone, "Night Drive Extended mix");
 
-  await openFeed(computer, `/pool?genre=deep_house`);
+  await openFeed(computer, `${NEWEST}&genre=deep_house`);
   await expectOnScreen(computer, "Glasshouse");
   await computer.getByRole("button", { name: "Next track" }).focus();
   await computer.keyboard.press("Enter");
@@ -742,7 +743,7 @@ test("the feed has an end, and begins again from there", async () => {
 });
 
 test("a track that is taken out while it plays stops, and says that it left", async () => {
-  await openFeed(phone, `/pool?track=${lowTide}`);
+  await openFeed(phone, `${NEWEST}&track=${lowTide}`);
   const track = inFeed(phone, "Low Tide");
   await track.getByRole("button", { name: "Play Low Tide" }).click();
   await expectSound(phone, lowTide);
@@ -775,7 +776,7 @@ test("a track that is taken out while it plays stops, and says that it left", as
     await queryMail("update pool_entry set closed_at = now() where id = $1", [lowTide]);
     await route.continue();
   });
-  await openFeed(phone, `/pool?track=${lowTide}`);
+  await openFeed(phone, `${NEWEST}&track=${lowTide}`);
   await expectOnScreen(phone, "Low Tide");
   await track.getByRole("button", { name: "Play Low Tide" }).click();
   await expect(track.getByText("This track did not load.")).toBeVisible();
@@ -787,7 +788,7 @@ test("a track that is taken out while it plays stops, and says that it left", as
     "update pool_entry set closed_at = null, ends_at = now() + interval '5 seconds' where id = $1",
     [lowTide],
   );
-  await openFeed(phone, `/pool?track=${lowTide}`);
+  await openFeed(phone, `${NEWEST}&track=${lowTide}`);
   await track.getByRole("button", { name: "Play Low Tide" }).click();
   await expectSound(phone, lowTide);
   await expect(track.getByText("This track has left the pool.")).toBeVisible();
@@ -804,12 +805,12 @@ test("more tracks come before the end, each of them once", async () => {
   await computer.emulateMedia({ reducedMotion: "reduce" });
   // The first answer is lost: the feed says so, and asks again on a press.
   let lost = 0;
-  await computer.route("**/pool?genre=ambient", (route) => {
+  await computer.route(`**${NEWEST}&genre=ambient`, (route) => {
     if (route.request().method() !== "POST" || lost > 0) return route.fallback();
     lost += 1;
     return route.abort();
   });
-  await openFeed(computer, "/pool?genre=ambient");
+  await openFeed(computer, `${NEWEST}&genre=ambient`);
   const seen: string[] = [];
   for (const [n, title] of names.entries()) {
     if (n === 8 && lost > 0) {
@@ -823,7 +824,7 @@ test("more tracks come before the end, each of them once", async () => {
   expect(lost).toBe(1);
   expect(seen).toEqual(names);
   await expectOnScreen(computer, "You're up to date in Ambient");
-  await computer.unroute("**/pool?genre=ambient");
+  await computer.unroute(`**${NEWEST}&genre=ambient`);
 
   // Another page and back: what was pressed on a track far down still shows.
   const last = inFeed(computer, "Sketch K");
@@ -948,7 +949,7 @@ test("everything can be reached by keyboard, and the focus always shows", async 
     [computer, "Night Drive"],
     [phone, "Night Drive"],
   ] as const) {
-    await page.goto("/pool");
+    await page.goto(NEWEST);
     await expectOnScreen(page, /^Night Drive/);
     // The feed has the focus from the start, without a ring around the whole screen.
     expect(await page.getByRole("feed").evaluate((box) => box.matches(":focus-visible"))).toBe(
@@ -983,6 +984,7 @@ test("everything can be reached by keyboard, and the focus always shows", async 
     }
     expect(reached).toEqual(
       expect.arrayContaining([
+        "For you",
         "New",
         "Top 10",
         "Ending soon",
@@ -1027,12 +1029,52 @@ test("everything can be reached by keyboard, and the focus always shows", async 
   }
 });
 
+test("the feed begins with For you, says how it works, and learns only while it may", async () => {
+  await openFeed(phone, "/pool");
+  const tabs = phone.getByRole("navigation", { name: "Order" });
+  await expect(tabs.getByRole("link", { name: "For you" })).toHaveAttribute("aria-current", "page");
+  const seen = new Set<string>();
+  for (let track = 0; track < 3; track += 1) {
+    const title = await titleOnScreen(phone);
+    seen.add(title);
+    await phone.keyboard.press("ArrowDown");
+    await expect.poll(() => titleOnScreen(phone)).not.toBe(title);
+  }
+  expect([...seen].sort()).toEqual(["Glasshouse", "Low Tide", "Night Drive Extended mix"]);
+  await expectOnScreen(phone, "You're up to date");
+  await phone.getByText("How this order works").click();
+  await expect(phone.getByText("Nobody can pay for a place.")).toBeVisible();
+  await shot(phone, "for-you-rules-phone");
+
+  const learns = async () => {
+    const [row] = await queryMail<{ learns: boolean }>(
+      "select feed_learns as learns from listener_profile where user_id = $1",
+      [listenerId],
+    );
+    return row!.learns;
+  };
+  expect(await learns()).toBe(true);
+  await phone.getByRole("link", { name: "stop it from learning" }).click();
+  await phone.getByRole("button", { name: "Stop learning" }).click();
+  await expect(phone.getByText("What you swiped past is deleted.")).toBeVisible();
+  expect(await learns()).toBe(false);
+  await phone.reload();
+  await expect(phone.getByText("It does not remember what you swipe past.")).toBeVisible();
+  await phone.getByRole("button", { name: "Start learning" }).click();
+  await expect(phone.getByText("Your feed learns from now on.")).toBeVisible();
+  expect(await learns()).toBe(true);
+
+  // Artists do not find their own tracks there.
+  await openFeed(artist, "/pool");
+  await expectOnScreen(artist, "No track here right now.");
+});
+
 test("no name of a track or an artist gets out of the pool's pages", async ({ browser }) => {
   await openFeed(computer);
   await computer.keyboard.press("Space");
   await expectSound(computer, nightDrive);
   expect(await computer.title()).not.toMatch(/Night Drive|Avery Bloom|Nova Lights/);
-  expect(computer.url()).toMatch(/\/pool$/);
+  expect(computer.url()).toMatch(/\/pool\?order=new$/);
   // Nothing on the page leads to the file, the artist's account or the track itself.
   const html = await computer.content();
   const [{ id: trackId } = { id: "" }] = await queryMail<{ id: string }>(

@@ -16,10 +16,11 @@ const viewSchema = z.object({
   track: z.uuid().nullable().catch(null),
 });
 
-/** One track is looked for in the whole pool, whatever else the address says. */
+/** One track is looked for in the whole pool, and has no place in front of a Top 10. */
 function viewOf(query: unknown): PoolView {
   const view = viewSchema.parse(query);
-  return view.track ? { genre: null, order: POOL_ORDERS[0], track: view.track } : view;
+  if (!view.track) return view;
+  return { ...view, genre: null, order: view.order === "top" ? POOL_ORDERS[0] : view.order };
 }
 
 export default async function PoolPage({ searchParams }: PageProps<"/pool">) {

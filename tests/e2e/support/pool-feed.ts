@@ -11,8 +11,11 @@ import { storeStreamCopy } from "./stream-copy";
 export const inFeed = (page: Page, title: string): Locator =>
   page.locator('[role="feed"] > article:not([inert])').filter({ hasText: title });
 
+/** The newest first: the same order in every test. "For you" is another one each day. */
+export const NEWEST = "/pool?order=new";
+
 /** Opens a page of the feed, and waits until it takes presses and keys. */
-export async function openFeed(page: Page, address = "/pool"): Promise<void> {
+export async function openFeed(page: Page, address = NEWEST): Promise<void> {
   await page.goto(address);
   await expect(page.getByRole("feed")).toBeFocused();
 }
