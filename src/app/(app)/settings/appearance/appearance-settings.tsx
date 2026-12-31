@@ -9,7 +9,6 @@ import { cn } from "@/lib/utils";
 import {
   accentSwatch,
   APP_ACCENTS,
-  APP_THEME_STYLESHEET,
   APP_THEMES,
   appearanceVariables,
   colorSchemeOf,
@@ -18,6 +17,7 @@ import {
   type Appearance,
   type AppTheme,
 } from "@/server/domain/app-theme";
+import { APP_THEME_STYLESHEET } from "@/server/domain/site-theme";
 import { saveAppearanceAction, type AppearanceState } from "./actions";
 
 const idleState: AppearanceState = { status: "idle" };

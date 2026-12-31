@@ -13,13 +13,13 @@ import {
   lookVariables,
   ownAccentOf,
   paletteOf,
-  siteThemeCookie,
   storedAppearanceSchema,
   STUDIO_BASE,
   THEME_VARIABLES,
   visitorAppearance,
   type AppAccent,
 } from "./app-theme";
+import { siteThemeCookie } from "./site-theme";
 import { isInSrgb, parseOklch } from "./color";
 
 const ACCENT_CHOICES: (AppAccent | null)[] = [null, ...APP_ACCENTS];

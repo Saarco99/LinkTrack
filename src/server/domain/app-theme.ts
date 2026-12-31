@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { MARK_GLOW, MARK_INK } from "@/lib/brand-mark";
 import { blend, contrast, fitChroma, oklchToHex, parseOklch, type HexColor } from "./color";
+import type { ColorScheme } from "./site-theme";
 
 /*
  * The look of the signed-in app and the public site, chosen per account in
@@ -35,19 +36,7 @@ export interface Appearance {
 
 export const DEFAULT_APPEARANCE: Appearance = { theme: "studio", accent: null, pixelFont: true };
 
-/**
- * Light or dark for a visitor without an account, kept by their browser alone.
- * Signing up saves it as the account's first theme (server/auth/auth.ts); from
- * then on only the account counts.
- */
-export const SITE_THEME_COOKIE = "linktrack_site_theme";
-const SITE_THEME_SECONDS = 365 * 24 * 60 * 60;
-
-/** What the browser is told to remember. Anything but "light" reads as dark. */
-export function siteThemeCookie(scheme: ColorScheme, secure: boolean): string {
-  return `${SITE_THEME_COOKIE}=${scheme}; Path=/; Max-Age=${SITE_THEME_SECONDS}; SameSite=Lax${secure ? "; Secure" : ""}`;
-}
-
+/** The theme for a visitor without an account (site-theme.ts). */
 export function visitorAppearance(cookie: string | null | undefined): Appearance {
   return cookie === "light" ? { ...DEFAULT_APPEARANCE, theme: "daylight" } : DEFAULT_APPEARANCE;
 }
@@ -488,8 +477,6 @@ export function lookOf(theme: AppTheme): AppLook {
   return THEMES[theme].look;
 }
 
-export type ColorScheme = "light" | "dark";
-
 /** What the browser draws itself (calendars, tick boxes, menus) follows this. */
 export function colorSchemeOf(theme: AppTheme): ColorScheme {
   return lightnessOf(THEMES[theme].palette.background) > 0.5 ? "light" : "dark";
@@ -594,9 +581,6 @@ export function lookVariables(look: AppLook): Readonly<Record<LookVariable, stri
  * navigation keeps it).
  */
 export const OWN_LOOK_ATTRIBUTE = "data-own-look";
-
-/** Where the person's theme is served (src/app/theme.css/route.ts). */
-export const APP_THEME_STYLESHEET = "/theme.css";
 
 /** Display text in the plain font, or back to the pixel font (`initial` lets the fallback in). */
 const DISPLAY_FONTS = { pixel: "initial", plain: "var(--font-geist-sans)" } as const;

@@ -42,6 +42,22 @@ test("a visitor switches the public pages to light and back", async ({ page }) =
   expect(await theme(page)).toBe("studio");
 });
 
+test("a page the visitor comes back to knows what they chose elsewhere", async ({ page }) => {
+  await page.goto("/");
+  await toLight(page).click();
+  await expect.poll(() => theme(page)).toBe("daylight");
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Plans" }).click();
+  await expect(page).toHaveURL(/\/plans$/);
+  await toDark(page).click();
+  await expect.poll(() => theme(page)).toBe("studio");
+  // Back without a reload: the first page kept its state meanwhile.
+  await page.goBack();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByText("The page is light now.")).toHaveCount(0);
+  await toLight(page).click();
+  await expect.poll(() => theme(page)).toBe("daylight");
+});
+
 test("the button fits on the smallest phone", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto("/");

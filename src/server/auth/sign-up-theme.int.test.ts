@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { Auth } from "@/server/auth/auth";
 import { db } from "@/server/db/client";
 import { user } from "@/server/db/schema";
-import { SITE_THEME_COOKIE } from "@/server/domain/app-theme";
+import { SITE_THEME_COOKIE } from "@/server/domain/site-theme";
 import { getAppearance } from "@/server/repositories/appearance";
 
 // An open instance without a mailer, for this file only, as in sign-up-time-zone.int.test.ts.

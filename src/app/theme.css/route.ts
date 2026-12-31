@@ -5,12 +5,8 @@ import { etagMatches } from "@/lib/etag";
 import { logger } from "@/lib/logger";
 import { getAuth } from "@/server/auth/auth";
 import { AUTH_COOKIE_PREFIX } from "@/server/auth/constants";
-import {
-  appearanceCss,
-  SITE_THEME_COOKIE,
-  visitorAppearance,
-  type Appearance,
-} from "@/server/domain/app-theme";
+import { appearanceCss, visitorAppearance, type Appearance } from "@/server/domain/app-theme";
+import { SITE_THEME_COOKIE } from "@/server/domain/site-theme";
 import { getAppearance } from "@/server/repositories/appearance";
 
 /**

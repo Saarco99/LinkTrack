@@ -31,7 +31,8 @@ import {
   removeNewAccountOverLimit,
   userExists,
 } from "@/server/services/workspaces";
-import { SITE_THEME_COOKIE, visitorAppearance } from "@/server/domain/app-theme";
+import { visitorAppearance } from "@/server/domain/app-theme";
+import { SITE_THEME_COOKIE } from "@/server/domain/site-theme";
 import { saveAppearance } from "@/server/repositories/appearance";
 import { poolIsOpenTo } from "@/server/services/listeners";
 import { sendAccountEmail, systemMailAccount } from "@/server/services/system-mail";
@@ -244,10 +245,11 @@ function createAuth() {
                 userName: createdUser.name,
                 timeZone: await signUpTimeZone(context),
               });
-            }
-            // The page they signed up on was light: so is the app, until they choose.
-            if (context?.getCookie(SITE_THEME_COOKIE) === "light") {
-              await saveAppearance(createdUser.id, visitorAppearance("light"));
+              // The page they signed up on was light: so is the app, until they
+              // choose. Not for listeners, who have no page to choose on.
+              if (context?.getCookie(SITE_THEME_COOKIE) === "light") {
+                await saveAppearance(createdUser.id, visitorAppearance("light"));
+              }
             }
             log.info("user signed up", { userId: createdUser.id, listener });
           },
