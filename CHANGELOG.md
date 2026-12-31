@@ -12,6 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **Sending goes on by itself after the database restarts.** The part of LinkTrack that sends your emails and reads the replies stopped when the database closed one of its connections, and had to be started again. Now it notes it and goes on.
 - **The server starts with every optional feature on.** One combination of settings in `.env` stopped the step that prepares the database, and the site waited for it. That step now gets only the settings it needs.
 - **Emails follow a corrected address.** When you correct a contact's email address, the messages you already wrote to them go to the new one. Before, they still went to the old address, also after an email had come back because that address does not exist. An email you had approved but that has not left becomes a draft again, and Review and the contact page say so, because you approved it for another address. Follow-ups, merged contacts and a second try after a failure use the new address too.
 - **Out-of-office answers are no replies.** When somebody's mailbox answered your promo by itself, LinkTrack counted it as a reply and suggested no follow-up. Now an answer that says it was sent automatically no longer counts. Automatic answers saved before this stay in your list.
