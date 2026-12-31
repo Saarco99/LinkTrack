@@ -510,7 +510,7 @@ test("Not for me takes a track away, and the settings bring it back", async () =
   await hidden.getByRole("button", { name: "Show them again" }).click();
   await expect(hidden.getByText("Your feed shows them again.")).toBeVisible();
   await expect(hidden.getByRole("heading")).toBeFocused();
-  await computer.getByRole("link", { name: "Pool", exact: true }).click();
+  await computer.goBack();
   // The feed that was left is still where it was, and has the track again at its end.
   await expectOnScreen(computer, "Glasshouse");
   await expect(
@@ -631,6 +631,7 @@ test("a shared link leads through the sign-up to its track, which nothing names 
   // Once: the next visit begins as always.
   await stranger.goto("/pool");
   await expect(stranger).toHaveURL(/\/pool$/);
+  await stranger.goto(NEWEST);
   await expectOnScreen(stranger, "Night Drive Extended mix");
   await stranger.close();
 });
@@ -638,7 +639,7 @@ test("a shared link leads through the sign-up to its track, which nothing names 
 test("a listener reads three numbers, and the artist all of them, without a name", async () => {
   // What this listener heard in the tests before.
   await queryMail("delete from pool_listen where user_id = $1 and not counted", [listenerId]);
-  const answer = await phone.goto(`/pool?track=${nightDrive}`);
+  const answer = await phone.goto(`${NEWEST}&track=${nightDrive}`);
   const track = inFeed(phone, "Night Drive");
   await expect(track.getByText("8 listeners", { exact: true })).toBeVisible();
   const like = track.getByRole("button", { name: /Like$/ });
@@ -836,6 +837,8 @@ test("more tracks come before the end, each of them once", async () => {
   await computer.getByRole("link", { name: "You", exact: true }).click();
   await expect(computer.getByRole("heading", { name: "Listener settings" })).toBeVisible();
   await computer.getByRole("link", { name: "Pool", exact: true }).click();
+  await computer.getByRole("link", { name: "New", exact: true }).click();
+  await expect(computer).toHaveURL(/order=new/);
   // What this listener has not heard yet comes first.
   await expectOnScreen(computer, "Sketch A");
   await computer.getByRole("button", { name: "Genre", exact: true }).click();

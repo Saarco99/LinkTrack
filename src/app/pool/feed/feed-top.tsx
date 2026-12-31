@@ -41,6 +41,7 @@ export function FeedTop({
               <Link
                 href={addressOf({ ...view, order })}
                 aria-current={view.order === order ? "page" : undefined}
+                aria-label={t(order)}
                 className={cn(
                   "inline-flex min-h-11 items-center border-y-2 border-transparent font-pixel text-sm whitespace-nowrap focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none md:text-base",
                   view.order === order
@@ -51,10 +52,8 @@ export function FeedTop({
                 {order === "ending" ? (
                   <>
                     {/* Four of them and the genre have to fit on a small phone. */}
-                    <span aria-hidden className="md:hidden">
-                      {t("endingShort")}
-                    </span>
-                    <span className="max-md:sr-only">{t(order)}</span>
+                    <span className="md:hidden">{t("endingShort")}</span>
+                    <span className="max-md:hidden">{t(order)}</span>
                   </>
                 ) : (
                   t(order)
