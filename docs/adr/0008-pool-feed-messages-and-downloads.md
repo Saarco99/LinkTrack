@@ -39,7 +39,7 @@ Three rules of ADR-0007 stand in the way: no downloads, one comment that nobody 
 - The feed plays **45 seconds of each track**, and plays them again until the listener swipes. This is called the **short**. A switch says **Short / Full track**, and the full track goes on from the same moment.
 - Each stay stores where its 45 seconds start. The artist picks it when the track goes in and may change it later. The first offer is the track's best moment, and without one the loudest 45 seconds of its waveform. A track of 45 seconds or less plays whole.
 - **The 45 seconds are a file of their own**, made by the worker, so they start at once and cost little traffic. Until the file is there, the feed plays the light copy from that moment. The file goes when the stay ends.
-- **Hearing the 45 seconds again adds nothing** to how far somebody got: each part of a track counts once. A play stays more than 5 seconds of real listening. "Went on to the full track" is a number of its own: pressed, and more than 5 seconds heard after it.
+- **Hearing the 45 seconds again adds nothing** to how far somebody got: each part of a track counts once. A play stays more than 5 seconds of real listening. "Went on to the full track" is a number of its own: more than 5 seconds heard of the full track, and not only of the short.
 - The points of the Top 10 do not change. The extra point needs three quarters of the **whole** track.
 
 ### 3. Numbers in the feed
