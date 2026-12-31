@@ -431,6 +431,13 @@ test("somebody signed out meanwhile hears so, and goes on after signing in", asy
 });
 
 test("works by keyboard alone on a small phone, and without motion for who wants none", async () => {
+  // Three messages went out, so the next one waits for an answer. After it the
+  // artist looks at something else, and what comes stays new.
+  await artist.getByLabel("Message to Mara Voss").fill("See you on Friday.");
+  await artist.getByRole("button", { name: "Send" }).click();
+  await expect(artist.getByRole("log").getByText("See you on Friday.")).toBeVisible();
+  await artist.goto("/pool/inbox");
+
   await listener.emulateMedia({ reducedMotion: "reduce" });
   await listener.setViewportSize({ width: 320, height: 700 });
   await listener.goto("/pool");
