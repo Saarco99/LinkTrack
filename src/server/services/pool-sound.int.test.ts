@@ -8,7 +8,7 @@ import {
   createUploaded,
 } from "@tests/integration/pool";
 import { db } from "@/server/db/client";
-import { poolEntry, poolListen, trackAudio, user } from "@/server/db/schema";
+import { poolClip, poolEntry, poolListen, trackAudio, user } from "@/server/db/schema";
 import {
   FULL_FROM_BYTES,
   FULL_TRACKS_A_DAY,
@@ -29,7 +29,7 @@ beforeEach(() => db().delete(poolEntry));
 afterAll(() => rm(process.env.UPLOADS_DIR ?? "", { recursive: true, force: true }));
 
 /** A track without a file for its short, which the worker would make. */
-async function inThePool(file?: Buffer, durationMs = 360_000) {
+async function inThePool(file?: Buffer, durationMs: number | null = 360_000) {
   const artist = await createArtist();
   const trackId = await createUploaded(artist.workspaceId, "Two Left Shoes", file);
   await db().update(trackAudio).set({ durationMs }).where(eq(trackAudio.trackId, trackId));
@@ -109,23 +109,89 @@ describe("who hears the full track", () => {
     expect(await readFullTrackAccess(userId, others[0]!.entryId)).toEqual({ state: "open" });
   }, 30_000);
 
-  it("gives anybody else as much of the file as a short is, while the short has no file", async () => {
-    const entry = await inThePool(Buffer.alloc(6_000_000, 7), 120_000);
+  it("gives anybody else about a minute of it, however many answers they open", async () => {
+    // Two minutes at 320 kbit/s, without a length: nobody knows its pace.
+    const entry = await inThePool(Buffer.alloc(4_800_000, 7), null);
     const userId = await createListener();
-    const response = await streamPoolAudio({ entryId: entry.entryId, userId, range: null });
-    expect(response.status).toBe(200);
-    await expect(response.arrayBuffer()).rejects.toThrow("no longer allowed");
+    const parts = Array.from({ length: 6 }, (_, index) => `bytes=${index * 800_000}-`);
+    const took = await Promise.all(
+      parts.map(async (range) => {
+        const response = await streamPoolAudio({ entryId: entry.entryId, userId, range });
+        // The last ones may come when all of it went out already.
+        expect([206, 429]).toContain(response.status);
+        let bytes = 0;
+        try {
+          for await (const piece of response.body ?? []) bytes += piece.byteLength;
+        } catch (error) {
+          expect(error).toMatchObject({ message: "no longer allowed" });
+        }
+        return bytes;
+      }),
+    );
+    const all = took.reduce((sum, bytes) => sum + bytes, 0);
+    expect(all).toBeGreaterThanOrEqual(2_400_000);
+    expect(all).toBeLessThan(2_500_000);
     const [row] = await db().select().from(poolListen);
-    expect(row!.fullBytes).toBeGreaterThanOrEqual(FULL_FROM_BYTES);
-    expect(row!.fullBytes).toBeLessThan(4_000_000);
+    expect(row!.fullBytes).toBe(all);
     expect(await statusOf(entry.entryId, userId)).toBe(429);
   }, 20_000);
+
+  it("is asked for when the short has a file that did not play, and gives the same minute", async () => {
+    const entry = await inThePool(Buffer.alloc(4_800_000, 7), 120_000);
+    const [stored] = await db().select().from(trackAudio);
+    await db()
+      .insert(poolClip)
+      .values({
+        ...entry,
+        audioId: stored!.id,
+        startSeconds: 0,
+        storageKey: stored!.storageKey,
+      });
+    expect(await statusOf(entry.entryId, await createListener())).toBe(200);
+  });
+});
+
+describe("the open answers of one listener", () => {
+  it("are six at most, also when all are asked for at the same moment", async () => {
+    const { entryId } = await inThePool();
+    const userId = await createRegular();
+    const many = await Promise.all(
+      Array.from({ length: 20 }, () => streamPoolAudio({ entryId, userId, range: null })),
+    );
+    expect(many.filter((response) => response.status === 200)).toHaveLength(6);
+    expect(many.filter((response) => response.status === 429)).toHaveLength(14);
+    await Promise.all(many.map((response) => response.body?.cancel()));
+    expect(await statusOf(entryId, userId)).toBe(200);
+  });
+
+  it("are given back when nothing is sent, and when somebody left before it began", async () => {
+    const { entryId } = await inThePool();
+    const userId = await createRegular();
+    for (let times = 0; times < 8; times += 1) {
+      const nothing = "00000000-0000-4000-8000-000000000000";
+      expect(await statusOf(nothing, userId)).toBe(404);
+      const answer = await streamPoolAudio({ entryId, userId, range: "bytes=99999999-" });
+      expect(answer.status).toBe(416);
+      // Nobody reads or cancels these bodies.
+      const early = await streamPoolAudio({
+        entryId,
+        userId,
+        range: null,
+        signal: AbortSignal.abort(),
+      });
+      const leaving = new AbortController();
+      const late = await streamPoolAudio({ entryId, userId, range: null, signal: leaving.signal });
+      leaving.abort();
+      expect([early.status, late.status]).toEqual([200, 200]);
+    }
+    await expect.poll(() => statusOf(entryId, userId)).toBe(200);
+  });
 });
 
 describe("the pace", () => {
   it("is a minute of sound at once, shared by every answer, and slow after it", async () => {
-    // Two minutes of 50 kB/s: 3 MB at once, and then 100 kB in a second.
-    const { entryId } = await inThePool(Buffer.alloc(6_000_000, 7), 120_000);
+    // Two minutes of 40 kB/s: 2.4 MB at once, and then 80 kB in a second.
+    const { entryId } = await inThePool(Buffer.alloc(4_800_000, 7), 120_000);
     const userId = await createRegular();
     const read = async (range: string, ms: number) => {
       const response = await streamPoolAudio({ entryId, userId, range });
@@ -142,8 +208,10 @@ describe("the pace", () => {
       return bytes;
     };
     const first = await read("bytes=0-", 1_500);
-    expect(first).toBeGreaterThan(2_800_000);
-    expect(first).toBeLessThan(3_400_000);
+    expect(first).toBeGreaterThan(2_300_000);
+    expect(first).toBeLessThan(2_800_000);
+    // A piece that was dropped while it waited is not charged: the next one comes no later.
+    for (let jump = 0; jump < 5; jump += 1) await read(`bytes=${3_200_000 + jump}-`, 20);
     // Asking again for another part gives no second minute at once.
     expect(await read("bytes=3000000-", 1_000)).toBeLessThan(300_000);
     // Somebody else has their own.
@@ -178,7 +246,15 @@ describe("accounts that load and do not play", () => {
         played: HEAVY_TRACKS / 2 - 1,
       },
     ]);
+    // A cleared history keeps its plays, and goes after two days as the page says.
     await db().delete(poolListen);
+    for (const entry of entries) await sent(listens, entry, { counted: true }, 1);
+    expect(await listHeavyLoaders()).toEqual([]);
+    await db()
+      .update(poolListen)
+      .set({ day: sql`${poolListen.day} - 1` });
+    await tidyPoolListens();
+    expect(await db().select().from(poolListen)).toEqual([]);
     await sent(loads, entries[0]!, {}, LOADS_KEPT_DAYS);
     await sent(loads, entries[1]!, {}, LOADS_KEPT_DAYS + 1);
     await tidyPoolListens();

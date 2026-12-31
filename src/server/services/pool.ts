@@ -18,11 +18,7 @@ import { processState } from "@/lib/process-state";
 import { createRateLimiter } from "@/lib/rate-limit";
 import { AUDIO_CONTENT_TYPES } from "@/server/domain/audio";
 import { GENRES, knownGenres, type Genre } from "@/server/domain/genres";
-import {
-  POOL_REST_DAYS,
-  poolTracksAllowed,
-  type PutInPoolInput,
-} from "@/server/domain/pool";
+import { POOL_REST_DAYS, poolTracksAllowed, type PutInPoolInput } from "@/server/domain/pool";
 import { clipWindow, firstClipStart, lastClipStart } from "@/server/domain/pool-clip";
 import { workspacesWithSameMailbox } from "@/server/repositories/same-mailbox";
 import { serveArtwork } from "./listening-media";
@@ -514,7 +510,8 @@ const artworkLimiter = processState("pool-artwork-limit", () =>
   createRateLimiter({ limit: 200, windowMs: 60_000 }),
 );
 
-export const tooMany = () => new Response(null, { status: 429, headers: { "Cache-Control": "no-store" } });
+export const tooMany = () =>
+  new Response(null, { status: 429, headers: { "Cache-Control": "no-store" } });
 
 export async function streamPoolArtwork(entryId: string, userId: string): Promise<Response> {
   if (!artworkLimiter.hit(userId).allowed) return tooMany();

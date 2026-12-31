@@ -203,21 +203,29 @@ export function Feed({
     else if (access.state === "promise") setSheet({ what: "full", entryId });
     else void askAgain(entryId);
   };
-  /** Says why there is no full track, or gives back the state in which there is one. */
-  const look = async (entryId: string): Promise<boolean> => {
+  // An answer from the server may come when somebody has swiped on.
+  const isStillAt = (entryId: string) => theSound().state().entryId === entryId;
+  /** What stands before the full track now, and says so. Null when nobody could tell. */
+  const look = async (entryId: string): Promise<FullTrackAccess["state"] | null> => {
     const now = await fullTrackAccessAction(entryId).catch(() => null);
-    if (now === null) return false;
+    if (now === null) return null;
     setAccess(now);
-    if (now.state !== "open") setSheet({ what: "full", entryId });
-    return now.state === "open";
+    if (now.state !== "open" && isStillAt(entryId)) setSheet({ what: "full", entryId });
+    return now.state;
   };
   // The time they had to wait for may have come since the page was made.
   const askAgain = async (entryId: string) => {
-    if (await look(entryId)) theSound().hear(true);
+    const state = await look(entryId);
+    if (!isStillAt(entryId)) return;
+    if (state === "open") theSound().hear(true);
+    // Without a connection, what the page knew.
+    else if (state === null) setSheet({ what: "full", entryId });
   };
-  // Refused halfway, or on a page that is older than the limit: the short goes on.
+  // Refused halfway, or on a page that is older than the limit: the short goes
+  // on. Without a connection everything stays, and Play goes on from there.
   const explain = async (entryId: string) => {
-    if (!(await look(entryId)) && theSound().state().entryId === entryId) theSound().hear(false);
+    const state = await look(entryId);
+    if (state !== null && state !== "open" && isStillAt(entryId)) theSound().hear(false);
   };
 
   const hide = async (track: LoadedTrack) => {
@@ -412,8 +420,9 @@ export function Feed({
             onClose={closeSheet}
             onAgreed={() => {
               setAccess({ state: "open" });
-              closeSheet();
-              theSound().hear(true);
+              // Another window may be open by now.
+              setSheet((shown) => (shown?.what === "full" ? null : shown));
+              if (isStillAt(inSheet.entryId)) theSound().hear(true);
             }}
           />
           {inSheet.own ? null : (

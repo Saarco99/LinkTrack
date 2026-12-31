@@ -6,6 +6,7 @@ import {
   nextPiece,
   paceOf,
   PROMISE_VERSION,
+  shortBudget,
   type Ahead,
 } from "./pool-full-track";
 
@@ -47,7 +48,7 @@ describe("who may hear full tracks", () => {
 describe("the pace of a full track", () => {
   /** Six minutes at 320 kbit/s. */
   const SIZE = 360 * 40_000;
-  const pace = paceOf(SIZE, 360_000)!;
+  const pace = paceOf(SIZE, 360_000);
   const PIECE = 64 * 1024;
 
   /** Seconds until this much arrived, for somebody who takes it as fast as it comes. */
@@ -82,10 +83,18 @@ describe("the pace of a full track", () => {
 
   it("never crawls when the length of a file is wrong", () => {
     expect(paceOf(1000, 360_000)).toEqual({ bytesPerSecond: 32_000, atOnce: 960_000 });
+    // Nor does it run away.
+    expect(paceOf(SIZE, 1000)).toEqual(pace);
   });
 
-  it("is unknown without a length", () => {
-    expect(paceOf(SIZE, 0)).toBeNull();
-    expect(paceOf(Number.NaN, 1000)).toBeNull();
+  it("takes a file without a length for one of 320 kbit/s", () => {
+    for (const unknown of [paceOf(SIZE, 0), paceOf(SIZE, null), paceOf(Number.NaN, 1000)]) {
+      expect(unknown).toEqual(pace);
+    }
+  });
+
+  it("leaves about a minute for a short without a file, whatever the file is", () => {
+    expect(shortBudget(pace)).toBe(60 * 40_000);
+    expect(shortBudget(paceOf(360 * 16_000, 360_000))).toBe(60 * 16_000);
   });
 });

@@ -91,9 +91,9 @@ Three rules of ADR-0007 stand in the way: no downloads, one comment that nobody 
 - **Every listener may play the full track** (maintainer decision, 2026-12-31). Nobody asks the artist first. The pool plays the MP3 copy, in the same quality as private links, and never the original.
 - Nothing can stop somebody from recording what they hear, and the text an artist agrees to keeps saying so. The rules below keep the pool to listening: copying it is slow, small, against a promise and visible.
 - **The sound comes at listening pace**: a minute of it at once, enough to start and to jump, and then twice as fast as it plays. All requests of one listener for one track share that pace.
-- **40 different full tracks a day** for one listener. A track they already have open goes on, and the shorts always play. An account hears only the shorts on its first day.
+- **40 different full tracks a day** for one listener. A track they already have open goes on, and the shorts go on. An account hears only the shorts on its first day. When the file of a short does not play, the player asks for the full one: somebody without full tracks then gets about a minute of it in a day.
 - **A promise once**, before the first full track: not to record it and not to pass it on. The time and the version of the text are stored; another meaning asks again. The player shows the listener's own name, to nobody but them.
-- **An admin sees accounts that got at least 20 full tracks in 30 days and played less than half of them.** Nothing happens by itself. For this, the size of what was sent of a track nobody played is kept for 30 days instead of 2.
+- **An admin sees accounts that got at least 20 full tracks in 30 days and played less than half of them.** Nothing happens by itself. For this, the size of what was sent of a track nobody played is kept for 30 days instead of 2. "Clear my history" ends that: it deletes earlier days at once, and what is left within two days.
 - Not part of this: a personal mark in the sound that is played (#337). No page says that there is one.
 
 ## Steps

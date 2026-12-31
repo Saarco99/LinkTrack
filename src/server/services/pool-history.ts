@@ -152,6 +152,8 @@ export async function tidyPoolListens(): Promise<void> {
         lt(poolListen.day, sql`${today} - 1`),
         or(not(poolListen.shown), lt(poolListen.day, sql`${today} - ${FEED_MEMORY_DAYS}::int`)),
         or(
+          // They cleared their history: the page says that this goes within two days.
+          poolListen.counted,
           lt(poolListen.fullBytes, FULL_FROM_BYTES),
           lt(poolListen.day, sql`${today} - ${LOADS_KEPT_DAYS}::int`),
         ),

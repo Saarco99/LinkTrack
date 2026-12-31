@@ -43,6 +43,15 @@ test.beforeAll(async ({ browser }) => {
     clipStart: 30,
     clipFile: true,
   }));
+  await putInFeed(workspaceId, {
+    title: "Glasshouse",
+    artist: "Mira Sol",
+    genres: ["techno"],
+    seconds: 60,
+    clipStart: 10,
+    clipFile: true,
+    hoursAgo: 2,
+  });
   listener = await browser.newPage({ viewport: PHONE, hasTouch: true, isMobile: true });
   await watchSound(listener);
   listenerId = await becomeListener(listener, "Mara Voss");
@@ -92,8 +101,6 @@ test("on the first day the short plays, and the page says when full tracks open"
   );
   await expectSound(listener, entryId);
   expect(await isShort()).toBe(true);
-  // The file itself does not come either.
-  expect((await listener.request.get(`/pool/tracks/${entryId}/audio`)).status()).toBe(429);
 });
 
 test("the promise comes once, and then the full track goes on with their name on it", async () => {
@@ -131,6 +138,36 @@ test("the promise comes once, and then the full track goes on with their name on
   await listener.reload();
   await expect(listener.getByRole("feed")).toBeFocused();
   await track().getByRole("button", { name: "Full track" }).click();
+  await expect.poll(isShort).toBe(false);
+  await expect(listener.getByRole("dialog")).toHaveCount(0);
+});
+
+test("a promise that is saved after a swipe does not change what plays", async () => {
+  await endFirstDay(listenerId, { promised: false });
+  await openFeed(listener);
+  await track().getByRole("button", { name: "Play Night Drive" }).click();
+  await expectSound(listener, entryId);
+  let save = () => {};
+  const swiped = new Promise<void>((resolve) => (save = resolve));
+  await listener.route("**/pool?*", async (route) => {
+    if (route.request().method() === "POST") await swiped;
+    await route.fallback();
+  });
+  await track().getByRole("button", { name: "Full track" }).click();
+  await listener.getByRole("button", { name: "I promise" }).click();
+  await listener.keyboard.press("Escape");
+  await listener.getByRole("feed").press("ArrowDown");
+  const next = inFeed(listener, "Glasshouse");
+  await expect(next.getByRole("button", { name: "Pause Glasshouse" })).toBeVisible();
+  const saved = listener.waitForResponse((answer) => answer.request().method() === "POST");
+  save();
+  await saved;
+  await listener.waitForTimeout(500);
+  await expect(next.getByRole("button", { name: "Short" })).toHaveAttribute("aria-pressed", "true");
+  expect(await isShort()).toBe(true);
+  await listener.unroute("**/pool?*");
+  // It counts all the same.
+  await next.getByRole("button", { name: "Full track" }).click();
   await expect.poll(isShort).toBe(false);
   await expect(listener.getByRole("dialog")).toHaveCount(0);
 });

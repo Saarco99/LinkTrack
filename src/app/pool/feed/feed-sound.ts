@@ -449,6 +449,8 @@ export class FeedSound {
     }
     const { entryId } = track;
     if (deck === this.#front) {
+      // The next press tries the short's own file again.
+      if (!deck.full) this.#withoutClip.delete(entryId);
       this.#set({ playing: false, waiting: false, failed: true });
       if (deck.full) this.#events.onRefused?.(entryId);
       return;

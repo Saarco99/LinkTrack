@@ -18,5 +18,6 @@ export async function GET(request: Request, context: RouteContext<"/pool/tracks/
     userId: listener.user.id,
     clipVersion: clip.data,
     range: request.headers.get("range"),
+    signal: request.signal,
   });
 }

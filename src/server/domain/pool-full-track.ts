@@ -8,9 +8,9 @@
 export const FULL_TRACKS_A_DAY = 40;
 
 /**
- * From here on a track counts as one of them. The short of a track without a
- * file of its own comes out of the full one, and is less: 45 seconds at 320
- * kbit/s are 1.8 MB.
+ * From here on a track counts as one of them: about a minute at 320 kbit/s.
+ * The short of a track without a file of its own comes out of the full one,
+ * and is less.
  */
 export const FULL_FROM_BYTES = 2_500_000;
 
@@ -49,16 +49,26 @@ export function fullTrackAccess(
 const AT_ONCE_SECONDS = 60;
 /** After it the sound comes this many times faster than it plays. */
 const TIMES_PLAYING_SPEED = 2;
-/** 128 kbit/s. A file whose length was read wrong never waits longer than for this. */
+/** 128 and 320 kbit/s. A file whose length was read wrong is taken for one of these. */
 const SLOWEST_PLAYING = 16_000;
+const FASTEST_PLAYING = 40_000;
 
 export type Pace = { bytesPerSecond: number; atOnce: number };
 
-export function paceOf(fileBytes: number, durationMs: number): Pace | null {
-  if (!(fileBytes > 0) || !(durationMs > 0)) return null;
-  const playing = Math.max(SLOWEST_PLAYING, fileBytes / (durationMs / 1000));
+/** Of an MP3. The length comes from the artist's browser, and may be missing. */
+export function paceOf(fileBytes: number, durationMs: number | null): Pace {
+  const known = fileBytes > 0 && durationMs !== null && durationMs > 0;
+  const playing = known
+    ? Math.min(FASTEST_PLAYING, Math.max(SLOWEST_PLAYING, fileBytes / (durationMs / 1000)))
+    : FASTEST_PLAYING;
   return { bytesPerSecond: playing * TIMES_PLAYING_SPEED, atOnce: playing * AT_ONCE_SECONDS };
 }
+
+/**
+ * For somebody without full tracks, while a short has no file that plays: this
+ * much of the full one in a day, about a minute.
+ */
+export const shortBudget = ({ atOnce }: Pace): number => Math.min(FULL_FROM_BYTES, atOnce);
 
 /** What one listener already got of one track beyond its pace, at a moment. */
 export type Ahead = { bytes: number; at: number };

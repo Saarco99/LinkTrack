@@ -490,4 +490,15 @@ describe("a full track that is refused", () => {
     expect(sound.state().failed).toBe(true);
     expect(heard).toEqual([]);
   });
+
+  it("tries the short's own file again after both files failed", async () => {
+    sound.select(ONE, null);
+    sound.play();
+    await holding(short("one")).fail();
+    await holding(whole("one")).fail();
+    expect(sound.state()).toMatchObject({ playing: false, failed: true });
+    sound.play();
+    await holding(short("one")).arrive();
+    expect(sound.state()).toMatchObject({ playing: true, failed: false });
+  });
 });

@@ -2044,7 +2044,7 @@
           "words": "This music is unreleased. I will not record it or pass it on.",
           "agree": "I promise",
           "failed": "That was not saved. Try again.",
-          "once": "We ask only once, and keep the date."
+          "once": "We keep the date of your promise and do not ask again."
         },
         "new_account": {
           "title": "Full tracks open soon",
