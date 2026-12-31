@@ -28,9 +28,15 @@ export const FEED_MEMORY_DAYS = 30;
 export const stepValue = (step: FeedStep): number =>
   FEED_STEPS.indexOf(step) / (FEED_STEPS.length - 1);
 
-/** What is usual, by how a track's genres fit the ones in the listener's profile. */
-export const USUAL = { main: 0.45, partly: 0.3, other: 0.15 } as const;
-export type Fit = keyof typeof USUAL;
+/** How a track's genres fit the ones in the listener's profile, the best one last. */
+export const FITS = ["other", "partly", "main"] as const;
+export type Fit = (typeof FITS)[number];
+/** How far listeners usually get. */
+export type Usual = Readonly<Record<Fit, number>>;
+/** The first guess. What people really do takes its place, see `feedTotals`. */
+export const FIRST_USUAL: Usual = { main: 0.45, partly: 0.3, other: 0.15 };
+/** So many listeners who heard a track weigh as much as the first guess. */
+const FIRST_USUAL_WEIGHT = 50;
 
 /** So many tracks of a genre weigh as much as the genres in the profile. */
 const TASTE_WEIGHT = 8;
@@ -52,7 +58,7 @@ export interface FeedCandidate {
   msLeft: number;
   /** The listeners who count and had it on the screen. */
   shown: number;
-  /** By how much they together did more, or less, than is usual (`surplusOf`). */
+  /** By how much they together did more, or less, than is usual. */
   surplus: number;
 }
 
@@ -69,8 +75,39 @@ export function fitOf(picked: readonly Genre[], genres: readonly Genre[]): Fit {
   return genres.some((genre) => picked.includes(genre)) ? "partly" : "other";
 }
 
-/** What one listener who counts adds to the `surplus` of a track. */
-export const surplusOf = (step: FeedStep, fit: Fit): number => stepValue(step) - USUAL[fit];
+/** How many listeners with this fit had a track on the screen, and their values of `stepValue`. */
+export interface HeardBy {
+  entryId: string;
+  fit: Fit;
+  listeners: number;
+  values: number;
+}
+export interface FeedTotals {
+  usual: Usual;
+  tracks: ReadonlyMap<string, { shown: number; surplus: number }>;
+}
+
+/** What is usual in this pool, and how much more or less each track got. */
+export function feedTotals(heard: readonly HeardBy[]): FeedTotals {
+  const usualOf = (fit: Fit) => {
+    const rows = heard.filter((row) => row.fit === fit);
+    const sum = (of: "listeners" | "values") => rows.reduce((total, row) => total + row[of], 0);
+    return (
+      (sum("values") + FIRST_USUAL_WEIGHT * FIRST_USUAL[fit]) /
+      (sum("listeners") + FIRST_USUAL_WEIGHT)
+    );
+  };
+  const usual = { main: usualOf("main"), partly: usualOf("partly"), other: usualOf("other") };
+  const tracks = new Map<string, { shown: number; surplus: number }>();
+  for (const { entryId, fit, listeners, values } of heard) {
+    const { shown, surplus } = tracks.get(entryId) ?? { shown: 0, surplus: 0 };
+    tracks.set(entryId, {
+      shown: shown + listeners,
+      surplus: surplus + values - listeners * usual[fit],
+    });
+  }
+  return { usual, tracks };
+}
 
 /** A fixed number from -1 to 1 for a text (FNV-1a, then mixed). */
 function chance(text: string): number {
@@ -94,6 +131,7 @@ export function orderForYou(input: {
   /** What can be heard now, without the listener's own tracks and without "Not for me". */
   tracks: readonly FeedCandidate[];
   picked: readonly Genre[];
+  usual: Usual;
   /** Empty when the listener switched learning off; `known` still says what was shown. */
   own: readonly OwnStep[];
   /** The tracks they had on the screen already. */
@@ -110,7 +148,7 @@ export function orderForYou(input: {
     .map((track): Scored => {
       const [main] = track.genres;
       const { sum, count } = (main && learned.get(main)) ?? { sum: 0, count: 0 };
-      const usual = USUAL[fitOf(input.picked, track.genres)];
+      const usual = input.usual[fitOf(input.picked, track.genres)];
       const taste = (sum + TASTE_WEIGHT * usual) / (count + TASTE_WEIGHT);
       const quality = track.surplus / (track.shown + QUALITY_WEIGHT);
       const daily = DAILY_CHANGE * chance(`${input.seed} ${track.entryId}`);
@@ -129,14 +167,14 @@ export function orderForYou(input: {
 
   const places: string[] = [];
   let before: string | null = null;
-  /** The first one by another artist than the one before, or the first when there is none. */
+  /** The first one by another artist than the one before. */
   const next = (list: ReadonlySet<Scored>): Scored | undefined => {
     for (const one of list) if (one.track.workspaceId !== before) return one;
-    return list.values().next().value;
+    return undefined;
   };
   while (fresh.size > 0) {
     const kept = places.length % PLACES === FIRST_LISTENERS_PLACE - 1 ? next(promised) : undefined;
-    const one = kept ?? next(fresh);
+    const one = kept ?? next(fresh) ?? fresh.values().next().value;
     if (one === undefined) break;
     fresh.delete(one);
     promised.delete(one);
@@ -156,4 +194,19 @@ export function orderForYou(input: {
       better(a.one, b.one),
   );
   return [...places, ...again.map(({ one }) => one.track.entryId)];
+}
+
+/**
+ * The same order, with no artist twice in a row while there is another one: a
+ * track that would be the second waits for the next free place.
+ */
+export function apart<Track extends { workspaceId: string }>(tracks: readonly Track[]): Track[] {
+  const left = [...tracks];
+  const places: Track[] = [];
+  while (left.length > 0) {
+    const before = places.at(-1)?.workspaceId;
+    const other = left.findIndex((track) => track.workspaceId !== before);
+    places.push(...left.splice(Math.max(0, other), 1));
+  }
+  return places;
 }

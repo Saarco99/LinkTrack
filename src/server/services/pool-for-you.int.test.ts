@@ -6,7 +6,13 @@ import { signListenSession } from "@/server/crypto/listening";
 import { db } from "@/server/db/client";
 import { listenerProfile, poolEntry, poolListen, poolReaction, user } from "@/server/db/schema";
 import type { Genre } from "@/server/domain/genres";
-import { FEED_MEMORY_DAYS, surplusOf, type FeedStep, type Fit } from "@/server/domain/pool-for-you";
+import {
+  FEED_MEMORY_DAYS,
+  feedTotals,
+  stepValue,
+  type FeedStep,
+  type Fit,
+} from "@/server/domain/pool-for-you";
 import { getListenerProfile, listenerData } from "./listeners";
 import { putInPool } from "./pool";
 import { feedOrder, hideTrack } from "./pool-feed";
@@ -71,10 +77,20 @@ it("adds up in the database what the rules say", async () => {
     ["pressed", ["house", "techno"], "main"],
   ];
   for (const [step, genres] of people) await did(step, entry, await listenerOf(genres));
-  const totals = (await readFeedTotals()).get(entry.entryId);
-  expect(totals?.shown).toBe(people.length);
-  const expected = people.reduce((sum, [step, , fit]) => sum + surplusOf(step, fit), 0);
-  expect(totals?.surplus).toBeCloseTo(expected, 6);
+  const { usual, tracks } = await readFeedTotals();
+  const expected = feedTotals(
+    people.map(([step, , fit]) => ({
+      entryId: entry.entryId,
+      fit,
+      listeners: 1,
+      values: stepValue(step),
+    })),
+  );
+  const { shown, surplus } = expected.tracks.get(entry.entryId)!;
+  expect(tracks.get(entry.entryId)).toEqual({ shown, surplus: expect.closeTo(surplus, 6) });
+  expect(shown).toBe(people.length);
+  expect(usual.main).toBeCloseTo(expected.usual.main, 6);
+  expect(usual.other).toBeCloseTo(expected.usual.other, 6);
 });
 
 it("counts nobody who counts for no chart, and nothing from today or long ago", async () => {
@@ -86,14 +102,35 @@ it("counts nobody who counts for no chart, and nothing from today or long ago", 
   const silent = await listenerOf();
   await did("heardMost", entry, silent);
   await db().update(poolListen).set({ bytesServed: 0 }).where(eq(poolListen.userId, silent));
-  expect(await readFeedTotals()).toEqual(new Map());
+  expect((await readFeedTotals()).tracks).toEqual(new Map());
   // The furthest day of one person counts, once.
   const mara = await listenerOf();
   await did("swiped", entry, mara, 1);
   await did("heardMost", entry, mara, 2);
-  expect(await readFeedTotals()).toEqual(
-    new Map([[entry.entryId, { shown: 1, surplus: expect.closeTo(0.8 - 0.45, 6) }]]),
+  const { usual, tracks } = await readFeedTotals();
+  expect(tracks).toEqual(
+    new Map([[entry.entryId, { shown: 1, surplus: expect.closeTo(0.8 - usual.main, 6) }]]),
   );
+});
+
+it("counts a listen past midnight, whose sound is on the next day", async () => {
+  const entry = await inThePool();
+  const mara = await listenerOf();
+  await did("heardMost", entry, mara, 5);
+  await db().update(poolListen).set({ bytesServed: 0 });
+  const day = sql<string>`(now() at time zone 'utc')::date - 4`;
+  await db()
+    .insert(poolListen)
+    .values({ ...entry, userId: mara, day, bytesServed: 1000 });
+  await tidyPoolListens();
+  expect((await readFeedTotals()).tracks.get(entry.entryId)?.shown).toBe(1);
+  // The same for somebody who only swiped.
+  await db()
+    .update(poolListen)
+    .set({ played: false, depth: 0, listenedMs: 0 })
+    .where(eq(poolListen.shown, true));
+  await tidyPoolListens();
+  expect((await readFeedTotals()).tracks.get(entry.entryId)?.shown).toBe(1);
 });
 
 it("starts with what fits, stays the same all day, and puts what was seen last", async () => {

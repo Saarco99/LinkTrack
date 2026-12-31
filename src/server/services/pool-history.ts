@@ -68,6 +68,16 @@ export async function likedTracks(userId: string): Promise<LikedTrack[]> {
     .limit(HISTORY_SHOWN);
 }
 
+/** Something that "Clear my history" deletes: a play, or a track they only swiped past. */
+export async function hasHistory(userId: string): Promise<boolean> {
+  const [row] = await db()
+    .select({ entryId: poolListen.entryId })
+    .from(poolListen)
+    .where(and(eq(poolListen.userId, userId), or(poolListen.played, poolListen.shown)))
+    .limit(1);
+  return row !== undefined;
+}
+
 /** The last day first. */
 export async function playedTracks(userId: string): Promise<PlayedTrack[]> {
   const played = db()
@@ -126,9 +136,9 @@ export async function clearHistory(userId: string): Promise<void> {
 /**
  * Deletes days that only say how much sound somebody got: of a track they never
  * played, or whose history they cleared. The daily limit reads one day; a page
- * that was open at midnight has one more to report its play. The Top 10 asks
- * for sound with a play, which may be on another of its days. What somebody
- * swiped past counts for the order of "For you", and goes after 30 days.
+ * that was open at midnight has one more to report its play. The Top 10 and
+ * the order of "For you" ask for sound with a play or a swipe, which may be on
+ * another of its days. What somebody swiped past goes after 30 days.
  */
 export async function tidyPoolListens(): Promise<void> {
   const other = aliasedTable(poolListen, "other");
@@ -150,7 +160,7 @@ export async function tidyPoolListens(): Promise<void> {
                 and(
                   eq(other.entryId, poolListen.entryId),
                   eq(other.userId, poolListen.userId),
-                  other.played,
+                  or(other.played, other.shown),
                 ),
               ),
           ),

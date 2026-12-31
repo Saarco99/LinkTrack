@@ -26,7 +26,7 @@ Three rules of ADR-0007 stand in the way: no downloads, one comment that nobody 
 ### 1a. The order "For you" (2026-12-31, #333)
 
 - The pool opens with **For you**. New, Top 10 and Ending soon stay next to it.
-- A place comes from two things: how well the genres of a track fit what this listener picked and stayed with, and how much further than usual other listeners got with it. "Usual" depends on whether the track fits their genres, so a swipe by somebody who does not like the genre hardly hurts it. Ten usual listeners are added to the real ones, so one like puts nothing on top.
+- A place comes from two things: how well the genres of a track fit what this listener picked and stayed with, and how much further than usual other listeners got with it. "Usual" depends on whether the track fits their genres, so a swipe by somebody who does not like the genre hardly hurts it. It is the average of what people in this pool really did, and begins with a guess that weighs as much as 50 listeners. Ten usual listeners are added to the real ones, so one like puts nothing on top.
 - **The 5th of every 10 places belongs to a track that fewer than 5 people had on the screen**, the most urgent one first. An artist never comes twice in a row while there is another track. Known tracks come last.
 - Who counts is the same as for the Top 10. No plan, payment, name or role is in the rules, and the page explains them at the end of the feed.
 - **It reads whole days before today (UTC), at most 30, and nothing of today.** So the order stays the same all day without being stored. What somebody had on the screen today moves to the end for their next visit.

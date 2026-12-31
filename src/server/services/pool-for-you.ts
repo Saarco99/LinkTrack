@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, gte, inArray, lt, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lt, or, sql } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import {
   listenerProfile,
@@ -12,13 +12,17 @@ import {
 import { processState } from "@/lib/process-state";
 import { knownGenres } from "@/server/domain/genres";
 import {
+  apart,
   FEED_MEMORY_DAYS,
   FEED_STEPS,
+  feedTotals,
+  FITS,
   HEARD_CLIP_MS,
   orderForYou,
-  USUAL,
   type FeedCandidate,
   type FeedStep,
+  type FeedTotals,
+  type Fit,
 } from "@/server/domain/pool-for-you";
 import { HEARD_MOST_PERCENT } from "@/server/domain/pool-reactions";
 import { voterMailboxOf } from "@/server/repositories/same-mailbox";
@@ -33,11 +37,8 @@ import { countsForTrack } from "./pool-chart";
 
 const at = (step: FeedStep) => sql.raw(String(FEED_STEPS.indexOf(step)));
 const since = sql`${today} - ${FEED_MEMORY_DAYS}::int`;
-const lately = and(
-  gte(poolListen.day, since),
-  lt(poolListen.day, today),
-  or(poolListen.shown, poolListen.played),
-);
+const lately = and(gte(poolListen.day, since), lt(poolListen.day, today));
+const onTheScreen = or(poolListen.shown, poolListen.played);
 const pressedBeforeToday = sql`least(${poolReaction.likedAt}, ${poolReaction.wouldPlayAt}) at time zone 'utc' < ${today}`;
 
 /** How far one day got, as a place in FEED_STEPS. A press is not in it. */
@@ -48,17 +49,16 @@ const stepOfDay = sql`case
   when ${poolListen.listenedMs} >= ${HEARD_CLIP_MS} then ${at("heardClip")}
   else ${at("played")} end`;
 
-/** `fitOf` and USUAL of the domain, in the database: it would be a row for each person here. */
-const usual = sql`case
-  when cardinality(${listenerProfile.genres}) = 0 then ${USUAL.partly}::float8
-  when ${poolEntry.genres}[1] = any(${listenerProfile.genres}) then ${USUAL.main}::float8
-  when ${poolEntry.genres} && ${listenerProfile.genres} then ${USUAL.partly}::float8
-  else ${USUAL.other}::float8 end`;
-
-export type TrackTotals = ReadonlyMap<string, { shown: number; surplus: number }>;
+/** `fitOf` of the domain as a place in FITS: here it would be a row for each person. */
+const fitAt = (fit: Fit) => sql.raw(String(FITS.indexOf(fit)));
+const fit = sql`case
+  when cardinality(${listenerProfile.genres}) = 0 then ${fitAt("partly")}
+  when ${poolEntry.genres}[1] = any(${listenerProfile.genres}) then ${fitAt("main")}
+  when ${poolEntry.genres} && ${listenerProfile.genres} then ${fitAt("partly")}
+  else ${fitAt("other")} end`;
 
 /** What listeners who count (pool-chart.ts) did with the tracks that are in the pool. */
-export async function readFeedTotals(): Promise<TrackTotals> {
+export async function readFeedTotals(): Promise<FeedTotals> {
   const heard = db()
     .$with("heard")
     .as(
@@ -79,8 +79,9 @@ export async function readFeedTotals(): Promise<TrackTotals> {
           ),
         )
         .groupBy(poolListen.entryId, poolListen.userId)
-        // The page reports what it played; the bytes are what the server saw itself.
-        .having(sql`sum(${poolListen.bytesServed}) > 0`),
+        // The page reports what it played; the bytes are what the server saw
+        // itself. Around midnight the two are on different days.
+        .having(sql`bool_or(${onTheScreen}) and sum(${poolListen.bytesServed}) > 0`),
     );
   const mailbox = voterMailboxOf(user.email);
   const people = db()
@@ -90,9 +91,10 @@ export async function readFeedTotals(): Promise<TrackTotals> {
         .with(heard)
         .select({
           entryId: heard.entryId,
-          surplus:
+          fit: sql<number>`max(${fit})`.as("fit"),
+          value:
             sql<number>`max(case when ${pressedBeforeToday} then ${at("pressed")} else ${heard.step} end)
-            / ${at("pressed")}::float8 - max(${usual})`.as("surplus"),
+            / ${at("pressed")}::float8`.as("value"),
         })
         .from(heard)
         .innerJoin(poolEntry, eq(poolEntry.id, heard.entryId))
@@ -109,24 +111,25 @@ export async function readFeedTotals(): Promise<TrackTotals> {
     .with(people)
     .select({
       entryId: people.entryId,
-      shown: sql<number>`count(*)`.mapWith(Number),
-      surplus: sql<number>`sum(${people.surplus})`.mapWith(Number),
+      fit: people.fit,
+      listeners: sql<number>`count(*)`.mapWith(Number),
+      values: sql<number>`sum(${people.value})`.mapWith(Number),
     })
     .from(people)
-    .groupBy(people.entryId);
-  return new Map(rows.map(({ entryId, ...totals }) => [entryId, totals]));
+    .groupBy(people.entryId, people.fit);
+  return feedTotals(rows.map((row) => ({ ...row, fit: FITS[row.fit] ?? "other" })));
 }
 
 /** The same for everybody and for the whole day, so each process works it out once a day. */
 const kept = processState("pool-feed-totals", () => ({
   day: "",
-  totals: Promise.resolve<TrackTotals>(new Map()),
+  totals: Promise.resolve(feedTotals([])),
 }));
 /** For tests, which live more than one day. */
 export function forgetFeedTotals(): void {
   kept.day = "";
 }
-function feedTotals(day: string): Promise<TrackTotals> {
+function totalsOf(day: string): Promise<FeedTotals> {
   if (kept.day !== day) {
     kept.day = day;
     kept.totals = readFeedTotals();
@@ -149,7 +152,7 @@ export async function inOrderForYou(
 ): Promise<string[]> {
   const day = now.toISOString().slice(0, 10);
   const [totals, [profile], own, hidden, shownToday] = await Promise.all([
-    feedTotals(day),
+    totalsOf(day),
     db()
       .select({ genres: listenerProfile.genres, learns: listenerProfile.feedLearns })
       .from(listenerProfile)
@@ -172,10 +175,10 @@ export async function inOrderForYou(
           eq(poolReaction.userId, poolListen.userId),
         ),
       )
-      .where(and(eq(poolListen.userId, userId), lately))
+      .where(and(eq(poolListen.userId, userId), lately, onTheScreen))
       .groupBy(poolListen.entryId, poolEntry.genres),
     db()
-      .selectDistinct({ entryId: poolEntry.id, genres: poolEntry.genres })
+      .select({ trackId: poolEntry.trackId, entryId: poolEntry.id, genres: poolEntry.genres })
       .from(poolHidden)
       .innerJoin(poolEntry, eq(poolEntry.trackId, poolHidden.trackId))
       .where(
@@ -183,29 +186,32 @@ export async function inOrderForYou(
           eq(poolHidden.userId, userId),
           sql`(${poolHidden.createdAt} at time zone 'utc')::date between ${since} and ${today} - 1`,
         ),
-      ),
+      )
+      .orderBy(desc(poolEntry.startsAt)),
     db()
       .select({ entryId: poolListen.entryId })
       .from(poolListen)
-      .where(
-        and(
-          eq(poolListen.userId, userId),
-          eq(poolListen.day, today),
-          or(poolListen.shown, poolListen.played),
-        ),
-      ),
+      .where(and(eq(poolListen.userId, userId), eq(poolListen.day, today), onTheScreen)),
   ]);
   const steps = own.map((one) => ({ ...one, step: FEED_STEPS[one.step] ?? "swiped" }));
   const isHidden = new Set(hidden.map((one) => one.entryId));
   const learnedFrom = [
     ...steps.filter((one) => !isHidden.has(one.entryId)),
-    ...hidden.map((one) => ({ ...one, step: "swiped" as const })),
+    // Said once, also of a track that was in the pool several times.
+    ...[...new Map(hidden.map((one) => [one.trackId, one])).values()].map((one) => ({
+      ...one,
+      step: "swiped" as const,
+    })),
   ];
+  // Counted from the start of the day, so that the order is the same all day.
+  const dayMs = now.getTime() - Date.parse(day);
   const order = orderForYou({
     tracks: tracks.map((track) => ({
       ...track,
-      ...(totals.get(track.entryId) ?? { shown: 0, surplus: 0 }),
+      msLeft: track.msLeft + dayMs,
+      ...(totals.tracks.get(track.entryId) ?? { shown: 0, surplus: 0 }),
     })),
+    usual: totals.usual,
     picked: knownGenres(profile?.genres ?? []),
     own: profile?.learns
       ? learnedFrom.flatMap(({ genres, step }) => {
@@ -217,16 +223,24 @@ export async function inOrderForYou(
     seed: `${userId} ${day}`,
   });
   const seen = new Set(shownToday.map((one) => one.entryId));
-  return [
+  const artistOf = new Map(tracks.map((track) => [track.entryId, track.workspaceId]));
+  const lastSeen = [
     ...order.filter((entryId) => !seen.has(entryId)),
     ...order.filter((entryId) => seen.has(entryId)),
-  ];
+  ].map((entryId) => ({ entryId, workspaceId: artistOf.get(entryId) ?? entryId }));
+  return apart(lastSeen).map((one) => one.entryId);
 }
 
 /** Off, nothing is kept of what they only swiped past, also not of the past days. */
 export async function setFeedLearns(userId: string, on: boolean): Promise<void> {
   await db().transaction(async (tx) => {
-    // Listening that is being saved now is waited for.
+    // Listening that is being saved now is waited for. The update alone would
+    // not wait: it lets the lock of `lockForListener` be.
+    await tx
+      .select({ userId: listenerProfile.userId })
+      .from(listenerProfile)
+      .where(eq(listenerProfile.userId, userId))
+      .for("update");
     await tx
       .update(listenerProfile)
       .set({ feedLearns: on })

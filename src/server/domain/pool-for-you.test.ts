@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  apart,
   FEED_STEPS,
+  feedTotals,
+  FIRST_USUAL,
   fitOf,
   orderForYou,
   stepValue,
-  surplusOf,
   type FeedCandidate,
   type OwnStep,
 } from "./pool-for-you";
@@ -28,6 +30,7 @@ const order = (
   orderForYou({
     tracks,
     picked: ["techno"],
+    usual: FIRST_USUAL,
     own: [],
     known: new Map(),
     seed: "mara 2026-12-31",
@@ -41,9 +44,38 @@ describe("the steps", () => {
   });
 
   it("cost a track little when somebody swipes who does not like its genre", () => {
-    expect(surplusOf("swiped", "main")).toBeCloseTo(-0.45);
-    expect(surplusOf("swiped", "other")).toBeCloseTo(-0.15);
-    expect(surplusOf("pressed", "other")).toBeGreaterThan(surplusOf("pressed", "main"));
+    const swipedBy = (fit: "main" | "other") =>
+      feedTotals([{ entryId: "a", fit, listeners: 1, values: 0 }]).tracks.get("a")!.surplus;
+    expect(swipedBy("main")).toBeCloseTo(-0.45, 1);
+    expect(swipedBy("other")).toBeCloseTo(-0.15, 1);
+  });
+
+  it("are compared with what people here really do, once many did something", () => {
+    // Everybody leaves early, and one track holds them for the whole short.
+    const left = Array.from({ length: 20 }, (_, index) => ({
+      entryId: `left${index}`,
+      fit: "main" as const,
+      listeners: 20,
+      values: 20 * 0.1,
+    }));
+    const stayed = { entryId: "stayed", fit: "main" as const, listeners: 20, values: 20 * 0.4 };
+    const { usual, tracks } = feedTotals([...left, stayed]);
+    expect(usual.main).toBeGreaterThan(0.1);
+    expect(usual.main).toBeLessThan(0.2);
+    expect(usual.partly).toBe(FIRST_USUAL.partly);
+    expect(tracks.get("stayed")).toEqual({ shown: 20, surplus: expect.closeTo(5, 0) });
+    expect(order([track("unheard"), track("stayed", tracks.get("stayed"))], { usual })[0]).toBe(
+      "stayed",
+    );
+  });
+
+  it("add up over the listeners of every fit", () => {
+    const { usual, tracks } = feedTotals([
+      { entryId: "a", fit: "main", listeners: 2, values: 1.4 },
+      { entryId: "a", fit: "other", listeners: 1, values: 0.2 },
+    ]);
+    expect(tracks.get("a")?.shown).toBe(3);
+    expect(tracks.get("a")?.surplus).toBeCloseTo(1.6 - 2 * usual.main - usual.other);
   });
 
   it("measure a track by the genres somebody picked, the main one first", () => {
@@ -83,7 +115,7 @@ describe("the order", () => {
 
   it("puts a track that people stay with first, but not for one like", () => {
     const loved = track("loved", { shown: 40, surplus: 40 * 0.4 });
-    const oneLike = track("oneLike", { shown: 1, surplus: surplusOf("pressed", "main") });
+    const oneLike = track("oneLike", { shown: 1, surplus: 1 - FIRST_USUAL.main });
     expect(order([oneLike, loved])).toEqual(["loved", "oneLike"]);
   });
 
@@ -108,6 +140,18 @@ describe("the order", () => {
     const places = order(tracks).map((entryId) => "abc".includes(entryId));
     expect(places).toEqual([true, false, true, false, true]);
     expect(order(tracks.slice(0, 3))).toHaveLength(3);
+  });
+
+  it("keeps them apart in the whole feed as well, and drops none", () => {
+    const by = (workspaceIds: string) => [...workspaceIds].map((workspaceId) => ({ workspaceId }));
+    const names = (order: string) =>
+      apart(by(order))
+        .map((one) => one.workspaceId)
+        .join("");
+    expect(names("aabc")).toBe("abac");
+    expect(names("abba")).toBe("abab");
+    expect(names("baaa")).toBe("baaa");
+    expect(names("")).toBe("");
   });
 
   it("ends with what was on the screen already, the longest ago first", () => {
