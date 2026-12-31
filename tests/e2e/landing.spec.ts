@@ -47,7 +47,7 @@ test("signed out, the landing page shows what LinkTrack can do and links to the 
   const leaks = page.getByRole("region", { name: "Leaked? Find out whose copy." });
   await expect(leaks.getByRole("heading", { level: 3 })).toHaveCount(3);
   await expect(leaks.locator("ol p")).toHaveCount(0);
-  await expect(leaks.getByRole("img")).toHaveAccessibleName(/Lena Okafor’s copy/);
+  await expect(leaks.getByRole("img")).toHaveAccessibleName(/Katrin Vogel’s copy/);
   await expect(leaks).toContainText("names the copy, not the person who leaked it");
   const top = async (region: typeof leaks) => (await region.boundingBox())?.y ?? Number.NaN;
   expect(await top(leaks)).toBeLessThan(await top(capabilities));

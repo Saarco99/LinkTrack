@@ -204,11 +204,11 @@
       "honest": "The mark names the copy, not the person who leaked it. Downloads only.",
       "more": "How it works",
       "picture": {
-        "label": "Three copies of the same track, each with a different mark. The leaked file has the same mark as Lena Okafor’s copy.",
+        "label": "Three copies of the same track, each with a different mark. The leaked file has the same mark as Katrin Vogel’s copy.",
         "names": {
-          "first": "Tom Varga’s copy",
-          "second": "Lena Okafor’s copy",
-          "third": "Nadia Cruz’s copy"
+          "first": "Johan Ek’s copy",
+          "second": "Katrin Vogel’s copy",
+          "third": "Sanne de Wit’s copy"
         },
         "match": "Match",
         "leaked": "leaked-track.mp3"
