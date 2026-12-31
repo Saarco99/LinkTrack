@@ -67,6 +67,6 @@ test("a link whose plays are used up shows a note instead of the player", async 
   await expect(page.getByRole("slider")).toHaveCount(0);
   // Feedback still works.
   await expect(page.getByRole("button", { name: "Send feedback" })).toBeVisible();
-  const audio = await page.request.get(`/l/${token}/audio`);
+  const audio = await page.request.get(`/l/${token}/audio?copy=1`);
   expect(audio.status()).toBe(404);
 });

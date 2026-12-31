@@ -152,7 +152,7 @@ test("a recipient hears a release track by track behind one link", async ({ page
     // Another track's address on this link answers like a closed link.
     const stranger = await uploadTrack(page, workspaceId, "Not On It", 6);
     const status = async (track: string) =>
-      (await listener.request.get(`/l/${token}/audio?track=${track}`)).status();
+      (await listener.request.get(`/l/${token}/audio?track=${track}&copy=1`)).status();
     expect(await status(trackIds[2] ?? "")).toBe(200);
     expect(await status(stranger)).toBe(404);
   } finally {
