@@ -5,6 +5,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { createSubscription, createTrack } from "@tests/integration/fixtures";
 import {
   POOL_FILE,
+  askForTrack,
   createArtist,
   createRegular,
   openFullTracks,
@@ -23,7 +24,6 @@ import {
   streamPoolArtwork,
   takeOutOfPool,
 } from "./pool";
-import { streamPoolAudio } from "./pool-sound";
 
 // The plan decides how many tracks go in. `env()` reads this on its first use.
 process.env.PLANS_ENABLED = "true";
@@ -59,7 +59,7 @@ const inPool = async (trackId: string) => {
   return (await inTheFeed()).some((row) => row.entryId === id);
 };
 const stream = (entryId: string, userId: string, range: string | null = null) =>
-  streamPoolAudio({ entryId, userId, range });
+  askForTrack({ entryId, userId, range });
 
 beforeEach(() => db().delete(poolEntry));
 afterAll(() => rm(process.env.UPLOADS_DIR ?? "", { recursive: true, force: true }));

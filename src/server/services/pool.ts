@@ -7,6 +7,7 @@ import {
   poolBlock,
   poolChart,
   poolClip,
+  poolCopy,
   poolEntry,
   track,
   trackAudio,
@@ -26,6 +27,7 @@ import {
   type PoolDownloads,
 } from "@/server/domain/pool-download";
 import { clipWindow, cutVersion, firstClipStart, lastClipStart } from "@/server/domain/pool-clip";
+import { OLD_FILE_KEPT_MS, uploadVersion } from "@/server/domain/pool-full-track";
 import { workspacesWithSameMailbox } from "@/server/repositories/same-mailbox";
 import { serveArtwork } from "./listening-media";
 import { poolBlockReason } from "./listeners";
@@ -62,6 +64,13 @@ export const clipFits = and(
   eq(poolClip.entryId, poolEntry.id),
   eq(poolClip.audioId, trackAudio.id),
   eq(poolClip.startSeconds, poolEntry.clipStartSeconds),
+);
+
+/** The copy that the pool plays of a stay's full track, once there is one of its present upload. */
+export const copyFits = and(
+  eq(poolCopy.workspaceId, poolEntry.workspaceId),
+  eq(poolCopy.entryId, poolEntry.id),
+  eq(poolCopy.audioId, trackAudio.id),
 );
 
 /** The account behind the workspace in this column is suspended, or may not use the pool. */
@@ -433,6 +442,8 @@ export interface PoolTrack {
    * sound, and `cut` for when the file of that version is gone.
    */
   clip: { startSeconds: number; seconds: number; version: string; cut: string };
+  /** For `full` in the address of the whole track. Another file has another one. */
+  fullVersion: string;
   hasArtwork: boolean;
   /** Whether a listener may start a chat with the artist from it. */
   takesMessages: boolean;
@@ -474,6 +485,8 @@ export async function poolTracks(entryIds: readonly string[]): Promise<PoolTrack
       clipStart: poolEntry.clipStartSeconds,
       clipVersion: sql<string | null>`case when ${poolClip.storageKey} is not null
         then ${poolClip.version} end`,
+      copyVersion: sql<string | null>`case when ${poolCopy.storageKey} is not null
+        then ${poolCopy.version} end`,
     })
     .from(poolEntry)
     .innerJoin(
@@ -486,6 +499,7 @@ export async function poolTracks(entryIds: readonly string[]): Promise<PoolTrack
     )
     .leftJoin(artistProfile, eq(artistProfile.workspaceId, poolEntry.workspaceId))
     .leftJoin(poolClip, clipFits)
+    .leftJoin(poolCopy, copyFits)
     .where(and(inArray(poolEntry.id, [...entryIds]), canBeHeard));
   return rows.map((row) => {
     const part = clipWindow(row.clipStart, row.track.durationMs);
@@ -494,6 +508,7 @@ export async function poolTracks(entryIds: readonly string[]): Promise<PoolTrack
       ...row.track,
       genres: knownGenres(row.track.genres),
       clip: { ...part, version: row.clipVersion ?? cut, cut },
+      fullVersion: row.copyVersion ?? uploadVersion(row.audioId),
     };
   });
 }
@@ -538,6 +553,11 @@ export async function openEntry(entryId: string) {
       clipStart: poolEntry.clipStartSeconds,
       clipKey: poolClip.storageKey,
       clipVersion: poolClip.version,
+      copyKey: poolCopy.storageKey,
+      copyVersion: poolCopy.version,
+      /** Whether pages that opened before the copy was there still get the other file. */
+      oldFileKept: sql<boolean>`${poolCopy.storageKey} is null
+        or ${poolCopy.createdAt} > now() - make_interval(secs => ${OLD_FILE_KEPT_MS / 1000})`,
     })
     .from(poolEntry)
     .innerJoin(
@@ -549,6 +569,7 @@ export async function openEntry(entryId: string) {
       and(eq(trackAudio.workspaceId, track.workspaceId), eq(trackAudio.trackId, track.id)),
     )
     .leftJoin(poolClip, clipFits)
+    .leftJoin(poolCopy, copyFits)
     .where(and(eq(poolEntry.id, entryId), canBeHeard));
   return row ?? null;
 }

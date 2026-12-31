@@ -6,7 +6,7 @@ import { openDisclosure } from "./support/disclosure";
 import { becomeListener, endFirstDay } from "./support/listener";
 import { queryMail } from "./support/mail-database";
 import { signInAsNewMember } from "./support/member";
-import { expectSilence, inFeed, soundOf, watchSound } from "./support/pool-feed";
+import { expectSilence, fullTrackAddress, inFeed, soundOf, watchSound } from "./support/pool-feed";
 import { openPoolReports } from "./support/pool-reports";
 import { storeStreamCopy } from "./support/stream-copy";
 
@@ -360,7 +360,7 @@ test("only a listener gets the sound", async ({ browser }) => {
     "select id from pool_entry where workspace_id = $1",
     [workspaceId],
   );
-  const audio = `/pool/tracks/${entry!.id}/audio`;
+  const audio = await fullTrackAddress(entry!.id);
   expect((await listener.request.get(audio)).status()).toBe(200);
   // The artist has not said who they are as a listener yet.
   expect((await artist.request.get(audio)).status()).toBe(404);

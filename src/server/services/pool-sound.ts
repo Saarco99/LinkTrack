@@ -14,6 +14,7 @@ import {
   HEAVY_TRACKS,
   LOADS_KEPT_DAYS,
   PROMISE_VERSION,
+  uploadVersion,
   type FullTrackAccess,
 } from "@/server/domain/pool-full-track";
 import { uploadPath } from "@/server/storage/uploads";
@@ -131,12 +132,10 @@ const CUT_PLACES_KEPT = 500;
 
 /**
  * The short out of the MP3 copy: the worker has not made its file, or could
- * not, or it is gone. Null when the copy cannot be read.
+ * not, or it is gone. Always out of the copy that listening pages have too: the
+ * pool's own may come while somebody hears this one. Null when it cannot be read.
  */
-async function cutShort(
-  entry: NonNullable<Awaited<ReturnType<typeof openEntry>>>,
-  range: string | null,
-): Promise<Response | null> {
+async function cutShort(entry: OpenEntry, range: string | null): Promise<Response | null> {
   const storageKey = entry.streamKey ?? entry.storageKey;
   const file = uploadPath(storageKey);
   const part = clipWindow(entry.clipStart, entry.durationMs);
@@ -158,6 +157,26 @@ async function cutShort(
   return null;
 }
 
+type OpenEntry = NonNullable<Awaited<ReturnType<typeof openEntry>>>;
+type Send = (range: string | null) => Promise<Response | null>;
+
+/** The file with this version, or null when there is none: another one took its place. */
+function soundOf(entry: OpenEntry, isShort: boolean, version: string): Send | null {
+  const file = (storageKey: string): Send => {
+    return (range) => audioResponse({ storageKey, contentType: AUDIO_CONTENT_TYPES.mp3 }, range);
+  };
+  const { audioId, clipKey, copyKey } = entry;
+  if (isShort) {
+    const { startSeconds } = clipWindow(entry.clipStart, entry.durationMs);
+    if (version === cutVersion(startSeconds, audioId)) return (range) => cutShort(entry, range);
+    return clipKey !== null && version === entry.clipVersion ? file(clipKey) : null;
+  }
+  if (version === uploadVersion(audioId)) {
+    return entry.oldFileKept ? file(entry.streamKey ?? entry.storageKey) : null;
+  }
+  return copyKey !== null && version === entry.copyVersion ? file(copyKey) : null;
+}
+
 /**
  * Sound of a pool track for a signed-in listener, whom the caller checked. The
  * entry is looked up for every request and again while an answer runs, so its
@@ -167,13 +186,16 @@ async function cutShort(
 export async function streamPoolAudio(input: {
   entryId: string;
   userId: string;
+  /** The whole track, or only its short. */
+  part: "full" | "short";
+  /** Which file of it, as the page was told. */
+  version: string;
   range: string | null;
-  /** Only the short, as the page was told of it. */
-  clipVersion?: string | null;
   /** The visitor's request, which ends when they leave. */
   signal?: AbortSignal;
 }): Promise<Response> {
-  const { entryId, userId, clipVersion = null, range } = input;
+  const { entryId, userId, version, range } = input;
+  const isShort = input.part === "short";
   // Before anything is waited for, or many requests at once would all find a place.
   const leave = takePlace(userId);
   if (!leave) return tooMany();
@@ -181,23 +203,16 @@ export async function streamPoolAudio(input: {
   try {
     const entry = await openEntry(entryId);
     if (!entry) return unavailableResponse();
-    const { workspaceId, durationMs } = entry;
-    const isShort = clipVersion !== null;
-    const { startSeconds } = clipWindow(entry.clipStart, durationMs);
-    const isCut = clipVersion === cutVersion(startSeconds, entry.audioId);
-    // The rest of one part must never come out of another one's file.
-    if (isShort && !isCut && (clipVersion !== entry.clipVersion || entry.clipKey === null)) {
-      return unavailableResponse();
-    }
+    const { workspaceId } = entry;
+    // The rest of one file must never come out of another one.
+    const send = soundOf(entry, isShort, version);
+    if (!send) return unavailableResponse();
     const [isTooMuch, access] = await Promise.all([
       isTooMuchToday(entryId, userId),
       isShort ? null : readFullTrackAccess(userId, entryId),
     ]);
     if (isTooMuch || (!isShort && access?.state !== "open")) return tooMany();
-    const storageKey = (isShort ? entry.clipKey : entry.streamKey) ?? entry.storageKey;
-    const response = isCut
-      ? await cutShort(entry, range)
-      : await audioResponse({ storageKey, contentType: AUDIO_CONTENT_TYPES.mp3 }, range);
+    const response = await send(range);
     if (!response) return unavailableResponse();
     if (!response.ok || !response.body) return response;
     isRunning = true;

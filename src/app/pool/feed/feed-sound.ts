@@ -8,6 +8,8 @@ export interface FeedSoundTrack {
   entryId: string;
   /** Its short, and what `clip` is in the address of its sound: `cut` when there is no such file. */
   clip: { startSeconds: number; seconds: number; version: string; cut: string };
+  /** `full` in the address of the whole track. */
+  fullVersion: string;
 }
 
 export interface FeedSoundState {
@@ -34,7 +36,7 @@ export interface FeedSoundEvents {
   onLap?(entryId: string): void;
   /** The whole track is over. */
   onEnd?(entryId: string): void;
-  /** The whole track was asked for, and did not come. */
+  /** The whole track was asked for, and did not come: refused, or it has another file now. */
   onRefused?(entryId: string): void;
   /** Its short did not come: what the page knows of it may be old. */
   onStale?(entryId: string): void;
@@ -70,9 +72,12 @@ const place = (audio: HTMLAudioElement, seconds: number) => {
     : seconds;
 };
 
-const wholeAddress = ({ entryId }: FeedSoundTrack) => `/pool/tracks/${entryId}/audio`;
+/** Each file of a track has its own version here: a browser asks for one piece by piece. */
+const address = ({ entryId }: FeedSoundTrack, part: "clip" | "full", version: string) =>
+  `/pool/tracks/${entryId}/audio?${part}=${version}`;
+const wholeAddress = (track: FeedSoundTrack) => address(track, "full", track.fullVersion);
 /** Of the short that the server cuts for this request, whether it has a file or not. */
-const cutAddress = (track: FeedSoundTrack) => `${wholeAddress(track)}?clip=${track.clip.cut}`;
+const cutAddress = (track: FeedSoundTrack) => address(track, "clip", track.clip.cut);
 
 export class FeedSound {
   readonly #events: FeedSoundEvents;
@@ -87,6 +92,8 @@ export class FeedSound {
   #jumpedAhead = false;
   /** The short failed while somebody wanted to hear it, and nothing else was pressed since. */
   #wanted = false;
+  /** The address of the whole track that did not come last. */
+  #refused: string | null = null;
   /** Silent only because somebody is swiping: the same track goes on if they stay at it. */
   #swiping = false;
   /** Where each track was left. */
@@ -245,17 +252,31 @@ export class FeedSound {
     if (this.#state.started) this.play();
   }
 
-  /** The page asked again after `onStale`: the artist may have moved the short, or have a new upload. */
-  renew(track: FeedSoundTrack): void {
-    const { track: before, full } = this.#front;
-    if (before?.entryId !== track.entryId) return;
-    if (before.clip.version === track.clip.version && before.clip.cut === track.clip.cut) return;
+  /**
+   * The page asked again after `onStale` or `onRefused`: the artist may have
+   * moved the short or have a new upload, or the whole track has another file.
+   * True when what failed is tried again.
+   */
+  renew(track: FeedSoundTrack): boolean {
+    const { track: before, full, audio } = this.#front;
+    if (before?.entryId !== track.entryId) return false;
+    const { version, cut } = before.clip;
+    const clipIsNew = version !== track.clip.version || cut !== track.clip.cut;
+    const fullIsNew = this.#refused !== null && this.#refused !== wholeAddress(track);
     this.#front.track = track;
-    this.#cutAnew.delete(track.entryId);
-    if (full || !this.#state.failed) return;
-    this.#load(this.#front, track, false, track.clip.startSeconds);
+    if (clipIsNew) this.#cutAnew.delete(track.entryId);
+    if (!this.#state.failed) return false;
+    if (audio.error === null) {
+      // The short plays on without the whole track that was asked for.
+      if (full || !fullIsNew || !this.#state.playing) return false;
+      this.hear(true);
+      return true;
+    }
+    if (!(full ? fullIsNew : clipIsNew)) return false;
+    this.#load(this.#front, track, full, full ? this.#at(this.#front) : track.clip.startSeconds);
     if (this.#wanted) this.play();
     else this.#set({ failed: false });
+    return true;
   }
 
   /** Called while a sound plays, as often as the page is drawn. */
@@ -282,7 +303,7 @@ export class FeedSound {
   #addressOf(track: FeedSoundTrack, full: boolean): string {
     if (full) return wholeAddress(track);
     if (this.#cutAnew.has(track.entryId)) return cutAddress(track);
-    return `${wholeAddress(track)}?clip=${track.clip.version}`;
+    return address(track, "clip", track.clip.version);
   }
 
   #at(deck: Deck): number {
@@ -471,6 +492,7 @@ export class FeedSound {
       return;
     }
     const { entryId } = track;
+    if (deck.full) this.#refused = audio.getAttribute("src");
     if (deck === this.#front) {
       // The next press tries the short's own file again.
       if (!deck.full) this.#cutAnew.delete(entryId);

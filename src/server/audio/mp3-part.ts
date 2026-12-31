@@ -79,7 +79,7 @@ export interface FileSpan {
 export async function findMp3Part(
   path: string,
   part: { startSeconds: number; seconds: number },
-): Promise<FileSpan | null> {
+): Promise<(FileSpan & { seconds: number }) | null> {
   const file = await open(path);
   try {
     const { size } = await file.stat();
@@ -131,8 +131,16 @@ export async function findMp3Part(
       at += frame.bytes;
       end = at;
     }
-    return begun !== null && end > begun.at ? { start: begun.at, end } : null;
+    return begun !== null && end > begun.at
+      ? { start: begun.at, end, seconds: passed - begun.seconds }
+      : null;
   } finally {
     await file.close();
   }
+}
+
+/** The bitrate of an MP3 over its whole length, or null when this is none. */
+export async function mp3Kbits(path: string): Promise<number | null> {
+  const sound = await findMp3Part(path, { startSeconds: 0, seconds: Infinity });
+  return sound && ((sound.end - sound.start) * 8) / sound.seconds / 1000;
 }

@@ -10,6 +10,7 @@ import {
   openFeed,
   putInFeed,
   soundOf,
+  storePoolCopy,
   watchSound,
 } from "./support/pool-feed";
 
@@ -170,6 +171,50 @@ test("a promise that is saved after a swipe does not change what plays", async (
   await next.getByRole("button", { name: "Full track" }).click();
   await expect.poll(isShort).toBe(false);
   await expect(listener.getByRole("dialog")).toHaveCount(0);
+});
+
+test("a page that opened before the pool had its copy plays on, and a new page plays the copy", async () => {
+  const files: string[] = [];
+  listener.on("request", (request) => {
+    const full = new URL(request.url()).searchParams.get("full");
+    if (full !== null) files.push(full.replace(/^upload-.*/, "upload").replace(/^.{36}$/, "copy"));
+  });
+  /** On the page that is open: the short, and then the full track from the same moment. */
+  const goOn = async () => {
+    files.length = 0;
+    await track().getByRole("button", { name: "Full track" }).click();
+    await expect.poll(isShort).toBe(false);
+    await expectSound(listener, entryId);
+    const { at } = (await soundOf(listener))!;
+    expect(at).toBeGreaterThanOrEqual(30);
+    expect(at).toBeLessThan(45);
+    await expect(track().getByText("This track did not load.")).toHaveCount(0);
+    await expect(listener.getByRole("dialog")).toHaveCount(0);
+    return [...new Set(files)];
+  };
+  const open = async () => {
+    await openFeed(listener);
+    await track().getByRole("button", { name: "Play Night Drive" }).click();
+    await expectSound(listener, entryId);
+    expect(await isShort()).toBe(true);
+  };
+
+  await open();
+  await storePoolCopy(entryId, { seconds: 90 });
+  expect(await goOn()).toEqual(["upload"]);
+  await open();
+  expect(await goOn()).toEqual(["copy"]);
+
+  // Nothing is left of the copy, as after a new start of the worker: the page asks anew.
+  await open();
+  await queryMail("delete from pool_copy where entry_id = $1", [entryId]);
+  expect(await goOn()).toEqual(["copy", "upload"]);
+
+  // So does a page that was open for a long time.
+  await open();
+  await storePoolCopy(entryId, { seconds: 90, hoursAgo: 4 });
+  expect(await goOn()).toEqual(["upload", "copy"]);
+  await expectOneAtATime(listener);
 });
 
 test("a full track that is refused meanwhile says why, and the short goes on", async () => {

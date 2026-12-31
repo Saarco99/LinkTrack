@@ -15,10 +15,13 @@ import {
  * The lighter copy that listening pages stream instead of an upload: an MP3
  * at LAME's highest constant bitrate, about a quarter of a 16-bit WAV and a
  * seventh of a 24-bit one. Bandwidth is the main running cost of a small
- * server; downloads never give this copy.
+ * server; downloads never give this copy. The track pool has one of its own,
+ * which is lighter still.
  */
 
 export const STREAM_KBITS = 320;
+/** Full tracks in the pool (ADR-0008, section 8): browsers load a minute of an MP3 before it sounds. */
+export const POOL_KBITS = 128;
 /**
  * A 6-minute WAV takes about 15 s on one core (measured 2026-12-19); the
  * largest upload, 300 MB, about five times that. A slow, shared core gets room
@@ -36,7 +39,7 @@ const COPY_HEADROOM_BYTES = 1_000_000;
 const WATCH_MS = 500;
 
 export interface StreamEncoder {
-  /** What it can make a copy of. MP3 uploads are light already. */
+  /** What listening pages need a copy of, and it can make. MP3 uploads are light already. */
   formats: readonly AudioFormat[];
   /**
    * Writes an MP3 of the file at `input` to `output`; `signal` stops it early.
@@ -117,15 +120,16 @@ async function keptSmall(
 
 export function createStreamEncoder(options: {
   lame: string;
-  /** Unpacks FLAC and AIFF; without it only WAV files get a copy. */
+  /** Unpacks FLAC, AIFF and MP3; without it only WAV files get a copy. */
   audiowmark?: string | null;
+  kbits?: number;
   timeoutMs?: number;
 }): StreamEncoder {
-  const { audiowmark = null, timeoutMs = ENCODE_TIMEOUT_MS } = options;
+  const { audiowmark = null, kbits = STREAM_KBITS, timeoutMs = ENCODE_TIMEOUT_MS } = options;
   const lame = (input: string, output: string) => ({
     command: options.lame,
     // No ReplayGain analysis: nothing reads it, and it costs time.
-    args: ["--quiet", "-b", String(STREAM_KBITS), "--noreplaygain", input, output],
+    args: ["--quiet", "-b", String(kbits), "--noreplaygain", input, output],
   });
   return {
     formats: audiowmark === null ? ["wav"] : ["wav", "flac", "aiff"],
@@ -162,10 +166,11 @@ export function createStreamEncoder(options: {
 /** An encoder with the programs on `searchPath`, or null without LAME. */
 export async function findStreamEncoder(
   searchPath: string | undefined,
+  kbits?: number,
 ): Promise<StreamEncoder | null> {
   const [lame, audiowmark] = await Promise.all([
     findProgram("lame", searchPath ?? ""),
     findProgram("audiowmark", searchPath ?? ""),
   ]);
-  return lame === null ? null : createStreamEncoder({ lame, audiowmark });
+  return lame === null ? null : createStreamEncoder({ lame, audiowmark, kbits });
 }

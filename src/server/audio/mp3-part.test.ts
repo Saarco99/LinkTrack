@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { quietMp3 } from "@tests/support/quiet-mp3";
-import { findMp3Part } from "./mp3-part";
+import { findMp3Part, mp3Kbits } from "./mp3-part";
 
 const FRAME_BYTES = 417;
 const FRAMES_A_SECOND = 44_100 / 1152;
@@ -106,5 +106,22 @@ describe("a part of an MP3", () => {
     expect(await cut(tag(500), 0)).toBeNull();
     expect(await cut(Buffer.concat(Array<Buffer>(400_000).fill(tag(0))), 0)).toBeNull();
     expect(await cut(numbered(10), 60)).toBeNull();
+  });
+});
+
+describe("how heavy an MP3 is", () => {
+  const kbitsOf = async (bytes: Buffer) => {
+    const file = path.join(folder, "weighed.mp3");
+    await writeFile(file, bytes);
+    return mp3Kbits(file);
+  };
+
+  it("is what its frames say, whatever else is in the file", async () => {
+    expect(await kbitsOf(numbered(60))).toBeCloseTo(127.7, 1);
+    expect(await kbitsOf(Buffer.concat([tag(2_000_000), numbered(60)]))).toBeCloseTo(127.7, 1);
+  });
+
+  it("is not known of a file that is no MP3", async () => {
+    expect(await kbitsOf(Buffer.alloc(100_000, 7))).toBeNull();
   });
 });

@@ -17,7 +17,8 @@ import { poolClip, poolEntry, poolListen, track, trackAudio, workspace } from "@
 import { LISTENER_BYTES_A_DAY } from "@/server/domain/pool";
 import { moveClip, putInPool, takeOutOfPool } from "./pool";
 import { streamPoolAudio } from "./pool-sound";
-import { forgetFailedClips, tendPoolClips } from "./pool-clips";
+import { tendPoolClips } from "./pool-clips";
+import { forgetFailedPoolFiles } from "./pool-files";
 import { removeTrackAudio, uploadTrackAudio } from "./track-audio";
 
 const uploads = process.env.UPLOADS_DIR ?? "";
@@ -59,8 +60,9 @@ async function inPool(
   const listener = await createRegular();
   const shown = async () => (await inTheFeed())[0]!;
   const { entryId } = await shown();
-  const hear = async (clipVersion: string | null, userId = listener) => {
-    const response = await streamPoolAudio({ entryId, userId, range: null, clipVersion });
+  const hear = async (version: string, userId = listener) => {
+    const what = { entryId, userId, part: "short", version } as const;
+    const response = await streamPoolAudio({ ...what, range: null });
     return response.ok ? response.text() : response.status;
   };
   return { ...artist, trackId, entryId, shown, hear };
@@ -94,7 +96,6 @@ describe("the file of the short", () => {
     expect(await tend()).toEqual({ made: 0, failed: 0, removed: 0 });
     const { version } = (await shown()).clip;
     expect(await hear(version)).toBe("part from 60 for 45");
-    expect(await hear(null)).toBe(POOL_FILE.toString());
     expect(await hear(randomUUID())).toBe(404);
     // The upload, its lighter copy and the part.
     expect(await filesOf(workspaceId)).toBe(3);
@@ -204,7 +205,7 @@ describe("the file of the short", () => {
     expect(await tend()).toEqual({ made: 0, failed: 0, removed: 0 });
     expect((await shown()).clip.version).toMatch(/^cut-0-/);
     expect(await filesOf(workspaceId)).toBe(2);
-    expect(await forgetFailedClips()).toBe(1);
+    expect(await forgetFailedPoolFiles()).toBe(1);
     expect((await tend()).made).toBe(1);
   });
 
@@ -214,7 +215,7 @@ describe("the file of the short", () => {
     await tend();
     const before = (await db().select().from(poolClip)).find((row) => row.startSeconds === 60)!;
     await rm(path.join(uploads, before.storageKey!));
-    expect(await forgetFailedClips()).toBe(1);
+    expect(await forgetFailedPoolFiles()).toBe(1);
     expect((await tend()).made).toBe(1);
     expect(await filesOf(kept.workspaceId)).toBe(3);
     // The newest is shown first, so take the other one out to read this one.

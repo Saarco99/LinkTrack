@@ -2,10 +2,11 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { quietWav } from "@tests/support/fake-marking";
 import { db } from "@/server/db/client";
-import { artistProfile, trackAudio, user, workspaceMember } from "@/server/db/schema";
+import { artistProfile, poolEntry, trackAudio, user, workspaceMember } from "@/server/db/schema";
+import { uploadVersion } from "@/server/domain/pool-full-track";
 import { saveListenerProfile } from "@/server/services/listeners";
 import { feedOrder, feedTracks, type FeedView } from "@/server/services/pool-feed";
-import { agreeToPromise } from "@/server/services/pool-sound";
+import { agreeToPromise, streamPoolAudio } from "@/server/services/pool-sound";
 import { newStorageKey, writeUpload } from "@/server/storage/uploads";
 import { createTrack, createWorkspace } from "./fixtures";
 
@@ -83,4 +84,20 @@ export async function createUploaded(
       ...(copy ? { streamKey: await write("mp3", copy), streamSizeBytes: copy.length } : {}),
     });
   return trackId;
+}
+
+/** Asks for the whole track, as a page does that opened before the pool had a copy of it. */
+export async function askForTrack(input: {
+  entryId: string;
+  userId: string;
+  range?: string | null;
+  signal?: AbortSignal;
+}): Promise<Response> {
+  const [audio] = await db()
+    .select({ id: trackAudio.id })
+    .from(poolEntry)
+    .innerJoin(trackAudio, eq(trackAudio.trackId, poolEntry.trackId))
+    .where(eq(poolEntry.id, input.entryId));
+  const version = uploadVersion(audio?.id ?? randomUUID());
+  return streamPoolAudio({ range: null, ...input, part: "full", version });
 }

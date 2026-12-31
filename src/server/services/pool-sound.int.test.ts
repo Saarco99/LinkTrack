@@ -1,7 +1,8 @@
-import { rm } from "node:fs/promises";
+import { rm, writeFile } from "node:fs/promises";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import {
+  askForTrack,
   createArtist,
   createListener,
   createRegular,
@@ -9,7 +10,7 @@ import {
 } from "@tests/integration/pool";
 import { quietMp3 } from "@tests/support/quiet-mp3";
 import { db } from "@/server/db/client";
-import { poolEntry, poolListen, trackAudio, user } from "@/server/db/schema";
+import { poolCopy, poolEntry, poolListen, trackAudio, user } from "@/server/db/schema";
 import { cutVersion } from "@/server/domain/pool-clip";
 import {
   FULL_FROM_BYTES,
@@ -17,6 +18,7 @@ import {
   HEAVY_TRACKS,
   LOADS_KEPT_DAYS,
 } from "@/server/domain/pool-full-track";
+import { newStorageKey, uploadPath } from "@/server/storage/uploads";
 import { listenerData } from "./listeners";
 import { putInPool } from "./pool";
 import { tidyPoolListens } from "./pool-history";
@@ -42,7 +44,7 @@ async function inThePool(file?: Buffer, durationMs: number | null = 360_000) {
   return { workspaceId: artist.workspaceId, trackId, entryId: entry!.id, cutAt };
 }
 async function statusOf(entryId: string, userId: string) {
-  const response = await streamPoolAudio({ entryId, userId, range: null });
+  const response = await askForTrack({ entryId, userId });
   await response.body?.cancel();
   return response.status;
 }
@@ -116,9 +118,9 @@ describe("who hears the full track", () => {
       .set({ clipStartSeconds: 60 })
       .where(eq(poolEntry.id, entry.entryId));
     const userId = await createListener();
-    const ask = (clipVersion: string | null, range: string | null = null) =>
-      streamPoolAudio({ entryId: entry.entryId, userId, range, clipVersion });
-    expect((await ask(null)).status).toBe(429);
+    const ask = (version: string, range: string | null = null) =>
+      streamPoolAudio({ entryId: entry.entryId, userId, range, part: "short", version });
+    expect(await statusOf(entry.entryId, userId)).toBe(429);
     // Another start is another part of the track, and nobody may collect those.
     const elsewhere = [entry.cutAt(0), entry.cutAt(61), entry.cutAt(105)];
     const otherUpload = cutVersion(60, "00000000-0000-4000-8000-000000000000");
@@ -138,13 +140,33 @@ describe("who hears the full track", () => {
     expect((await sent())!.fullBytes).toBe(0);
   });
 
+  it("is cut out of the same file when the pool gets a copy of its own", async () => {
+    const { entryId, workspaceId, cutAt } = await inThePool(quietMp3(180), 180_000);
+    const userId = await createListener();
+    const { clipStartSeconds } = (await db().select().from(poolEntry))[0]!;
+    const what = { entryId, userId, part: "short", version: cutAt(clipStartSeconds) } as const;
+    const whole = Buffer.from(
+      await (await streamPoolAudio({ ...what, range: null })).arrayBuffer(),
+    );
+    const [audio] = await db()
+      .select()
+      .from(trackAudio)
+      .where(eq(trackAudio.workspaceId, workspaceId));
+    const storageKey = newStorageKey(workspaceId, "mp3");
+    await writeFile(uploadPath(storageKey), Buffer.alloc(500_000, 1));
+    await db().insert(poolCopy).values({ entryId, workspaceId, audioId: audio!.id, storageKey });
+    const rest = await streamPoolAudio({ ...what, range: "bytes=5000-" });
+    expect(Buffer.from(await rest.arrayBuffer())).toEqual(whole.subarray(5000));
+  });
+
   it("is no more than the short when the length of the track is wrong", async () => {
     const { entryId, cutAt } = await inThePool(quietMp3(180), 1);
     const answer = await streamPoolAudio({
       entryId,
       userId: await createListener(),
       range: null,
-      clipVersion: cutAt(0),
+      part: "short",
+      version: cutAt(0),
     });
     expect(answer.status).toBe(200);
     expect((await answer.arrayBuffer()).byteLength).toBeLessThan(46 * 16_000);
@@ -153,9 +175,15 @@ describe("who hears the full track", () => {
   it("has no short when its file cannot be read", async () => {
     const { entryId, cutAt } = await inThePool(Buffer.alloc(100_000, 7), 180_000);
     const [entry] = await db().select().from(poolEntry);
-    const clipVersion = cutAt(entry!.clipStartSeconds);
+    const version = cutAt(entry!.clipStartSeconds);
     const userId = await createListener();
-    const answer = await streamPoolAudio({ entryId, userId, range: null, clipVersion });
+    const answer = await streamPoolAudio({
+      entryId,
+      userId,
+      range: null,
+      part: "short",
+      version,
+    });
     expect(answer.status).toBe(404);
   });
 });
@@ -165,7 +193,7 @@ describe("the open answers of one listener", () => {
     const { entryId } = await inThePool();
     const userId = await createRegular();
     const many = await Promise.all(
-      Array.from({ length: 20 }, () => streamPoolAudio({ entryId, userId, range: null })),
+      Array.from({ length: 20 }, () => askForTrack({ entryId, userId })),
     );
     expect(many.filter((response) => response.status === 200)).toHaveLength(6);
     expect(many.filter((response) => response.status === 429)).toHaveLength(14);
@@ -179,17 +207,12 @@ describe("the open answers of one listener", () => {
     for (let times = 0; times < 8; times += 1) {
       const nothing = "00000000-0000-4000-8000-000000000000";
       expect(await statusOf(nothing, userId)).toBe(404);
-      const answer = await streamPoolAudio({ entryId, userId, range: "bytes=99999999-" });
+      const answer = await askForTrack({ entryId, userId, range: "bytes=99999999-" });
       expect(answer.status).toBe(416);
       // Nobody reads or cancels these bodies.
-      const early = await streamPoolAudio({
-        entryId,
-        userId,
-        range: null,
-        signal: AbortSignal.abort(),
-      });
+      const early = await askForTrack({ entryId, userId, signal: AbortSignal.abort() });
       const leaving = new AbortController();
-      const late = await streamPoolAudio({ entryId, userId, range: null, signal: leaving.signal });
+      const late = await askForTrack({ entryId, userId, signal: leaving.signal });
       leaving.abort();
       expect([early.status, late.status]).toEqual([200, 200]);
     }

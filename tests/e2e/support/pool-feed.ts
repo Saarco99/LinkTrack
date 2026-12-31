@@ -203,6 +203,36 @@ export async function putInFeed(
   return { entryId, trackId };
 }
 
+/** The full track's own lighter copy, as the worker makes it. */
+export async function storePoolCopy(
+  entryId: string,
+  { seconds, hoursAgo = 0 }: { seconds: number; hoursAgo?: number },
+): Promise<void> {
+  const [entry] = await queryMail<{ workspace_id: string }>(
+    "select workspace_id from pool_entry where id = $1",
+    [entryId],
+  );
+  const key = `${entry!.workspace_id}/${randomUUID()}.mp3`;
+  await writeFile(path.join(E2E_UPLOADS_DIR, key), quietMp3(seconds));
+  await queryMail(
+    `insert into pool_copy (entry_id, workspace_id, audio_id, storage_key, created_at)
+     select entry.id, entry.workspace_id, audio.id, $2, now() - make_interval(hours => $3)
+     from pool_entry entry join track_audio audio on audio.track_id = entry.track_id
+     where entry.id = $1`,
+    [entryId, key, hoursAgo],
+  );
+}
+
+/** Where the full track is while the pool has no copy of it. */
+export async function fullTrackAddress(entryId: string): Promise<string> {
+  const [audio] = await queryMail<{ id: string }>(
+    `select audio.id from pool_entry entry join track_audio audio on audio.track_id = entry.track_id
+     where entry.id = $1`,
+    [entryId],
+  );
+  return `/pool/tracks/${entryId}/audio?full=upload-${audio!.id.slice(0, 8)}`;
+}
+
 /** People who heard a track, by what they do. The first of them also did the rest. */
 export async function addListeners(
   entryId: string,

@@ -1,5 +1,6 @@
 import { decodeStep } from "./marking-tool";
 import { findProgram, ProgramError, readProgram, runPipe } from "./programs";
+import { POOL_KBITS } from "./stream-encoder";
 import {
   fadedInto,
   frameBytes,
@@ -15,8 +16,12 @@ import {
  * from the lighter copy, which would be made into an MP3 a second time.
  */
 
-/** Good enough to choose a track by, and less than half of what the lighter copy weighs. */
-export const CLIP_KBITS = 192;
+/**
+ * As the full track it goes on to: nobody hears the sound get worse at that
+ * step. Browsers load a short whole before they play it, and at 192 kbit/s, as
+ * it was at first, that took half as long again.
+ */
+export const CLIP_KBITS = POOL_KBITS;
 
 /** The end of a long file is read all the same, on a slow, shared core. */
 const TIMEOUT_MS = 5 * 60_000;

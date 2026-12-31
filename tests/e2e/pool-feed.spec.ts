@@ -10,6 +10,7 @@ import {
   expectOneAtATime,
   expectSilence,
   expectSound,
+  fullTrackAddress,
   inFeed,
   NEWEST,
   openFeed,
@@ -775,7 +776,7 @@ test("a track that is taken out while it plays stops, and says that it left", as
     "aria-pressed",
     "false",
   );
-  const sound = await phone.request.get(`/pool/tracks/${lowTide}/audio`);
+  const sound = await phone.request.get(await fullTrackAddress(lowTide));
   expect(sound.status()).toBe(404);
   // Swiping on works as ever.
   await swipe(phone);

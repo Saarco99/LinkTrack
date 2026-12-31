@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { noiseWav } from "@tests/marks/generated-sound";
 import { wavLevels } from "@/server/domain/wav-levels";
 import { ProgramError } from "./programs";
-import { createStreamEncoder, findStreamEncoder, STREAM_KBITS } from "./stream-encoder";
+import { createStreamEncoder, findStreamEncoder, POOL_KBITS, STREAM_KBITS } from "./stream-encoder";
 import { plainWav } from "./wav";
 
 // Every test starts real programs, which is slow while the whole suite runs.
@@ -356,6 +356,24 @@ setInterval(() => {}, 1000);`,
     ).rejects.toMatchObject({ reason: "failed" });
     const pid = Number(await readFile(pidFile, "utf8").catch(() => "0"));
     if (pid) await vi.waitFor(() => expect(() => process.kill(pid, 0)).toThrow(), 15_000);
+  });
+
+  it("packs an MP3 again at a lighter bitrate, by way of the unpacking program", async () => {
+    await program(
+      "lame",
+      `fs.writeFileSync(args.at(-1), JSON.stringify(args) + fs.readFileSync(0).length);`,
+    );
+    const wav = noiseWav(1);
+    await unpacker(wav);
+    const encoder = (await findStreamEncoder(bin, POOL_KBITS))!;
+    const output = path.join(dir, "out.mp3");
+    const input = path.join(dir, "in.mp3");
+    await writeFile(input, "SOUND");
+    await encoder.encode({ input, format: "mp3", output });
+    const args = ["--quiet", "-b", "128", "--noreplaygain", "-", output];
+    expect(await readFile(output, "utf8")).toBe(JSON.stringify(args) + wav.length);
+    // The copy for listening pages is never made of one.
+    expect(encoder.formats).not.toContain("mp3");
   });
 
   it("makes copies of FLAC and AIFF only where audiowmark can unpack them", async () => {

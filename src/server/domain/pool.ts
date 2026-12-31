@@ -22,9 +22,10 @@ const TRACKS_AT_ONCE: Record<EffectivePlan, number> = {
 export const poolTracksAllowed = (plan: EffectivePlan): number => TRACKS_AT_ONCE[plan];
 
 /**
- * The most the pool sends in a day (UTC): to one listener, more than 100 full
- * tracks; of one stay, more than 3,000 plays. Beyond that it is no listening,
- * and the traffic costs money.
+ * The most the pool sends in a day (UTC), because the traffic costs money: to
+ * one listener, more than 300 full tracks of 6 minutes at 128 kbit/s; of one
+ * stay, more than 7,000. A track without its lighter copy reaches them after 150
+ * and 3,000. Beyond that it is no listening.
  */
 export const LISTENER_BYTES_A_DAY = 2 * 1024 ** 3;
 export const ENTRY_BYTES_A_DAY = 40 * 1024 ** 3;
