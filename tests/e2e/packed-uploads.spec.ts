@@ -37,7 +37,7 @@ const storedPeaks = async (trackId: string) => {
   return row?.count ?? null;
 };
 
-test("a FLAC plays at once, shows its waveform, and is downloaded as a marked WAV", async ({
+test("a FLAC plays at once for its artist, shows its waveform, and is downloaded as a marked WAV", async ({
   page,
   browser,
 }) => {
@@ -64,6 +64,8 @@ test("a FLAC plays at once, shows its waveform, and is downloaded as a marked WA
   await expect(page.getByText(/People who download this track get a WAV/)).toBeVisible();
   await shot(page, "flac-track");
 
+  // Listeners hear its copy only; browsers tell sound by its content, so a WAV serves as one.
+  await storeStreamCopy(workspaceId, trackId, pulseWav());
   const { token } = await seedListenLinkForTrack(workspaceId, trackId, { allowDownload: true });
   const recipient = await browser.newContext();
   const listener = await recipient.newPage();

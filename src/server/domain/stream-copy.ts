@@ -76,15 +76,40 @@ export function streamSources(
 }
 
 export const STREAM_COPY_PARAM = "copy";
+const STREAM_LINK_PARAM = "link";
+
+const withMark = (src: string, name: string) => `${src}${src.includes("?") ? "&" : "?"}${name}=1`;
 
 /** The audio address, asking for the copy when there is one. */
 export function withStreamCopy(src: string, hasCopy: boolean): string {
-  if (!hasCopy) return src;
-  return `${src}${src.includes("?") ? "&" : "?"}${STREAM_COPY_PARAM}=1`;
+  return hasCopy ? withMark(src, STREAM_COPY_PARAM) : src;
 }
 
 export function wantsStreamCopy(params: URLSearchParams): boolean {
   return params.get(STREAM_COPY_PARAM) === "1";
+}
+
+/**
+ * The address of a player that opens on the track's Dropbox link. It says so,
+ * because the page must go on with that file when an MP3 arrives meanwhile: a
+ * piece of another file would break the sound.
+ */
+export const withStreamLink = (src: string) => withMark(src, STREAM_LINK_PARAM);
+
+export function wantsStreamLink(params: URLSearchParams): boolean {
+  return params.get(STREAM_LINK_PARAM) === "1";
+}
+
+/** How long such a page may go on once listeners have an MP3. New pages play the MP3. */
+const STREAM_LINK_MS = 24 * 60 * 60 * 1000;
+
+export const mayKeepStreamLink = (mp3Since: Date, now: Date) =>
+  now.getTime() - mp3Since.getTime() < STREAM_LINK_MS;
+
+/** Whether two of the artist's addresses are the same upload, with or without its copy. */
+export function sameUpload(one: string, other: string): boolean {
+  const upload = (src: string) => src.replace(/[?&]copy=1$/, "");
+  return upload(one) === upload(other);
 }
 
 /** The artist's own players. A new file gets a new address, so no old one is replayed. */

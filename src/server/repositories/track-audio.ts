@@ -76,7 +76,7 @@ export type StoredStreamFile = Pick<
 export async function getTrackStreamFile(
   workspaceId: string,
   trackId: string,
-): Promise<(StoredStreamFile & { uploadedAt: Date }) | null> {
+): Promise<StoredStreamFile | null> {
   const [row] = await db()
     .select({
       storageKey: trackAudio.storageKey,
@@ -84,7 +84,6 @@ export async function getTrackStreamFile(
       contentType: trackAudio.contentType,
       packedAt: trackAudio.packedAt,
       originalRemovedAt: trackAudio.originalRemovedAt,
-      uploadedAt: trackAudio.createdAt,
     })
     .from(trackAudio)
     .where(and(eq(trackAudio.workspaceId, workspaceId), eq(trackAudio.trackId, trackId)));

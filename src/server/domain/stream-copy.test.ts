@@ -2,10 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
   listenerFile,
   listenerPlaybackOf,
+  mayKeepStreamLink,
   playbackOf,
+  sameUpload,
   streamSources,
   trackAudioSrc,
+  wantsStreamLink,
   withStreamCopy,
+  withStreamLink,
 } from "./stream-copy";
 
 const WORKSPACE = "11111111-1111-4111-8111-111111111111";
@@ -109,5 +113,22 @@ describe("stream copy", () => {
     expect(trackAudioSrc("t1", { ...audio, streamSizeBytes: null })).toBe(
       "/api/tracks/t1/audio?v=a1",
     );
+  });
+
+  it("knows a page that opened on the Dropbox link, for a day after the MP3 came", () => {
+    const src = withStreamLink("/l/abc/audio?s=x.y");
+    expect(src).toBe("/l/abc/audio?s=x.y&link=1");
+    expect(wantsStreamLink(new URL(src, "http://localhost").searchParams)).toBe(true);
+    expect(wantsStreamLink(new URLSearchParams("copy=1"))).toBe(false);
+    const since = new Date("2026-12-31T10:00:00Z");
+    expect(mayKeepStreamLink(since, new Date("2027-01-01T09:59:59Z"))).toBe(true);
+    expect(mayKeepStreamLink(since, new Date("2027-01-01T10:00:00Z"))).toBe(false);
+  });
+
+  it("knows the same upload with and without its copy, and a new file", () => {
+    const address = (id: string, streamSizeBytes: number | null) =>
+      trackAudioSrc("t1", { id, streamSizeBytes });
+    expect(sameUpload(address("a1", null), address("a1", 1000))).toBe(true);
+    expect(sameUpload(address("a1", 1000), address("a2", 1000))).toBe(false);
   });
 });

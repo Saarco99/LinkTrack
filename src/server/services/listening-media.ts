@@ -6,7 +6,7 @@ import { verifyDownload, verifyListenSession } from "@/server/crypto/listening";
 import { markedFileName } from "@/server/domain/leaks/marking";
 import { attachmentDisposition, singleByteRange } from "@/server/domain/listening/http";
 import { mayStream } from "@/server/domain/listening/access";
-import { listenerFile } from "@/server/domain/stream-copy";
+import { listenerFile, mayKeepStreamLink } from "@/server/domain/stream-copy";
 import { sessionHasPlayed } from "@/server/repositories/listen-activity";
 import {
   getDownloadTrackDetails,
@@ -17,6 +17,7 @@ import {
 } from "@/server/repositories/listen-links";
 import { getTrackStreamFile } from "@/server/repositories/track-audio";
 import { addServedBytes } from "@/server/repositories/traffic";
+import { uploadStoredAt } from "@/server/storage/uploads";
 import { fetchDropbox, type Fetch } from "./dropbox";
 import { isArtistVisitor, openListenLink, trackParam, type OpenListenLink } from "./listening";
 import type { MarkOwner } from "@/server/repositories/download-marks";
@@ -104,9 +105,6 @@ async function relayDropbox(
 /** How long a running answer goes on before it is checked again. */
 const ASK_AGAIN_MS = 2_000;
 
-/** How long after an upload a page may still be open that plays the track's Dropbox link instead. */
-const STAND_IN_MS = 24 * 60 * 60 * 1000;
-
 /**
  * Counts what an answer really sends, for the admin's traffic figure (the
  * biggest running cost). The declared length would over-count: a seek asks
@@ -192,6 +190,8 @@ export async function streamAudio(
     signedSessionId?: string | null;
     /** The page offered the MP3 copy of the upload (`copy=1`). */
     copyWanted?: boolean;
+    /** The page opened on the track's Dropbox link (`link=1`). */
+    linkWanted?: boolean;
     headers?: Headers;
     signal?: AbortSignal;
     now?: Date;
@@ -212,21 +212,31 @@ export async function streamAudio(
  * One track's sound, once the caller checked that the visitor may hear it: the
  * MP3 of its upload, or the Dropbox file relayed so its link never leaves.
  * Until that MP3 is there, the Dropbox file stands in for the upload. A page
- * opened in that time goes on with it for the rest of the day: a piece of
- * another file would break the sound, and a new visit plays the MP3.
+ * opened in that time goes on with it for a day after the MP3 arrived.
  */
 export async function streamTrackAudio(
   workspaceId: string,
   trackId: string,
-  input: { range: string | null; copyWanted?: boolean; signal?: AbortSignal },
+  input: {
+    range: string | null;
+    copyWanted?: boolean;
+    linkWanted?: boolean;
+    signal?: AbortSignal;
+    now?: Date;
+  },
   fetchImpl: Fetch = fetch,
 ): Promise<Response> {
   const upload = await getTrackStreamFile(workspaceId, trackId);
   const file = upload && listenerFile(upload);
+  if (upload && !input.linkWanted) {
+    // Without `copy=1` the page opened on something else than the copy.
+    const openedOnIt = file && (file.storageKey !== upload.streamKey || input.copyWanted);
+    if (!openedOnIt) return unavailableResponse();
+    return counted(workspaceId, await audioResponse(file, input.range));
+  }
   if (file) {
-    const openedBeforeTheCopy = file.storageKey === upload.streamKey && !input.copyWanted;
-    if (!openedBeforeTheCopy) return counted(workspaceId, await audioResponse(file, input.range));
-    if (Date.now() - upload.uploadedAt.getTime() > STAND_IN_MS) return unavailableResponse();
+    const since = await uploadStoredAt(file.storageKey);
+    if (!since || !mayKeepStreamLink(since, input.now ?? new Date())) return unavailableResponse();
   }
   const linked = await getStreamAsset(workspaceId, trackId);
   return counted(workspaceId, await relayAsset(linked, input, () => "inline", fetchImpl));

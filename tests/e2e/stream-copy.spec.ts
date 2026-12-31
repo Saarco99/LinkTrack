@@ -66,7 +66,12 @@ test("a WAV streams from its lighter copy once there is one; downloads stay the 
 
   const copy = Buffer.concat([Buffer.from([0xff, 0xfb, 0x90, 0x00]), Buffer.alloc(300 * 1024, 3)]);
   await storeStreamCopy(workspaceId, trackId, copy);
-  await page.reload();
+  // The track the artist loaded stays the same track when its copy arrives.
+  await page.getByRole("link", { name: "Tracks", exact: true }).first().click();
+  await expect(page).toHaveURL(/\/tracks$/);
+  const row = page.getByRole("slider", { name: "Position in Copy Test" }).first();
+  await expect(row).not.toHaveAttribute("aria-valuetext", /^0:00/);
+  await page.goto(`/tracks/${trackId}`);
   await expect(
     page.getByText(
       "Listeners stream a lighter 0.3 MB copy, which saves data. Downloads stay the original file.",

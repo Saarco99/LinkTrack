@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { wantsStreamCopy } from "@/server/domain/stream-copy";
+import { wantsStreamCopy, wantsStreamLink } from "@/server/domain/stream-copy";
 import { streamCatalogAudio } from "@/server/services/catalog-page";
 import { TRACK_PARAM } from "@/server/services/listening";
 
@@ -14,6 +14,7 @@ export async function GET(request: NextRequest, context: RouteContext<"/c/[token
     track: request.nextUrl.searchParams.get(TRACK_PARAM),
     range: request.headers.get("range"),
     copyWanted: wantsStreamCopy(request.nextUrl.searchParams),
+    linkWanted: wantsStreamLink(request.nextUrl.searchParams),
     signal: request.signal,
   });
 }

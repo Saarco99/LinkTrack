@@ -389,7 +389,7 @@ describe("downloads of uploaded files", () => {
     // Until then the track's Dropbox link plays.
     const before = await loadListeningPage(fixture.token, browserHeaders());
     if (before?.tracks[0].player.kind !== "audio") throw new Error("expected the audio player");
-    expect(before.tracks[0].player.src).not.toContain("copy=1");
+    expect(before.tracks[0].player.src).toBe(`/l/${fixture.token}/audio?link=1`);
 
     const copy = Buffer.concat([Buffer.from("ID3"), Buffer.alloc(97, 1)]);
     const streamKey = newStorageKey(fixture.workspaceId, "mp3");
@@ -410,7 +410,7 @@ describe("downloads of uploaded files", () => {
     expect(Buffer.from(await streamed.arrayBuffer())).toEqual(copy);
     // A page from before the copy goes on with the link it opened on.
     const dropbox = fakeDropbox();
-    await streamAudio({ token: fixture.token, range: "bytes=0-3", copyWanted: false }, dropbox);
+    await streamAudio({ token: fixture.token, range: "bytes=0-3", linkWanted: true }, dropbox);
     expect(dropbox).toHaveBeenCalledOnce();
 
     const download = await downloadOf(fixture);
@@ -475,13 +475,13 @@ describe.each([
         (await loadCatalogPage(catalogToken, browserHeaders(), { deps: { tool: null } }))?.tracks[0]
           ?.player,
       ],
-      // Asked for with and without the copy, from both kinds of page.
-      streams: (fetchImpl?: Fetch) =>
+      // From both kinds of page, by an address that asks for nothing, the link or the copy.
+      streams: (fetchImpl?: Fetch, now?: Date) =>
         Promise.all(
-          [false, true].flatMap((copyWanted) => [
-            streamAudio({ token: fixture.token, range: null, copyWanted }, fetchImpl),
+          [{}, { linkWanted: true }, { copyWanted: true }].flatMap((asked) => [
+            streamAudio({ token: fixture.token, range: null, now, ...asked }, fetchImpl),
             streamCatalogAudio(
-              { token: catalogToken, track: fixture.trackId, range: null, copyWanted },
+              { token: catalogToken, track: fixture.trackId, range: null, now, ...asked },
               fetchImpl,
             ),
           ]),
@@ -502,14 +502,15 @@ describe.each([
   it("is being prepared until its copy is there, and never streams itself", async () => {
     const { players, streams, storeCopy } = await uploadPage();
     for (const player of await players()) expect(player).toMatchObject({ kind: "preparing" });
-    expect((await streams()).map((response) => response.status)).toEqual([404, 404, 404, 404]);
+    expect((await streams()).map((response) => response.status)).toEqual(Array(6).fill(404));
 
     const copy = await storeCopy();
     for (const player of await players()) {
       expect(player).toMatchObject({ kind: "audio", src: expect.stringContaining("copy=1") });
     }
-    const [page, catalog, ...copies] = await streams();
-    expect([page!.status, catalog!.status]).toEqual([404, 404]);
+    const answers = await streams();
+    expect(answers.slice(0, 4).map((response) => response.status)).toEqual(Array(4).fill(404));
+    const copies = answers.slice(4);
     expect(copies).toHaveLength(2);
     for (const response of copies) {
       expect(response.headers.get("content-type")).toBe("audio/mpeg");
@@ -521,7 +522,7 @@ describe.each([
     const { fixture, upload, players, streams } = await uploadPage();
     await markStreamCopyFailed(fixture.workspaceId, upload.id, new Date());
     for (const player of await players()) expect(player).toEqual({ kind: "none" });
-    expect((await streams()).map((response) => response.status)).toEqual([404, 404, 404, 404]);
+    expect((await streams()).map((response) => response.status)).toEqual(Array(6).fill(404));
   });
 
   it.each(["preparing", "failed"])(
@@ -534,19 +535,26 @@ describe.each([
       const opened = await players();
       for (const player of opened) {
         expect(player).toMatchObject({ kind: "audio", peaks: null, durationMs: null });
-        expect(player).not.toMatchObject({ src: expect.stringContaining("copy=1") });
+        expect(player).toMatchObject({ src: expect.stringMatching(/[?&]link=1$/) });
       }
-      for (const response of await streams(fakeDropbox())) {
-        expect(response.status).toBe(200);
+      // The copy, or nothing in the address: that page did not open on the link.
+      const early = await streams(fakeDropbox());
+      expect(early.map((response) => response.status)).toEqual([404, 404, 200, 200, 404, 404]);
+      for (const response of early.slice(2, 4)) {
         expect(new Uint8Array(await response.arrayBuffer())).toEqual(FROM_DROPBOX);
       }
 
+      // Uploaded long ago: the day counts from the copy, which may come late.
+      await db()
+        .update(trackAudio)
+        .set({ createdAt: new Date(Date.now() - 48 * 3_600_000) })
+        .where(eq(trackAudio.id, upload.id));
       const copy = await storeCopy();
       for (const player of await players()) {
         expect(player).toMatchObject({ kind: "audio", src: expect.stringContaining("copy=1") });
       }
       // A page that opened on the link goes on with it: a piece of another file would break it.
-      const [page, catalog, pageCopy, catalogCopy] = await streams(fakeDropbox());
+      const [, , page, catalog, pageCopy, catalogCopy] = await streams(fakeDropbox());
       for (const response of [page!, catalog!]) {
         expect(new Uint8Array(await response.arrayBuffer())).toEqual(FROM_DROPBOX);
       }
@@ -554,11 +562,8 @@ describe.each([
       expect(Buffer.from(await catalogCopy!.arrayBuffer())).toEqual(copy);
 
       // Nobody still has such a page open two days later.
-      await db()
-        .update(trackAudio)
-        .set({ createdAt: new Date(Date.now() - 48 * 3_600_000) })
-        .where(eq(trackAudio.id, upload.id));
-      const [late, lateCatalog] = await streams(fakeDropbox());
+      const later = new Date(Date.now() + 48 * 3_600_000);
+      const [, , late, lateCatalog] = await streams(fakeDropbox(), later);
       expect([late!.status, lateCatalog!.status]).toEqual([404, 404]);
     },
   );
@@ -574,7 +579,7 @@ describe.each([
     for (const player of await players()) expect(player).toMatchObject({ kind: "soundcloud" });
     await markStreamCopyFailed(fixture.workspaceId, upload.id, new Date());
     for (const player of await players()) expect(player).toMatchObject({ kind: "soundcloud" });
-    expect((await streams()).map((response) => response.status)).toEqual([404, 404, 404, 404]);
+    expect((await streams()).map((response) => response.status)).toEqual(Array(6).fill(404));
     await storeCopy();
     for (const player of await players()) expect(player).toMatchObject({ kind: "audio" });
   });
@@ -590,14 +595,22 @@ describe.each([
     const { fixture, players, streams } = await uploadPage({ playLimit: 1 });
     await db().update(listenLink).set({ plays: 1 }).where(eq(listenLink.id, fixture.linkId));
     expect((await players())[0]).toEqual({ kind: "used_up" });
-    expect((await streams(fakeDropbox()))[0]?.status).toBe(404);
+    // Every second answer is the catalog's, which knows no play limit.
+    const used = (await streams(fakeDropbox())).filter((_, index) => index % 2 === 0);
+    expect(used.map((response) => response.status)).toEqual([404, 404, 404]);
     await db()
       .update(listenLink)
       .set({ plays: 0, revokedAt: new Date() })
       .where(eq(listenLink.id, fixture.linkId));
     expect(await loadListeningPage(fixture.token, browserHeaders())).toBeNull();
     const refused = fakeDropbox();
-    expect((await streamAudio({ token: fixture.token, range: null }, refused)).status).toBe(404);
+    for (const linkWanted of [false, true]) {
+      const response = await streamAudio(
+        { token: fixture.token, range: null, linkWanted },
+        refused,
+      );
+      expect(response.status).toBe(404);
+    }
     expect(refused).not.toHaveBeenCalled();
   });
 });
