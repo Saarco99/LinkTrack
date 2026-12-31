@@ -389,6 +389,9 @@ test("a listener reports it, an admin takes it out and puts it back", async ({ b
   const answer = more.getByText("Thank you, your report arrived.");
   await expect(answer).toBeVisible();
   await expect(answer).toBeFocused();
+  await more.getByRole("button", { name: "Back" }).click();
+  await expect(more.getByText("You reported this already.")).toBeVisible();
+  await expect(more.getByRole("button", { name: /^Report/ })).toHaveCount(0);
   await listener.reload();
   await openMore(listener, "Night Drive");
   await expect(more.getByText("You reported this already.")).toBeVisible();

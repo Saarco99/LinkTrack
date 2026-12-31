@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { PixelIcon, type PixelIconName } from "@/components/pixel/icons";
-import { ReportForm } from "@/components/pool/report-form";
+import { ReportForm, type ReportState } from "@/components/pool/report-form";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { FeedTrack } from "@/server/services/pool-feed";
@@ -89,7 +89,7 @@ export function MoreSheet({
   onClose: () => void;
   onHide: () => void;
   listenerName: string;
-  onAnswer: (state: "asked" | "open") => void;
+  onAnswer: (state: "asked" | "open", waited: boolean) => void;
   onDownload: () => void;
   onReported: () => void;
 }) {
@@ -129,6 +129,14 @@ export function MoreSheet({
     report: tReport("title.track"),
   };
   const { download } = track;
+  // Told from here and not from the form, which may be closed when the answer comes.
+  const report = async (state: ReportState, formData: FormData) => {
+    const answer = await reportTrackAction(track.entryId, state, formData);
+    if (answer.status === "sent" || (answer.status === "error" && answer.problem === "already")) {
+      onReported();
+    }
+    return answer;
+  };
 
   return (
     <FeedSheet
@@ -143,18 +151,23 @@ export function MoreSheet({
       ) : null}
       {place === "report" ? (
         <ReportForm
-          action={reportTrackAction.bind(null, track.entryId)}
+          action={report}
           title={track.title}
-          reported={track.reported}
+          // What the form says comes from its answer, which the row learns of a moment before.
+          reported={false}
           onCancel={back}
-          onSent={onReported}
         />
       ) : null}
       {place === null ? (
         <ul ref={rows} className="flex flex-col divide-y border-t">
           {track.own ? (
             <li>
-              <Link href={`/tracks/${track.own.trackId}`} className={cn(ROW, PRESS)}>
+              {/* Closed on the way: Next.js keeps the feed as it was for the way back. */}
+              <Link
+                href={`/tracks/${track.own.trackId}`}
+                onClick={onClose}
+                className={cn(ROW, PRESS)}
+              >
                 <Words icon="bars" hint={t("ownHint")}>
                   {t("own")}
                 </Words>

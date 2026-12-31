@@ -127,7 +127,7 @@ ADR-0007 §3 lets what a listener does in the pool belong to a user instead of a
 
 ### Downloads stay off unless the artist says yes
 
-ADR-0007 §4 allowed the pool because it gave no files. That is replaced: a track in the pool can leave as a file, and only after an answer from its artist, to one person or for everybody. "Ask me each time" is the start and gives nobody a file by itself, so CLAUDE.md rule 3 holds. It holds for tracks that are in the pool when this ships as well: a question is a message, which their artist could get before.
+ADR-0007 §4 allowed the pool because it gave no files. That is replaced: a track in the pool can leave as a file, and only after an answer from its artist, to one person or for everybody. "Ask me each time" is the start and gives nobody a file by itself, so CLAUDE.md rule 3 holds. It holds for tracks that are in the pool when this ships as well: a question is a message, which their artist could get before. Where the artist had turned messages off, it starts at "Nobody".
 
 ## Consequences
 

@@ -2164,7 +2164,7 @@
         "new_account": "On your first day you cannot download yet. Downloads open for you on <time></time>.",
         "used_up": "That was the most you can download in one day. Downloads are back on <time></time>.",
         "ask": "Ask for a download",
-        "askHint": "The artist says yes or no.",
+        "askHint": "The artist decides.",
         "askTitle": "Ask for a download of {track}",
         "askedRow": "You asked for a download",
         "askedHint": "You get a notification if the artist says yes.",

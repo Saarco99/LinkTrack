@@ -303,11 +303,11 @@ export function Feed({
     if (access.state === "new_account" && access.until <= new Date()) setAccess({ state: "open" });
     setSheet({ what: "download", entryId });
   };
-  const answerAsk = (entryId: string, state: "asked" | "open") => {
+  const answerAsk = (entryId: string, state: "asked" | "open", waited: boolean) => {
     change(entryId, (track) =>
       track.download ? { ...track, download: { ...track.download, state } } : track,
     );
-    if (state !== "open") return;
+    if (state !== "open" || !waited) return;
     // No question needed any more: from "More" straight to the download.
     setSheet((shown) =>
       shown?.what === "more" && shown.entryId === entryId ? { what: "download", entryId } : shown,
@@ -474,7 +474,7 @@ export function Feed({
             onClose={closeSheet}
             onHide={() => void hide(inSheet)}
             listenerName={listenerName}
-            onAnswer={(state) => answerAsk(inSheet.entryId, state)}
+            onAnswer={(state, waited) => answerAsk(inSheet.entryId, state, waited)}
             onDownload={() => openDownload(inSheet.entryId)}
             onReported={() => change(inSheet.entryId, (track) => ({ ...track, reported: true }))}
           />

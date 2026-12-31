@@ -34,7 +34,6 @@ export function ReportForm({
   title,
   reported,
   onCancel,
-  onSent,
 }: {
   action: (state: ReportState, formData: FormData) => Promise<ReportState>;
   about?: "track" | "message";
@@ -44,7 +43,6 @@ export function ReportForm({
   reported: boolean;
   /** Given where the form is open from the start: how to leave it. */
   onCancel?: () => void;
-  onSent?: () => void;
 }) {
   const t = useTranslations("pool.report");
   const errorText = useErrorText();
@@ -60,12 +58,10 @@ export function ReportForm({
   useEffect(() => {
     if (next.current === "form") form.current?.querySelector("select")?.focus();
     else if (next.current === "button") button.current?.focus();
-    else if (next.current === "answer" && state.status === "sent") {
-      answer.current?.focus();
-      onSent?.();
-    } else return;
+    else if (next.current === "answer" && state.status === "sent") answer.current?.focus();
+    else return;
     next.current = null;
-  }, [open, state, form, onSent]);
+  }, [open, state, form]);
 
   const failed = state.status === "error" ? state : null;
   const waits = reported || state.status === "sent" || failed?.problem === "already";

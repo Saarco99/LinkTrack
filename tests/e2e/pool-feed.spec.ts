@@ -697,6 +697,15 @@ test("a listener reads three numbers, and the artist all of them, without a name
   await shot(artist, "numbers-phone");
   await artist.keyboard.press("Escape");
   await shot(artist, "own-phone");
+  await own.getByRole("button", { name: "More for Night Drive" }).click();
+  const more = artist.getByRole("dialog");
+  await expect(more.getByRole("listitem")).toHaveText([/^What listeners can do/, "Share"]);
+  await shot(artist, "own-more-phone");
+  await more.getByRole("link", { name: /^What listeners can do/ }).click();
+  await expect(artist.getByRole("heading", { name: "Track pool" })).toBeVisible();
+  await artist.goBack();
+  await expect(own.getByRole("button", { name: "See all numbers" })).toBeVisible();
+  await expect(more).toHaveCount(0);
   await artist.setViewportSize(COMPUTER);
   await artist.keyboard.press("ArrowDown");
   await inFeed(artist, "Glasshouse").getByRole("button", { name: "See all numbers" }).click();

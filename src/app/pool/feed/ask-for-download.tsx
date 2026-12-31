@@ -20,8 +20,11 @@ export function AskForDownload({
 }: {
   track: FeedTrack;
   listenerName: string;
-  /** Asked, or no question needed: the artist opened it for everybody meanwhile. */
-  onAnswer: (state: "asked" | "open") => void;
+  /**
+   * Asked, or no question needed: the artist opened it for everybody meanwhile.
+   * And whether the question still stood on the screen when the answer came.
+   */
+  onAnswer: (state: "asked" | "open", waited: boolean) => void;
 }) {
   const t = useTranslations("pool.feed.download");
   const tChat = useTranslations("pool.chat");
@@ -45,7 +48,7 @@ export function AskForDownload({
       );
       const isDone = answer === "asked" || answer === "open";
       setProblem(isDone ? null : answer);
-      if (isDone) onAnswer(answer);
+      if (isDone) onAnswer(answer, field.current !== null);
     });
   const name = track.artist ?? tChat("someArtist");
   const why = (code: Problem) =>
