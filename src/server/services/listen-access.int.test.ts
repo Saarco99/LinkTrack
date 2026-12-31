@@ -14,7 +14,7 @@ import { aiffFrom, flacFrom } from "@tests/marks/generated-formats";
 import { noiseWav } from "@tests/marks/generated-sound";
 import { signListenSession } from "@/server/crypto/listening";
 import { db } from "@/server/db/client";
-import { contact, feedback, listenLink, user } from "@/server/db/schema";
+import { contact, feedback, listenLink, trackAudio, user } from "@/server/db/schema";
 import { leadingId3Size, readRiffChunks } from "@/server/domain/audio-tags";
 import { feedbackInputSchema } from "@/server/domain/listening/feedback-input";
 import {
@@ -408,13 +408,10 @@ describe("downloads of uploaded files", () => {
     const streamed = await streamAudio({ token: fixture.token, range: null, copyWanted: true });
     expect(streamed.headers.get("content-type")).toBe("audio/mpeg");
     expect(Buffer.from(await streamed.arrayBuffer())).toEqual(copy);
-    // A page from before the copy gets nothing, and never another file.
-    const older = await streamAudio({
-      token: fixture.token,
-      range: "bytes=0-3",
-      copyWanted: false,
-    });
-    expect(older.status).toBe(404);
+    // A page from before the copy goes on with the link it opened on.
+    const dropbox = fakeDropbox();
+    await streamAudio({ token: fixture.token, range: "bytes=0-3", copyWanted: false }, dropbox);
+    expect(dropbox).toHaveBeenCalledOnce();
 
     const download = await downloadOf(fixture);
     expect(download.headers.get("content-type")).toBe("audio/wav");
@@ -548,11 +545,21 @@ describe.each([
       for (const player of await players()) {
         expect(player).toMatchObject({ kind: "audio", src: expect.stringContaining("copy=1") });
       }
-      // A page that opened on the link gets no more of it, and no piece of another file.
+      // A page that opened on the link goes on with it: a piece of another file would break it.
       const [page, catalog, pageCopy, catalogCopy] = await streams(fakeDropbox());
-      expect([page!.status, catalog!.status]).toEqual([404, 404]);
+      for (const response of [page!, catalog!]) {
+        expect(new Uint8Array(await response.arrayBuffer())).toEqual(FROM_DROPBOX);
+      }
       expect(Buffer.from(await pageCopy!.arrayBuffer())).toEqual(copy);
       expect(Buffer.from(await catalogCopy!.arrayBuffer())).toEqual(copy);
+
+      // Nobody still has such a page open two days later.
+      await db()
+        .update(trackAudio)
+        .set({ createdAt: new Date(Date.now() - 48 * 3_600_000) })
+        .where(eq(trackAudio.id, upload.id));
+      const [late, lateCatalog] = await streams(fakeDropbox());
+      expect([late!.status, lateCatalog!.status]).toEqual([404, 404]);
     },
   );
 

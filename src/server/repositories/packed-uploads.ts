@@ -19,7 +19,7 @@ const oneUpload = (workspaceId: string, audioId: string) =>
 /**
  * The oldest WAV or AIFF, in any workspace, uploaded before `uploadedBefore`
  * and not packed yet. Only with a stream copy: until then the upload itself is
- * what people hear, or what the copy is made from. And only with a waveform of
+ * what the artist hears, and what the copy is made from. And only with a waveform of
  * today's kind (domain/audio, isLegacyWaveform): the artist's browser draws a
  * missing or older one from the upload, and may not be able to from a FLAC.
  */

@@ -144,6 +144,13 @@ export function AudioUpload({
     };
   }, [audio, trackId, router, uploading]);
 
+  // The copy listeners wait for can arrive while the artist plays the file: a new
+  // address would stop the sound, so the player keeps the one it started with.
+  const [played, setPlayed] = useState<{ audioId: string; src: string } | null>(null);
+  if (audio && playbackOf(audio) === "ready" && played?.audioId !== audio.id) {
+    setPlayed({ audioId: audio.id, src: trackAudioSrc(trackId, audio) });
+  }
+
   const busy = uploading || removing;
   const playback = audio ? playbackOf(audio) : null;
   const forListeners = audio ? listenerPlaybackOf(audio) : null;
@@ -163,7 +170,7 @@ export function AudioUpload({
               key={audio.id}
               trackId={trackId}
               artworkUrl={artworkUrl}
-              src={trackAudioSrc(trackId, audio)}
+              src={played?.audioId === audio.id ? played.src : trackAudioSrc(trackId, audio)}
               title={trackTitle}
               peaks={audio.peaks}
               durationMs={audio.durationMs}

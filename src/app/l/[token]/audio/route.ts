@@ -4,10 +4,9 @@ import { TRACK_PARAM } from "@/server/services/listening";
 import { streamAudio } from "@/server/services/listening-media";
 
 /**
- * The audio of the link's track, or of one track of its release (`track`): an uploaded file, or Dropbox audio proxied with Range
- * support so the Dropbox link never reaches the browser (ADR-0003, decision
- * 1). An uploaded WAV plays from its lighter MP3 copy when the page asked for
- * it. Closed links, and links whose plays are used up, answer 404.
+ * The audio of the link's track, or of one track of its release (`track`): the MP3 of an upload, or Dropbox audio proxied with
+ * Range support so the Dropbox link never reaches the browser (ADR-0003,
+ * decision 1). An uploaded WAV, FLAC or AIFF itself is never sent. Closed links, and links whose plays are used up, answer 404.
  */
 export async function GET(request: NextRequest, context: RouteContext<"/l/[token]/audio">) {
   const { token } = await context.params;

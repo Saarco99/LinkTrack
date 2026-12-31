@@ -255,7 +255,7 @@ export async function audioResponse(
 }
 
 /**
- * What players stream: the lighter MP3 copy when the page asked for it and it
+ * What the artist's own players stream: the lighter MP3 copy when the page asked for it and it
  * is there, else the original where browsers can play it. Never a download.
  */
 export async function streamResponse(

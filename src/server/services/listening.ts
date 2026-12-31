@@ -264,7 +264,7 @@ export type ListenPlayer =
        */
       preload?: "metadata";
     }
-  /** An upload that browsers cannot play before the worker made its copy. */
+  /** An upload that waits for the MP3 the worker makes of it, with no link to play meanwhile. */
   | { kind: "preparing"; durationMs: number | null }
   | { kind: "none" }
   /** Every play the link allows has been used. */

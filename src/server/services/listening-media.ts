@@ -104,6 +104,9 @@ async function relayDropbox(
 /** How long a running answer goes on before it is checked again. */
 const ASK_AGAIN_MS = 2_000;
 
+/** How long after an upload a page may still be open that plays the track's Dropbox link instead. */
+const STAND_IN_MS = 24 * 60 * 60 * 1000;
+
 /**
  * Counts what an answer really sends, for the admin's traffic figure (the
  * biggest running cost). The declared length would over-count: a seek asks
@@ -209,8 +212,8 @@ export async function streamAudio(
  * One track's sound, once the caller checked that the visitor may hear it: the
  * MP3 of its upload, or the Dropbox file relayed so its link never leaves.
  * Until that MP3 is there, the Dropbox file stands in for the upload. A page
- * from that time gets nothing more once it is: a piece of another file would
- * break the sound, and a new visit plays it.
+ * opened in that time goes on with it for the rest of the day: a piece of
+ * another file would break the sound, and a new visit plays the MP3.
  */
 export async function streamTrackAudio(
   workspaceId: string,
@@ -221,9 +224,9 @@ export async function streamTrackAudio(
   const upload = await getTrackStreamFile(workspaceId, trackId);
   const file = upload && listenerFile(upload);
   if (file) {
-    const isCopy = file.storageKey === upload.streamKey;
-    if (isCopy && !input.copyWanted) return unavailableResponse();
-    return counted(workspaceId, await audioResponse(file, input.range));
+    const openedBeforeTheCopy = file.storageKey === upload.streamKey && !input.copyWanted;
+    if (!openedBeforeTheCopy) return counted(workspaceId, await audioResponse(file, input.range));
+    if (Date.now() - upload.uploadedAt.getTime() > STAND_IN_MS) return unavailableResponse();
   }
   const linked = await getStreamAsset(workspaceId, trackId);
   return counted(workspaceId, await relayAsset(linked, input, () => "inline", fetchImpl));
