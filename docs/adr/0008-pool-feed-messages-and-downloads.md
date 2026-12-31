@@ -86,6 +86,16 @@ Three rules of ADR-0007 stand in the way: no downloads, one comment that nobody 
 - "Share" gives the address of the track in the pool, `/pool?track=…`. Somebody without an account gets a page to join for free that names **neither the title nor the artist**, and it plays nothing. After joining they land on the track. Previews in messengers say only that it is a track in the LinkTrack pool.
 - LinkTrack counts no shares: a press on Share does not prove that anything was sent.
 
+### 8. The full track (2026-12-31, #336)
+
+- **Every listener may play the full track** (maintainer decision, 2026-12-31). Nobody asks the artist first. The pool plays the MP3 copy, in the same quality as private links, and never the original.
+- Nothing can stop somebody from recording what they hear, and the text an artist agrees to keeps saying so. The rules below keep the pool to listening: copying it is slow, small, against a promise and visible.
+- **The sound comes at listening pace**: a minute of it at once, enough to start and to jump, and then twice as fast as it plays. All requests of one listener for one track share that pace.
+- **40 different full tracks a day** for one listener. A track they already have open goes on, and the shorts always play. An account hears only the shorts on its first day.
+- **A promise once**, before the first full track: not to record it and not to pass it on. The time and the version of the text are stored; another meaning asks again. The player shows the listener's own name, to nobody but them.
+- **An admin sees accounts that got at least 20 full tracks in 30 days and played less than half of them.** Nothing happens by itself. For this, the size of what was sent of a track nobody played is kept for 30 days instead of 2.
+- Not part of this: a personal mark in the sound that is played (#337). No page says that there is one.
+
 ## Steps
 
 Each step is a pull request of its own and stays behind `POOL_MODE`:
