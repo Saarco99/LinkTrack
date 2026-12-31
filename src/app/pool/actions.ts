@@ -8,8 +8,10 @@ import type { ReportState } from "@/components/pool/report-form";
 import { fieldErrorsOf, readForm, type FieldErrors } from "@/lib/form";
 import { findPoolListener, requireListener } from "@/server/auth/session";
 import { listenerProfileInputSchema } from "@/server/domain/listener-profile";
+import { FEED_BATCH } from "@/server/domain/pool-feed";
 import { POOL_REACTIONS } from "@/server/domain/pool-reactions";
 import { REPORT_FIELDS, reportSchema } from "@/server/domain/pool-reports";
+import { feedTracks, hideTrack, showAgain, type FeedTrack } from "@/server/services/pool-feed";
 import { leavePool, saveListenerProfile, type LeavePoolResult } from "@/server/services/listeners";
 import { shareEmail } from "@/server/services/pool-chats";
 import { clearHistory } from "@/server/services/pool-history";
@@ -147,5 +149,35 @@ export async function hideEmailAction(chatId: string): Promise<void> {
 export async function clearHistoryAction(): Promise<void> {
   const { user } = await requireListener();
   await clearHistory(user.id);
+  refresh();
+}
+
+/** The next tracks of a feed whose order the page has. Null for somebody who may not hear them. */
+export async function feedTracksAction(entryIds: string[]): Promise<FeedTrack[] | null> {
+  const listener = await findPoolListener();
+  const ids = z.array(z.uuid()).max(FEED_BATCH).safeParse(entryIds);
+  return listener && ids.success ? feedTracks(listener.user.id, ids.data) : null;
+}
+
+/** "Not for me". False when it was not saved. */
+export async function hideTrackAction(entryId: string): Promise<boolean> {
+  const listener = await findPoolListener();
+  const id = z.uuid().safeParse(entryId);
+  return listener !== null && id.success && hideTrack(listener.user.id, id.data);
+}
+
+/** Takes "Not for me" back. */
+export async function showAgainAction(entryId: string): Promise<boolean> {
+  const { user } = await requireListener();
+  const id = z.uuid().safeParse(entryId);
+  if (!id.success) return false;
+  await showAgain(user.id, id.data);
+  return true;
+}
+
+/** Takes every "Not for me" back. */
+export async function showAllAgainAction(): Promise<void> {
+  const { user } = await requireListener();
+  await showAgain(user.id, null);
   refresh();
 }

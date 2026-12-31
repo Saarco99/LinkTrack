@@ -1,0 +1,417 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { FeedSound, type FeedSoundTrack } from "./feed-sound";
+
+const settle = () => new Promise((done) => setTimeout(done, 0));
+
+/** What the engine uses of an audio element, with its events in the order a browser gives them. */
+class FakeAudio extends EventTarget {
+  paused = true;
+  ended = false;
+  loop = false;
+  preload = "";
+  readyState = 0;
+  error: object | null = null;
+  loads = 0;
+  /** The name of the error `play()` is refused with. */
+  refuse: string | null = null;
+  #src: string | null = null;
+  #time = 0;
+
+  get src(): string {
+    return this.#src ?? "";
+  }
+  set src(value: string) {
+    this.#src = value;
+  }
+  get currentTime(): number {
+    return this.#time;
+  }
+  set currentTime(value: number) {
+    this.#time = value;
+    this.ended = false;
+  }
+  getAttribute(): string | null {
+    return this.#src;
+  }
+  removeAttribute(): void {
+    this.#src = null;
+  }
+  load(): void {
+    this.loads += 1;
+    this.paused = true;
+    this.ended = false;
+    this.error = null;
+    this.readyState = 0;
+    this.#time = 0;
+  }
+  play(): Promise<void> {
+    if (this.refuse !== null) return Promise.reject(new DOMException("no", this.refuse));
+    if (this.paused) {
+      this.paused = false;
+      if (this.readyState >= 3) this.#later("playing");
+    }
+    return Promise.resolve();
+  }
+  pause(): void {
+    if (this.paused) return;
+    this.paused = true;
+    this.#later("pause");
+  }
+
+  #later(event: string): void {
+    void Promise.resolve().then(() => this.dispatchEvent(new Event(event)));
+  }
+  /** Enough of the file has arrived. */
+  async arrive(): Promise<void> {
+    this.readyState = 4;
+    this.dispatchEvent(new Event("loadedmetadata"));
+    this.dispatchEvent(new Event("canplay"));
+    if (!this.paused) this.#later("playing");
+    await settle();
+  }
+  playTo(seconds: number): void {
+    this.#time = seconds;
+    this.dispatchEvent(new Event("timeupdate"));
+  }
+  async end(seconds: number): Promise<void> {
+    this.#time = seconds;
+    this.ended = true;
+    this.pause();
+    await settle();
+    this.dispatchEvent(new Event("ended"));
+    await settle();
+  }
+  async fail(): Promise<void> {
+    this.error = {};
+    this.dispatchEvent(new Event("error"));
+    await settle();
+  }
+}
+
+const track = (entryId: string, version: string | null = `${entryId}-v1`): FeedSoundTrack => ({
+  entryId,
+  clip: { startSeconds: 60, seconds: 45, version },
+});
+const ONE = track("one");
+const TWO = track("two");
+const BARE = track("bare", null);
+const whole = (entryId: string) => `/pool/tracks/${entryId}/audio`;
+const short = (entryId: string) => `${whole(entryId)}?clip=${entryId}-v1`;
+
+let players: [FakeAudio, FakeAudio];
+let heard: string[];
+let sound: FeedSound;
+const holding = (src: string) => {
+  const found = players.find((player) => player.src === src);
+  if (!found) throw new Error(`Nothing loaded ${src}`);
+  return found;
+};
+const audible = () => players.filter((player) => !player.paused).map((player) => player.src);
+
+beforeEach(() => {
+  players = [new FakeAudio(), new FakeAudio()];
+  heard = [];
+  const say = (what: string) => (entryId: string, seconds?: number) => {
+    heard.push([what, entryId, ...(seconds === undefined ? [] : [Math.round(seconds)])].join(" "));
+  };
+  sound = new FeedSound(players as unknown as [HTMLAudioElement, HTMLAudioElement], {
+    onPlay: say("play"),
+    onSeek: say("seek"),
+    onPause: say("pause"),
+    onLap: say("lap"),
+    onEnd: say("end"),
+  });
+});
+
+async function playing(first: FeedSoundTrack, next: FeedSoundTrack | null): Promise<FakeAudio> {
+  sound.select(first, next);
+  sound.play();
+  const player = holding(first.clip.version ? short(first.entryId) : whole(first.entryId));
+  await player.arrive();
+  return player;
+}
+
+describe("the first press", () => {
+  it("makes no sound before it, and plays the short after it", async () => {
+    sound.select(ONE, TWO);
+    expect(audible()).toEqual([]);
+    expect(sound.state()).toMatchObject({ entryId: "one", started: false, playing: false });
+
+    sound.play();
+    expect(sound.state()).toMatchObject({ started: true, waiting: true, playing: false });
+    await holding(short("one")).arrive();
+    expect(sound.state()).toMatchObject({ waiting: false, playing: true, full: false });
+    expect(heard).toEqual(["play one 60"]);
+    expect(holding(short("one")).loop).toBe(true);
+  });
+
+  it("touches both players, so that the next track may start by itself", () => {
+    sound.select(ONE, TWO);
+    sound.play();
+    expect(holding(short("two")).loads).toBe(1);
+  });
+
+  it("touches both players when nothing follows", () => {
+    sound.select(ONE, null);
+    sound.play();
+    expect(players.every((player) => player.loads > 0)).toBe(true);
+  });
+
+  it("asks for a press again when the browser refuses", async () => {
+    sound.select(ONE, TWO);
+    for (const player of players) player.refuse = "NotAllowedError";
+    sound.play();
+    await settle();
+    expect(sound.state()).toMatchObject({ started: false, waiting: false, playing: false });
+  });
+
+  it("does not wait for a sound that already plays", async () => {
+    await playing(ONE, TWO);
+    sound.play();
+    expect(sound.state()).toMatchObject({ waiting: false, playing: true });
+  });
+});
+
+describe("moving on", () => {
+  it("plays the next track from the other player, which has it ready", async () => {
+    await playing(ONE, TWO);
+    const next = holding(short("two"));
+    await next.arrive();
+    expect(next.paused).toBe(true);
+
+    sound.select(TWO, null);
+    expect(audible()).toEqual([short("two")]);
+    expect(next.loads).toBe(1);
+    await settle();
+    expect(heard).toEqual(["play one 60", "pause one", "play two 60"]);
+    expect(sound.state()).toMatchObject({ entryId: "two", playing: true });
+  });
+
+  it("goes on where a track was left", async () => {
+    const player = await playing(ONE, TWO);
+    player.playTo(12);
+    sound.select(TWO, ONE);
+    expect(sound.positionOf(ONE)).toBe(72);
+    sound.select(ONE, TWO);
+    await holding(short("one")).arrive();
+    expect(holding(short("one")).currentTime).toBe(12);
+  });
+
+  it("is silent past the last track, and goes on when somebody comes back", async () => {
+    await playing(ONE, null);
+    sound.select(null, null);
+    await settle();
+    expect(audible()).toEqual([]);
+    expect(sound.state()).toMatchObject({ entryId: null, playing: false });
+    sound.select(ONE, null);
+    await settle();
+    expect(audible()).toEqual([short("one")]);
+  });
+
+  it("is silent while somebody swipes, and goes on by itself if they stay", async () => {
+    const first = await playing(ONE, TWO);
+    first.playTo(10);
+    sound.quiet();
+    await settle();
+    expect(audible()).toEqual([]);
+    sound.select(ONE, TWO);
+    await settle();
+    expect(audible()).toEqual([short("one")]);
+    expect(sound.state()).toMatchObject({ entryId: "one", playing: true });
+    expect(heard).toEqual(["play one 60", "pause one", "play one 70"]);
+  });
+
+  it("stays silent after a swipe that began in a pause", async () => {
+    await playing(ONE, TWO);
+    sound.pause();
+    sound.quiet();
+    sound.select(ONE, TWO);
+    await settle();
+    expect(audible()).toEqual([]);
+  });
+
+  it("tells of a pause from outside, such as a phone call", async () => {
+    const player = await playing(ONE, TWO);
+    player.pause();
+    await settle();
+    expect(heard.at(-1)).toBe("pause one");
+    expect(sound.state().playing).toBe(false);
+  });
+});
+
+describe("the short", () => {
+  it("says when it begins again", async () => {
+    const player = await playing(ONE, TWO);
+    player.playTo(44.8);
+    player.playTo(0.1);
+    expect(heard.at(-1)).toBe("lap one");
+    player.playTo(1);
+    expect(heard.filter((line) => line === "lap one")).toHaveLength(1);
+  });
+
+  it("goes round inside the whole track while it has no file", async () => {
+    const player = await playing(BARE, null);
+    expect(player.loop).toBe(false);
+    expect(player.currentTime).toBe(60);
+    player.playTo(105.1);
+    expect(player.currentTime).toBe(60);
+    expect(heard.at(-1)).toBe("lap bare");
+  });
+
+  it("goes round when the file ends with it", async () => {
+    const player = await playing(BARE, null);
+    await player.end(104.9);
+    expect(player.currentTime).toBe(60);
+    expect(player.paused).toBe(false);
+    expect(heard).not.toContain("end bare");
+  });
+
+  it("plays from the whole track when its file is gone", async () => {
+    sound.select(ONE, TWO);
+    sound.play();
+    await holding(short("one")).fail();
+    const player = holding(whole("one"));
+    await player.arrive();
+    expect(player.currentTime).toBe(60);
+    expect(player.paused).toBe(false);
+    expect(sound.state()).toMatchObject({ playing: true, failed: false, full: false });
+  });
+
+  it("does not start by itself when its file fails while nobody listens", async () => {
+    await playing(ONE, TWO);
+    sound.pause();
+    await settle();
+    await holding(short("one")).fail();
+    await holding(whole("one")).arrive();
+    expect(audible()).toEqual([]);
+  });
+});
+
+describe("the whole track", () => {
+  it("takes over at the same moment, and the short plays until then", async () => {
+    const player = await playing(ONE, TWO);
+    player.playTo(20);
+    sound.hear(true);
+    expect(sound.state()).toMatchObject({ full: true, playing: true });
+    expect(audible()).toEqual([short("one")]);
+
+    const full = holding(whole("one"));
+    player.playTo(21);
+    await full.arrive();
+    expect(full.currentTime).toBe(81);
+    expect(audible()).toEqual([whole("one")]);
+    await settle();
+    // The same track goes on: nobody paused it.
+    expect(heard).not.toContain("pause one");
+    expect(full.loop).toBe(false);
+  });
+
+  it("goes on in the same file when the short has none", async () => {
+    const player = await playing(BARE, null);
+    player.playTo(80);
+    sound.hear(true);
+    expect(sound.state()).toMatchObject({ full: true, playing: true, waiting: false });
+    player.playTo(140);
+    expect(player.currentTime).toBe(140);
+    sound.hear(false);
+    expect(player.currentTime).toBe(60);
+    expect(sound.state()).toMatchObject({ full: false, playing: true, waiting: false });
+  });
+
+  it("goes back to the beginning of the short", async () => {
+    await playing(ONE, TWO);
+    sound.hear(true);
+    await holding(whole("one")).arrive();
+    holding(whole("one")).playTo(150);
+    sound.hear(false);
+    await holding(short("one")).arrive();
+    expect(holding(short("one")).currentTime).toBe(0);
+    expect(audible()).toEqual([short("one")]);
+    expect(sound.positionOf(ONE)).toBe(60);
+  });
+
+  it("just plays on when it was only asked for by mistake", async () => {
+    const player = await playing(ONE, TWO);
+    player.playTo(20);
+    sound.hear(true);
+    sound.hear(false);
+    expect(player.currentTime).toBe(20);
+    expect(sound.state()).toMatchObject({ full: false, playing: true, waiting: false });
+    await holding(whole("one")).arrive();
+    expect(audible()).toEqual([short("one")]);
+  });
+
+  it("starts by itself when it was asked for in a pause", async () => {
+    await playing(ONE, TWO);
+    sound.pause();
+    await settle();
+    sound.hear(true);
+    await holding(whole("one")).arrive();
+    expect(audible()).toEqual([whole("one")]);
+  });
+
+  it("stays the whole track after a pause while it loads", async () => {
+    const player = await playing(ONE, TWO);
+    player.playTo(20);
+    sound.hear(true);
+    sound.pause();
+    await settle();
+    expect(audible()).toEqual([]);
+    expect(sound.state()).toMatchObject({ full: true, playing: false });
+    await holding(whole("one")).arrive();
+    expect(audible()).toEqual([]);
+    sound.play();
+    await settle();
+    expect(audible()).toEqual([whole("one")]);
+    expect(holding(whole("one")).currentTime).toBe(80);
+  });
+
+  it("begins where somebody pressed while it was loading", async () => {
+    await playing(ONE, TWO);
+    sound.hear(true);
+    sound.seek(200);
+    const full = holding(whole("one"));
+    await full.arrive();
+    expect(full.currentTime).toBe(200);
+    expect(audible()).toEqual([whole("one")]);
+    expect(heard).toContain("seek one 200");
+  });
+
+  it("leaves the short playing when it cannot be loaded", async () => {
+    await playing(ONE, TWO);
+    sound.hear(true);
+    await holding(whole("one")).fail();
+    expect(audible()).toEqual([short("one")]);
+    expect(sound.state()).toMatchObject({ full: false, playing: true, failed: true });
+  });
+
+  it("is over once, and begins with the short the next time", async () => {
+    await playing(ONE, TWO);
+    sound.hear(true);
+    await holding(whole("one")).arrive();
+    await holding(whole("one")).end(240);
+    expect(heard.slice(-2)).toEqual(["pause one", "end one"]);
+    sound.select(TWO, ONE);
+    expect(sound.isFull(ONE)).toBe(false);
+    expect(sound.positionOf(ONE)).toBe(60);
+  });
+});
+
+it("tries again after an error", async () => {
+  sound.select(BARE, null);
+  sound.play();
+  await holding(whole("bare")).fail();
+  expect(sound.state()).toMatchObject({ failed: true, waiting: false });
+  sound.play();
+  await holding(whole("bare")).arrive();
+  expect(sound.state()).toMatchObject({ failed: false, playing: true });
+  expect(holding(whole("bare")).currentTime).toBe(60);
+});
+
+it("leaves no sound and no loading behind", async () => {
+  await playing(ONE, TWO);
+  sound.leave();
+  expect(audible()).toEqual([]);
+  expect(players.map((player) => player.src)).toEqual(["", ""]);
+  expect(heard.at(-1)).toBe("pause one");
+});

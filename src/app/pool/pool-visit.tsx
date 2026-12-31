@@ -9,8 +9,9 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { ReleaseTracker, type ListenTracker } from "@/components/listen/listen-tracker";
+import { ReleaseTracker } from "@/components/listen/listen-tracker";
 import { useBeacons } from "@/components/listen/use-beacons";
+import { soundIsOn } from "./feed/the-sound";
 import type { Answered, ReactionState } from "./actions";
 
 /** What a listener can do with a track, and what the page knows about it. */
@@ -25,8 +26,6 @@ interface Visit {
   asOf: number;
 }
 const VisitContext = createContext<Visit | null>(null);
-
-const soundIsOn = () => [...document.querySelectorAll("audio")].some((audio) => !audio.paused);
 
 /**
  * Collects what is heard while the pool is open and sends it, with the same
@@ -79,7 +78,8 @@ function useVisit(): Visit {
   return visit;
 }
 
-export const usePoolTracker = (entryId: string): ListenTracker => useVisit().tracker.track(entryId);
+/** What was heard of each track in this visit. */
+export const usePoolTrackers = (): ReleaseTracker => useVisit().tracker;
 
 /**
  * useActionState that knows the newest answer of this visit, unless the page

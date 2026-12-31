@@ -1,0 +1,426 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import {
+  useEffect,
+  useEffectEvent,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
+import { DeviceTime } from "@/components/device-time";
+import { Disclosure } from "@/components/disclosure";
+import type { ReleaseTracker } from "@/components/listen/listen-tracker";
+import { PixelIcon } from "@/components/pixel/icons";
+import { ChatSheet } from "@/components/pool/chat-sheet";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import type { Genre } from "@/server/domain/genres";
+import type { FeedTrack } from "@/server/services/pool-feed";
+import { feedTracksAction, hideTrackAction, showAgainAction } from "../actions";
+import { usePoolTrackers } from "../pool-visit";
+import styles from "./feed.module.css";
+import { FeedSheet } from "./feed-sheet";
+import { FeedTop, type FeedAddress } from "./feed-top";
+import { LockScreen } from "./lock-screen";
+import { MoreSheet } from "./more-sheet";
+import { ChartRules, OwnNumbers } from "./own-numbers";
+import { Slide } from "./slide";
+import { theSound, useSoundEvents, useSoundState } from "./the-sound";
+import { useAhead, useFeedList, type LoadedTrack } from "./use-feed-list";
+import { useIsOver } from "./use-is-over";
+
+/** The feed stands still when no scrolling came for this long. */
+const STILL_MS = 60;
+/** So many slides on each side are drawn, so that a swipe never meets an empty one. */
+const DRAWN = 2;
+const UNDO_MS = 8000;
+
+const load = async (entryIds: string[]): Promise<FeedTrack[]> => {
+  const tracks = await feedTracksAction(entryIds);
+  // Signed out in another tab, for example.
+  if (tracks === null) throw new Error("the pool is closed to this visitor");
+  return tracks;
+};
+
+/** What is heard goes to the tracker of its track, in milliseconds of the whole of it. */
+const listening = (trackers: ReleaseTracker, lengthOf: (entryId: string) => number | null) => ({
+  onPlay: (entryId: string, seconds: number) =>
+    trackers.track(entryId).play(seconds * 1000, Date.now()),
+  onProgress: (entryId: string, seconds: number) => {
+    const lengthMs = lengthOf(entryId);
+    trackers.track(entryId).progress(seconds * 1000, lengthMs ?? 0, Date.now(), lengthMs);
+  },
+  onSeek: (entryId: string, seconds: number) =>
+    trackers.track(entryId).seek(seconds * 1000, Date.now()),
+  onPause: (entryId: string) => trackers.track(entryId).pause(),
+});
+
+export function Feed({
+  feedKey,
+  view,
+  entryIds,
+  first,
+  genres,
+  workedOutAt,
+  notice,
+}: {
+  feedKey: string;
+  view: FeedAddress;
+  entryIds: readonly string[];
+  first: readonly FeedTrack[];
+  genres: readonly { genre: Genre; tracks: number }[];
+  /** When the Top 10 was worked out. */
+  workedOutAt: Date | null;
+  /** Something to know before the first track, such as that the one asked for has left. */
+  notice: string | null;
+}) {
+  const t = useTranslations("pool.feed");
+  const id = useId();
+  const { items, need, failed, put } = useFeedList({ feedKey, entryIds, first, load });
+  const scroller = useRef<HTMLDivElement>(null);
+  const [place, setPlace] = useState(0);
+  const at = Math.min(place, items.length);
+  const [moving, setMoving] = useState(false);
+  const [swiped, setSwiped] = useState(false);
+  const [lapped, setLapped] = useState<string | null>(null);
+  const [sheet, setSheet] = useState<{
+    what: "more" | "numbers" | "chat";
+    entryId: string;
+  } | null>(null);
+  const [taken, setTaken] = useState<{ track: LoadedTrack; failed: boolean } | null>(null);
+  const sound = useSoundState();
+  const trackers = usePoolTrackers();
+  useAhead(need, at);
+
+  const current = items[at]?.track ?? null;
+  const next = items[at + 1]?.track ?? null;
+  const over = useIsOver(current?.endsAt ?? null);
+  const heard = over ? null : current;
+  const front = heard !== null && sound.entryId === heard.entryId;
+
+  const trackOf = (entryId: string) => items.find((item) => item.entryId === entryId)?.track;
+  useSoundEvents({
+    ...listening(trackers, (entryId) => trackOf(entryId)?.durationMs ?? null),
+    onLap: setLapped,
+    onEnd: (entryId) => {
+      trackers.track(entryId).finish();
+      go(at + 1);
+    },
+  });
+
+  // The track you see is the one you hear: it starts when the feed stands still.
+  const choose = useEffectEvent(() => theSound().select(heard, next));
+  const [heardId, nextId] = [heard?.entryId, next?.entryId];
+  useEffect(() => {
+    if (!moving) choose();
+  }, [moving, heardId, nextId]);
+
+  // A page Next.js kept, or a phone that was turned, shows the same track again.
+  const stand = useEffectEvent(() => {
+    const box = scroller.current;
+    if (box) box.scrollTop = at * box.clientHeight;
+  });
+  useLayoutEffect(() => {
+    const box = scroller.current;
+    if (!box) return;
+    let height = 0;
+    const observer = new ResizeObserver(() => {
+      if (box.clientHeight === height) return;
+      height = box.clientHeight;
+      stand();
+    });
+    observer.observe(box);
+    // The arrow keys belong to the feed from the start.
+    box.focus({ preventScroll: true });
+    return () => observer.disconnect();
+  }, []);
+
+  const still = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => clearTimeout(still.current ?? undefined), []);
+  const onScroll = () => {
+    const box = scroller.current;
+    if (!box || box.clientHeight === 0) return;
+    const now = Math.min(items.length, Math.max(0, Math.round(box.scrollTop / box.clientHeight)));
+    if (now !== at) {
+      setPlace(now);
+      setMoving(true);
+      setSwiped(true);
+      setLapped(null);
+      theSound().quiet();
+    }
+    clearTimeout(still.current ?? undefined);
+    still.current = setTimeout(() => setMoving(false), STILL_MS);
+  };
+  const go = (to: number) => {
+    const box = scroller.current;
+    if (!box || to < 0 || to > items.length) return;
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    box.scrollTo({ top: to * box.clientHeight, behavior: calm ? "auto" : "smooth" });
+  };
+
+  const hear = (full: boolean) => {
+    if (heard === null) return;
+    if (full) trackers.track(heard.entryId).askForWhole();
+    setLapped(null);
+    theSound().hear(full);
+  };
+
+  const hide = async (track: LoadedTrack) => {
+    setSheet(null);
+    put(track.entryId, null);
+    setTaken({ track, failed: false });
+    if (await hideTrackAction(track.entryId).catch(() => false)) return;
+    put(track.entryId, track);
+    setTaken({ track, failed: true });
+  };
+  const undo = async ({ track }: { track: LoadedTrack }) => {
+    setTaken(null);
+    if (await showAgainAction(track.entryId).catch(() => false)) put(track.entryId, track);
+    else setTaken({ track, failed: true });
+  };
+  useEffect(() => {
+    if (taken === null) return;
+    const timer = setTimeout(() => setTaken(null), UNDO_MS);
+    return () => clearTimeout(timer);
+  }, [taken]);
+
+  const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    // React also brings here what somebody types in a sheet over the feed.
+    if (!(event.target instanceof Node && event.currentTarget.contains(event.target))) return;
+    const onButton = event.target instanceof Element && event.target.closest("button, a, summary");
+    const keys: Record<string, () => void> = {
+      ArrowDown: () => go(at + 1),
+      PageDown: () => go(at + 1),
+      ArrowUp: () => go(at - 1),
+      PageUp: () => go(at - 1),
+      Home: () => go(0),
+      ...(onButton ? {} : { " ": () => theSound().toggle() }),
+      f: () => hear(!sound.full),
+    };
+    const press = keys[event.key];
+    if (!press) return;
+    event.preventDefault();
+    press();
+  };
+
+  const inSheet = sheet === null ? null : (trackOf(sheet.entryId) ?? null);
+  const closeSheet = () => setSheet(null);
+  const step = (to: number, name: "previous" | "next", icon: "up" | "down"): ReactNode => (
+    <button
+      type="button"
+      aria-label={t(name)}
+      disabled={to < 0 || to > items.length}
+      onClick={() => go(to)}
+      className="grid size-13 place-items-center border border-foreground/20 bg-background/80 hover:text-primary-ink focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:opacity-40"
+    >
+      <PixelIcon name={icon} className="size-5" />
+    </button>
+  );
+
+  return (
+    <section aria-label={t("label")} className={styles.feed} onKeyDown={onKeyDown}>
+      <FeedTop view={view} genres={genres} />
+      <div
+        ref={scroller}
+        role="feed"
+        aria-label={t("label")}
+        aria-busy={current === null && at < items.length}
+        tabIndex={0}
+        onScroll={onScroll}
+        className={cn(
+          styles.scroller,
+          "focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none focus-visible:ring-inset",
+        )}
+      >
+        {items.map((item, index) => {
+          const { entryId, track } = item;
+          const here = index === at;
+          const loud = here && front;
+          return (
+            <article
+              key={entryId}
+              className={styles.place}
+              aria-labelledby={track ? `${id}-${entryId}` : undefined}
+              aria-posinset={index + 1}
+              aria-setsize={items.length}
+              // Only the track on the screen: the keyboard must not walk into the next one.
+              inert={!here}
+            >
+              {Math.abs(index - at) > DRAWN ? null : track === null ? (
+                <div className="grid size-full place-content-center justify-items-center gap-4 p-7 text-center">
+                  <p role="status">{t(failed ? "waitFailed" : "wait")}</p>
+                  {failed ? (
+                    <Button type="button" variant="outline" onClick={() => void need(at)}>
+                      {t("retry")}
+                    </Button>
+                  ) : null}
+                </div>
+              ) : (
+                <Slide
+                  track={track}
+                  headingId={`${id}-${entryId}`}
+                  place={view.order === "top" ? index + 1 : null}
+                  over={here && over}
+                  sound={{
+                    playing: loud && sound.playing,
+                    waiting: loud && sound.waiting,
+                    full: loud ? sound.full : false,
+                    silent: !sound.started,
+                    failed: loud && sound.failed,
+                    lapped: lapped === entryId,
+                  }}
+                  onHear={hear}
+                  onChat={() => setSheet({ what: "chat", entryId })}
+                  onMore={() => setSheet({ what: "more", entryId })}
+                  onNumbers={() => setSheet({ what: "numbers", entryId })}
+                />
+              )}
+            </article>
+          );
+        })}
+        <article className={styles.place} aria-labelledby={`${id}-end`} inert={at < items.length}>
+          <End
+            headingId={`${id}-end`}
+            view={view}
+            empty={items.length === 0}
+            workedOutAt={workedOutAt}
+            onAgain={() => go(0)}
+          />
+        </article>
+      </div>
+      {swiped || !sound.playing || items.length < 2 ? null : (
+        <p
+          aria-hidden
+          className={cn(
+            styles.hint,
+            "pointer-events-none absolute inset-x-0 top-1/3 z-10 mx-auto flex w-fit items-center gap-2.5 bg-signal px-3.5 py-2.5 font-pixel text-sm text-signal-foreground",
+          )}
+        >
+          <PixelIcon name="up" />
+          <span className="pointer-coarse:hidden">{t("scroll")}</span>
+          <span className="hidden pointer-coarse:inline">{t("swipe")}</span>
+        </p>
+      )}
+      <div className="sr-only end-7 top-1/2 z-10 grid gap-3 focus-within:not-sr-only focus-within:absolute md:not-sr-only md:absolute md:-translate-y-1/2">
+        {step(at - 1, "previous", "up")}
+        {step(at + 1, "next", "down")}
+      </div>
+      <div
+        role="status"
+        className="absolute inset-x-4 top-14 z-20 mx-auto flex w-fit max-w-md items-center gap-4 bg-foreground px-4 text-sm text-background empty:hidden"
+      >
+        {taken ? (
+          <>
+            <span className="py-3 wrap-anywhere">
+              {taken.failed ? t("hideFailed") : t("hidden", { track: taken.track.title })}
+            </span>
+            {taken.failed ? null : (
+              <button
+                type="button"
+                onClick={() => void undo(taken)}
+                className="min-h-11 font-pixel underline underline-offset-4 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+              >
+                {t("undo")}
+              </button>
+            )}
+          </>
+        ) : notice && !swiped ? (
+          <span className="py-3">{notice}</span>
+        ) : null}
+      </div>
+      {heard && front && sound.started ? (
+        <LockScreen
+          track={heard}
+          full={sound.full}
+          playing={sound.playing}
+          previous={at > 0 ? () => go(at - 1) : null}
+          next={at < items.length - 1 ? () => go(at + 1) : null}
+        />
+      ) : null}
+      {inSheet ? (
+        <>
+          <MoreSheet
+            key={inSheet.entryId}
+            track={inSheet}
+            open={sheet?.what === "more"}
+            onClose={closeSheet}
+            onHide={() => void hide(inSheet)}
+          />
+          {inSheet.own ? null : (
+            <ChatSheet
+              entryId={inSheet.entryId}
+              open={sheet?.what === "chat"}
+              onOpenChange={(open) => (open ? null : closeSheet())}
+            />
+          )}
+          {inSheet.own ? (
+            <FeedSheet
+              open={sheet?.what === "numbers"}
+              onClose={closeSheet}
+              title={t("numbers.title", { track: inSheet.title })}
+            >
+              <OwnNumbers numbers={inSheet.own} />
+            </FeedSheet>
+          ) : null}
+        </>
+      ) : null}
+    </section>
+  );
+}
+
+/** After the last track, or in place of the first when there is none. */
+function End({
+  headingId,
+  view,
+  empty,
+  workedOutAt,
+  onAgain,
+}: {
+  headingId: string;
+  view: FeedAddress;
+  empty: boolean;
+  workedOutAt: Date | null;
+  onAgain: () => void;
+}) {
+  const t = useTranslations("pool.feed.end");
+  const tChart = useTranslations("pool.chart");
+  const tBrowse = useTranslations("pool.browse");
+  const tGenres = useTranslations("genres");
+  const top = view.order === "top";
+  return (
+    <div className="flex size-full flex-col items-center justify-center gap-4 overflow-y-auto p-7 pt-16 text-center">
+      <h2 id={headingId} className="font-pixel text-2xl md:text-3xl">
+        {empty
+          ? (top ? tChart : tBrowse)("none")
+          : top
+            ? t("topTitle")
+            : view.genre
+              ? t("titleGenre", { genre: tGenres(view.genre) })
+              : t("title")}
+      </h2>
+      {empty || top ? null : <p className="max-w-sm text-muted-foreground">{t("text")}</p>}
+      {empty ? null : (
+        <Button type="button" onClick={onAgain}>
+          {t("again")}
+        </Button>
+      )}
+      {top ? (
+        <div className="flex max-w-xl flex-col gap-3 text-start">
+          {workedOutAt ? (
+            <p className="text-sm text-muted-foreground">
+              {tChart.rich("workedOut", { date: () => <DeviceTime at={workedOutAt} /> })}
+            </p>
+          ) : null}
+          <Disclosure heading={<h3 className="font-pixel text-base">{tChart("how")}</h3>}>
+            <ChartRules />
+          </Disclosure>
+        </div>
+      ) : null}
+    </div>
+  );
+}

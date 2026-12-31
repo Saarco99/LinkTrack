@@ -1,19 +1,5 @@
 import "server-only";
-import {
-  and,
-  asc,
-  count,
-  desc,
-  eq,
-  gt,
-  inArray,
-  isNotNull,
-  isNull,
-  or,
-  sql,
-  sum,
-  type SQL,
-} from "drizzle-orm";
+import { and, count, desc, eq, gt, inArray, isNull, or, sql, sum, type SQL } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import { db } from "@/server/db/client";
 import {
@@ -38,10 +24,8 @@ import {
   LISTENER_BYTES_A_DAY,
   POOL_REST_DAYS,
   poolTracksAllowed,
-  type PoolOrder,
   type PutInPoolInput,
 } from "@/server/domain/pool";
-import { CHART_SIZE } from "@/server/domain/pool-chart";
 import { clipWindow, firstClipStart, lastClipStart } from "@/server/domain/pool-clip";
 import { workspacesWithSameMailbox } from "@/server/repositories/same-mailbox";
 import { counted, serveArtwork, unavailableResponse } from "./listening-media";
@@ -412,7 +396,8 @@ export interface PoolTrack {
   released: boolean;
   durationMs: number | null;
   peaks: number[] | null;
-  highlightSeconds: number | null;
+  bpm: number | null;
+  musicalKey: string | null;
   /** What the feed plays first. With a version, `clip` in the address gives just that part. */
   clip: { startSeconds: number; seconds: number; version: string | null };
   hasArtwork: boolean;
@@ -422,10 +407,6 @@ export interface PoolTrack {
   msLeft: number;
 }
 
-const inGenre = (genre: Genre): SQL => sql`${poolEntry.genres} @> array[${genre}]::text[]`;
-
-export const POOL_PAGE_SIZE = 20;
-
 /** Most points first; with equal points, the track that joined later. */
 export const inChartOrder = [
   desc(poolChart.points),
@@ -433,22 +414,12 @@ export const inChartOrder = [
   sql`${poolEntry.id}`,
 ];
 
-const ORDER_OF: Record<PoolOrder, SQL[]> = {
-  new: [desc(poolEntry.startsAt), sql`${poolEntry.id}`],
-  top: inChartOrder,
-  ending: [asc(poolEntry.endsAt), sql`${poolEntry.id}`],
-};
-
-/** The tracks a listener can hear now. No workspace, address or file name leaves here. */
-export async function listPool(options: {
-  genre: Genre | null;
-  order: PoolOrder;
-  page: number;
-  /** Only this one, for somebody who comes from their own list. */
-  entryId?: string | null;
-}): Promise<{ tracks: PoolTrack[]; hasMore: boolean; workedOutAt: Date | null }> {
-  const top = options.order === "top";
-  const size = top ? CHART_SIZE : POOL_PAGE_SIZE;
+/**
+ * These tracks as listeners see them, without the ones that cannot be heard any
+ * more, and in no order. No workspace, address or file name leaves here.
+ */
+export async function poolTracks(entryIds: readonly string[]): Promise<PoolTrack[]> {
+  if (entryIds.length === 0) return [];
   const rows = await db()
     .select({
       track: {
@@ -457,10 +428,11 @@ export async function listPool(options: {
         version: track.version,
         artist: sql<string | null>`coalesce(${track.artistDisplay}, ${artistProfile.displayName})`,
         genres: poolEntry.genres,
+        bpm: track.bpm,
+        musicalKey: track.musicalKey,
         released: sql<boolean>`${track.status} = 'released' or ${track.releasedAt} is not null`,
         durationMs: trackAudio.durationMs,
         peaks: trackAudio.peaks,
-        highlightSeconds: track.highlightSeconds,
         hasArtwork: sql<boolean>`${track.artworkUrl} is not null`,
         takesMessages: poolEntry.takesMessages,
         msLeft,
@@ -468,7 +440,6 @@ export async function listPool(options: {
       clipStart: poolEntry.clipStartSeconds,
       clipVersion: sql<string | null>`case when ${poolClip.storageKey} is not null
         then ${poolClip.version} end`,
-      workedOutAt: poolChart.workedOutAt,
     })
     .from(poolEntry)
     .innerJoin(
@@ -480,28 +451,13 @@ export async function listPool(options: {
       and(eq(trackAudio.workspaceId, track.workspaceId), eq(trackAudio.trackId, track.id)),
     )
     .leftJoin(artistProfile, eq(artistProfile.workspaceId, poolEntry.workspaceId))
-    .leftJoin(poolChart, eq(poolChart.entryId, poolEntry.id))
     .leftJoin(poolClip, clipFits)
-    .where(
-      and(
-        canBeHeard,
-        options.genre ? inGenre(options.genre) : undefined,
-        options.entryId ? eq(poolEntry.id, options.entryId) : undefined,
-        top ? isNotNull(poolChart.points) : undefined,
-      ),
-    )
-    .orderBy(...ORDER_OF[options.order])
-    .limit(size + 1)
-    .offset(top ? 0 : (options.page - 1) * size);
-  return {
-    tracks: rows.slice(0, size).map((row) => ({
-      ...row.track,
-      genres: knownGenres(row.track.genres),
-      clip: { ...clipWindow(row.clipStart, row.track.durationMs), version: row.clipVersion },
-    })),
-    hasMore: !top && rows.length > size,
-    workedOutAt: top ? (rows[0]?.workedOutAt ?? null) : null,
-  };
+    .where(and(inArray(poolEntry.id, [...entryIds]), canBeHeard));
+  return rows.map((row) => ({
+    ...row.track,
+    genres: knownGenres(row.track.genres),
+    clip: { ...clipWindow(row.clipStart, row.track.durationMs), version: row.clipVersion },
+  }));
 }
 
 /** The genres that have a track now, in the order of the list. */

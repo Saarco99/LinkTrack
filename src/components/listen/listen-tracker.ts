@@ -39,6 +39,8 @@ export interface BeaconBatch {
   heardLengthMs?: number;
   /** On a release: the track that everything but the page view belongs to. */
   track?: string;
+  /** In the pool's feed: they asked for the full track and listened on. */
+  wentOn?: true;
 }
 
 // A position may run ahead of the wall clock by buffering jitter; anything
@@ -68,6 +70,8 @@ export class ListenTracker {
   #durationMs = 0;
   #fileLengthMs: number | null = null;
   #confirmedListenedMs = 0;
+  /** What was heard when they asked for the full track after its short; null while they did not. */
+  #askedForWholeAtMs: number | null = null;
   #playing = false;
   #lastPositionMs: number | null = null;
   #lastTickAt = 0;
@@ -130,6 +134,11 @@ export class ListenTracker {
     }
   }
 
+  /** "Full track" in the pool's feed. The press alone counts for nothing, like the one on Play. */
+  askForWhole(): void {
+    this.#askedForWholeAtMs ??= this.#listenedMs;
+  }
+
   /** A seek moves the baseline without counting the jump. */
   seek(positionMs: number, now: number): void {
     this.#newPassFrom(positionMs);
@@ -165,6 +174,8 @@ export class ListenTracker {
         ? { heard, heardLengthMs: Math.ceil(this.#fileLengthMs ?? this.#durationMs) }
         : {}),
       ...(this.#track === undefined ? {} : { track: this.#track }),
+      // Every later batch says it again; the server counts it once.
+      ...(this.#wentOn() ? { wentOn: true } : {}),
     };
   }
 
@@ -180,6 +191,11 @@ export class ListenTracker {
       this.#confirmed.add(event);
     }
     this.#confirmedListenedMs = Math.max(this.#confirmedListenedMs, batch.listenedMs);
+  }
+
+  #wentOn(): boolean {
+    const from = this.#askedForWholeAtMs;
+    return from !== null && countsAsPlay(this.#listenedMs - from);
   }
 
   #markHeard(fromMs: number, toMs: number, durationMs: number): void {

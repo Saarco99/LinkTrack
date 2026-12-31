@@ -63,7 +63,7 @@ const LEAKS = { key: "leaks", href: "/leaks", icon: "search" } as const satisfie
   href: string;
   icon: PixelIconName;
 };
-// Shown only to accounts the track pool is there for. On phones Home links there too.
+// Shown only to accounts the track pool is there for, next to Help on every screen (ADR-0008).
 const POOL = { key: "pool", href: "/pool", icon: "headphones" } as const satisfies {
   key: NavKey;
   href: string;
@@ -236,7 +236,7 @@ export function AppNav({
   const t = useTranslations("nav");
   const isActive = useIsActive();
   const inSettings = isActive("/settings") || isActive("/admin");
-  const mainItems = [...MAIN, ...(showLeaks ? [LEAKS] : []), ...(showPool ? [POOL] : [])];
+  const mainItems = [...MAIN, ...(showLeaks ? [LEAKS] : [])];
   const settingsItems = [...SETTINGS, ...(showPlan ? [PLAN] : []), ...(showAdmin ? [ADMIN] : [])];
   useOneAccount(userId);
   const { signOut, pending, asking, setAsking, leave } = useSignOut();
@@ -277,7 +277,16 @@ export function AppNav({
               ))}
             </ul>
           </div>
-          <SidebarLink item={{ ...HELP, href: helpHref }} active={isActive(HELP.href)} />
+          <ul className="flex flex-col gap-1">
+            {showPool ? (
+              <li>
+                <SidebarLink item={POOL} active={false} />
+              </li>
+            ) : null}
+            <li>
+              <SidebarLink item={{ ...HELP, href: helpHref }} active={isActive(HELP.href)} />
+            </li>
+          </ul>
         </nav>
         <div className="flex items-center gap-2 border-t border-sidebar-border px-3 pt-4">
           <Link
@@ -309,6 +318,16 @@ export function AppNav({
             <Logo />
           </Link>
           <div className="flex items-center gap-1 pointer-coarse:*:size-11">
+            {showPool ? (
+              <Link
+                href={POOL.href}
+                aria-label={t("pool")}
+                title={t("pool")}
+                className="grid size-10 place-items-center text-muted-foreground hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+              >
+                <PixelIcon name={POOL.icon} />
+              </Link>
+            ) : null}
             <Link
               href={helpHref}
               aria-label={t("help")}

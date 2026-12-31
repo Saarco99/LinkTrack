@@ -3,7 +3,13 @@ import { rm } from "node:fs/promises";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { createSubscription, createTrack } from "@tests/integration/fixtures";
-import { POOL_FILE, createArtist, createListener, createUploaded } from "@tests/integration/pool";
+import {
+  POOL_FILE,
+  createArtist,
+  createListener,
+  createUploaded,
+  inTheFeed,
+} from "@tests/integration/pool";
 import { db } from "@/server/db/client";
 import { poolEntry, poolListen, track, trackAudio, user } from "@/server/db/schema";
 import { ENTRY_BYTES_A_DAY, LISTENER_BYTES_A_DAY, type PutInPoolInput } from "@/server/domain/pool";
@@ -11,7 +17,6 @@ import { leavePool, listenerData, saveListenerProfile } from "./listeners";
 import {
   getPoolStanding,
   isInPool,
-  listPool,
   listPoolGenres,
   putInPool,
   streamPoolArtwork,
@@ -48,11 +53,9 @@ const daysPass = (trackId: string, days: number) =>
     })
     .where(eq(poolEntry.trackId, trackId));
 
-const pool = (change: Partial<Parameters<typeof listPool>[0]> = {}) =>
-  listPool({ genre: null, order: "new", page: 1, ...change });
 const inPool = async (trackId: string) => {
   const id = await entryOf(trackId);
-  return (await pool()).tracks.some((row) => row.entryId === id);
+  return (await inTheFeed()).some((row) => row.entryId === id);
 };
 const stream = (entryId: string, userId: string, range: string | null = null) =>
   streamPoolAudio({ entryId, userId, range });
@@ -78,8 +81,7 @@ describe("putting a track in the pool", () => {
       state: "in",
       genres: ["techno", "minimal"],
     });
-    const { tracks, hasMore } = await pool();
-    expect(hasMore).toBe(false);
+    const tracks = await inTheFeed();
     expect(tracks).toHaveLength(1);
     expect(tracks[0]).toMatchObject({
       title: "Night Drive",
@@ -142,7 +144,7 @@ describe("putting a track in the pool", () => {
     await createSubscription(artist.workspaceId, { plan: "pro", status: "active" });
     const more = await Promise.all(trackIds.map((trackId) => put(artist, trackId)));
     expect(more.filter((one) => one.ok)).toHaveLength(3);
-    expect((await pool()).tracks).toHaveLength(3);
+    expect(await inTheFeed()).toHaveLength(3);
   });
 
   it("gives one person with two free accounts one place", async () => {
@@ -206,24 +208,14 @@ describe("putting a track in the pool", () => {
   });
 });
 
-describe("the list", () => {
-  it("filters by any of the genres, counts them, and orders by newest or ending", async () => {
+describe("the genres", () => {
+  it("counts the tracks of each one", async () => {
     const [one, two] = [await createArtist(), await createArtist()];
     const long = await createUploaded(one.workspaceId, "Long");
     const short = await createUploaded(two.workspaceId, "Short");
-    await put(one, long, { genres: ["house"], days: 30 });
-    await daysPass(long, 1);
-    await put(two, short, { genres: ["techno", "house"], days: 7 });
+    await put(one, long, { genres: ["house"] });
+    await put(two, short, { genres: ["techno", "house"] });
 
-    const titles = async (change = {}) => (await pool(change)).tracks.map((row) => row.title);
-    expect(await titles()).toEqual(["Short", "Long"]);
-    expect(await titles({ order: "ending" })).toEqual(["Short", "Long"]);
-    await daysPass(short, 2);
-    expect(await titles()).toEqual(["Long", "Short"]);
-    expect(await titles({ order: "ending" })).toEqual(["Short", "Long"]);
-    expect(await titles({ genre: "techno" })).toEqual(["Short"]);
-    expect(await titles({ genre: "trance" })).toEqual([]);
-    expect(await titles({ page: 2 })).toEqual([]);
     expect(await listPoolGenres()).toEqual([
       { genre: "house", tracks: 2 },
       { genre: "techno", tracks: 1 },
@@ -265,7 +257,7 @@ describe("listening", () => {
     const status = async () => {
       const response = await stream(entryId, userId);
       await response.body?.cancel();
-      const shown = (await pool()).tracks.length > 0;
+      const shown = (await inTheFeed()).length > 0;
       const art = (await streamPoolArtwork(entryId, userId)).status;
       return [response.status, shown, art];
     };

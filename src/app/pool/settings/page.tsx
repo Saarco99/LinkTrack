@@ -2,12 +2,14 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
+import { SignOutButton } from "@/components/auth/sign-out-button";
 import { PageTitle } from "@/components/page-title";
 import { PageLoading } from "@/components/pixel/page-loading";
 import { buttonVariants } from "@/components/ui/button";
 import { requireListener } from "@/server/auth/session";
 import { getActiveMembership } from "@/server/services/workspaces";
 import { ListenerForm } from "../listener-form";
+import { HiddenTracks } from "./hidden-tracks";
 import { LeavePool } from "./leave-pool";
 import { ShownToArtists } from "./shown-to-artists";
 import { StartArtist } from "./start-artist";
@@ -54,8 +56,10 @@ async function Settings() {
           <a href="/pool/my-data" download className={buttonVariants({ variant: "outline" })}>
             {t("download")}
           </a>
+          <SignOutButton>{t("signOut")}</SignOutButton>
         </div>
       </section>
+      <HiddenTracks userId={user.id} />
       <ShownToArtists userId={user.id} />
       {membership === null ? <StartArtist /> : null}
       <LeavePool isArtist={membership !== null} />

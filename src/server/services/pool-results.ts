@@ -98,7 +98,12 @@ export async function recordPoolBeacon(input: {
     const entry = await lockForListener(tx, userId, entryId);
     if (!entry) return;
     /** What this report adds to a day, or null when that is nothing. */
-    const addedTo = (row: { listenedMs: number; played: boolean; depth: number }) => {
+    const addedTo = (row: {
+      listenedMs: number;
+      played: boolean;
+      depth: number;
+      wentOn: boolean;
+    }) => {
       const recorded = recordedOf(row);
       const plan = planBeacon(report, {
         sessionExists: true,
@@ -108,14 +113,13 @@ export async function recordPoolBeacon(input: {
         now,
         trackDurationMs: entry.durationMs,
       });
-      const nothingNew = plan.accepted && plan.newEvents.length + plan.listenedDeltaMs === 0;
-      if (!plan.accepted || nothingNew) return null;
+      if (!plan.accepted) return null;
       const reached = new Set([...recorded, ...plan.newEvents]);
-      return {
-        listenedMs: plan.listenedMs,
-        played: reached.has("play_start"),
-        depth: depthPercent(reached),
-      };
+      const played = reached.has("play_start");
+      const wentOn = row.wentOn || (played && report.wentOn === true);
+      const nothingNew = plan.newEvents.length + plan.listenedDeltaMs === 0;
+      if (nothingNew && wentOn === row.wentOn) return null;
+      return { listenedMs: plan.listenedMs, played, depth: depthPercent(reached), wentOn };
     };
     const thatDay = and(
       eq(poolListen.entryId, entryId),
@@ -127,7 +131,7 @@ export async function recordPoolBeacon(input: {
     let row = await lockRow();
     if (!row) {
       // A few seconds are no reason for a row.
-      if (!addedTo({ listenedMs: 0, played: false, depth: 0 })) return;
+      if (!addedTo({ listenedMs: 0, played: false, depth: 0, wentOn: false })) return;
       await tx
         .insert(poolListen)
         .values({ entryId, workspaceId: entry.workspaceId, userId, day })
@@ -239,6 +243,8 @@ export interface PoolResults {
   plays: number;
   /** People who heard three quarters or more. */
   heardMost: number;
+  /** People who asked for the full track after its short, and listened on. */
+  wentOn: number;
   likes: number;
   wouldPlay: number;
 }
@@ -246,29 +252,34 @@ export interface PoolResults {
 const heardMost = sql`${poolListen.depth} >= ${HEARD_MOST_PERCENT}`;
 const whole = (value: ReturnType<typeof sql>) => sql<number>`(${value})::int`.mapWith(Number);
 
+const listens = sql`from ${poolListen} where ${poolListen.entryId} = ${poolEntry.id} and ${poolListen.played} and not ${poolListen.counted}`;
+const reactions = sql`from ${poolReaction} where ${poolReaction.entryId} = ${poolEntry.id}`;
+
+/** The numbers of a stay, for a query on pool_entry. Listeners who left are in the `gone_*` totals. */
+export const stayNumbers = {
+  listeners: whole(
+    sql`${poolEntry.goneListeners} + (select count(distinct ${poolListen.userId}) ${listens})`,
+  ),
+  plays: whole(sql`${poolEntry.gonePlays} + (select count(*) ${listens})`),
+  heardMost: whole(
+    sql`${poolEntry.goneHeardMost} + (select count(distinct ${poolListen.userId}) ${listens} and ${heardMost})`,
+  ),
+  wentOn: whole(
+    sql`${poolEntry.goneWentOn} + (select count(distinct ${poolListen.userId}) ${listens} and ${poolListen.wentOn})`,
+  ),
+  likes: whole(sql`${poolEntry.goneLikes} + (select count(${poolReaction.likedAt}) ${reactions})`),
+  wouldPlay: whole(
+    sql`${poolEntry.goneWouldPlay} + (select count(${poolReaction.wouldPlayAt}) ${reactions})`,
+  ),
+};
+
 /** The numbers of a track's newest stay in the pool; null when it was never in. */
 export async function poolResults(
   workspaceId: string,
   trackId: string,
 ): Promise<PoolResults | null> {
-  const listens = sql`from ${poolListen} where ${poolListen.entryId} = ${poolEntry.id} and ${poolListen.played} and not ${poolListen.counted}`;
-  const reactions = sql`from ${poolReaction} where ${poolReaction.entryId} = ${poolEntry.id}`;
   const [row] = await db()
-    .select({
-      listeners: whole(
-        sql`${poolEntry.goneListeners} + (select count(distinct ${poolListen.userId}) ${listens})`,
-      ),
-      plays: whole(sql`${poolEntry.gonePlays} + (select count(*) ${listens})`),
-      heardMost: whole(
-        sql`${poolEntry.goneHeardMost} + (select count(distinct ${poolListen.userId}) ${listens} and ${heardMost})`,
-      ),
-      likes: whole(
-        sql`${poolEntry.goneLikes} + (select count(${poolReaction.likedAt}) ${reactions})`,
-      ),
-      wouldPlay: whole(
-        sql`${poolEntry.goneWouldPlay} + (select count(${poolReaction.wouldPlayAt}) ${reactions})`,
-      ),
-    })
+    .select(stayNumbers)
     .from(poolEntry)
     .where(and(eq(poolEntry.workspaceId, workspaceId), eq(poolEntry.trackId, trackId)))
     .orderBy(desc(poolEntry.startsAt), desc(poolEntry.createdAt))

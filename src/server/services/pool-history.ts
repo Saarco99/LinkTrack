@@ -113,6 +113,7 @@ export async function clearHistory(userId: string): Promise<void> {
         listenedMs: 0,
         played: false,
         depth: 0,
+        wentOn: false,
         // Played again today, it is no second play for the artist.
         counted: or(poolListen.counted, poolListen.played),
       })

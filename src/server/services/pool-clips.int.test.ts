@@ -3,13 +3,19 @@ import { readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { and, eq, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { POOL_FILE, createArtist, createListener, createUploaded } from "@tests/integration/pool";
+import {
+  POOL_FILE,
+  createArtist,
+  createListener,
+  createUploaded,
+  inTheFeed,
+} from "@tests/integration/pool";
 import type { ClipEncoder } from "@/server/audio/clip-encoder";
 import { ProgramError } from "@/server/audio/programs";
 import { db } from "@/server/db/client";
 import { poolClip, poolEntry, poolListen, track, trackAudio, workspace } from "@/server/db/schema";
 import { LISTENER_BYTES_A_DAY } from "@/server/domain/pool";
-import { listPool, moveClip, putInPool, streamPoolAudio, takeOutOfPool } from "./pool";
+import { moveClip, putInPool, streamPoolAudio, takeOutOfPool } from "./pool";
 import { forgetFailedClips, tendPoolClips } from "./pool-clips";
 import { removeTrackAudio, uploadTrackAudio } from "./track-audio";
 
@@ -50,7 +56,7 @@ async function inPool(
   const put = { ...artist, trackId, genres: ["techno" as const], days: 14, clipStart };
   expect(await putInPool(put)).toEqual({ ok: true });
   const listener = await createListener();
-  const shown = async () => (await listPool({ genre: null, order: "new", page: 1 })).tracks[0]!;
+  const shown = async () => (await inTheFeed())[0]!;
   const { entryId } = await shown();
   const hear = async (clipVersion: string | null, userId = listener) => {
     const response = await streamPoolAudio({ entryId, userId, range: null, clipVersion });

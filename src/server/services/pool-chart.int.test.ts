@@ -1,14 +1,14 @@
 import { rm } from "node:fs/promises";
 import { eq, inArray, sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createArtist, createListener, createUploaded } from "@tests/integration/pool";
+import { createArtist, createListener, createUploaded, inTheFeed } from "@tests/integration/pool";
 import { createChannelAccount } from "@tests/integration/fixtures";
 import { db } from "@/server/db/client";
 import { channelAccount, poolChart, poolEntry, poolListen, user } from "@/server/db/schema";
 import type { Genre } from "@/server/domain/genres";
 import { saveListenerProfile } from "./listeners";
 import * as listeners from "./listeners";
-import { listPool, putInPool, takeOutOfPool } from "./pool";
+import { putInPool, takeOutOfPool } from "./pool";
 import { poolPlaces, workOutPoolChart } from "./pool-chart";
 import { blockFromPool } from "./pool-reports";
 import { reactInPool } from "./pool-results";
@@ -66,7 +66,7 @@ const pointsOf = async ({ entryId }: Entry) => {
   return row?.points ?? null;
 };
 const top = async (genre: Genre | null = null) =>
-  (await listPool({ genre, order: "top", page: 1 })).tracks.map((track) => track.title);
+  (await inTheFeed({ genres: genre ? [genre] : null, order: "top" })).map((track) => track.title);
 
 describe("who counts", () => {
   it("needs 5 listeners, and gives each one the same however often they play", async () => {
@@ -206,12 +206,7 @@ describe("the list", () => {
 
     expect(await top()).toEqual(["Third", "Second", "First"]);
     expect(await top("techno")).toEqual(["Second", "First"]);
-    expect(await listPool({ genre: null, order: "top", page: 7 })).toMatchObject({
-      hasMore: false,
-      workedOutAt: expect.any(Date),
-      tracks: [{}, {}, {}],
-    });
-    expect((await listPool({ genre: null, order: "new", page: 1 })).tracks).toHaveLength(4);
+    expect(await inTheFeed()).toHaveLength(4);
     expect(await poolPlaces(second.workspaceId, second.trackId)).toEqual([
       { genre: null, place: 2 },
       { genre: "house", place: 2 },

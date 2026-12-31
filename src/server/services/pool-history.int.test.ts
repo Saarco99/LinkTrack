@@ -131,7 +131,14 @@ it("clears the history, and keeps the artist's numbers, the likes and today's tr
     await reactInPool({ userId, entryId: track.entryId, reaction: "like", on: true });
   }
   const before = await poolResults(track.workspaceId, track.trackId);
-  expect(before).toEqual({ listeners: 2, plays: 4, heardMost: 2, likes: 2, wouldPlay: 0 });
+  expect(before).toEqual({
+    listeners: 2,
+    plays: 4,
+    heardMost: 2,
+    wentOn: 0,
+    likes: 2,
+    wouldPlay: 0,
+  });
 
   // Twice at once: the totals are added one time.
   await Promise.all([clearHistory(mara), clearHistory(mara)]);

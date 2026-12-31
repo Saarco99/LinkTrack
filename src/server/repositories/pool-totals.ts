@@ -23,19 +23,21 @@ export async function keepTotalsOf(
       select entry_id,
         sum(plays)::int as plays,
         max(heard_most)::int as heard_most,
+        max(went_on)::int as went_on,
         sum(likes)::int as likes,
         sum(would_play)::int as would_play
       from (
         select entry_id,
           count(*) as plays,
           max((depth >= ${HEARD_MOST_PERCENT})::int) as heard_most,
+          max(went_on::int) as went_on,
           0 as likes,
           0 as would_play
         from ${poolListen}
         where user_id = ${userId} and played and not counted
         group by entry_id
         union all
-        select entry_id, 0, 0, (liked_at is not null)::int, (would_play_at is not null)::int
+        select entry_id, 0, 0, 0, (liked_at is not null)::int, (would_play_at is not null)::int
         from ${poolReaction}
         where user_id = ${userId} and ${what === "everything"}
       ) as rows
@@ -50,6 +52,7 @@ export async function keepTotalsOf(
       gone_listeners = gone_listeners + (theirs.plays > 0)::int,
       gone_plays = gone_plays + theirs.plays,
       gone_heard_most = gone_heard_most + theirs.heard_most,
+      gone_went_on = gone_went_on + theirs.went_on,
       gone_likes = gone_likes + theirs.likes,
       gone_would_play = gone_would_play + theirs.would_play
     from theirs join stays on stays.id = theirs.entry_id
