@@ -1,6 +1,6 @@
 {
-  "id": "4c6777a7-c1e0-40e9-8661-7c29d0987d80",
-  "prevId": "2b3f50f0-1a37-4dfe-9024-91a94a7a1d0d",
+  "id": "9b049db7-641f-420e-aa46-87b770208637",
+  "prevId": "4272c011-ecf2-461f-a847-c4193f01cbc7",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -10196,6 +10196,89 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.pool_chat_block": {
+      "name": "pool_chat_block",
+      "schema": "",
+      "columns": {
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "pool_chat_block_user_id_idx": {
+          "name": "pool_chat_block_user_id_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "pool_chat_block_workspace_id_workspace_id_fk": {
+          "name": "pool_chat_block_workspace_id_workspace_id_fk",
+          "tableFrom": "pool_chat_block",
+          "tableTo": "workspace",
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "pool_chat_block_user_id_user_id_fk": {
+          "name": "pool_chat_block_user_id_user_id_fk",
+          "tableFrom": "pool_chat_block",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "pool_chat_block_workspace_id_user_id_pk": {
+          "name": "pool_chat_block_workspace_id_user_id_pk",
+          "columns": [
+            "workspace_id",
+            "user_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.pool_clip": {
       "name": "pool_clip",
       "schema": "",
@@ -11478,6 +11561,21 @@
           ],
           "isUnique": true,
           "where": "\"pool_report\".\"decided_at\" is null and \"pool_report\".\"about_message\"",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "pool_report_message_id_idx": {
+          "name": "pool_report_message_id_idx",
+          "columns": [
+            {
+              "expression": "message_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
           "concurrently": false,
           "method": "btree",
           "with": {}
