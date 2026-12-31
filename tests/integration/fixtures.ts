@@ -51,6 +51,7 @@ import {
   poolChat,
   poolChatBlock,
   poolClip,
+  poolDownload,
   poolEntry,
   poolHidden,
   poolListen,
@@ -277,6 +278,7 @@ export async function createFullTree(workspaceId: string) {
   await database
     .insert(poolMessage)
     .values({ chatId, workspaceId, fromArtist: false, entryId, body: "Great drop." });
+  await database.insert(poolDownload).values({ workspaceId, entryId, userId: ownerId });
   await database
     .insert(poolNotification)
     .values({ userId: ownerId, kind: "time_over", workspaceId, entryId });

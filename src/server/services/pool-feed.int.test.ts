@@ -86,7 +86,7 @@ it("gives the tracks in the order asked for, without the ones that left meanwhil
   expect(await feedTracks(mara, [])).toEqual([]);
   // Nothing that names the workspace, the account, the track itself or a file.
   expect(JSON.stringify(tracks)).not.toMatch(
-    new RegExp(`${one.workspaceId}|${one.userId}|${one.trackId}|Account name|master|mp3`),
+    new RegExp(`${one.workspaceId}|${one.userId}|${one.trackId}|Account name|master|\\.mp3`),
   );
 });
 

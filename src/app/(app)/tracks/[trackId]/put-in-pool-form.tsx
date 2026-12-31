@@ -9,6 +9,7 @@ import { useErrorText } from "@/components/use-error-text";
 import { useFirstError } from "@/components/use-first-error";
 import { GENRES, type Genre } from "@/server/domain/genres";
 import { DEFAULT_POOL_DAYS, POOL_DAYS } from "@/server/domain/pool";
+import { DownloadFields } from "./download-fields";
 import type { PutInPoolState } from "./pool-actions";
 import { ShortPicker, type ShortTrack } from "./short-picker";
 
@@ -18,6 +19,7 @@ export function PutInPoolForm({
   suggested,
   allowed,
   short,
+  marksOn,
 }: {
   action: (state: PutInPoolState, formData: FormData) => Promise<PutInPoolState>;
   suggested: Genre | null;
@@ -25,6 +27,7 @@ export function PutInPoolForm({
   allowed: number;
   /** Null for a track with nothing to choose: too short, or without a waveform. */
   short: { track: ShortTrack; first: number } | null;
+  marksOn: boolean;
 }) {
   const t = useTranslations("tracks.pool");
   const tGenres = useTranslations("genres");
@@ -38,6 +41,8 @@ export function PutInPoolForm({
     mainGenre: suggested ?? "",
     days: String(DEFAULT_POOL_DAYS),
     messages: "yes",
+    downloads: "ask",
+    downloadFile: "mp3",
   };
   const error = (name: string) => errorText(failed?.fieldErrors[name]);
   const options = GENRES.map((genre) => ({ value: genre, label: tGenres(genre) }));
@@ -83,6 +88,12 @@ export function PutInPoolForm({
         label={t("messages.allow")}
         hint={t("messages.allowHint")}
         defaultChecked={values.messages === "yes"}
+      />
+      <DownloadFields
+        key={`${values.downloads}-${values.downloadFile}`}
+        downloads={values.downloads ?? ""}
+        downloadFile={values.downloadFile ?? ""}
+        marksOn={marksOn}
       />
       <p className="border-s-2 border-signal ps-3 text-sm">{t("warning")}</p>
       <CheckboxField

@@ -5,10 +5,12 @@ import { z } from "zod";
 import { fieldErrorsOf, readForm, type FieldErrors, type FormValues } from "@/lib/form";
 import { requireMember } from "@/server/auth/session";
 import { clipStartSchema, putInPoolSchema } from "@/server/domain/pool";
+import { poolDownloadsSchema } from "@/server/domain/pool-download";
 import { poolIsThereFor } from "@/server/services/listeners";
 import {
   moveClip,
   putInPool,
+  setDownloads,
   setTakesMessages,
   takeOutOfPool,
   type PoolProblem,
@@ -22,6 +24,8 @@ const FIELDS = [
   "days",
   "clipStart",
   "messages",
+  "downloads",
+  "downloadFile",
   "rights",
 ];
 
@@ -54,14 +58,14 @@ export async function putInPoolAction(
   return { status: "idle" };
 }
 
-export type MoveShortState = "idle" | "saved" | "error";
+export type SavedState = "idle" | "saved" | "error";
 
 /** The artist chose other 45 seconds for a track that is in. */
 export async function moveShortAction(
   trackId: string,
-  _previous: MoveShortState,
+  _previous: SavedState,
   formData: FormData,
-): Promise<MoveShortState> {
+): Promise<SavedState> {
   const { membership } = await requireMember();
   const parsed = clipStartSchema.safeParse({ clipStart: formData.get("clipStart") });
   if (!idSchema.safeParse(trackId).success || !parsed.success) return "error";
@@ -85,4 +89,21 @@ export async function setTakesMessagesAction(trackId: string, on: boolean): Prom
   if (!parsed.success) return;
   await setTakesMessages(membership.workspaceId, parsed.data.trackId, parsed.data.on);
   refresh();
+}
+
+/** Who may download it and which file, from now on. Works while the pool is closed too. */
+export async function setDownloadsAction(
+  trackId: string,
+  _previous: SavedState,
+  formData: FormData,
+): Promise<SavedState> {
+  const { membership } = await requireMember();
+  const parsed = poolDownloadsSchema.safeParse({
+    downloads: formData.get("downloads"),
+    downloadFile: formData.get("downloadFile"),
+  });
+  if (!idSchema.safeParse(trackId).success || !parsed.success) return "error";
+  if (!(await setDownloads(membership.workspaceId, trackId, parsed.data))) return "error";
+  refresh();
+  return "saved";
 }

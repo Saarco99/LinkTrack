@@ -23,6 +23,7 @@ import {
   type RoleCount,
 } from "@/server/domain/pool-feed";
 import { canBeHeard, inChartOrder, poolTracks, type PoolTrack } from "./pool";
+import { downloadOffers, type DownloadOffer } from "./pool-downloads";
 import { inOrderForYou } from "./pool-for-you";
 import { openReportsOf } from "./pool-reports";
 import { isOwn, stayNumbers, type PoolResults } from "./pool-results";
@@ -134,6 +135,8 @@ export interface FeedTrack extends PoolTrack {
   heard: boolean;
   /** They reported it and wait for a decision. */
   reported: boolean;
+  /** What there is to download, or to ask for. Null: nothing, as on their own track. */
+  download: DownloadOffer | null;
   /** Their own track: nothing to press, and all of its numbers. */
   own: OwnTrackNumbers | null;
 }
@@ -157,9 +160,10 @@ export async function feedTracks(
   entryIds: readonly string[],
 ): Promise<FeedTrack[]> {
   if (entryIds.length === 0) return [];
-  const [tracks, reported, rows] = await Promise.all([
+  const [tracks, reported, downloads, rows] = await Promise.all([
     poolTracks(entryIds),
     openReportsOf(userId, entryIds),
+    downloadOffers(userId, entryIds),
     db()
       .select({
         entryId: poolEntry.id,
@@ -188,6 +192,7 @@ export async function feedTracks(
           {
             ...theirs,
             reported: reported.has(entryId),
+            download: downloads.get(entryId) ?? null,
             numbers: shownNumbers(numbers),
             own: own
               ? {

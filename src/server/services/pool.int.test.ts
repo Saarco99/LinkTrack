@@ -96,7 +96,7 @@ describe("putting a track in the pool", () => {
     expect(tracks[0]!.msLeft).toBeLessThanOrEqual(14 * day);
     // Nothing that names the workspace, the account or a file.
     expect(JSON.stringify(tracks)).not.toMatch(
-      new RegExp(`${artist.workspaceId}|Account name|${artist.userId}|${trackId}|master|mp3`),
+      new RegExp(`${artist.workspaceId}|Account name|${artist.userId}|${trackId}|master|\\.mp3`),
     );
 
     await daysPass(trackId, 14);

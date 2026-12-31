@@ -250,7 +250,9 @@ function Matches({ matches, timeZone }: { matches: Match[]; timeZone: string }) 
           </ul>
         </>
       )}
-      <p className="text-sm text-muted-foreground">{t("askFirst")}</p>
+      <p className="text-sm text-muted-foreground">
+        {t(matches.every(({ fromPool }) => fromPool) ? "askFirstPool" : "askFirst")}
+      </p>
     </>
   );
 }
@@ -274,7 +276,15 @@ function MatchText({ match, timeZone }: { match: Match; timeZone: string }) {
     em: (chunks: ReactNode) => <em>{chunks}</em>,
     person: () => <Person match={match} />,
   };
-  const source = match.fromCatalog ? <> {t("fromCatalog")}</> : null;
+  if (match.fromPool && match.recipientName === null) return <p>{t.rich("leftPool", parts)}</p>;
+  if (match.fromPool && match.firstDownloadedAt === null) {
+    return <p>{t.rich("poolWithoutTime", parts)}</p>;
+  }
+  const source = match.fromCatalog ? (
+    <> {t("fromCatalog")}</>
+  ) : match.fromPool ? (
+    <> {t("fromPool")}</>
+  ) : null;
   if (match.firstDownloadedAt === null) {
     return (
       <p>

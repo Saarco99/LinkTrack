@@ -51,6 +51,7 @@ export async function lockForListener(tx: Transaction, userId: string, entryId: 
     .select({
       workspaceId: poolEntry.workspaceId,
       takesMessages: poolEntry.takesMessages,
+      downloads: poolEntry.downloads,
       durationMs: trackAudio.durationMs,
     })
     .from(poolEntry)

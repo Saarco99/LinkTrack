@@ -12,6 +12,7 @@ import {
   useState,
 } from "react";
 import {
+  answerDownloadAction,
   blockChatAction,
   readChatAction,
   reportMessageAction,
@@ -39,7 +40,7 @@ import {
   type StartProblem,
   type WriteProblem,
 } from "@/server/domain/pool-chat";
-import type { ChatMessage, ChatView } from "@/server/services/pool-chats";
+import type { ChatMessage, ChatView, QuestionState } from "@/server/services/pool-chats";
 import { setInboxCount } from "./inbox-badge";
 import { ReportForm } from "./report-form";
 import { useChat, type ChatTrouble } from "./use-chat";
@@ -151,6 +152,7 @@ function OneChat({
             chat={chat}
             hasOlder={known.hasOlder}
             loadOlder={loadOlder}
+            change={change}
             isReporting={isReporting}
             isAtTheEnd={isAtTheEnd}
             setAtTheEnd={setAtTheEnd}
@@ -269,7 +271,7 @@ function ChatOptions({
   const [busy, setBusy] = useState<Doing | null>(null);
   const [answer, setAnswer] = useState<string | null>(null);
   const toggle = useRef<HTMLButtonElement>(null);
-  const hasMessages = chat.messages.some(({ from, text }) => from !== chat.side && text !== null);
+  const hasMessages = chat.messages.some(({ from, text }) => from !== chat.side && Boolean(text));
   const isListener = chat.side === "listener";
   const mayShare = chat.problem === null || chat.problem === "wait";
 
@@ -407,6 +409,7 @@ function Talk({
   chat,
   hasOlder,
   loadOlder,
+  change,
   isReporting,
   isAtTheEnd,
   setAtTheEnd,
@@ -417,6 +420,7 @@ function Talk({
   chat: ChatView;
   hasOlder: boolean;
   loadOlder: () => Promise<boolean>;
+  change: Change;
   isReporting: boolean;
   isAtTheEnd: boolean;
   setAtTheEnd: (is: boolean) => void;
@@ -508,7 +512,9 @@ function Talk({
             const pause = before ? Date.parse(message.at) - Date.parse(before.at) > PAUSE_MS : true;
             // Not again after each answer, which names no track.
             const named = messages.slice(0, at).findLast(({ track }) => track !== null)?.track;
-            const about = message.track !== null && message.track !== named;
+            // A question names its track itself.
+            const about =
+              message.track !== null && message.track !== named && message.question === null;
             return (
               <Fragment key={message.id}>
                 {pause || about ? (
@@ -525,21 +531,50 @@ function Talk({
                     isMine ? "items-end self-end" : "items-start self-start",
                   )}
                 >
-                  <p
-                    dir="auto"
-                    className={cn(
-                      "px-3 py-2 text-base wrap-anywhere whitespace-pre-wrap",
-                      message.text === null
-                        ? "border border-dashed text-muted-foreground"
-                        : isMine
-                          ? "bg-primary text-primary-foreground"
-                          : "bg-secondary text-secondary-foreground",
-                    )}
-                  >
-                    <span className="sr-only">{isMine ? t("fromYou") : t("from", { name })} </span>
-                    {message.text === null ? t("deleted") : <Words text={message.text} />}
-                  </p>
-                  {isReporting && !isMine && message.text !== null ? (
+                  {message.question === null ? null : (
+                    <p className="flex items-start gap-2 border px-3 py-2 text-sm wrap-anywhere">
+                      <PixelIcon name="download" className="mt-0.5 shrink-0 text-signal" />
+                      <span>
+                        <span className="sr-only">
+                          {isMine ? t("fromYou") : t("from", { name })}{" "}
+                        </span>
+                        {message.track === null
+                          ? t("question.ask")
+                          : t.rich("question.askTrack", {
+                              track: () => <bdi className="font-medium">{message.track}</bdi>,
+                            })}
+                      </span>
+                    </p>
+                  )}
+                  {message.text === "" ? null : (
+                    <p
+                      dir="auto"
+                      className={cn(
+                        "px-3 py-2 text-base wrap-anywhere whitespace-pre-wrap",
+                        message.text === null
+                          ? "border border-dashed text-muted-foreground"
+                          : isMine
+                            ? "bg-primary text-primary-foreground"
+                            : "bg-secondary text-secondary-foreground",
+                      )}
+                    >
+                      <span className="sr-only">
+                        {isMine ? t("fromYou") : t("from", { name })}{" "}
+                      </span>
+                      {message.text === null ? t("deleted") : <Words text={message.text} />}
+                    </p>
+                  )}
+                  {message.question === null ? null : (
+                    <Question
+                      messageId={message.id}
+                      state={message.question}
+                      track={message.track}
+                      isMine={isMine}
+                      mayAnswer={chat.problem === null || chat.problem === "wait"}
+                      change={change}
+                    />
+                  )}
+                  {isReporting && !isMine && message.text ? (
                     <ReportForm
                       // Made after a press, never on the server, so the id can be bound here.
                       action={reportMessageAction.bind(null, message.id)}
@@ -576,6 +611,80 @@ function Talk({
           <PixelIcon name="down" />
           {t("newMessage")}
         </Button>
+      ) : null}
+    </>
+  );
+}
+
+/** Where a question for a download stands, and the artist's answer to it. */
+function Question({
+  messageId,
+  state,
+  track,
+  isMine,
+  mayAnswer,
+  change,
+}: {
+  messageId: string;
+  state: QuestionState;
+  track: string | null;
+  isMine: boolean;
+  /** Not after a block, by either side. */
+  mayAnswer: boolean;
+  change: Change;
+}) {
+  const t = useTranslations("pool.chat.question");
+  const [busy, setBusy] = useState<"allow" | "decline" | null>(null);
+  const [failed, setFailed] = useState(false);
+  const says = useRef<HTMLParagraphElement>(null);
+  const answer = async (allow: boolean) => {
+    if (busy) return;
+    setBusy(allow ? "allow" : "decline");
+    const changed = await change(() => answerDownloadAction(messageId, allow));
+    setBusy(null);
+    setFailed(!changed);
+    // The button may be gone, and the focus with it.
+    if (changed) says.current?.focus({ preventScroll: true });
+  };
+  const canAnswer = !isMine && mayAnswer && (state === "waiting" || state === "declined");
+  const text = isMine
+    ? t(state === "allowed" ? "allowedToYou" : "waiting")
+    : state === "waiting"
+      ? null
+      : t(state);
+  const label = { track: track ?? "" };
+  return (
+    <>
+      <p
+        ref={says}
+        role="status"
+        tabIndex={-1}
+        className="text-sm text-muted-foreground outline-none empty:hidden"
+      >
+        {failed ? t("failed") : text}
+      </p>
+      {canAnswer ? (
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            pending={busy === "allow"}
+            aria-label={t("allowLabel", label)}
+            onClick={() => void answer(true)}
+          >
+            {t("allow")}
+          </Button>
+          {state === "waiting" ? (
+            <Button
+              type="button"
+              variant="outline"
+              pending={busy === "decline"}
+              aria-label={t("declineLabel", label)}
+              onClick={() => void answer(false)}
+            >
+              {t("decline")}
+            </Button>
+          ) : null}
+        </div>
       ) : null}
     </>
   );

@@ -5,6 +5,7 @@ import { MESSAGE_MAX } from "@/server/domain/pool-chat";
 const { findInbox, chats, news, reportMessage, sendPoolEmails } = vi.hoisted(() => ({
   findInbox: vi.fn(),
   chats: {
+    answerDownload: vi.fn(),
     blockChat: vi.fn(),
     markChatRead: vi.fn(),
     readChat: vi.fn(),
@@ -74,6 +75,7 @@ it("does nothing for a signed-out visitor, or an account without an inbox", asyn
   expect(await actions.shareEmailAction(ID, true)).toBeNull();
   expect(await actions.blockChatAction(ID, true)).toBeNull();
   expect(await actions.saveContactAction(ID)).toBeNull();
+  expect(await actions.answerDownloadAction(SENT, true)).toBeNull();
   expect(await actions.reportMessageAction(ID, idle, report("illegal"))).toMatchObject({
     problem: "gone",
   });
@@ -100,12 +102,29 @@ it("does nothing with an id that is none, and never asks the database for it", a
   // @ts-expect-error A Server Action gets whatever a browser sends.
   expect(await actions.blockChatAction(ID, "yes")).toBeNull();
   expect(await actions.saveContactAction(bad)).toBeNull();
+  expect(await actions.answerDownloadAction(bad, true)).toBeNull();
+  // @ts-expect-error As above.
+  expect(await actions.answerDownloadAction(SENT, "yes")).toBeNull();
   expect(await actions.reportMessageAction(bad, idle, report("illegal"))).toMatchObject({
     problem: "gone",
   });
   // @ts-expect-error As above.
   expect(await actions.setInboxEmailAction("yes")).toBeNull();
   expectNothing();
+});
+
+it("answers a question for a download, and gives the chat as it is now", async () => {
+  chats.answerDownload.mockResolvedValue(ID);
+  expect(await actions.answerDownloadAction(SENT, true)).toEqual(chat);
+  expect(chats.answerDownload).toHaveBeenCalledExactlyOnceWith(who, {
+    messageId: SENT,
+    allow: true,
+  });
+  expect(chats.readChat).toHaveBeenCalledExactlyOnceWith(who, ID);
+  // Somebody else's question, or one for a track that left.
+  chats.answerDownload.mockResolvedValue(null);
+  expect(await actions.answerDownloadAction(SENT, false)).toBeNull();
+  expect(chats.readChat).toHaveBeenCalledOnce();
 });
 
 describe("sending", () => {

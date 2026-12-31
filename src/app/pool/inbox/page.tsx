@@ -167,6 +167,12 @@ async function ChatRow({ chat }: { chat: ChatSummary }) {
                 t(chat.side === "artist" ? "onlyAddress" : "onlyYourAddress")
               ) : last.text === null ? (
                 tChat("deleted")
+              ) : last.asksDownload ? (
+                last.text === "" ? (
+                  t("asks")
+                ) : (
+                  t.rich("asksWith", { text: () => <bdi>{last.text}</bdi> })
+                )
               ) : last.from === chat.side ? (
                 t.rich("you", { text: () => <bdi>{last.text}</bdi> })
               ) : (

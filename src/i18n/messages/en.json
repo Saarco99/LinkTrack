@@ -1721,12 +1721,12 @@
     },
     "welcome": {
       "title": "Tell us who you are",
-      "text": "Artists see how many people like their track, not who. Your name shows only when you write to an artist.",
+      "text": "Artists see how many people like their track, not who. Your name shows only when you write to an artist, ask for a download or download a track.",
       "submit": "Continue"
     },
     "profile": {
       "publicName": "Name artists see",
-      "publicNameHint": "Next to the messages you write to artists.",
+      "publicNameHint": "Next to the messages you write to artists, and next to your downloads.",
       "role": "I am a",
       "pickRole": "Choose one",
       "genres": "Genres you like",
@@ -1916,6 +1916,20 @@
         "wait": "You sent {count} messages. You can write again when {name} answers.",
         "messages_off": "This artist takes no messages about this track.",
         "too_many_chats": "You wrote to {most} new artists today. Write to this one tomorrow."
+      },
+      "question": {
+        "ask": "Asks for a download",
+        "askTrack": "Asks for a download of <track></track>",
+        "allow": "Allow",
+        "allowLabel": "Allow the download of {track}",
+        "decline": "Not now",
+        "declineLabel": "Not now: the download of {track}",
+        "allowed": "You said yes. They got a notification, and can download it while it is in the pool.",
+        "allowedToYou": "The artist said yes. You can download it in the pool while the track is there.",
+        "declined": "You said not now. They are not told. You can still allow it.",
+        "waiting": "Waits for the artist's answer.",
+        "over": "This track cannot be downloaded any more.",
+        "failed": "That did not work. The track may have left the pool."
       }
     },
     "inbox": {
@@ -1926,12 +1940,14 @@
       "new": "{count, plural, one {# new} other {# new}}",
       "noneListener": "No messages yet. Press \"Message\" on a track in the pool to start a chat.",
       "noneArtist": "No messages yet. Listeners can write to you from your tracks in the pool, and you can write to artists from theirs.",
-      "noneNew": "Nothing new. We tell you here when a track you like leaves the pool soon, and how your own tracks do.",
+      "noneNew": "Nothing new. We tell you here when an artist lets you download a track, when a track you like leaves the pool soon, and how your own tracks do.",
       "onlyAddress": "Shares an email address with you.",
       "onlyYourAddress": "Can see your email address.",
       "you": "You: <text></text>",
       "ended": "Closed",
-      "back": "Back to the inbox"
+      "back": "Back to the inbox",
+      "asks": "Asks for a download",
+      "asksWith": "Asks for a download: <text></text>"
     },
     "inboxEmail": {
       "title": "Email about new messages",
@@ -1948,7 +1964,8 @@
       "top_ten": "<track></track> is in the Top 10.",
       "listeners": "{count, plural, one {# person} other {# people}} played <track></track>.",
       "time_over": "The time of <track></track> in the pool is over.",
-      "withheld": "A track that is not available any more"
+      "withheld": "A track that is not available any more",
+      "download_allowed": "You can download <track></track> now. The artist said yes."
     },
     "emailOff": {
       "title": "Turn off the email about new messages?",
@@ -2013,7 +2030,7 @@
       "allTracks": "All tracks",
       "clear": {
         "button": "Clear my history",
-        "text": "This deletes what you played and how far, the tracks you swiped past, and the points your plays gave to the Top 10. Artists keep their numbers, without anything about you. Your likes stay. How much sound you got today is kept for up to two days, for the daily limit.",
+        "text": "This deletes what you played and how far, the tracks you swiped past, and the points your plays gave to the Top 10. Artists keep their numbers, without anything about you. Your likes, messages and downloads stay: an artist still sees what you downloaded. How much sound you got today is kept for up to two days, for the daily limit.",
         "question": "Delete what you played, how far, and what you swiped past? This cannot be undone.",
         "done": "Your history is deleted."
       }
@@ -2121,6 +2138,30 @@
           "others": "Others"
         },
         "only": "Only you see all of these. Everybody else sees how many listened, liked it and would play it."
+      },
+      "download": {
+        "button": "Download",
+        "buttonLabel": "Download {track}",
+        "title": "Download {track}",
+        "name": "The artist sees that you downloaded it: your name ({name}), your role, and when.",
+        "marked": "Your copy carries an inaudible mark that leads to you. If it turns up somewhere else, the artist can find out that it was yours.",
+        "format": "You get {format, select, mp3 {an MP3} flac {a FLAC} aiff {an AIFF} other {a WAV}} file.",
+        "start": "Download",
+        "preparing": "Your copy is being made. This can take up to a minute.",
+        "started": "Your download has started.",
+        "again": "Nothing happened? <link>Get the file</link>",
+        "not_prepared": "Your copy could not be made just now. Try again in a minute.",
+        "failed": "That did not work. Try again.",
+        "gone": "You cannot download this track any more.",
+        "new_account": "On your first day you cannot download yet. Downloads open for you on <time></time>.",
+        "used_up": "That was the most you can download in one day. Downloads are back on <time></time>.",
+        "ask": "Ask for a download",
+        "askHint": "The artist decides.",
+        "askWhat": "The artist sees your name ({name}), your role and your words, and can write back to you in your inbox.",
+        "words": "A few words (optional)",
+        "wordsHint": "For example, where you want to play it.",
+        "send": "Send the question",
+        "asked": "You asked for a download. You get a notification if the artist says yes."
       }
     }
   },
@@ -2542,7 +2583,7 @@
         "removed": "LinkTrack took it out",
         "blocked": "Not for your account"
       },
-      "intro": "In the pool, everybody with a listener account can hear this track for a few days, by genre. Nobody can download it, and it leaves by itself when the time is over.",
+      "intro": "In the pool, everybody with a listener account can hear this track for a few days, by genre. You decide who may download it, and it leaves by itself when the time is over.",
       "mainGenre": "Main genre",
       "secondGenre": "Second genre (optional)",
       "thirdGenre": "Third genre (optional)",
@@ -2601,7 +2642,7 @@
         "heardMost": "Heard three quarters or more",
         "likes": "Likes",
         "wouldPlay": "\"I'd play it\"",
-        "note": "A play is more than 5 seconds, once per person and day. You see a name only when a listener writes to you. Your own listening does not count, and your private links are counted apart.",
+        "note": "A play is more than 5 seconds, once per person and day. You see a name only when a listener writes to you, asks for a download or downloads. Your own listening does not count, and your private links are counted apart.",
         "places": {
           "all": "Place {place} in the Top 10",
           "genre": "Place {place} in the Top 10 of {genre}"
@@ -2619,6 +2660,31 @@
         "turnOn": "Take messages",
         "turnOff": "Take no messages",
         "goOn": "Chats that you have already go on either way."
+      },
+      "downloads": {
+        "who": "Who may download it",
+        "ask": "Ask me each time",
+        "askHint": "Their question comes to your inbox, and you say yes or not now. They can write to you there.",
+        "everybody": "Everybody in the pool",
+        "everybodyHint": "Anybody with a listener account can take the file with them.",
+        "nobody": "Nobody",
+        "nobodyHint": "People can only listen.",
+        "file": "Which file they get",
+        "mp3": "The MP3 copy (320 kbit/s)",
+        "upload": "The file you uploaded, in full quality",
+        "uploadHint": "A FLAC or AIFF arrives as a WAV.",
+        "marked": "You see the name of everybody who downloads. Every copy carries an inaudible mark, so \"Find the leak\" can tell whose copy it was. That does not stop anybody from passing it on.",
+        "unmarked": "You see the name of everybody who downloads.",
+        "save": "Save downloads",
+        "saved": "Saved. It counts from now on.",
+        "failed": "That was not saved. Try again.",
+        "asked": "Who asked for a download",
+        "downloaded": "Who downloaded it",
+        "waiting": "Waits for your answer",
+        "allowed": "You said yes",
+        "declined": "You said not now",
+        "times": "{count, plural, one {Once} other {# times}}, last <date></date>",
+        "left": "{count, plural, one {# person who downloaded it has left the pool since.} other {# people who downloaded it have left the pool since.}}"
       }
     }
   },
@@ -2666,7 +2732,11 @@
       "unknownPerson": "a deleted contact",
       "fromCatalog": "It was downloaded from their catalog page.",
       "several": "This file carries the marks of more than one copy:",
-      "askFirst": "The link may have been forwarded, so ask before you accuse."
+      "askFirst": "The link may have been forwarded, so ask before you accuse.",
+      "fromPool": "It was downloaded in the track pool.",
+      "poolWithoutTime": "This file came from <person></person>’s copy of <em>{track}</em> from the track pool.",
+      "leftPool": "This file came from a copy of <em>{track}</em> that a listener downloaded in the track pool. They have left the pool since, so LinkTrack does not know any more who it was.",
+      "askFirstPool": "Somebody else may have got the file from them, so ask before you accuse."
     },
     "noMatch": {
       "title": "No mark found",

@@ -11,6 +11,7 @@ import { findInbox, type InboxOwner } from "@/server/auth/session";
 import { messageSchema } from "@/server/domain/pool-message";
 import { REPORT_FIELDS, reportSchema } from "@/server/domain/pool-reports";
 import {
+  answerDownload,
   blockChat,
   markChatRead,
   readChat,
@@ -152,6 +153,15 @@ export async function blockChatAction(chatId: string, on: boolean): Promise<Chat
   if (!who || !input.success) return null;
   if (!(await blockChat(who, input.data))) return null;
   return chatAfter(who, input.data.chatId);
+}
+
+/** The artist's "Allow" or "Not now" to a question for a download. */
+export async function answerDownloadAction(messageId: string, allow: boolean): Promise<ChatChange> {
+  const who = await whoMayChange();
+  const input = z.object({ messageId: id, allow: z.boolean() }).safeParse({ messageId, allow });
+  if (!who || !input.success) return null;
+  const chatId = await answerDownload(who, input.data);
+  return chatId === null ? null : readChat(who, chatId);
 }
 
 /** "Save as a contact", for an artist whose listener shares their address. */

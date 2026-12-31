@@ -21,7 +21,12 @@ import { uploadStoredAt } from "@/server/storage/uploads";
 import { fetchDropbox, type Fetch } from "./dropbox";
 import { isArtistVisitor, openListenLink, trackParam, type OpenListenLink } from "./listening";
 import type { MarkOwner } from "@/server/repositories/download-marks";
-import { loadDownloadSource, prepareDownload, type MarkingDeps } from "./marked-downloads";
+import {
+  loadDownloadSource,
+  prepareDownload,
+  type DownloadSource,
+  type MarkingDeps,
+} from "./marked-downloads";
 import { audioResponse, taggedDownloadResponse, type DownloadFile } from "./track-audio";
 
 const log = logger.child({ component: "listening-media" });
@@ -353,6 +358,10 @@ export async function sendDownloadFile(
     workspaceId: string;
     owner: MarkOwner;
     details: DownloadTrackDetails;
+    /** The file, when the caller picks it; else the one of private links. */
+    source?: DownloadSource;
+    /** Asked every few seconds while the file goes out. "No" breaks it off. */
+    mayGoOn?: () => Promise<boolean>;
     retryPath: string;
     range: string | null;
     tagComment?: string;
@@ -361,8 +370,8 @@ export async function sendDownloadFile(
   },
   deps: MarkingDeps = {},
 ): Promise<Response> {
-  const { workspaceId, details } = input;
-  const source = await loadDownloadSource(workspaceId, details.trackId);
+  const { workspaceId, details, mayGoOn } = input;
+  const source = input.source ?? (await loadDownloadSource(workspaceId, details.trackId));
   if (!source) return unavailableResponse();
 
   const prepared = await prepareDownload(
@@ -379,6 +388,7 @@ export async function sendDownloadFile(
         input.range,
         fileName,
       ),
+      { mayGoOn },
     );
   if (prepared.kind === "marked") {
     return source.kind === "dropbox"

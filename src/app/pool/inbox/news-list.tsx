@@ -12,6 +12,7 @@ const ICON: Record<PoolNewsKind, PixelIconName> = {
   top_ten: "up",
   listeners: "headphones",
   time_over: "check",
+  download_allowed: "download",
 };
 
 const addressOf = ({ trackId, entryId }: PoolNews): string | null =>

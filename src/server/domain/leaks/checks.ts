@@ -51,6 +51,8 @@ export const leakMatchSchema = z.object({
   firstDownloadedAt: z.iso.datetime().nullable(),
   /** Downloaded from the person's catalog page, not from a campaign. */
   fromCatalog: z.boolean(),
+  /** Downloaded in the track pool, by a listener. An older worker does not say so. */
+  fromPool: z.boolean().default(false),
 });
 export type LeakMatch = z.infer<typeof leakMatchSchema>;
 

@@ -18,6 +18,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import { POOL_DOWNLOAD_FILES, POOL_DOWNLOADS } from "../../domain/pool-download";
 import { POOL_NEWS_KINDS } from "../../domain/pool-news";
 import { user } from "./auth";
 import { track } from "./library";
@@ -56,6 +57,9 @@ export const listenerProfile = pgTable("listener_profile", {
     .$onUpdate(() => new Date()),
 });
 
+export const poolDownloads = pgEnum("pool_downloads", POOL_DOWNLOADS);
+export const poolDownloadFile = pgEnum("pool_download_file", POOL_DOWNLOAD_FILES);
+
 /**
  * One stay of a track in the pool. It is over when `ends_at` has passed, by
  * the database's clock, or when `closed_at` is set; no job is needed for that.
@@ -78,6 +82,9 @@ export const poolEntry = pgTable(
     closedAt: timestamp({ withTimezone: true }),
     /** Whether a listener may start a chat from it. */
     takesMessages: boolean().notNull().default(true),
+    /** Who may download it, and which file. Without the artist's word, nobody. */
+    downloads: poolDownloads().notNull().default("nobody"),
+    downloadFile: poolDownloadFile().notNull().default("mp3"),
     /** Taken out by an admin, with the reason the artist reads. Only an admin puts it back. */
     removedAt: timestamp({ withTimezone: true }),
     removedReason: text(),
@@ -91,6 +98,7 @@ export const poolEntry = pgTable(
     goneWentOn: integer().notNull().default(0),
     goneLikes: integer().notNull().default(0),
     goneWouldPlay: integer().notNull().default(0),
+    goneDownloaders: integer().notNull().default(0),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
@@ -299,8 +307,13 @@ export const poolMessage = pgTable(
     fromArtist: boolean().notNull(),
     /** The track it was written from; null for one from the inbox, and once that stay is deleted. */
     entryId: uuid(),
-    /** Null once an admin deleted the words. */
+    /** Null once an admin deleted the words. Empty in a question for a download without any. */
     body: text(),
+    /** The listener asks for a download of that track, once for each stay. */
+    asksDownload: boolean().notNull().default(false),
+    /** The artist's answer. "Not now" is never told to the listener. */
+    allowedAt: timestamp({ withTimezone: true }),
+    declinedAt: timestamp({ withTimezone: true }),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     removedAt: timestamp({ withTimezone: true }),
   },
@@ -319,10 +332,45 @@ export const poolMessage = pgTable(
     unique("pool_message_workspace_id_id_key").on(table.workspaceId, table.id),
     index("pool_message_chat_id_created_at_idx").on(table.chatId, table.createdAt),
     index("pool_message_entry_id_idx").on(table.entryId),
+    uniqueIndex("pool_message_question_key")
+      .on(table.chatId, table.entryId)
+      .where(sql`${table.asksDownload}`),
+    check(
+      "pool_message_question_check",
+      sql`case when ${table.asksDownload}
+        then not ${table.fromArtist} and num_nonnulls(${table.allowedAt}, ${table.declinedAt}) <= 1
+        else num_nonnulls(${table.allowedAt}, ${table.declinedAt}) = 0 end`,
+    ),
     check(
       "pool_message_removed_check",
       sql`(${table.body} is null) = (${table.removedAt} is not null)`,
     ),
+  ],
+);
+
+/**
+ * One download of a track in the pool: both sides know of it. It goes with the
+ * listener side, with the workspace, and after a year.
+ */
+export const poolDownload = pgTable(
+  "pool_download",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    workspaceId: workspaceIdColumn(),
+    entryId: uuid().notNull(),
+    userId: uuid()
+      .notNull()
+      .references(() => listenerProfile.userId, { onDelete: "cascade" }),
+    downloadedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    foreignKey({
+      name: "pool_download_entry_fk",
+      columns: [table.workspaceId, table.entryId],
+      foreignColumns: [poolEntry.workspaceId, poolEntry.id],
+    }).onDelete("cascade"),
+    index("pool_download_entry_id_idx").on(table.entryId),
+    index("pool_download_user_id_downloaded_at_idx").on(table.userId, table.downloadedAt),
   ],
 );
 

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { audioLimits } from "./audio";
 import { GENRES, type Genre } from "./genres";
 import type { EffectivePlan } from "./plans";
+import { poolDownloadsSchema, type PoolDownloadFile, type PoolDownloads } from "./pool-download";
 
 /** How long a track may stay, in days. The first one offered is the middle one. */
 export const POOL_DAYS = [7, 14, 30] as const;
@@ -53,13 +54,18 @@ export const putInPoolSchema = z
     clipStart: z.preprocess((value) => (value === "" ? undefined : value), clipStart.optional()),
     // A box that is not ticked is not sent.
     messages: z.literal("yes").optional(),
+    ...poolDownloadsSchema.shape,
     rights: z.literal("yes", { error: "required" }),
   })
-  .transform(({ mainGenre, secondGenre, thirdGenre, days, clipStart, messages }) => ({
-    genres: [...new Set([mainGenre, secondGenre, thirdGenre])].filter((id) => id !== null),
-    days,
-    clipStart,
-    takesMessages: messages === "yes",
+  .transform((sent) => ({
+    genres: [...new Set([sent.mainGenre, sent.secondGenre, sent.thirdGenre])].filter(
+      (id) => id !== null,
+    ),
+    days: sent.days,
+    clipStart: sent.clipStart,
+    takesMessages: sent.messages === "yes",
+    downloads: sent.downloads,
+    downloadFile: sent.downloadFile,
   }));
 export interface PutInPoolInput {
   genres: Genre[];
@@ -68,6 +74,9 @@ export interface PutInPoolInput {
   clipStart?: number | undefined;
   /** Left out, listeners may write. */
   takesMessages?: boolean | undefined;
+  /** Left out, listeners have to ask, and get the MP3. */
+  downloads?: PoolDownloads | undefined;
+  downloadFile?: PoolDownloadFile | undefined;
 }
 
 const words = (text: string) =>
