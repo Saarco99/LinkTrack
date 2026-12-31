@@ -104,6 +104,7 @@ describe("a part of an MP3", () => {
     expect(await cut(Buffer.alloc(5_000_000, 7), 0)).toBeNull();
     expect(await cut(Buffer.alloc(0), 0)).toBeNull();
     expect(await cut(tag(500), 0)).toBeNull();
+    expect(await cut(Buffer.concat(Array<Buffer>(400_000).fill(tag(0))), 0)).toBeNull();
     expect(await cut(numbered(10), 60)).toBeNull();
   });
 });

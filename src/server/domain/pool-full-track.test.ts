@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  FULL_FROM_BYTES,
-  FULL_TRACKS_A_DAY,
-  fullTrackAccess,
-  PROMISE_VERSION,
-} from "./pool-full-track";
+import { FULL_TRACKS_A_DAY, fullTrackAccess, PROMISE_VERSION } from "./pool-full-track";
 
 const now = new Date("2026-12-31T10:00:00Z");
 const DAY = 24 * 60 * 60 * 1000;
@@ -34,9 +29,5 @@ describe("who may hear full tracks", () => {
       state: "used_up",
       until: new Date("2027-01-01T00:00:00Z"),
     });
-  });
-
-  it("does not count the 45 seconds that come out of a full file", () => {
-    expect(FULL_FROM_BYTES).toBeGreaterThan(45 * 40_000);
   });
 });

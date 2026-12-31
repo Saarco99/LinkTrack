@@ -85,6 +85,8 @@ export class FeedSound {
   #takingOver: "in-step" | "from-start" | null = null;
   /** Somebody jumped in it already, and hears the other one until it can play. */
   #jumpedAhead = false;
+  /** The short failed while somebody wanted to hear it, and nothing else was pressed since. */
+  #wanted = false;
   /** Silent only because somebody is swiping: the same track goes on if they stay at it. */
   #swiping = false;
   /** Where each track was left. */
@@ -145,6 +147,7 @@ export class FeedSound {
     this.#next = next;
     const swiped = this.#swiping;
     this.#swiping = false;
+    this.#wanted = false;
     if (track !== null && this.#state.entryId === track.entryId) {
       if (swiped) this.play();
       return;
@@ -185,12 +188,14 @@ export class FeedSound {
   }
 
   pause(): void {
+    this.#wanted = false;
     this.#rest();
     this.#set({ playing: false, waiting: false });
   }
 
   /** Somebody swipes: what they leave stops at once, before the feed stands still somewhere. */
   quiet(): void {
+    this.#wanted = false;
     if (!this.#state.playing && !this.#state.waiting) return;
     this.pause();
     this.#swiping = true;
@@ -243,12 +248,14 @@ export class FeedSound {
   /** The page asked again after `onStale`: the artist may have moved the short, or have a new upload. */
   renew(track: FeedSoundTrack): void {
     const { track: before, full } = this.#front;
-    if (before?.entryId !== track.entryId || before.clip.cut === track.clip.cut) return;
+    if (before?.entryId !== track.entryId) return;
+    if (before.clip.version === track.clip.version && before.clip.cut === track.clip.cut) return;
     this.#front.track = track;
     this.#cutAnew.delete(track.entryId);
     if (full || !this.#state.failed) return;
     this.#load(this.#front, track, false, track.clip.startSeconds);
-    this.play();
+    if (this.#wanted) this.play();
+    else this.#set({ failed: false });
   }
 
   /** Called while a sound plays, as often as the page is drawn. */
@@ -467,6 +474,7 @@ export class FeedSound {
     if (deck === this.#front) {
       // The next press tries the short's own file again.
       if (!deck.full) this.#cutAnew.delete(entryId);
+      this.#wanted = this.#state.playing || this.#state.waiting;
       this.#set({ playing: false, waiting: false, failed: true });
       if (deck.full) this.#events.onRefused?.(entryId);
       else this.#events.onStale?.(entryId);

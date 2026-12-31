@@ -347,6 +347,35 @@ describe("a short that the artist moved while the page is open", () => {
     expect(sound.state()).toMatchObject({ playing: true, failed: false });
   });
 
+  it("takes the file that was made meanwhile, also for the same part", async () => {
+    sound.select(BARE, null);
+    sound.play();
+    await holding(cut("bare")).fail();
+    sound.renew({ ...BARE, clip: { ...BARE.clip, version: "v2" } });
+    await holding(`${whole("bare")}?clip=v2`).arrive();
+    expect(sound.state()).toMatchObject({ playing: true, failed: false });
+  });
+
+  it.each(["before the first press", "after a pause", "in the middle of a swipe"])(
+    "makes no sound %s",
+    async (when) => {
+      sound.select(ONE, TWO);
+      if (when !== "before the first press") sound.play();
+      await holding(short("one")).fail();
+      if (when === "after a pause") sound.pause();
+      await holding(cut("one")).fail();
+      if (when === "in the middle of a swipe") sound.quiet();
+      sound.renew(MOVED);
+      await holding(`${whole("one")}?clip=v2`).arrive();
+      expect(audible()).toEqual([]);
+      // The next press has the new part.
+      sound.select(ONE, TWO);
+      sound.play();
+      await settle();
+      expect(audible()).toEqual([`${whole("one")}?clip=v2`]);
+    },
+  );
+
   it("stays silent when nothing is new", async () => {
     sound.select(BARE, null);
     sound.play();

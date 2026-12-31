@@ -67,6 +67,8 @@ const LOOK_BYTES = 4096;
 /** A file with more than this between its frames is broken, or no MP3. */
 const MOST_STRAY_BYTES = 2 * 1024 * 1024;
 
+const MOST_TAGS = 8;
+
 /** `end` is the first byte after it. */
 export interface FileSpan {
   start: number;
@@ -91,10 +93,12 @@ export async function findMp3Part(
     };
 
     let at = 0;
-    // Some programs write a tag in front of the one that is there.
-    for (let tag = -1; tag !== 0 && at < size; at += tag) {
+    // Some programs write a tag in front of the one that is there. What is left is stray bytes.
+    for (let tags = 0; tags < MOST_TAGS; tags += 1) {
       await read(at);
-      tag = leadingId3Size(data);
+      const tag = leadingId3Size(data);
+      if (tag === 0) break;
+      at += tag;
     }
     let kind: number | null = null;
     let stray = 0;

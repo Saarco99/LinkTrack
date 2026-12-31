@@ -9,10 +9,11 @@
 export const FULL_TRACKS_A_DAY = 40;
 
 /**
- * From here on a track counts as one of them: about a minute at 320 kbit/s.
- * Somebody who only looked in for a moment has the others left.
+ * From here on a track counts as one of them: about a minute at 128 kbit/s,
+ * which Chrome loads before it plays anything. More than this would leave out
+ * whole tracks of a low bitrate.
  */
-export const FULL_FROM_BYTES = 2_500_000;
+export const FULL_FROM_BYTES = 1_000_000;
 
 /** Loads of a full track that nobody played are kept this long, for `HEAVY_TRACKS`. */
 export const LOADS_KEPT_DAYS = 30;

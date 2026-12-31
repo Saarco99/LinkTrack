@@ -136,7 +136,10 @@ export function useFeedList({
       const track = answer[0];
       if (!track) return null;
       setKnown((now) =>
-        now.key === known.key ? { ...now, tracks: withAnswer(now.tracks, [entryId], answer) } : now,
+        // Taken out meanwhile, it stays out.
+        now.key === known.key && now.tracks.get(entryId) !== null
+          ? { ...now, tracks: withAnswer(now.tracks, [entryId], answer) }
+          : now,
       );
       return track;
     },
