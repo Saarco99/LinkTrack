@@ -21,14 +21,27 @@ import { SignUpOrClosed } from "../sign-up-or-closed";
 // Sent in one piece, so nothing moves while it loads: see ../../layout.tsx.
 export const instant = false;
 
-export const metadata: Metadata = { robots: { index: false } };
+type Props = PageProps<"/sign-up/listener">;
+
+/** Somebody opened a track that a listener shared (lib/pool-link.ts). */
+const isShared = async ({ searchParams }: Props) => (await searchParams).shared === "1";
+
+/** Also what a messenger shows for a shared track, so it names neither the track nor the artist. */
+export async function generateMetadata(props: Props): Promise<Metadata> {
+  const robots = { index: false };
+  if (!(await isShared(props))) return { robots };
+  const t = await getTranslations("pool.signUp.shared");
+  const words = { title: t("title"), description: t("text") };
+  return { ...words, robots, openGraph: words };
+}
 
 /** For people who only listen (ADR-0007): an account without a workspace. */
-export default async function ListenerSignUpPage() {
+export default async function ListenerSignUpPage(props: Props) {
   await connection();
   const mode = env().POOL_MODE;
   if (mode === "off") notFound();
-  const [t, tAuth, tInbox] = await Promise.all([
+  const [shared, t, tAuth, tInbox] = await Promise.all([
+    isShared(props),
     getTranslations("pool.signUp"),
     getTranslations("auth.signUp"),
     getTranslations("auth.checkInbox"),
@@ -48,6 +61,7 @@ export default async function ListenerSignUpPage() {
               {t("title")}
             </PageTitle>
           </CardTitle>
+          {shared ? <p className="text-sm">{t("shared.text")}</p> : null}
           <CardDescription>{t("description")}</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">

@@ -31,11 +31,11 @@ test("a visitor finds the listener sign-up from the home page and both forms", a
   }
 });
 
-test("an artist opens the pool from the menu, and from Home on a phone", async ({ page }) => {
+test("an artist opens the pool from next to Help, also on a phone", async ({ page }) => {
   const { userId } = await signInAsNewMember(page, { ownWorkspace: true, secondInstance: true });
   const menu = page.getByRole("navigation", { name: "Main" });
-  const entry = menu.getByRole("link", { name: "Track pool" });
-  const onHome = page.getByRole("main").getByRole("link", { name: /^Track pool/ });
+  const entry = menu.getByRole("link", { name: "Pool" });
+  const onPhone = page.getByRole("banner").getByRole("link", { name: "Pool" });
 
   // Like the pool itself: not for an address that nobody has confirmed.
   await queryMail(`update "user" set email_verified = false where id = $1`, [userId]);
@@ -45,9 +45,8 @@ test("an artist opens the pool from the menu, and from Home on a phone", async (
 
   await queryMail(`update "user" set email_verified = true where id = $1`, [userId]);
   await page.goto("/dashboard");
-  // The menu comes before the page, so wait until the entry on Home exists.
-  await expect(page.getByRole("main").locator('a[href="/pool"]')).toHaveCount(1);
-  await expect(onHome).toBeHidden();
+  await expect(entry).toBeVisible();
+  await expect(onPhone).toBeHidden();
   await page.screenshot({ path: test.info().outputPath("menu.png") });
   await entry.click();
   await expect(page).toHaveURL(/\/pool$/);
@@ -55,9 +54,9 @@ test("an artist opens the pool from the menu, and from Home on a phone", async (
   await page.setViewportSize(SMALL_PHONE);
   await page.goto("/dashboard");
   await expect(menu.getByRole("link")).toHaveCount(6);
-  await expect(onHome).toBeVisible();
+  await expect(onPhone).toBeVisible();
   await fits(page);
-  await page.screenshot({ path: test.info().outputPath("home-phone.png"), fullPage: true });
-  await onHome.click();
+  await page.screenshot({ path: test.info().outputPath("home-phone.png") });
+  await onPhone.click();
   await expect(page).toHaveURL(/\/pool$/);
 });

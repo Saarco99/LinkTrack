@@ -106,7 +106,7 @@ test("a listener gets nothing of the artist app", async () => {
 
 test("the settings are saved, and the data comes as a file", async () => {
   await page.goto("/pool");
-  await page.getByRole("link", { name: "Settings" }).click();
+  await page.getByRole("link", { name: "You", exact: true }).click();
   await page.getByLabel("I am a").selectOption({ label: "Label" });
   await page.getByLabel("House", { exact: true }).check();
   await page.getByRole("button", { name: "Save", exact: true }).click();

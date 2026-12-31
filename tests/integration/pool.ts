@@ -3,6 +3,7 @@ import { quietWav } from "@tests/support/fake-marking";
 import { db } from "@/server/db/client";
 import { artistProfile, trackAudio, user, workspaceMember } from "@/server/db/schema";
 import { saveListenerProfile } from "@/server/services/listeners";
+import { feedOrder, feedTracks, type FeedView } from "@/server/services/pool-feed";
 import { newStorageKey, writeUpload } from "@/server/storage/uploads";
 import { createTrack, createWorkspace } from "./fixtures";
 
@@ -28,6 +29,13 @@ export async function createListener() {
     .returning({ id: user.id });
   await saveListenerProfile(row!.id, { publicName: "Mara", role: "dj", genres: ["techno"] });
   return row!.id;
+}
+
+/** What is in the pool now, for somebody who has heard nothing of it. */
+export async function inTheFeed(view: Partial<FeedView> = {}) {
+  const stranger = randomUUID();
+  const { entryIds } = await feedOrder(stranger, { order: "new", genres: null, ...view });
+  return feedTracks(stranger, entryIds);
 }
 
 /** A track with a WAV upload, and the lighter copy that listeners get. */

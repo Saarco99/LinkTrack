@@ -1,6 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { jumpsPastEnd } from "@/lib/best-moment";
 import { nextQueueIndex, previousQueueIndex } from "@/server/domain/audio-queue";
 import { sameUpload } from "@/server/domain/stream-copy";
@@ -225,6 +233,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       failed: false,
     });
   }, [position, update]);
+
+  // Next.js keeps this page while somebody is in the track pool, which has its own sound.
+  useLayoutEffect(() => {
+    const audio = audioRef.current;
+    return () => audio?.pause();
+  }, []);
 
   useEffect(() => {
     window.localStorage.setItem(VOLUME_KEY, String(state.volume));

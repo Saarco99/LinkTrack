@@ -25,7 +25,6 @@ import {
 import { getSampleDataStatus } from "@/server/repositories/sample-data";
 import { getWorkspaceTimeZone } from "@/server/repositories/workspace-time-zone";
 import { getHomeSquares } from "@/server/services/home-squares";
-import { poolIsThereFor } from "@/server/services/listeners";
 import { marksAreOn } from "@/server/services/marked-downloads";
 import { SampleBadge } from "../sample-data/sample-badge";
 import { SampleDataCard } from "../sample-data/sample-data-card";
@@ -239,9 +238,6 @@ async function Home() {
       {marks ? (
         <PhoneEntry href="/leaks" icon="search" title={t("leaks.title")} body={t("leaks.body")} />
       ) : null}
-      {poolIsThereFor(user) ? (
-        <PhoneEntry href="/pool" icon="headphones" title={t("pool.title")} body={t("pool.body")} />
-      ) : null}
 
       {activity.length > 0 ? (
         <section aria-labelledby="latest-activity-heading" className="flex flex-col gap-3">
@@ -394,14 +390,14 @@ async function Squares({
   );
 }
 
-/** Phones only: the sidebar has these pages, and the tab bar has no room. */
+/** Phones only: the sidebar has this page, and the tab bar has no room. */
 function PhoneEntry({
   href,
   icon,
   title,
   body,
 }: {
-  href: "/leaks" | "/pool";
+  href: "/leaks";
   icon: PixelIconName;
   title: string;
   body: string;

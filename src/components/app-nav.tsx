@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { AlertDialog } from "@base-ui/react/alert-dialog";
 // Loaded with the navigation so Chrome's install prompt is caught on any page.
 import "@/components/add-to-home/home-screen-store";
@@ -12,6 +12,7 @@ import { useOptionalAppPlayer } from "@/components/audio/player-context";
 import { tellTabsSignedOut, useOneAccount } from "@/components/auth/use-one-account";
 import { Logo } from "@/components/brand/logo";
 import { PixelIcon, type PixelIconName } from "@/components/pixel/icons";
+import { InboxBadge } from "@/components/pool/inbox-badge";
 import { UploadWidget } from "@/components/uploads/upload-widget";
 import { uploads } from "@/components/uploads/uploads";
 import { Button } from "@/components/ui/button";
@@ -63,7 +64,7 @@ const LEAKS = { key: "leaks", href: "/leaks", icon: "search" } as const satisfie
   href: string;
   icon: PixelIconName;
 };
-// Shown only to accounts the track pool is there for. On phones Home links there too.
+// Shown only to accounts the track pool is there for, next to Help on every screen (ADR-0008).
 const POOL = { key: "pool", href: "/pool", icon: "headphones" } as const satisfies {
   key: NavKey;
   href: string;
@@ -184,7 +185,15 @@ function SignOutQuestion({
   );
 }
 
-function SidebarLink({ item, active }: { item: (typeof MAIN)[number]; active: boolean }) {
+function SidebarLink({
+  item,
+  active,
+  children,
+}: {
+  item: (typeof MAIN)[number];
+  active: boolean;
+  children?: ReactNode;
+}) {
   const t = useTranslations("nav");
   return (
     <Link
@@ -207,6 +216,7 @@ function SidebarLink({ item, active }: { item: (typeof MAIN)[number]; active: bo
         )}
       />
       {t(item.key)}
+      {children}
     </Link>
   );
 }
@@ -236,7 +246,7 @@ export function AppNav({
   const t = useTranslations("nav");
   const isActive = useIsActive();
   const inSettings = isActive("/settings") || isActive("/admin");
-  const mainItems = [...MAIN, ...(showLeaks ? [LEAKS] : []), ...(showPool ? [POOL] : [])];
+  const mainItems = [...MAIN, ...(showLeaks ? [LEAKS] : [])];
   const settingsItems = [...SETTINGS, ...(showPlan ? [PLAN] : []), ...(showAdmin ? [ADMIN] : [])];
   useOneAccount(userId);
   const { signOut, pending, asking, setAsking, leave } = useSignOut();
@@ -277,7 +287,18 @@ export function AppNav({
               ))}
             </ul>
           </div>
-          <SidebarLink item={{ ...HELP, href: helpHref }} active={isActive(HELP.href)} />
+          <ul className="flex flex-col gap-1">
+            {showPool ? (
+              <li>
+                <SidebarLink item={POOL} active={false}>
+                  <InboxBadge />
+                </SidebarLink>
+              </li>
+            ) : null}
+            <li>
+              <SidebarLink item={{ ...HELP, href: helpHref }} active={isActive(HELP.href)} />
+            </li>
+          </ul>
         </nav>
         <div className="flex items-center gap-2 border-t border-sidebar-border px-3 pt-4">
           <Link
@@ -301,7 +322,7 @@ export function AppNav({
       </aside>
 
       <header className="sticky top-0 z-20 border-b border-sidebar-border bg-sidebar/95 backdrop-blur md:hidden">
-        <div className="flex items-center justify-between px-4 py-3">
+        <div className="flex items-center justify-between px-3 py-3 min-[22.5rem]:px-4">
           <Link
             href="/dashboard"
             className="tap-room focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
@@ -309,6 +330,19 @@ export function AppNav({
             <Logo />
           </Link>
           <div className="flex items-center gap-1 pointer-coarse:*:size-11">
+            {showPool ? (
+              <Link
+                href={POOL.href}
+                title={t("pool")}
+                className="relative grid size-10 place-items-center text-muted-foreground hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+              >
+                <PixelIcon name={POOL.icon} />
+                <span className="sr-only">{t("pool")}</span>
+                <span className="absolute end-0 top-0">
+                  <InboxBadge />
+                </span>
+              </Link>
+            ) : null}
             <Link
               href={helpHref}
               aria-label={t("help")}

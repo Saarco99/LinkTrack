@@ -1,0 +1,328 @@
+/* The places of a slide (ADR-0008): colours and type are Tailwind classes in the components. */
+.feed {
+  position: fixed;
+  inset: var(--pool-bar) 0 0;
+}
+.scroller {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+}
+.scroller::-webkit-scrollbar {
+  display: none;
+}
+
+.place {
+  position: relative;
+  height: 100%;
+  /* Not "hidden": a browser can still scroll that, and the player would leave the screen. */
+  overflow: clip;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  contain: strict;
+}
+.slide {
+  position: relative;
+  isolation: isolate;
+  height: 100%;
+  display: grid;
+  grid-template: "art rail" minmax(0, 1fr) "info rail" auto "wave wave" auto / minmax(0, 1fr) auto;
+  gap: 0.625rem 0.75rem;
+  padding: 3.5rem 1rem calc(0.75rem + env(safe-area-inset-bottom));
+}
+/* The squares stay a hint of colour: every word stands on nearly the page's own background. */
+.slide::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -10;
+  background: linear-gradient(
+    color-mix(in oklab, var(--background) 82%, transparent),
+    color-mix(in oklab, var(--background) 78%, transparent) 3.25rem,
+    color-mix(in oklab, var(--background) 40%, transparent) 30%,
+    color-mix(in oklab, var(--background) 60%, transparent) 46%,
+    color-mix(in oklab, var(--background) 93%, transparent) 64%,
+    color-mix(in oklab, var(--background) 98%, transparent)
+  );
+}
+.art {
+  grid-area: art;
+  container-type: size;
+  display: grid;
+  place-items: start center;
+}
+.cover {
+  position: relative;
+  width: min(100cqw, 100cqh);
+  aspect-ratio: 1;
+}
+.info {
+  grid-area: info;
+  align-self: end;
+  min-width: 0;
+}
+/* Two lines at most, so that the cover keeps some room. */
+.title,
+.artist {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.rail {
+  grid-area: rail;
+  align-self: end;
+  display: grid;
+  gap: 0.25rem;
+  width: 4.125rem;
+  margin-inline-end: -0.375rem;
+}
+.action {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 0.25rem;
+  min-height: 3.5rem;
+}
+.action svg {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+.wave {
+  grid-area: wave;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.25rem 0.75rem;
+  align-items: start;
+}
+.time,
+.hearing {
+  grid-area: 2 / 1 / auto / -1;
+  align-self: center;
+}
+.time {
+  justify-self: start;
+}
+.hearing {
+  justify-self: end;
+  display: flex;
+  gap: 0.5rem;
+}
+/* A small cover, next to a long title on a small phone, gets a small button. */
+.big {
+  width: min(4.75rem, 50cqmin);
+  aspect-ratio: 1;
+}
+@container (max-height: 11rem) {
+  .tap {
+    display: none;
+  }
+}
+
+/* Small phones, and phones with the browser's bars open. */
+@media (max-height: 37.5rem) and (max-width: 47.99rem) {
+  .slide {
+    gap: 0.5rem 0.625rem;
+    padding-bottom: 0.375rem;
+  }
+  .action {
+    min-height: 3rem;
+  }
+  .action svg {
+    width: 1.375rem;
+    height: 1.375rem;
+  }
+  .optional {
+    display: none;
+  }
+}
+
+@media (min-width: 48rem) {
+  .slide {
+    --content: min(62.5rem, 100% - 12.5rem);
+    grid-template:
+      "art ." minmax(0, 1fr) "art info" auto "art rail" auto "art ." minmax(0, 1fr)
+      "wave wave" auto / minmax(0, 1fr) minmax(0, 1fr);
+    gap: 1.125rem 2.75rem;
+    padding: 4.625rem calc((100% - var(--content)) / 2) 1.375rem;
+  }
+  .slide::before {
+    background: linear-gradient(
+      color-mix(in oklab, var(--background) 84%, transparent),
+      color-mix(in oklab, var(--background) 86%, transparent) 40%,
+      color-mix(in oklab, var(--background) 97%, transparent) 88%
+    );
+  }
+  .art {
+    place-items: center;
+  }
+  .info {
+    align-self: start;
+  }
+  .rail {
+    width: auto;
+    margin: 0;
+    grid-template-columns: repeat(2, max-content);
+    gap: 0.75rem;
+    align-self: start;
+  }
+  .action {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 3rem;
+    padding-inline: 0.8rem;
+  }
+  .action svg {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+  .wave {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 0.25rem 1.125rem;
+  }
+  .time {
+    grid-area: 2 / 2;
+  }
+  .hearing {
+    grid-area: 1 / 3;
+  }
+}
+
+/* A small laptop: a long title still leaves room for the waveform. */
+@media (min-width: 48rem) and (max-height: 48.5rem) {
+  .slide {
+    row-gap: 0.625rem;
+  }
+  .title {
+    font-size: 1.75rem;
+  }
+  .artist {
+    -webkit-line-clamp: 1;
+  }
+  .optional {
+    display: none;
+  }
+}
+
+/* A phone on its side, or a very low window. */
+@media (max-height: 26.875rem), (min-width: 48rem) and (max-height: 35rem) {
+  .slide {
+    grid-template:
+      "art info" minmax(0, 1fr) "art rail" auto "wave wave" auto / min(30vw, 42vh)
+      minmax(0, 1fr);
+    gap: 0.375rem 1.125rem;
+    padding: 3.5rem 1rem 0.375rem;
+  }
+  .rail {
+    display: flex;
+    width: auto;
+    margin: 0;
+    gap: 0.75rem;
+    align-self: end;
+  }
+  .action {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-height: 2.75rem;
+  }
+  .action svg {
+    width: 1.125rem;
+    height: 1.125rem;
+  }
+  .optional {
+    display: none;
+  }
+  .wave {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 0 1.125rem;
+  }
+  .time {
+    grid-area: 2 / 2;
+    line-height: 1.125rem;
+  }
+  .hearing {
+    grid-area: 1 / 3;
+  }
+  .info {
+    gap: 0;
+  }
+  .title,
+  .artist {
+    -webkit-line-clamp: 1;
+  }
+  .title {
+    font-size: 1.25rem;
+  }
+  .artist {
+    font-size: 0.9375rem;
+  }
+  .steps {
+    display: none;
+  }
+}
+
+.heart {
+  position: absolute;
+  inset: 28%;
+  opacity: 0;
+  pointer-events: none;
+}
+.hint {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .heart {
+    animation: heart 620ms steps(9, end);
+  }
+  .hint {
+    animation: hint 1.2s steps(8, end) 2.6s 4;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .heart {
+    animation: shown 620ms steps(1, end);
+  }
+  .hint {
+    animation: shown 5s steps(1, end) 2.6s;
+  }
+}
+@keyframes heart {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  25% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+  75% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-18px);
+  }
+}
+@keyframes hint {
+  0% {
+    opacity: 1;
+    transform: translateY(10px);
+  }
+  60%,
+  100% {
+    opacity: 1;
+    transform: translateY(-8px);
+  }
+}
+@keyframes shown {
+  0%,
+  99% {
+    opacity: 1;
+  }
+}

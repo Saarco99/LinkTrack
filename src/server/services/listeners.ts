@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq, inArray, isNull, not, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, not, sql, type SQL } from "drizzle-orm";
 import { env } from "@/lib/env";
 import { db } from "@/server/db/client";
 import {
@@ -9,6 +9,7 @@ import {
   poolChat,
   poolChatBlock,
   poolEntry,
+  poolHidden,
   poolInboxEmail,
   poolListen,
   poolMessage,
@@ -147,6 +148,22 @@ export async function listenerData(userId: string, workspaceId: string | null = 
     )
     .where(eq(poolReaction.userId, userId))
     .orderBy(asc(poolEntry.title), asc(poolEntry.id));
+  // By the title it had in the pool: its artist may call it something else now.
+  const notForMe = await db()
+    .selectDistinctOn([poolHidden.trackId], {
+      track: poolEntry.title,
+      pressedAt: poolHidden.createdAt,
+    })
+    .from(poolHidden)
+    .innerJoin(
+      poolEntry,
+      and(
+        eq(poolEntry.workspaceId, poolHidden.workspaceId),
+        eq(poolEntry.trackId, poolHidden.trackId),
+      ),
+    )
+    .where(eq(poolHidden.userId, userId))
+    .orderBy(asc(poolHidden.trackId), desc(poolEntry.startsAt));
   const reports = await db()
     .select({
       sentAt: poolReport.createdAt,
@@ -190,6 +207,7 @@ export async function listenerData(userId: string, workspaceId: string | null = 
     ...row,
     heard,
     pressed,
+    notForMe,
     chats,
     chatsWithListeners,
     blockedWithoutChat,

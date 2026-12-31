@@ -39,6 +39,8 @@ export interface BeaconBatch {
   heardLengthMs?: number;
   /** On a release: the track that everything but the page view belongs to. */
   track?: string;
+  /** In the pool's feed: they heard more than its short. */
+  wentOn?: true;
 }
 
 // A position may run ahead of the wall clock by buffering jitter; anything
@@ -68,6 +70,8 @@ export class ListenTracker {
   #durationMs = 0;
   #fileLengthMs: number | null = null;
   #confirmedListenedMs = 0;
+  /** In the pool's feed: what was heard of the full track, and not of its short. */
+  #wholeMs = 0;
   #playing = false;
   #lastPositionMs: number | null = null;
   #lastTickAt = 0;
@@ -98,12 +102,14 @@ export class ListenTracker {
    * `durationMs` is the player's word. `fileLengthMs` is the measured length
    * of an uploaded file, when the page has it: a browser may only guess the
    * length of an MP3, and the heat map would take that for another version.
+   * `whole`: this came from the full track in the pool's feed, and not from its short.
    */
   progress(
     positionMs: number,
     durationMs: number,
     now: number,
     fileLengthMs: number | null = null,
+    whole = false,
   ): void {
     if (!this.#playing) return;
     this.#fileLengthMs = fileLengthMs;
@@ -112,6 +118,7 @@ export class ListenTracker {
       const elapsed = now - this.#lastTickAt;
       if (advanced > 0 && advanced <= elapsed * PLAYBACK_RATE_TOLERANCE + JITTER_MS) {
         this.#listenedMs += advanced;
+        if (whole) this.#wholeMs += advanced;
         this.#markHeard(this.#lastPositionMs, positionMs, durationMs);
       } else if (advanced < 0) {
         // Back without a seek event: not listening, but what follows is heard again.
@@ -165,6 +172,8 @@ export class ListenTracker {
         ? { heard, heardLengthMs: Math.ceil(this.#fileLengthMs ?? this.#durationMs) }
         : {}),
       ...(this.#track === undefined ? {} : { track: this.#track }),
+      // Every later batch says it again; the server counts it once.
+      ...(countsAsPlay(this.#wholeMs) ? { wentOn: true } : {}),
     };
   }
 

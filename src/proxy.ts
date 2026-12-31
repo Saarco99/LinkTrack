@@ -13,6 +13,7 @@ import {
   reportPageCsp,
   type ListenRouteKind,
 } from "@/lib/listen-security";
+import { poolLinkResponse } from "@/lib/pool-link";
 import { createRateLimiter, type RateLimiter } from "@/lib/rate-limit";
 import { AUTH_COOKIE_PREFIX } from "@/server/auth/constants";
 
@@ -79,9 +80,12 @@ export function proxy(request: NextRequest) {
     return listeningRequest(request);
   }
   if (request.nextUrl.pathname.startsWith(REPORT_PATH_PREFIX)) return reportRequest(request);
+  const signedIn = Boolean(getSessionCookie(request, { cookiePrefix: AUTH_COOKIE_PREFIX }));
+  // The pool's pages check who may be there, and whether there is a pool.
+  if (path === "/pool") return poolLinkResponse(request, signedIn) ?? NextResponse.next();
   // Cheap redirect for signed-out visitors. It only checks that a session cookie
   // exists; requireMember() validates the session on the server.
-  if (!getSessionCookie(request, { cookiePrefix: AUTH_COOKIE_PREFIX })) {
+  if (!signedIn) {
     return NextResponse.redirect(new URL("/sign-in", request.url));
   }
   return NextResponse.next();
@@ -95,6 +99,7 @@ export const config = {
     "/contacts/:path*",
     "/campaigns/:path*",
     "/leaks/:path*",
+    "/pool",
     "/l/:path*",
     "/c/:path*",
     "/r/:path*",

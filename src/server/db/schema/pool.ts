@@ -83,6 +83,7 @@ export const poolEntry = pgTable(
     goneListeners: integer().notNull().default(0),
     gonePlays: integer().notNull().default(0),
     goneHeardMost: integer().notNull().default(0),
+    goneWentOn: integer().notNull().default(0),
     goneLikes: integer().notNull().default(0),
     goneWouldPlay: integer().notNull().default(0),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
@@ -156,6 +157,8 @@ export const poolListen = pgTable(
     played: boolean().notNull().default(false),
     /** The furthest milestone in percent: 0, 25, 50, 75 or 100. */
     depth: smallint().notNull().default(0),
+    /** Pressed "Full track" in the feed, and heard more than 5 seconds after it. */
+    wentOn: boolean().notNull().default(false),
     /** This day's play is in the totals of `pool_entry`: the listener cleared their history since. */
     counted: boolean().notNull().default(false),
   },
@@ -171,6 +174,31 @@ export const poolListen = pgTable(
     index("pool_listen_unplayed_day_idx")
       .on(table.day)
       .where(sql`not ${table.played}`),
+  ],
+);
+
+/**
+ * "Not for me": tracks that one listener's feed leaves out, also when they come
+ * back for another stay. No artist learns of it, and it changes no number.
+ */
+export const poolHidden = pgTable(
+  "pool_hidden",
+  {
+    userId: uuid()
+      .notNull()
+      .references(() => listenerProfile.userId, { onDelete: "cascade" }),
+    workspaceId: workspaceIdColumn(),
+    trackId: uuid().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.trackId] }),
+    foreignKey({
+      name: "pool_hidden_track_fk",
+      columns: [table.workspaceId, table.trackId],
+      foreignColumns: [track.workspaceId, track.id],
+    }).onDelete("cascade"),
+    index("pool_hidden_track_id_idx").on(table.trackId),
   ],
 );
 

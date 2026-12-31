@@ -1,13 +1,13 @@
 import { rm } from "node:fs/promises";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { createArtist, createListener, createUploaded } from "@tests/integration/pool";
+import { createArtist, createListener, createUploaded, inTheFeed } from "@tests/integration/pool";
 import { db } from "@/server/db/client";
 import { adminAuditEvent, poolEntry, poolReport, track, user } from "@/server/db/schema";
 import { REPORTS_A_DAY } from "@/server/domain/pool-reports";
 import { listAuditEvents } from "@/server/repositories/admin-users";
 import { leavePool, listenerData, saveListenerProfile } from "./listeners";
-import { getPoolStanding, listPool, putInPool, streamPoolAudio, takeOutOfPool } from "./pool";
+import { getPoolStanding, putInPool, streamPoolAudio, takeOutOfPool } from "./pool";
 import {
   blockFromPool,
   keepInPool,
@@ -132,7 +132,7 @@ describe("an admin's decision", () => {
     ]);
 
     expect(await canHear(entryId, mara)).toBe(false);
-    expect((await listPool({ genre: null, order: "new", page: 1 })).tracks).toEqual([]);
+    expect(await inTheFeed()).toEqual([]);
     expect(await waiting()).toEqual([]);
     expect((await listReportedTracks({ waiting: false, page: 1 })).tracks).toMatchObject([
       { state: "removed", reports: [{ decision: "taken_out" }] },
@@ -234,7 +234,7 @@ describe("an admin's decision", () => {
     expect(await waiting()).toMatchObject([{ state: "in", openReports: 1 }]);
     const done = await removeFromPool({ trackId, adminUserId: admin, reason: "Not theirs." });
     expect(done!.reporters).toHaveLength(1);
-    expect((await listPool({ genre: null, order: "new", page: 1 })).tracks).toEqual([]);
+    expect(await inTheFeed()).toEqual([]);
   });
 
   it("lets the admin hear reported tracks only", async () => {

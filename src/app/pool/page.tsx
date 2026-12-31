@@ -8,19 +8,18 @@ import { requireListener } from "@/server/auth/session";
 import { GENRES } from "@/server/domain/genres";
 import { POOL_ORDERS } from "@/server/domain/pool";
 import { ListenerForm } from "./listener-form";
-import { PoolTracks, type PoolView } from "./pool-tracks";
+import { PoolFeed, type PoolView } from "./pool-feed";
 
 const viewSchema = z.object({
   genre: z.enum(GENRES).nullable().catch(null),
   order: z.enum(POOL_ORDERS).catch("new"),
   track: z.uuid().nullable().catch(null),
-  page: z.coerce.number().int().min(1).max(500).catch(1),
 });
 
 /** One track is looked for in the whole pool, whatever else the address says. */
 function viewOf(query: unknown): PoolView {
   const view = viewSchema.parse(query);
-  return view.track ? { genre: null, order: "new", page: 1, track: view.track } : view;
+  return view.track ? { genre: null, order: "new", track: view.track } : view;
 }
 
 export default async function PoolPage({ searchParams }: PageProps<"/pool">) {
@@ -51,12 +50,18 @@ async function Pool({ searchParams }: Pick<PageProps<"/pool">, "searchParams">) 
       </>
     );
   }
+  if (open) {
+    return (
+      <>
+        <h1 className="sr-only">{t("title")}</h1>
+        <PoolFeed view={viewOf(query)} userId={user.id} />
+      </>
+    );
+  }
   return (
     <>
       <PageTitle tagline="pool">{t("title")}</PageTitle>
-      {open ? (
-        <PoolTracks view={viewOf(query)} userId={user.id} />
-      ) : blocked !== null ? (
+      {blocked !== null ? (
         <div className="flex max-w-xl flex-col gap-3">
           <p>{t("blocked.text")}</p>
           {profile ? <p>{t("blocked.settings")}</p> : null}

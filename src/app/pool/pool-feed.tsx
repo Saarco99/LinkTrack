@@ -1,0 +1,57 @@
+import { getTranslations } from "next-intl/server";
+import { signListenSession } from "@/server/crypto/listening";
+import type { Genre } from "@/server/domain/genres";
+import type { PoolOrder } from "@/server/domain/pool";
+import { FEED_BATCH } from "@/server/domain/pool-feed";
+import { listPoolGenres } from "@/server/services/pool";
+import { feedOrder, feedTracks } from "@/server/services/pool-feed";
+import { Feed } from "./feed/feed";
+import { PoolVisit } from "./pool-visit";
+
+export interface PoolView {
+  genre: Genre | null;
+  order: PoolOrder;
+  /** One track, from the listener's own list or a link: the feed opens at it. */
+  track: string | null;
+}
+
+/** What is in the pool now, one track per screen. Only for a listener whom the page checked. */
+export async function PoolFeed({ view, userId }: { view: PoolView; userId: string }) {
+  // Before anything is read: an answer that is older than this is in it.
+  const now = new Date();
+  const [t, genres, { entryIds: order, workedOutAt }] = await Promise.all([
+    getTranslations("pool"),
+    listPoolGenres(),
+    feedOrder(userId, { order: view.order, genres: view.genre ? [view.genre] : null }),
+  ]);
+  const wanted = view.track ? await feedTracks(userId, [view.track]) : [];
+  const asked = wanted.map((track) => track.entryId);
+  const entryIds = [...asked, ...order.filter((entryId) => !asked.includes(entryId))];
+  const first = await feedTracks(userId, entryIds.slice(0, FEED_BATCH));
+  // In the Top 10 every track has its place, so another list is another feed.
+  const feedKey = JSON.stringify(view.order === "top" ? { ...view, entryIds } : view);
+  return (
+    <PoolVisit
+      sessionId={signListenSession(userId, now)}
+      day={now.toISOString().slice(0, 10)}
+      asOf={now.getTime()}
+    >
+      <Feed
+        key={feedKey}
+        feedKey={feedKey}
+        view={view}
+        entryIds={entryIds}
+        first={first}
+        genres={genres}
+        workedOutAt={workedOutAt}
+        notice={
+          entryIds.length === 0 && genres.length === 0
+            ? t("empty")
+            : view.track && asked.length === 0
+              ? t("mine.left")
+              : null
+        }
+      />
+    </PoolVisit>
+  );
+}

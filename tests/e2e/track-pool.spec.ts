@@ -5,6 +5,7 @@ import { openDisclosure } from "./support/disclosure";
 import { becomeListener } from "./support/listener";
 import { queryMail } from "./support/mail-database";
 import { signInAsNewMember } from "./support/member";
+import { expectSilence, inFeed, soundOf, watchSound } from "./support/pool-feed";
 import { openPoolReports } from "./support/pool-reports";
 import { storeStreamCopy } from "./support/stream-copy";
 
@@ -33,6 +34,7 @@ test.beforeAll(async ({ browser }) => {
     workspaceId,
     "Nova Lights",
   ]);
+  await watchSound(listener);
   await becomeListener(listener, "Mara Voss");
 });
 test.afterAll(() => Promise.all([artist.close(), listener.close()]));
@@ -41,6 +43,20 @@ async function shot(page: Page, name: string) {
   if (!SHOTS) return;
   mkdirSync(SHOTS, { recursive: true });
   await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
+}
+
+/** Presses "More" on the track, and gives the window with sharing and reporting. */
+async function openMore(page: Page, title: string) {
+  await inFeed(page, title)
+    .getByRole("button", { name: `More for ${title}` })
+    .click();
+  return page.getByRole("dialog", { name: title });
+}
+
+/** The genres that have a track, in their window. */
+async function openGenres(page: Page) {
+  await page.getByRole("button", { name: /^(Genre|Techno|Melodic techno)$/ }).click();
+  return page.getByRole("dialog", { name: "Pick a genre" });
 }
 
 /** Nothing sideways on a small phone, in both reading directions. */
@@ -108,36 +124,39 @@ test("the artist puts a track in, after confirming the rights", async () => {
 
 test("a listener finds it by genre and hears it", async () => {
   await listener.setViewportSize(PHONE);
+  // The sound is made ready before anybody presses Play.
+  const asked = listener.waitForResponse((response) => response.url().endsWith("/audio"));
   await listener.goto("/pool");
-  const card = listener.getByRole("listitem").filter({ hasText: "Night Drive" });
+  const card = inFeed(listener, "Night Drive");
   await expect(card.getByText("Nova Lights")).toBeVisible();
   await expect(card.getByText("Unreleased")).toBeVisible();
   await expect(card.getByText("6 days left")).toBeVisible();
 
-  const genres = listener.getByRole("navigation", { name: "Genre" });
-  await genres.getByRole("link", { name: /^Techno/ }).click();
+  await (await openGenres(listener)).getByRole("link", { name: /^Techno/ }).click();
   await expect(listener).toHaveURL(/genre=techno/);
-  await expect(genres.getByRole("link", { name: /^Techno/ })).toHaveAttribute(
+  await expect((await openGenres(listener)).getByRole("link", { name: /^Techno/ })).toHaveAttribute(
     "aria-current",
     "page",
   );
+  await listener.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+  await expect(listener.getByRole("dialog")).toHaveCount(0);
   await expect(card).toBeVisible();
 
-  const asked = listener.waitForResponse((response) => response.url().endsWith("/audio"));
-  await card.getByRole("button", { name: "Play Night Drive" }).first().click();
+  await card.getByRole("button", { name: "Play Night Drive" }).click();
   const answer = await asked;
   expect(answer.ok()).toBe(true);
   expect(new URL(answer.url()).pathname).toMatch(/^\/pool\/tracks\/[0-9a-f-]{36}\/audio$/);
-  await expect
-    .poll(() => card.locator("audio").evaluate((audio: HTMLAudioElement) => audio.currentTime))
-    .toBeGreaterThan(0.3);
-  // Another page of the pool: the sound stops with the page, and does not start by itself.
-  const sound = await card.locator("audio").elementHandle();
-  await listener.getByRole("link", { name: "Settings" }).click();
+  await expect.poll(async () => (await soundOf(listener))?.at ?? 0).toBeGreaterThan(0.3);
+  // Another page of the pool: the sound stops with the page.
+  await listener.getByRole("link", { name: "You", exact: true }).click();
   await expect(listener.getByRole("heading", { name: "Listener settings" })).toBeVisible();
-  expect(await sound!.evaluate((audio: HTMLAudioElement) => audio.paused)).toBe(true);
+  await expectSilence(listener);
+  // Back in the feed, the track on the screen is the one that is heard.
   await listener.goBack();
   await expect(card).toBeVisible();
+  await expect.poll(async () => (await soundOf(listener))?.at ?? 0).toBeGreaterThan(0.3);
+  await card.getByRole("button", { name: "Pause Night Drive" }).click();
+  await expectSilence(listener);
   await shot(listener, "pool-phone");
   await fitsPhone(listener);
   await listener.setViewportSize({ width: 1280, height: 900 });
@@ -152,7 +171,7 @@ test("a listener finds it by genre and hears it", async () => {
 test("a listener likes it, and the artist gets numbers without a name", async () => {
   await listener.setViewportSize(PHONE);
   await listener.goto("/pool");
-  const card = listener.getByRole("listitem").filter({ hasText: "Night Drive" });
+  const card = inFeed(listener, "Night Drive");
   const like = card.getByRole("button", { name: "Like", exact: true });
   const wouldPlay = card.getByRole("button", { name: "I'd play it" });
   await expect(like).toHaveAttribute("aria-pressed", "false");
@@ -179,14 +198,13 @@ test("a listener likes it, and the artist gets numbers without a name", async ()
   await listener.setViewportSize(PHONE);
   await shot(listener, "reactions");
 
-  // The whole track, which is a play and three quarters of it.
-  await card.getByRole("button", { name: "Play Night Drive" }).first().click();
-  await expect
-    .poll(() => card.locator("audio").evaluate((audio: HTMLAudioElement) => audio.ended), {
-      timeout: 20_000,
-    })
-    .toBe(true);
-  await listener.getByRole("link", { name: "Settings" }).click();
+  // The whole track, which is a play and three quarters of it. After its end the feed goes on.
+  await card.getByRole("button", { name: "Full track" }).click();
+  await expect(listener.getByRole("heading", { name: "You're up to date" })).toBeInViewport({
+    timeout: 20_000,
+  });
+  await expectSilence(listener);
+  await listener.getByRole("link", { name: "You", exact: true }).click();
   await expect(listener.getByRole("heading", { name: "Listener settings" })).toBeVisible();
 
   const row = artist.locator("section", {
@@ -212,8 +230,8 @@ test("a listener likes it, and the artist gets numbers without a name", async ()
 test("a listener writes from the track, and the artist finds who it was", async () => {
   await listener.setViewportSize(PHONE);
   await listener.goto("/pool");
-  const card = listener.getByRole("listitem").filter({ hasText: "Night Drive" });
-  const open = card.getByRole("button", { name: "Write to the artist of Night Drive" });
+  const card = inFeed(listener, "Night Drive");
+  const open = card.getByRole("button", { name: "Message about Night Drive" });
   await open.click();
   const chat = listener.getByRole("dialog", { name: "Nova Lights" });
   await chat.getByLabel("Message to Nova Lights").fill("The break at two minutes is great.");
@@ -261,14 +279,16 @@ test("the Top 10 shows places, and says how they are worked out", async () => {
     [workspaceId],
   );
   await listener.reload();
-  const card = listener.getByRole("listitem").filter({ hasText: "Night Drive" });
+  const card = inFeed(listener, "Night Drive");
   await expect(card.getByText("Place 1", { exact: true })).toBeVisible();
+  await listener.getByRole("feed").press("ArrowDown");
+  await expect(listener.getByRole("heading", { name: "That was the Top 10" })).toBeInViewport();
   await expect(listener.getByText(/^Worked out every hour, the last time/)).toBeVisible();
   await fitsPhone(listener);
   await listener.setViewportSize(PHONE);
   await shot(listener, "top");
-  const genres = listener.getByRole("navigation", { name: "Genre" });
-  await genres.getByRole("link", { name: /^Techno/ }).click();
+  await listener.getByRole("feed").press("Home");
+  await (await openGenres(listener)).getByRole("link", { name: /^Techno/ }).click();
   await expect(listener).toHaveURL(/genre=techno/);
   await expect(card.getByText("Place 1", { exact: true })).toBeVisible();
 
@@ -294,16 +314,14 @@ test("a listener finds their tracks again, and clears the history", async () => 
 
   await played.getByRole("link", { name: "Night Drive" }).click();
   await expect(listener).toHaveURL(/\/pool\?track=/);
-  await expect(listener.getByRole("button", { name: "Play Night Drive" }).first()).toBeVisible();
-  await expect(listener.getByRole("navigation", { name: "Genre" })).toHaveCount(0);
-  await listener.getByRole("link", { name: "All tracks" }).click();
-  await expect(listener.getByRole("navigation", { name: "Genre" })).toBeVisible();
+  const card = inFeed(listener, "Night Drive");
+  await expect(card.getByRole("button", { name: /^(Play|Pause) Night Drive$/ })).toBeVisible();
 
   // A track that is gone, or never was: the same words.
   await listener.goto("/pool?track=7f1d1c4e-2f43-4a59-9d0a-0f4b8a2d6c11");
   await expect(listener.getByText("This track has left the pool.")).toBeVisible();
-  await listener.getByRole("link", { name: "All tracks" }).click();
-  await expect(listener.getByRole("navigation", { name: "Genre" })).toBeVisible();
+  // The rest of the pool is there all the same.
+  await expect(card.getByRole("button", { name: "Play Night Drive" })).toBeVisible();
 
   await listener.getByRole("link", { name: "My tracks" }).click();
   const clear = played.getByRole("button", { name: "Clear my history" });
@@ -320,7 +338,7 @@ test("a listener finds their tracks again, and clears the history", async () => 
   await expect(liked.getByRole("heading", { name: "Liked" })).toBeFocused();
   // Back shows the pool as it is now, not as Next.js kept it.
   await listener.goBack();
-  const wouldPlay = listener.getByRole("button", { name: /I'd play it/ }).first();
+  const wouldPlay = card.getByRole("button", { name: /I'd play it/ });
   await expect(wouldPlay).toHaveAttribute("aria-pressed", "false");
   // The artist's page keeps the plays, and the like that was taken back is gone.
   await artist.reload();
@@ -347,24 +365,27 @@ test("only a listener gets the sound", async ({ browser }) => {
 test("a listener reports it, an admin takes it out and puts it back", async ({ browser }) => {
   await listener.setViewportSize(PHONE);
   await listener.goto("/pool");
-  const card = listener.getByRole("listitem").filter({ hasText: "Night Drive" });
-  await card.getByRole("button", { name: "Report Night Drive" }).click();
-  await expect(card.getByLabel("What is wrong?")).toBeFocused();
-  await card.getByLabel("What is wrong?").selectOption({ label: "Something else" });
-  await card.getByRole("button", { name: "Send report" }).click();
+  const card = inFeed(listener, "Night Drive");
+  const more = await openMore(listener, "Night Drive");
+  await more.getByRole("button", { name: "Report Night Drive" }).click();
+  await expect(more.getByLabel("What is wrong?")).toBeFocused();
+  await more.getByLabel("What is wrong?").selectOption({ label: "Something else" });
+  await more.getByRole("button", { name: "Send report" }).click();
   // Error state: "Something else" needs words, and the choice stays.
-  await expect(card.getByLabel("Tell us more")).toBeFocused();
-  await expect(card.getByLabel("What is wrong?")).toHaveValue("other");
+  await expect(more.getByLabel("Tell us more")).toBeFocused();
+  await expect(more.getByLabel("What is wrong?")).toHaveValue("other");
   await fitsPhone(listener);
   await listener.setViewportSize(PHONE);
   await shot(listener, "report-form");
-  await card.getByLabel("Tell us more").fill("This is by Lena Hart.");
-  await card.getByRole("button", { name: "Send report" }).click();
-  const answer = card.getByText("Thank you, your report arrived.");
+  await more.getByLabel("Tell us more").fill("This is by Lena Hart.");
+  await more.getByRole("button", { name: "Send report" }).click();
+  const answer = more.getByText("Thank you, your report arrived.");
   await expect(answer).toBeVisible();
   await expect(answer).toBeFocused();
   await listener.reload();
-  await expect(card.getByText("You reported this already.")).toBeVisible();
+  await openMore(listener, "Night Drive");
+  await expect(more.getByText("You reported this already.")).toBeVisible();
+  await listener.keyboard.press("Escape");
 
   const admin = await openPoolReports(browser);
   const reported = admin.getByRole("article").filter({ hasText: "Night Drive" });
@@ -414,14 +435,16 @@ test("a listener reports it, an admin takes it out and puts it back", async ({ b
 
 test("the player goes when the time ends, and after Take it out now", async () => {
   await queryMail(
-    "update pool_entry set ends_at = now() + interval '4 seconds' where workspace_id = $1",
+    "update pool_entry set ends_at = now() + interval '6 seconds' where workspace_id = $1",
     [workspaceId],
   );
   await listener.goto("/pool");
-  const card = listener.getByRole("listitem").filter({ hasText: "Night Drive" });
+  const card = inFeed(listener, "Night Drive");
+  await card.getByRole("button", { name: "Play Night Drive" }).click();
   await expect(card.getByText("Less than an hour left")).toBeVisible();
-  await expect(card.getByText("This track has left the pool.")).toBeVisible();
-  await expect(card.locator("audio")).toHaveCount(0);
+  await expect(card.getByText("This track has left the pool.")).toBeVisible({ timeout: 10_000 });
+  await expect(card.getByRole("button", { name: /^(Play|Pause) / })).toHaveCount(0);
+  await expectSilence(listener);
   await listener.reload();
   await expect(listener.getByText("There are no tracks yet.")).toBeVisible();
 

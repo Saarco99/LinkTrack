@@ -51,6 +51,28 @@ describe("ListenTracker", () => {
     expect(tracker.takeBatch(true)).toBeNull();
   });
 
+  it("says that somebody went on to the full track after more than five seconds of it", () => {
+    const tracker = new ListenTracker("sid", "track");
+    tracker.play(60_000, 0);
+    let now = 0;
+    const hear = (from: number, to: number, whole: boolean) => {
+      for (let position = from + 250; position <= to; position += 250) {
+        now += 250;
+        tracker.progress(position, 200_000, now, null, whole);
+      }
+    };
+    hear(60_000, 100_000, false);
+    hear(100_000, 103_000, true);
+    // Back to the short: what is heard of it is not the full track.
+    hear(103_000, 113_000, false);
+    hear(113_000, 115_000, true);
+    expect(tracker.takeBatch(true)).not.toHaveProperty("wentOn");
+    hear(115_000, 115_250, true);
+    const batch = tracker.takeBatch(true);
+    expect(batch?.wentOn).toBe(true);
+    expect(beaconSchema.safeParse({ ...batch, track: crypto.randomUUID() }).success).toBe(true);
+  });
+
   it("sends the play start only after more than five seconds heard", () => {
     const tracker = new ListenTracker("sid");
     tracker.pageVisible();

@@ -1172,7 +1172,7 @@
     "sent": "Sent",
     "contacts": "Contacts",
     "leaks": "Find the leak",
-    "pool": "Track pool",
+    "pool": "Pool",
     "profile": "Profile",
     "look": "Listening page",
     "email": "Email",
@@ -1268,10 +1268,6 @@
     "leaks": {
       "title": "Find the leak",
       "body": "Found your unreleased track online? See whose copy it was."
-    },
-    "pool": {
-      "title": "Track pool",
-      "body": "Hear new tracks from other artists, for a few days each."
     },
     "setup": {
       "heading": "Send your first track",
@@ -1702,8 +1698,8 @@
       "artist": "My music",
       "inbox": "Inbox",
       "mine": "My tracks",
-      "settings": "Settings",
-      "signOut": "Sign out"
+      "feed": "Pool",
+      "you": "You"
     },
     "invite": {
       "title": "Here to listen?",
@@ -1715,7 +1711,11 @@
       "description": "In the pool, artists let everybody hear a new track for a few days. It is for DJs, producers, labels, press and music lovers, and it is free. You must be at least 16 years old.",
       "testers": "For now this is only for invited people. If your address was not invited, you will not get an email.",
       "artist": "Do you want to send your own music?",
-      "artistLink": "Create an artist account"
+      "artistLink": "Create an artist account",
+      "shared": {
+        "title": "A track in the LinkTrack pool",
+        "text": "Somebody shared a new track with you. Join for free to hear it, or sign in if you have an account."
+      }
     },
     "welcome": {
       "title": "Tell us who you are",
@@ -1743,7 +1743,15 @@
       "account": "Your account",
       "signedInAs": "Signed in as {email}",
       "security": "Password and two-step sign-in",
-      "download": "Download my data"
+      "download": "Download my data",
+      "hidden": {
+        "title": "Tracks you don't want to see",
+        "text": "{count, plural, one {Your feed leaves out # track, because you pressed \"Not for me\".} other {Your feed leaves out # tracks, because you pressed \"Not for me\".}}",
+        "none": "None. Press \"Not for me\" under More on a track, and your feed leaves it out.",
+        "button": "Show them again",
+        "done": "Your feed shows them again."
+      },
+      "signOut": "Sign out"
     },
     "becomeArtist": {
       "title": "Send your own music",
@@ -1813,12 +1821,6 @@
       "settings": "Your settings and your data are still under Settings.",
       "why": "Why: {reason}",
       "contact": "Do you think this is wrong? Write to {email}."
-    },
-    "reactions": {
-      "label": "What do you think of {track}?",
-      "like": "Like",
-      "wouldPlay": "I'd play it",
-      "gone": "This track has left the pool, so that did not count."
     },
     "chat": {
       "write": "Write to the artist",
@@ -1911,7 +1913,7 @@
       "messages": "Messages",
       "notifications": "Notifications",
       "new": "{count, plural, one {# new} other {# new}}",
-      "noneListener": "No messages yet. Press \"Write to the artist\" on a track in the pool to start a chat.",
+      "noneListener": "No messages yet. Press \"Message\" on a track in the pool to start a chat.",
       "noneArtist": "No messages yet. Listeners can write to you from your tracks in the pool, and you can write to artists from theirs.",
       "noneNew": "Nothing new. We tell you here when a track you like leaves the pool soon, and how your own tracks do.",
       "onlyAddress": "Shares an email address with you.",
@@ -1996,6 +1998,88 @@
     "takeBack": {
       "hint": "Hold the button until the bar is full.",
       "failed": "That did not work. Try again."
+    },
+    "feed": {
+      "label": "Tracks in the pool",
+      "close": "Close",
+      "tap": "Tap to listen",
+      "previous": "Previous track",
+      "next": "Next track",
+      "swipe": "Swipe up for more",
+      "scroll": "Scroll for more",
+      "hear": {
+        "label": "What to hear",
+        "short": "Short",
+        "full": "Full track",
+        "fromStart": "Play from the start"
+      },
+      "bpm": "{bpm} BPM",
+      "few": "Few people know this one yet",
+      "listeners": "{count, plural, one {# listener} other {# listeners}}",
+      "allNumbers": "See all numbers",
+      "like": "Like",
+      "likes": "{count, plural, one {Like} other {Likes}}",
+      "wouldPlay": "I'd play it",
+      "wouldPlayIt": "Would play it",
+      "message": "Message",
+      "messageLabel": "Message about {track}",
+      "more": "More",
+      "moreLabel": "More for {track}",
+      "hide": "Not for me",
+      "hideHint": "You won't see this track again. The artist is not told.",
+      "hidden": "You won't see {track} again.",
+      "hideFailed": "That did not work. Try again.",
+      "undo": "Undo",
+      "share": {
+        "button": "Share",
+        "title": "Share {track}",
+        "copy": "Copy the link",
+        "copied": "Copied",
+        "send": "Send it with another app",
+        "text": "The link opens this track in the pool. People without an account can join for free first. When the track leaves the pool, the link stops."
+      },
+      "genre": {
+        "button": "Genre",
+        "title": "Pick a genre"
+      },
+      "end": {
+        "title": "You're up to date",
+        "titleGenre": "You're up to date in {genre}",
+        "topTitle": "That was the Top 10",
+        "text": "Next time, the pool starts with the tracks you haven't heard yet.",
+        "again": "Hear them again"
+      },
+      "wait": "The next track is on its way.",
+      "waitFailed": "The next tracks did not load.",
+      "retry": "Try again",
+      "noSound": "This track did not load. Press Play to try again.",
+      "gone": "This track has left the pool, so that did not count.",
+      "numbers": {
+        "title": "Numbers for {track}",
+        "few": "Fewer than 5 people have listened so far. The numbers show from 5 listeners on.",
+        "big": {
+          "listeners": "listened",
+          "likes": "liked it",
+          "wouldPlay": "would play it"
+        },
+        "place": "Place {place} in the Top 10.",
+        "far": {
+          "title": "How far they got",
+          "short": "Heard the short",
+          "wentOn": "Went on to the full track",
+          "most": "Heard three quarters or more"
+        },
+        "who": {
+          "title": "Who listened",
+          "dj": "DJs",
+          "producer": "Producers",
+          "label": "Labels",
+          "press": "Press and radio",
+          "music_lover": "Music lovers",
+          "others": "Others"
+        },
+        "only": "Only you see all of these. Everybody else sees how many listened, liked it and would play it."
+      }
     }
   },
   "genres": {

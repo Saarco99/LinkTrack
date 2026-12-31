@@ -42,7 +42,7 @@ const rowsOf = (entryId: string) =>
     })
     .from(poolListen)
     .where(eq(poolListen.entryId, entryId));
-const NOTHING = { listeners: 0, plays: 0, heardMost: 0, likes: 0, wouldPlay: 0 };
+const NOTHING = { listeners: 0, plays: 0, heardMost: 0, wentOn: 0, likes: 0, wouldPlay: 0 };
 
 describe("listening in the pool", () => {
   it("is a play after more than 5 seconds, one for each person and day", async () => {
@@ -106,6 +106,34 @@ describe("listening in the pool", () => {
     expect(await db().select().from(poolListen)).toMatchObject([
       { day: "2027-03-04", listenedMs: 160_000, played: true, depth: 75 },
     ]);
+  });
+
+  it("counts everybody once who went on from the short to the full track", async () => {
+    const { workspaceId, trackId, entryId } = await inThePool();
+    const [mara, jo] = [await createListener(), await createListener()];
+    const report = (userId: string, listenedMs: number, more: object = {}) =>
+      recordPoolBeacon({
+        userId,
+        body: {
+          sid: signListenSession(userId, new Date(Date.now() - 600_000)),
+          visible: true,
+          events: ["play_start"],
+          listenedMs,
+          track: entryId,
+          ...more,
+        },
+      });
+    await report(jo, 45_000);
+    // Never without a play.
+    await report(mara, 4_000, { wentOn: true });
+    expect((await poolResults(workspaceId, trackId))?.wentOn).toBe(0);
+    await report(mara, 60_000);
+    await report(mara, 60_000, { wentOn: true });
+    // A later report without it takes nothing back.
+    await report(mara, 70_000);
+    expect(await poolResults(workspaceId, trackId)).toMatchObject({ listeners: 2, wentOn: 1 });
+    await leavePool({ userId: mara, signedInAt: new Date() });
+    expect(await poolResults(workspaceId, trackId)).toMatchObject({ listeners: 2, wentOn: 1 });
   });
 
   it("makes no row for a few seconds, or for a page that is only open", async () => {
@@ -190,7 +218,14 @@ it("a listener who leaves takes no number away, and leaves no row", async () => 
     await reactInPool({ userId, entryId: liked.entryId, reaction: "wouldPlay", on: true });
   }
   const before = await poolResults(workspaceId, trackId);
-  expect(before).toEqual({ listeners: 2, plays: 2, heardMost: 2, likes: 2, wouldPlay: 0 });
+  expect(before).toEqual({
+    listeners: 2,
+    plays: 2,
+    heardMost: 2,
+    wentOn: 0,
+    likes: 2,
+    wouldPlay: 0,
+  });
   expect(await listenerData(mara)).toMatchObject({
     heard: [{ track: "Night Drive", listenedMs: 160_000, countedAsPlay: true, heardPercent: 75 }],
     pressed: [{}, {}],
