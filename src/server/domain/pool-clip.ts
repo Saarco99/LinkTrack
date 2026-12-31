@@ -24,6 +24,14 @@ export function clipWindow(
   return { startSeconds: start, seconds: Math.min(CLIP_SECONDS, left) };
 }
 
+/**
+ * In the address of a short whose file is not there: the server cuts it out of
+ * the lighter copy. It names the start and the upload, so that another part, or
+ * another upload, never comes out of the same address.
+ */
+export const cutVersion = (startSeconds: number, audioId: string): string =>
+  `cut-${startSeconds}-${audioId.slice(0, 8)}`;
+
 /** The start to offer the artist: the track's best moment, else where its loudest part begins. */
 export function firstClipStart(track: {
   durationMs: number | null;

@@ -6,7 +6,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import {
   POOL_FILE,
   createArtist,
-  createListener,
+  createRegular,
   createUploaded,
   inTheFeed,
 } from "@tests/integration/pool";
@@ -15,7 +15,8 @@ import { ProgramError } from "@/server/audio/programs";
 import { db } from "@/server/db/client";
 import { poolClip, poolEntry, poolListen, track, trackAudio, workspace } from "@/server/db/schema";
 import { LISTENER_BYTES_A_DAY } from "@/server/domain/pool";
-import { moveClip, putInPool, streamPoolAudio, takeOutOfPool } from "./pool";
+import { moveClip, putInPool, takeOutOfPool } from "./pool";
+import { streamPoolAudio } from "./pool-sound";
 import { forgetFailedClips, tendPoolClips } from "./pool-clips";
 import { removeTrackAudio, uploadTrackAudio } from "./track-audio";
 
@@ -55,7 +56,7 @@ async function inPool(
   const { clipStart } = change;
   const put = { ...artist, trackId, genres: ["techno" as const], days: 14, clipStart };
   expect(await putInPool(put)).toEqual({ ok: true });
-  const listener = await createListener();
+  const listener = await createRegular();
   const shown = async () => (await inTheFeed())[0]!;
   const { entryId } = await shown();
   const hear = async (clipVersion: string | null, userId = listener) => {
@@ -79,7 +80,9 @@ describe("where the short starts", () => {
   ])("is %s", async (_, change, startSeconds) => {
     const { shown } = await inPool(change);
     const seconds = "durationMs" in change ? 30 : 45;
-    expect((await shown()).clip).toEqual({ startSeconds, seconds, version: null });
+    const { clip } = await shown();
+    expect(clip).toMatchObject({ startSeconds, seconds, version: clip.cut });
+    expect(clip.cut).toMatch(new RegExp(`^cut-${startSeconds}-[0-9a-f]{8}$`));
   });
 });
 
@@ -115,8 +118,9 @@ describe("the file of the short", () => {
     await tend();
     const before = (await shown()).clip.version;
     expect(await moveClip(workspaceId, trackId, 100)).toBe(true);
-    // The feed plays the lighter copy from there until the worker comes by.
-    expect((await shown()).clip).toEqual({ startSeconds: 100, seconds: 45, version: null });
+    // The server cuts it for each listener until the worker comes by.
+    const moved = (await shown()).clip;
+    expect(moved).toMatchObject({ startSeconds: 100, seconds: 45, version: moved.cut });
     expect(await hear(before)).toBe(404);
     expect((await tend()).made).toBe(1);
     const after = (await shown()).clip.version;
@@ -174,13 +178,18 @@ describe("the file of the short", () => {
   it("goes at once with the upload it was cut from", async () => {
     const replaced = await inPool();
     await tend();
+    const { cut } = (await replaced.shown()).clip;
     const body = new Blob([new Uint8Array(Buffer.concat([Buffer.from("ID3"), POOL_FILE]))]);
     const upload = { fileName: "new.mp3", body: body.stream() };
     expect(await uploadTrackAudio(replaced.workspaceId, replaced.trackId, upload)).toMatchObject({
       ok: true,
     });
     expect(await filesOf(replaced.workspaceId)).toBe(1);
-    expect((await replaced.shown()).clip.version).toBeNull();
+    const { clip } = await replaced.shown();
+    expect(clip.version).toBe(clip.cut);
+    // Nobody gets the rest of the old upload's short out of the new one.
+    expect(clip.cut).not.toBe(cut);
+    expect(await replaced.hear(cut)).toBe(404);
     expect((await tend()).made).toBe(1);
 
     const removed = await inPool();
@@ -193,7 +202,7 @@ describe("the file of the short", () => {
     const { shown, workspaceId } = await inPool();
     expect(await tend(broken)).toEqual({ made: 0, failed: 1, removed: 0 });
     expect(await tend()).toEqual({ made: 0, failed: 0, removed: 0 });
-    expect((await shown()).clip.version).toBeNull();
+    expect((await shown()).clip.version).toMatch(/^cut-0-/);
     expect(await filesOf(workspaceId)).toBe(2);
     expect(await forgetFailedClips()).toBe(1);
     expect((await tend()).made).toBe(1);
@@ -250,7 +259,7 @@ describe("the file of the short", () => {
     const { shown, hear, workspaceId, trackId, entryId } = await inPool({ clipStart: 60 });
     await tend();
     const { version } = (await shown()).clip;
-    const listener = await createListener();
+    const listener = await createRegular();
     const part = "part from 60 for 45";
     expect(await hear(version, listener)).toBe(part);
     const counted = async () => {
@@ -264,7 +273,7 @@ describe("the file of the short", () => {
       .where(and(eq(poolListen.userId, listener), eq(poolListen.entryId, entryId)));
     expect(await hear(version, listener)).toBe(429);
     await takeOutOfPool(workspaceId, trackId);
-    expect(await hear(version, await createListener())).toBe(404);
+    expect(await hear(version, await createRegular())).toBe(404);
   });
 });
 

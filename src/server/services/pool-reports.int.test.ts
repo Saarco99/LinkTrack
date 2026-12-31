@@ -1,13 +1,14 @@
 import { rm } from "node:fs/promises";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { createArtist, createListener, createUploaded, inTheFeed } from "@tests/integration/pool";
+import { createArtist, createRegular, createUploaded, inTheFeed } from "@tests/integration/pool";
 import { db } from "@/server/db/client";
 import { adminAuditEvent, poolEntry, poolReport, track, user } from "@/server/db/schema";
 import { REPORTS_A_DAY } from "@/server/domain/pool-reports";
 import { listAuditEvents } from "@/server/repositories/admin-users";
 import { leavePool, listenerData, saveListenerProfile } from "./listeners";
-import { getPoolStanding, putInPool, streamPoolAudio, takeOutOfPool } from "./pool";
+import { getPoolStanding, putInPool, takeOutOfPool } from "./pool";
+import { streamPoolAudio } from "./pool-sound";
 import {
   blockFromPool,
   keepInPool,
@@ -53,7 +54,7 @@ const canHear = async (entryId: string, userId: string) => {
 describe("a report", () => {
   it("reaches the admin once per listener, with who the artist is", async () => {
     const { trackId, entryId, userId: artistId } = await inThePool();
-    const [mara, jo] = [await createListener(), await createListener()];
+    const [mara, jo] = [await createRegular(), await createRegular()];
     expect(await report(mara, entryId)).toMatchObject({
       ok: true,
       track: "Night Drive",
@@ -82,7 +83,7 @@ describe("a report", () => {
 
   it("needs a track the listener can hear, and stops after many in a day", async () => {
     const { workspaceId, trackId, entryId } = await inThePool();
-    const mara = await createListener();
+    const mara = await createRegular();
     await db()
       .insert(poolReport)
       .values(
@@ -97,12 +98,12 @@ describe("a report", () => {
       );
     expect(await report(mara, entryId)).toEqual({ ok: false, code: "too_many" });
     await takeOutOfPool(workspaceId, trackId);
-    expect(await report(await createListener(), entryId)).toEqual({ ok: false, code: "gone" });
+    expect(await report(await createRegular(), entryId)).toEqual({ ok: false, code: "gone" });
   });
 
   it("stays without a name when the reporter leaves", async () => {
     const { entryId } = await inThePool();
-    const mara = await createListener();
+    const mara = await createRegular();
     await report(mara, entryId);
     await leavePool({ userId: mara, signedInAt: new Date() });
     // An artist's account stays, and still loses its name here.
@@ -117,7 +118,7 @@ describe("a report", () => {
 describe("an admin's decision", () => {
   it("takes a track out for everybody, and only an admin brings it back", async () => {
     const { workspaceId, userId, trackId, entryId } = await inThePool();
-    const [mara, admin] = [await createListener(), (await createArtist()).userId];
+    const [mara, admin] = [await createRegular(), (await createArtist()).userId];
     await report(mara, entryId);
     const remove = () =>
       removeFromPool({ trackId, adminUserId: admin, reason: "This is Lena Hart's music." });
@@ -162,7 +163,7 @@ describe("an admin's decision", () => {
 
   it("does not bring a track back that the artist wants out", async () => {
     const { workspaceId, trackId, entryId } = await inThePool();
-    const [mara, admin] = [await createListener(), (await createArtist()).userId];
+    const [mara, admin] = [await createRegular(), (await createArtist()).userId];
     await removeFromPool({ trackId, adminUserId: admin, reason: "Not theirs." });
     expect(await getPoolStanding(workspaceId, trackId)).toMatchObject({
       returnsUntil: expect.any(Date),
@@ -181,7 +182,7 @@ describe("an admin's decision", () => {
 
   it("is not followed by a report nobody would answer", async () => {
     const { trackId, entryId } = await inThePool();
-    const mara = await createListener();
+    const mara = await createRegular();
     let late: Promise<unknown> | undefined;
     await db().transaction(async (tx) => {
       await tx
@@ -198,7 +199,7 @@ describe("an admin's decision", () => {
 
   it("names the title that was reported, not a later one", async () => {
     const { trackId, entryId } = await inThePool();
-    const [mara, admin] = [await createListener(), (await createArtist()).userId];
+    const [mara, admin] = [await createRegular(), (await createArtist()).userId];
     await report(mara, entryId);
     await db().update(track).set({ title: "Secret EP" }).where(eq(track.id, trackId));
     const done = await keepInPool({ trackId, adminUserId: admin });
@@ -207,7 +208,7 @@ describe("an admin's decision", () => {
 
   it("can leave the track where it is", async () => {
     const { trackId, entryId } = await inThePool();
-    const [mara, admin] = [await createListener(), (await createArtist()).userId];
+    const [mara, admin] = [await createRegular(), (await createArtist()).userId];
     await report(mara, entryId);
     expect(await keepInPool({ trackId, adminUserId: admin })).toMatchObject({
       changed: true,
@@ -223,7 +224,7 @@ describe("an admin's decision", () => {
 
   it("counts for the stay that runs now, also when the report was about an older one", async () => {
     const { workspaceId, userId, trackId, entryId } = await inThePool();
-    const [mara, admin] = [await createListener(), (await createArtist()).userId];
+    const [mara, admin] = [await createRegular(), (await createArtist()).userId];
     await report(mara, entryId);
     const longAgo = (days: number) => new Date(Date.now() - days * 86_400_000);
     await db()
@@ -240,7 +241,7 @@ describe("an admin's decision", () => {
   it("lets the admin hear reported tracks only", async () => {
     const { trackId, entryId } = await inThePool();
     expect((await streamForAdmin(trackId, null)).status).toBe(404);
-    await report(await createListener(), entryId);
+    await report(await createRegular(), entryId);
     const response = await streamForAdmin(trackId, null);
     expect(response.status).toBe(200);
     await response.body?.cancel();
@@ -249,7 +250,7 @@ describe("an admin's decision", () => {
 
 it("blocks an account from the pool, and from nothing else", async () => {
   const { workspaceId, userId, trackId, entryId } = await inThePool();
-  const [mara, admin] = [await createListener(), (await createArtist()).userId];
+  const [mara, admin] = [await createRegular(), (await createArtist()).userId];
   const block = () => blockFromPool({ userId, adminUserId: admin, reason: "Again and again." });
   expect(await block()).toEqual({ address: await emailOf(userId), name: "Nova Lights" });
   expect(await block()).toBeNull();
@@ -274,7 +275,7 @@ it("cuts the sound a blocked listener is hearing, and lets a blocked member put 
   const long = await createUploaded(artist.workspaceId, "Long", Buffer.alloc(4_000_000, 7));
   await putInPool({ ...artist, trackId: long, genres: ["techno"], days: 14 });
   const [entry] = await db().select().from(poolEntry).where(eq(poolEntry.trackId, long));
-  const [mara, admin] = [await createListener(), (await createArtist()).userId];
+  const [mara, admin] = [await createRegular(), (await createArtist()).userId];
   const response = await streamPoolAudio({ entryId: entry!.id, userId: mara, range: null });
   const reader = response.body!.getReader();
   expect((await reader.read()).done).toBe(false);

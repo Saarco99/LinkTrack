@@ -38,6 +38,7 @@ export function Slide({
   over,
   sound,
   hint,
+  listenerName,
   onHear,
   onChat,
   onMore,
@@ -52,6 +53,8 @@ export function Slide({
   sound: SlideSound;
   /** Says that there is more, to somebody who has not swiped yet. */
   hint: boolean;
+  /** Over the cover while the full track plays, for whoever films the screen. */
+  listenerName: string;
   onHear: (full: boolean) => void;
   onChat: () => void;
   onMore: () => void;
@@ -105,7 +108,8 @@ export function Slide({
     }
     tap.current = setTimeout(() => {
       second();
-      theSound().pause();
+      // By now, somebody may hear the next track.
+      if (theSound().state().entryId === track.entryId) theSound().pause();
     }, DOUBLE_TAP_MS);
   };
 
@@ -128,6 +132,11 @@ export function Slide({
               {place}
             </span>
           )}
+          {full && !over && !own ? (
+            <span className="absolute end-0 top-0 max-w-3/4 truncate bg-background/80 px-2 py-1 text-xs">
+              {t("hear.for", { name: listenerName })}
+            </span>
+          ) : null}
           {running || over ? null : (
             <span className="absolute inset-0 grid place-content-center justify-items-center gap-4">
               <span

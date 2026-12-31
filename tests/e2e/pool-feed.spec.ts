@@ -2,7 +2,7 @@ import { mkdirSync } from "node:fs";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { deleteMessages, waitForMessage } from "../support/mailpit";
 import { E2E_MAIL_BASE_URL } from "./config";
-import { becomeListener } from "./support/listener";
+import { becomeListener, endFirstDay } from "./support/listener";
 import { queryMail } from "./support/mail-database";
 import { signInAsNewMember } from "./support/member";
 import {
@@ -113,12 +113,8 @@ test.beforeAll(async ({ browser }) => {
 
   computer = await browser.newPage({ viewport: COMPUTER });
   await openPage(computer);
-  await becomeListener(computer, "Mara Voss");
-  const [listener] = await queryMail<{ id: string }>(
-    `select user_id as id from listener_profile where public_name = 'Mara Voss'
-     order by created_at desc limit 1`,
-  );
-  listenerId = listener!.id;
+  listenerId = await becomeListener(computer, "Mara Voss");
+  await endFirstDay(listenerId, { promised: true });
   // Heard before, all of them, so that the newest always comes first here. The numbers leave this out.
   await queryMail(
     `insert into pool_listen (entry_id, workspace_id, user_id, day, played, counted)
@@ -282,8 +278,8 @@ test("the first press plays, and a swipe brings the next track or the one before
   await swipe(phone);
   await expectOnScreen(phone, "Glasshouse");
   await expectSound(phone, glasshouse);
-  // Without a file of its own, its short plays from the place in the whole track.
-  expect((await soundOf(phone))!.at).toBeGreaterThanOrEqual(10);
+  // Without a file of its own, the server cuts its short out of the track.
+  expect((await soundOf(phone))!.clip).toBe(true);
   await expect(phone.getByText("Swipe up for more")).toHaveCount(0);
   await shot(phone, "second-phone");
   await swipe(phone);
@@ -342,21 +338,18 @@ test("the keyboard, the wheel and the buttons move the feed as well", async () =
 });
 
 test("the short begins again at its end, with a file of its own and without", async () => {
-  for (const [title, entryId, begin] of [
-    ["Night Drive", nightDrive, 0],
-    ["Glasshouse", glasshouse, 10],
-    ["Low Tide", lowTide, 0],
+  for (const [title, entryId] of [
+    ["Night Drive", nightDrive],
+    ["Glasshouse", glasshouse],
+    ["Low Tide", lowTide],
   ] as const) {
     await openFeed(phone, `${NEWEST}&track=${entryId}`);
     const track = inFeed(phone, title);
     await track.getByRole("button", { name: `Play ${title}` }).click();
     await expectSound(phone, entryId);
     await track.getByRole("slider").press("End");
-    await expect
-      .poll(async () => (await soundOf(phone))?.at ?? Infinity, title)
-      .toBeLessThan(begin + 3);
+    await expect.poll(async () => (await soundOf(phone))?.at ?? Infinity, title).toBeLessThan(3);
     await expectSound(phone, entryId);
-    expect((await soundOf(phone))!.at, title).toBeGreaterThanOrEqual(begin);
     await expectOnScreen(phone, new RegExp(`^${title}`));
     await expect(track.getByRole("button", { name: "Short" })).toHaveAttribute(
       "aria-pressed",
@@ -772,7 +765,7 @@ test("a track that is taken out while it plays stops, and says that it left", as
 
   // Not loaded yet when it left: the sound does not come, and the track says so.
   await queryMail("update pool_entry set closed_at = null where id = $1", [lowTide]);
-  const itsSound = `**/pool/tracks/${lowTide}/audio`;
+  const itsSound = `**/pool/tracks/${lowTide}/audio?clip=*`;
   await phone.route(itsSound, async (route) => {
     await queryMail("update pool_entry set closed_at = now() where id = $1", [lowTide]);
     await route.continue();

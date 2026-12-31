@@ -19,12 +19,19 @@ import { ChatSheet } from "@/components/pool/chat-sheet";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { Genre } from "@/server/domain/genres";
+import type { FullTrackAccess } from "@/server/domain/pool-full-track";
 import type { FeedTrack } from "@/server/services/pool-feed";
-import { feedTracksAction, hideTrackAction, showAgainAction } from "../actions";
+import {
+  feedTracksAction,
+  fullTrackAccessAction,
+  hideTrackAction,
+  showAgainAction,
+} from "../actions";
 import { usePoolTrackers } from "../pool-visit";
 import styles from "./feed.module.css";
 import { FeedSheet } from "./feed-sheet";
 import { FeedTop, type FeedAddress } from "./feed-top";
+import { FullTrackSheet } from "./full-track-sheet";
 import { LockScreen } from "./lock-screen";
 import { MoreSheet } from "./more-sheet";
 import { ChartRules, ForYouRules, OwnNumbers } from "./own-numbers";
@@ -67,6 +74,8 @@ export function Feed({
   genres,
   workedOutAt,
   notice,
+  access: accessBefore,
+  listenerName,
 }: {
   feedKey: string;
   view: FeedAddress;
@@ -77,10 +86,14 @@ export function Feed({
   workedOutAt: Date | null;
   /** Something to know before the first track, such as that the one asked for has left. */
   notice: string | null;
+  /** Whether full tracks were open to this listener when the page was made. */
+  access: FullTrackAccess;
+  /** Their own name, which the player shows them. */
+  listenerName: string;
 }) {
   const t = useTranslations("pool.feed");
   const id = useId();
-  const { items, need, failed, put } = useFeedList({ feedKey, entryIds, first, load });
+  const { items, need, failed, put, refresh } = useFeedList({ feedKey, entryIds, first, load });
   const scroller = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState(0);
   const at = Math.min(place, items.length);
@@ -88,10 +101,11 @@ export function Feed({
   const [swiped, setSwiped] = useState(false);
   const [lapped, setLapped] = useState<string | null>(null);
   const [sheet, setSheet] = useState<{
-    what: "more" | "numbers" | "chat";
+    what: "more" | "numbers" | "chat" | "full";
     entryId: string;
   } | null>(null);
   const [taken, setTaken] = useState<{ track: LoadedTrack; failed: boolean } | null>(null);
+  const [access, setAccess] = useState(accessBefore);
   /** The track that "Undo" brings back, until the feed stands at it. */
   const back = useRef<string | null>(null);
   const sound = useSoundState();
@@ -111,6 +125,11 @@ export function Feed({
     onEnd: (entryId) => {
       trackers.track(entryId).finish();
       go(at + 1);
+    },
+    onRefused: (entryId) => void explain(entryId),
+    onStale: async (entryId) => {
+      const track = await refresh(entryId);
+      if (track && isStillAt(entryId)) theSound().renew(track);
     },
   });
 
@@ -150,7 +169,14 @@ export function Feed({
   }, [at, heardId]);
 
   const still = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => clearTimeout(still.current ?? undefined), []);
+  useEffect(
+    () => () => {
+      // Next.js keeps the page as it is, and it must not come back in the middle of a swipe.
+      clearTimeout(still.current ?? undefined);
+      setMoving(false);
+    },
+    [],
+  );
   const onScroll = () => {
     const box = scroller.current;
     if (!box || box.clientHeight === 0) return;
@@ -183,7 +209,34 @@ export function Feed({
   const hear = (full: boolean) => {
     if (heard === null) return;
     setLapped(null);
-    theSound().hear(full);
+    const { entryId } = heard;
+    if (!full || access.state === "open") theSound().hear(full);
+    else if (access.state === "promise") setSheet({ what: "full", entryId });
+    else void askAgain(entryId);
+  };
+  // An answer from the server may come when somebody has swiped on.
+  const isStillAt = (entryId: string) => theSound().state().entryId === entryId;
+  /** What stands before the full track now, and says so. Null when nobody could tell. */
+  const look = async (entryId: string): Promise<FullTrackAccess["state"] | null> => {
+    const now = await fullTrackAccessAction(entryId).catch(() => null);
+    if (now === null) return null;
+    setAccess(now);
+    if (now.state !== "open" && isStillAt(entryId)) setSheet({ what: "full", entryId });
+    return now.state;
+  };
+  // The time they had to wait for may have come since the page was made.
+  const askAgain = async (entryId: string) => {
+    const state = await look(entryId);
+    if (!isStillAt(entryId)) return;
+    if (state === "open") theSound().hear(true);
+    // Without a connection, what the page knew.
+    else if (state === null) setSheet({ what: "full", entryId });
+  };
+  // Refused halfway, or on a page that is older than the limit: the short goes
+  // on. Without a connection everything stays, and Play goes on from there.
+  const explain = async (entryId: string) => {
+    const state = await look(entryId);
+    if (state !== null && state !== "open" && isStillAt(entryId)) theSound().hear(false);
   };
 
   const hide = async (track: LoadedTrack) => {
@@ -302,6 +355,7 @@ export function Feed({
                     lapped: lapped === entryId,
                   }}
                   hint={loud && sound.playing && !swiped && items.length > 1}
+                  listenerName={listenerName}
                   onHear={hear}
                   onChat={() => setSheet({ what: "chat", entryId })}
                   onMore={() => setSheet({ what: "more", entryId })}
@@ -370,6 +424,17 @@ export function Feed({
             open={sheet?.what === "more"}
             onClose={closeSheet}
             onHide={() => void hide(inSheet)}
+          />
+          <FullTrackSheet
+            access={access}
+            open={sheet?.what === "full"}
+            onClose={closeSheet}
+            onAgreed={() => {
+              setAccess({ state: "open" });
+              // Another window may be open by now.
+              setSheet((shown) => (shown?.what === "full" ? null : shown));
+              if (isStillAt(inSheet.entryId)) theSound().hear(true);
+            }}
           />
           {inSheet.own ? null : (
             <ChatSheet

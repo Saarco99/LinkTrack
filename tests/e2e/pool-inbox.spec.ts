@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { openPoolReports } from "./support/pool-reports";
+import { quietMp3 } from "../support/quiet-mp3";
 import { pulseWav } from "./support/audio";
 import { openDisclosure } from "./support/disclosure";
 import { becomeListener } from "./support/listener";
@@ -60,7 +61,7 @@ test.beforeAll(async ({ browser }) => {
     .locator('input[type="file"]')
     .setInputFiles({ name: "glass-harbour.wav", mimeType: "audio/wav", buffer: pulseWav(90) });
   await expect(artist.getByRole("slider", { name: "Position in Glass Harbour" })).toBeVisible();
-  await storeStreamCopy(workspaceId, trackId, pulseWav(90), queryMail);
+  await storeStreamCopy(workspaceId, trackId, quietMp3(90), queryMail);
   await artist.reload();
   const row = await openDisclosure(artist, "Track pool");
   await row.getByRole("checkbox", { name: /I own the rights/ }).check();

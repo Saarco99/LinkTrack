@@ -2,8 +2,8 @@ import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { expect, type Locator, type Page } from "@playwright/test";
+import { quietMp3 } from "../../support/quiet-mp3";
 import { E2E_UPLOADS_DIR } from "../config";
-import { pulseWav } from "./audio";
 import { queryMail } from "./mail-database";
 import { storeStreamCopy } from "./stream-copy";
 
@@ -61,7 +61,7 @@ const watched = <T>(page: Page, ask: (sound: Watched) => T): Promise<T> =>
 
 export interface Sounding {
   entryId: string;
-  /** The small file of the short, and not the whole track's. */
+  /** The short, and not the whole track. */
   clip: boolean;
   /** Seconds in that file. */
   at: number;
@@ -181,7 +181,7 @@ export async function putInFeed(
       JSON.stringify(madeUpPeaks()),
     ],
   );
-  await storeStreamCopy(workspaceId, trackId, pulseWav(seconds), queryMail);
+  await storeStreamCopy(workspaceId, trackId, quietMp3(seconds), queryMail);
   const [entry] = await queryMail<{ id: string }>(
     `insert into pool_entry
        (workspace_id, track_id, title, genres, clip_start_seconds, starts_at, ends_at)
@@ -193,7 +193,7 @@ export async function putInFeed(
   if (clipFile) {
     const key = `${workspaceId}/${randomUUID()}.mp3`;
     await mkdir(path.join(E2E_UPLOADS_DIR, workspaceId), { recursive: true });
-    await writeFile(path.join(E2E_UPLOADS_DIR, key), pulseWav(45));
+    await writeFile(path.join(E2E_UPLOADS_DIR, key), quietMp3(45));
     await queryMail(
       `insert into pool_clip (entry_id, workspace_id, audio_id, start_seconds, storage_key)
        values ($1, $2, $3, $4, $5)`,

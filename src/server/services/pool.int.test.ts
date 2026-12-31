@@ -6,7 +6,8 @@ import { createSubscription, createTrack } from "@tests/integration/fixtures";
 import {
   POOL_FILE,
   createArtist,
-  createListener,
+  createRegular,
+  openFullTracks,
   createUploaded,
   inTheFeed,
 } from "@tests/integration/pool";
@@ -20,9 +21,9 @@ import {
   listPoolGenres,
   putInPool,
   streamPoolArtwork,
-  streamPoolAudio,
   takeOutOfPool,
 } from "./pool";
+import { streamPoolAudio } from "./pool-sound";
 
 // The plan decides how many tracks go in. `env()` reads this on its first use.
 process.env.PLANS_ENABLED = "true";
@@ -228,7 +229,7 @@ describe("listening", () => {
     const artist = await createArtist();
     const trackId = await createUploaded(artist.workspaceId);
     await put(artist, trackId);
-    const [entryId, userId] = [await entryOf(trackId), await createListener()];
+    const [entryId, userId] = [await entryOf(trackId), await createRegular()];
 
     const whole = await stream(entryId, userId);
     expect(whole.status).toBe(200);
@@ -253,7 +254,7 @@ describe("listening", () => {
     const artist = await createArtist();
     const trackId = await createUploaded(artist.workspaceId);
     await put(artist, trackId);
-    const [entryId, userId] = [await entryOf(trackId), await createListener()];
+    const [entryId, userId] = [await entryOf(trackId), await createRegular()];
     const status = async () => {
       const response = await stream(entryId, userId);
       await response.body?.cancel();
@@ -286,7 +287,7 @@ describe("listening", () => {
     const artist = await createArtist();
     const trackId = await createUploaded(artist.workspaceId, "Long", Buffer.alloc(4_000_000, 7));
     await put(artist, trackId);
-    const userId = await createListener();
+    const userId = await createRegular();
     const reader = (await stream(await entryOf(trackId), userId)).body!.getReader();
     expect((await reader.read()).done).toBe(false);
     await takeOutOfPool(artist.workspaceId, trackId);
@@ -302,7 +303,7 @@ describe("listening", () => {
     const artist = await createArtist();
     const trackId = await createUploaded(artist.workspaceId);
     await put(artist, trackId);
-    const [entryId, userId] = [await entryOf(trackId), await createListener()];
+    const [entryId, userId] = [await entryOf(trackId), await createRegular()];
     const open = [];
     for (let index = 0; index < 6; index += 1) open.push(await stream(entryId, userId));
     expect(open.map((response) => response.status)).toEqual([200, 200, 200, 200, 200, 200]);
@@ -318,7 +319,7 @@ describe("listening", () => {
     const trackId = await createUploaded(artist.workspaceId);
     await put(artist, trackId);
     const entryId = await entryOf(trackId);
-    const [greedy, other] = [await createListener(), await createListener()];
+    const [greedy, other] = [await createRegular(), await createRegular()];
     const status = async (userId: string) => {
       const response = await stream(entryId, userId);
       await response.body?.cancel();
@@ -351,6 +352,7 @@ describe("listening", () => {
     const trackId = await createUploaded(artist.workspaceId);
     await put(artist, trackId);
     await saveListenerProfile(artist.userId, { publicName: "Nova", role: "producer", genres: [] });
+    await openFullTracks(artist.userId);
     await (await stream(await entryOf(trackId), artist.userId)).arrayBuffer();
     await expect.poll(() => db().select().from(poolListen)).toHaveLength(1);
     await leavePool({ userId: artist.userId, signedInAt: new Date() });

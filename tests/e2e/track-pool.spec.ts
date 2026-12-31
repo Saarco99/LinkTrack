@@ -1,8 +1,9 @@
 import { mkdirSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
+import { quietMp3 } from "../support/quiet-mp3";
 import { pulseWav } from "./support/audio";
 import { openDisclosure } from "./support/disclosure";
-import { becomeListener } from "./support/listener";
+import { becomeListener, endFirstDay } from "./support/listener";
 import { queryMail } from "./support/mail-database";
 import { signInAsNewMember } from "./support/member";
 import { expectSilence, inFeed, soundOf, watchSound } from "./support/pool-feed";
@@ -35,7 +36,7 @@ test.beforeAll(async ({ browser }) => {
     "Nova Lights",
   ]);
   await watchSound(listener);
-  await becomeListener(listener, "Mara Voss");
+  await endFirstDay(await becomeListener(listener, "Mara Voss"), { promised: true });
 });
 test.afterAll(() => Promise.all([artist.close(), listener.close()]));
 
@@ -96,7 +97,7 @@ test("the artist puts a track in, after confirming the rights", async () => {
   });
   await expect(artist.getByRole("slider", { name: "Position in Night Drive" })).toBeVisible();
   // The suite runs no worker. A browser plays a WAV under any name.
-  await storeStreamCopy(workspaceId, trackId, pulseWav(), queryMail);
+  await storeStreamCopy(workspaceId, trackId, quietMp3(8), queryMail);
   await artist.reload();
 
   const row = await openDisclosure(artist, "Track pool");
@@ -125,7 +126,9 @@ test("the artist puts a track in, after confirming the rights", async () => {
 test("a listener finds it by genre and hears it", async () => {
   await listener.setViewportSize(PHONE);
   // The sound is made ready before anybody presses Play.
-  const asked = listener.waitForResponse((response) => response.url().endsWith("/audio"));
+  const asked = listener.waitForResponse((response) =>
+    new URL(response.url()).pathname.endsWith("/audio"),
+  );
   await listener.goto("/pool");
   const card = inFeed(listener, "Night Drive");
   await expect(card.getByText("Nova Lights")).toBeVisible();
@@ -495,7 +498,7 @@ test("the artist chooses the short before and after the track goes in", async ({
   });
   await expect(page.getByRole("slider", { name: "Position in Low Tide" })).toBeVisible();
   // The suite runs no worker. A browser plays a WAV under any name.
-  await storeStreamCopy(workspaceId, trackId, pulseWav(120), queryMail);
+  await storeStreamCopy(workspaceId, trackId, quietMp3(120), queryMail);
   await queryMail("update track set highlight_seconds = 60 where id = $1", [trackId]);
   await page.reload();
 

@@ -6,8 +6,8 @@
 
 export interface FeedSoundTrack {
   entryId: string;
-  /** Its short: `version` names the small file, or null while there is none. */
-  clip: { startSeconds: number; seconds: number; version: string | null };
+  /** Its short, and what `clip` is in the address of its sound: `cut` when there is no such file. */
+  clip: { startSeconds: number; seconds: number; version: string; cut: string };
 }
 
 export interface FeedSoundState {
@@ -34,6 +34,10 @@ export interface FeedSoundEvents {
   onLap?(entryId: string): void;
   /** The whole track is over. */
   onEnd?(entryId: string): void;
+  /** The whole track was asked for, and did not come. */
+  onRefused?(entryId: string): void;
+  /** Its short did not come: what the page knows of it may be old. */
+  onStale?(entryId: string): void;
 }
 
 /** One of the two players, and what is in it. */
@@ -57,11 +61,18 @@ const LAP_SECONDS = 1;
 /** Closer than this, two players sound as one. */
 const IN_STEP_SECONDS = 0.08;
 
-const addressOf = (track: FeedSoundTrack, full: boolean) => {
-  const whole = `/pool/tracks/${track.entryId}/audio`;
-  const { version } = track.clip;
-  return full || version === null ? whole : `${whole}?clip=${version}`;
+/** A player that is started at its very end begins again at 0, so nobody gets closer to it than this. */
+const BEFORE_END_SECONDS = 0.2;
+const place = (audio: HTMLAudioElement, seconds: number) => {
+  const { duration } = audio;
+  audio.currentTime = Number.isFinite(duration)
+    ? Math.min(seconds, Math.max(0, duration - BEFORE_END_SECONDS))
+    : seconds;
 };
+
+const wholeAddress = ({ entryId }: FeedSoundTrack) => `/pool/tracks/${entryId}/audio`;
+/** Of the short that the server cuts for this request, whether it has a file or not. */
+const cutAddress = (track: FeedSoundTrack) => `${wholeAddress(track)}?clip=${track.clip.cut}`;
 
 export class FeedSound {
   readonly #events: FeedSoundEvents;
@@ -72,12 +83,16 @@ export class FeedSound {
   #next: FeedSoundTrack | null = null;
   /** The sound in `#back` that takes over as soon as it can play. */
   #takingOver: "in-step" | "from-start" | null = null;
+  /** Somebody jumped in it already, and hears the other one until it can play. */
+  #jumpedAhead = false;
+  /** The short failed while somebody wanted to hear it, and nothing else was pressed since. */
+  #wanted = false;
   /** Silent only because somebody is swiping: the same track goes on if they stay at it. */
   #swiping = false;
   /** Where each track was left. */
   readonly #left = new Map<string, { seconds: number; full: boolean }>();
-  /** A short whose file did not play, so the whole track's file stands in for it. */
-  readonly #withoutClip = new Set<string>();
+  /** Shorts whose file did not play, so the server cuts them anew. */
+  readonly #cutAnew = new Set<string>();
   #state: FeedSoundState = {
     entryId: null,
     full: false,
@@ -114,7 +129,9 @@ export class FeedSound {
 
   /** Where a track is, or would go on, in seconds of the whole track. */
   positionOf(track: FeedSoundTrack): number {
-    if (this.#front.track?.entryId === track.entryId) return this.#at(this.#front);
+    if (this.#front.track?.entryId === track.entryId) {
+      return this.#at(this.#jumpedAhead ? this.#back : this.#front);
+    }
     return this.#left.get(track.entryId)?.seconds ?? track.clip.startSeconds;
   }
   isFull(track: FeedSoundTrack): boolean {
@@ -130,6 +147,7 @@ export class FeedSound {
     this.#next = next;
     const swiped = this.#swiping;
     this.#swiping = false;
+    this.#wanted = false;
     if (track !== null && this.#state.entryId === track.entryId) {
       if (swiped) this.play();
       return;
@@ -170,12 +188,14 @@ export class FeedSound {
   }
 
   pause(): void {
+    this.#wanted = false;
     this.#rest();
     this.#set({ playing: false, waiting: false });
   }
 
   /** Somebody swipes: what they leave stops at once, before the feed stands still somewhere. */
   quiet(): void {
+    this.#wanted = false;
     if (!this.#state.playing && !this.#state.waiting) return;
     this.pause();
     this.#swiping = true;
@@ -189,17 +209,16 @@ export class FeedSound {
   /** From the short on to the whole track at the same moment, or back to where the short begins. */
   hear(full: boolean): void {
     const { track } = this.#front;
-    if (track === null || this.#state.full === full) return;
+    if (track === null) return;
+    if (this.#state.full === full) {
+      if (this.#state.playing) this.#set({ failed: false });
+      return;
+    }
     this.#stopTakingOver();
     this.#set({ full });
     // Asked for by mistake: what is heard is still the right one.
     if (this.#front.full === full) return;
     const { startSeconds } = track.clip;
-    if (this.#addressOf(track, full) === this.#addressOf(track, !full)) {
-      this.#front.full = full;
-      if (!full) this.#jump(this.#front, startSeconds);
-      return this.play();
-    }
     this.#load(this.#back, track, full, full ? this.#at(this.#front) : startSeconds);
     if (this.#state.playing) {
       // The old one plays on until the new one is heard.
@@ -218,25 +237,34 @@ export class FeedSound {
     if (this.#takingOver !== null) {
       // The place is meant for the sound that is about to be heard.
       this.#takingOver = "from-start";
+      this.#jumpedAhead = true;
       this.#jump(this.#back, seconds);
+      this.#set({ waiting: true });
     } else this.#jump(this.#front, seconds);
     this.#events.onSeek?.(track.entryId, seconds);
     if (this.#state.started) this.play();
   }
 
-  /** Called while a sound plays, as often as the page is drawn: a short without its own file ends here. */
+  /** The page asked again after `onStale`: the artist may have moved the short, or have a new upload. */
+  renew(track: FeedSoundTrack): void {
+    const { track: before, full } = this.#front;
+    if (before?.entryId !== track.entryId) return;
+    if (before.clip.version === track.clip.version && before.clip.cut === track.clip.cut) return;
+    this.#front.track = track;
+    this.#cutAnew.delete(track.entryId);
+    if (full || !this.#state.failed) return;
+    this.#load(this.#front, track, false, track.clip.startSeconds);
+    if (this.#wanted) this.play();
+    else this.#set({ failed: false });
+  }
+
+  /** Called while a sound plays, as often as the page is drawn. */
   tick(): void {
     const { track, full, audio } = this.#front;
     if (track === null || audio.paused || this.#front.pending !== null) return;
     const now = this.#at(this.#front);
-    const { startSeconds, seconds } = track.clip;
-    if (!full && !audio.loop && now >= startSeconds + seconds) {
-      this.#jump(this.#front, startSeconds);
-      this.#lap(track.entryId);
-    } else if (!full && now < this.#front.last - LAP_SECONDS) {
-      this.#lap(track.entryId);
-    }
-    this.#front.last = this.#at(this.#front);
+    if (!full && now < this.#front.last - LAP_SECONDS) this.#events.onLap?.(track.entryId);
+    this.#front.last = now;
     this.#events.onProgress?.(track.entryId, this.#front.last, full);
   }
 
@@ -251,12 +279,10 @@ export class FeedSound {
     this.#set({ entryId: null, playing: false, waiting: false });
   }
 
-  #lap(entryId: string): void {
-    this.#events.onLap?.(entryId);
-  }
-
   #addressOf(track: FeedSoundTrack, full: boolean): string {
-    return addressOf(track, full || this.#withoutClip.has(track.entryId));
+    if (full) return wholeAddress(track);
+    if (this.#cutAnew.has(track.entryId)) return cutAddress(track);
+    return `${wholeAddress(track)}?clip=${track.clip.version}`;
   }
 
   #at(deck: Deck): number {
@@ -304,23 +330,23 @@ export class FeedSound {
   }
 
   #jump(deck: Deck, seconds: number): void {
-    const place = Math.max(0, seconds - deck.offset);
+    const wanted = Math.max(0, seconds - deck.offset);
     if (deck.audio.readyState >= HAVE_METADATA) {
       deck.pending = null;
-      deck.audio.currentTime = place;
-    } else deck.pending = place;
+      place(deck.audio, wanted);
+    } else deck.pending = wanted;
     deck.last = seconds;
   }
 
   #load(deck: Deck, track: FeedSoundTrack, full: boolean, at: number, again = false): void {
     const src = this.#addressOf(track, full);
-    const own = src.includes("?clip=");
     const { startSeconds, seconds } = track.clip;
     deck.track = track;
     deck.full = full;
-    deck.offset = own ? startSeconds : 0;
-    deck.audio.loop = own;
-    if (again || deck.audio.getAttribute("src") !== src) {
+    deck.offset = full ? 0 : startSeconds;
+    deck.audio.loop = !full;
+    // With an error in it, the browser loads the same address only when it is told to.
+    if (again || deck.audio.error || deck.audio.getAttribute("src") !== src) {
       deck.audio.preload = "auto";
       deck.audio.src = src;
       deck.audio.load();
@@ -365,6 +391,14 @@ export class FeedSound {
     if (this.#takingOver === null) return;
     this.#takingOver = null;
     this.#back.audio.pause();
+    this.#landed();
+  }
+
+  /** From here on, what is heard is where somebody jumped to, or the jump is off. */
+  #landed(): void {
+    if (!this.#jumpedAhead) return;
+    this.#jumpedAhead = false;
+    this.#set({ waiting: false });
   }
 
   #takeOver(): void {
@@ -382,7 +416,7 @@ export class FeedSound {
     const on = (event: string, heard: () => void) => audio.addEventListener(event, heard);
     on("loadedmetadata", () => {
       if (deck.pending === null) return;
-      audio.currentTime = deck.pending;
+      place(audio, deck.pending);
       deck.pending = null;
     });
     on("canplay", () => {
@@ -392,6 +426,7 @@ export class FeedSound {
       if (deck === this.#back) {
         if (this.#takingOver === null) return audio.pause();
         this.#takingOver = null;
+        this.#landed();
         // The same track goes on, so nobody hears of a pause.
         this.#front.heard = null;
         this.#front.audio.pause();
@@ -419,12 +454,6 @@ export class FeedSound {
     on("ended", () => {
       const { track } = deck;
       if (deck !== this.#front || track === null) return;
-      if (!deck.full) {
-        // The file ended a moment before the short did.
-        this.#jump(deck, track.clip.startSeconds);
-        this.#lap(track.entryId);
-        return this.#start(deck);
-      }
       this.#set({ playing: false, waiting: false });
       this.#events.onEnd?.(track.entryId);
     });
@@ -434,18 +463,31 @@ export class FeedSound {
   #onError(deck: Deck): void {
     const { track, audio } = deck;
     if (track === null || !audio.getAttribute("src")) return;
-    if (!deck.full && !this.#withoutClip.has(track.entryId) && track.clip.version !== null) {
-      // The artist moved the short, or its file is not there yet.
-      this.#withoutClip.add(track.entryId);
+    if (!deck.full && this.#addressOf(track, false) !== cutAddress(track)) {
+      // Its file is gone, or another one took its place.
+      this.#cutAnew.add(track.entryId);
       this.#load(deck, track, false, this.#at(deck));
       if (deck === this.#front && (this.#state.playing || this.#state.waiting)) this.#start(deck);
       return;
     }
-    if (deck === this.#front) return this.#set({ playing: false, waiting: false, failed: true });
+    const { entryId } = track;
+    if (deck === this.#front) {
+      // The next press tries the short's own file again.
+      if (!deck.full) this.#cutAnew.delete(entryId);
+      this.#wanted = this.#state.playing || this.#state.waiting;
+      this.#set({ playing: false, waiting: false, failed: true });
+      if (deck.full) this.#events.onRefused?.(entryId);
+      else this.#events.onStale?.(entryId);
+      return;
+    }
     const gaveUp = this.#takingOver !== null;
     this.#takingOver = null;
+    this.#landed();
     deck.track = null;
-    // The short plays on; only the whole track cannot be heard.
-    if (gaveUp) this.#set({ full: this.#front.full, failed: true });
+    if (!gaveUp) return;
+    // What was heard plays on; only the other one cannot be heard.
+    this.#set({ full: this.#front.full, failed: true });
+    if (deck.full) this.#events.onRefused?.(entryId);
+    else this.#events.onStale?.(entryId);
   }
 }

@@ -38,8 +38,8 @@ Three rules of ADR-0007 stand in the way: no downloads, one comment that nobody 
 
 - The feed plays **45 seconds of each track**, and plays them again until the listener swipes. This is called the **short**. A switch says **Short / Full track**, and the full track goes on from the same moment.
 - Each stay stores where its 45 seconds start. The artist picks it when the track goes in and may change it later. The first offer is the track's best moment, and without one the loudest 45 seconds of its waveform. A track of 45 seconds or less plays whole.
-- **The 45 seconds are a file of their own**, made by the worker, so they start at once and cost little traffic. Until the file is there, the feed plays the light copy from that moment. The file goes when the stay ends.
-- **Hearing the 45 seconds again adds nothing** to how far somebody got: each part of a track counts once. A play stays more than 5 seconds of real listening. "Went on to the full track" is a number of its own: pressed, and more than 5 seconds heard after it.
+- **The 45 seconds are a file of their own**, made by the worker, so they start at once and cost little traffic. Until the file is there, or when it cannot be made, the server cuts them out of the MP3 copy for each request, at the start the artist chose and at no other. It finds the place by the length of the sound's own frames, not by the length the artist's browser told. The file goes when the stay ends.
+- **Hearing the 45 seconds again adds nothing** to how far somebody got: each part of a track counts once. A play stays more than 5 seconds of real listening. "Went on to the full track" is a number of its own: more than 5 seconds heard of the full track, and not only of the short.
 - The points of the Top 10 do not change. The extra point needs three quarters of the **whole** track.
 
 ### 3. Numbers in the feed
@@ -85,6 +85,16 @@ Three rules of ADR-0007 stand in the way: no downloads, one comment that nobody 
 
 - "Share" gives the address of the track in the pool, `/pool?track=…`. Somebody without an account gets a page to join for free that names **neither the title nor the artist**, and it plays nothing. After joining they land on the track. Previews in messengers say only that it is a track in the LinkTrack pool.
 - LinkTrack counts no shares: a press on Share does not prove that anything was sent.
+
+### 8. The full track (2026-12-31, #336)
+
+- **Every listener may play the full track** (maintainer decision, 2026-12-31). Nobody asks the artist first. The pool plays the MP3 copy, in the same quality as private links, and never the original.
+- Nothing can stop somebody from recording what they hear, and the text an artist agrees to keeps saying so. The rules below keep the pool to listening: copying it is limited, against a promise and visible.
+- **40 different full tracks a day** for one listener. A track they already have open goes on, and the shorts go on. An account hears only the shorts on its first day. A short never comes out of the full track in the browser: asking for the full one is refused, whatever the reason.
+- **A promise once**, before the first full track: not to record it and not to pass it on. The time and the version of the text are stored; another meaning asks again. The player shows the listener's own name, to nobody but them.
+- **An admin sees accounts that got at least 20 full tracks in 30 days and played less than half of them.** Nothing happens by itself. For this, the size of what was sent of a track nobody played is kept for 30 days instead of 2. "Clear my history" ends that: it deletes earlier days at once, and what is left within two days.
+- **Not used: sending the sound slowly.** It was built and measured on 2026-12-31. Chrome plays nothing before it has about a minute of an MP3, so every limit that slows a copy down also makes listeners wait after a reload or a jump. It would only turn seconds into two minutes for somebody who copies a track, and the number of tracks in a day limits them more.
+- Not part of this: a personal mark in the sound that is played (#337). No page says that there is one.
 
 ## Steps
 

@@ -1,6 +1,15 @@
 import { beforeEach, expect, it, vi } from "vitest";
 
-const { requireListener, findPoolListener, reactInPool, shareEmail } = vi.hoisted(() => ({
+const {
+  requireListener,
+  findPoolListener,
+  reactInPool,
+  shareEmail,
+  agreeToPromise,
+  readFullTrackAccess,
+} = vi.hoisted(() => ({
+  agreeToPromise: vi.fn(),
+  readFullTrackAccess: vi.fn(),
   requireListener: vi.fn(),
   findPoolListener: vi.fn(),
   reactInPool: vi.fn(),
@@ -17,10 +26,17 @@ vi.mock("@/server/services/listeners", () => ({
 vi.mock("@/server/services/pool-chats", () => ({ shareEmail }));
 vi.mock("@/server/services/pool-emails", () => ({ sendPoolEmails: vi.fn() }));
 vi.mock("@/server/services/pool-reports", () => ({ reportTrack: vi.fn() }));
+vi.mock("@/server/services/pool-sound", () => ({ agreeToPromise, readFullTrackAccess }));
 vi.mock("@/server/services/pool-results", () => ({ reactInPool }));
 vi.mock("@/server/services/workspaces", () => ({ startArtistSide: vi.fn() }));
 
-const { hideEmailAction, reactAction, takeBackLikesAction } = await import("./actions");
+const {
+  agreeToPromiseAction,
+  fullTrackAccessAction,
+  hideEmailAction,
+  reactAction,
+  takeBackLikesAction,
+} = await import("./actions");
 
 const ID = "7f1d1c4e-2f43-4a59-9d0a-0f4b8a2d6c11";
 const nothing = { like: false, wouldPlay: false, gone: false };
@@ -46,6 +62,22 @@ it("turns a like on and off, and says when the track is gone", async () => {
   expect(reactInPool.mock.calls.map(([input]) => input.on)).toEqual([true, false]);
   reactInPool.mockResolvedValue(false);
   expect(await react(ID, nothing, pressed("wouldPlay"))).toEqual({ ...nothing, gone: true });
+});
+
+it("takes the promise and tells of full tracks only for a listener", async () => {
+  const access = { state: "used_up", until: new Date("2027-01-01T00:00:00Z") };
+  readFullTrackAccess.mockResolvedValue(access);
+  expect(await fullTrackAccessAction(ID)).toEqual(access);
+  expect(readFullTrackAccess).toHaveBeenCalledExactlyOnceWith("mara", ID);
+  expect(await fullTrackAccessAction("not-an-id")).toBeNull();
+  expect(await agreeToPromiseAction()).toBe(true);
+  expect(agreeToPromise).toHaveBeenCalledExactlyOnceWith("mara");
+
+  findPoolListener.mockResolvedValue(null);
+  expect(await fullTrackAccessAction(ID)).toBeNull();
+  expect(await agreeToPromiseAction()).toBe(false);
+  expect(readFullTrackAccess).toHaveBeenCalledOnce();
+  expect(agreeToPromise).toHaveBeenCalledOnce();
 });
 
 it("counts nothing without a listener, a track or a button of the page", async () => {

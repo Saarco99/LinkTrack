@@ -116,6 +116,8 @@ const ASK_AGAIN_MS = 2_000;
  * `onEnd` gets the same number once, also when it is zero. `mayGoOn` is asked
  * every few seconds while the answer runs: one request can be for the whole
  * file, and "no" breaks it off.
+ * `signal` ends the count for somebody who left before the answer began: then
+ * nobody reads the body, and nobody cancels it either.
  */
 export function counted(
   workspaceId: string,
@@ -123,7 +125,12 @@ export function counted(
   {
     onEnd,
     mayGoOn,
-  }: { onEnd?: (bytes: number) => Promise<void>; mayGoOn?: () => Promise<boolean> } = {},
+    signal,
+  }: {
+    onEnd?: (bytes: number) => Promise<void>;
+    mayGoOn?: () => Promise<boolean>;
+    signal?: AbortSignal;
+  } = {},
 ): Response {
   if (!response.body || (response.status !== 200 && response.status !== 206)) return response;
   const source = response.body.getReader();
@@ -140,6 +147,13 @@ export function counted(
       log.warn("could not count served audio", { error });
     });
   };
+  const drop = async (reason?: unknown) => {
+    await record();
+    await source.cancel(reason);
+  };
+  const gone = () => void drop().catch(() => undefined);
+  if (signal?.aborted) gone();
+  else signal?.addEventListener("abort", gone, { once: true });
   const body = new ReadableStream<Uint8Array>(
     {
       async pull(controller) {
@@ -164,10 +178,7 @@ export function counted(
           controller.error(error);
         }
       },
-      async cancel(reason) {
-        await record();
-        await source.cancel(reason);
-      },
+      cancel: drop,
       // No read-ahead: a piece is fetched only when the listener asks for it.
     },
     { highWaterMark: 0 },

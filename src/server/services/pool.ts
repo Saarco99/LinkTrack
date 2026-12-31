@@ -1,5 +1,5 @@
 import "server-only";
-import { and, count, desc, eq, gt, inArray, isNull, or, sql, sum, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import { db } from "@/server/db/client";
 import {
@@ -8,7 +8,6 @@ import {
   poolChart,
   poolClip,
   poolEntry,
-  poolListen,
   track,
   trackAudio,
   user,
@@ -19,19 +18,12 @@ import { processState } from "@/lib/process-state";
 import { createRateLimiter } from "@/lib/rate-limit";
 import { AUDIO_CONTENT_TYPES } from "@/server/domain/audio";
 import { GENRES, knownGenres, type Genre } from "@/server/domain/genres";
-import {
-  ENTRY_BYTES_A_DAY,
-  LISTENER_BYTES_A_DAY,
-  POOL_REST_DAYS,
-  poolTracksAllowed,
-  type PutInPoolInput,
-} from "@/server/domain/pool";
-import { clipWindow, firstClipStart, lastClipStart } from "@/server/domain/pool-clip";
+import { POOL_REST_DAYS, poolTracksAllowed, type PutInPoolInput } from "@/server/domain/pool";
+import { clipWindow, cutVersion, firstClipStart, lastClipStart } from "@/server/domain/pool-clip";
 import { workspacesWithSameMailbox } from "@/server/repositories/same-mailbox";
-import { counted, serveArtwork, unavailableResponse } from "./listening-media";
+import { serveArtwork } from "./listening-media";
 import { poolBlockReason } from "./listeners";
 import { effectivePlan } from "./plans";
-import { audioResponse } from "./track-audio";
 
 /*
  * The track pool (ADR-0007). An artist's queries are scoped by workspace. A
@@ -398,8 +390,11 @@ export interface PoolTrack {
   peaks: number[] | null;
   bpm: number | null;
   musicalKey: string | null;
-  /** What the feed plays first. With a version, `clip` in the address gives just that part. */
-  clip: { startSeconds: number; seconds: number; version: string | null };
+  /**
+   * What the feed plays first. `version` is for `clip` in the address of its
+   * sound, and `cut` for when the file of that version is gone.
+   */
+  clip: { startSeconds: number; seconds: number; version: string; cut: string };
   hasArtwork: boolean;
   /** Whether a listener may start a chat with the artist from it. */
   takesMessages: boolean;
@@ -437,6 +432,7 @@ export async function poolTracks(entryIds: readonly string[]): Promise<PoolTrack
         takesMessages: poolEntry.takesMessages,
         msLeft,
       },
+      audioId: trackAudio.id,
       clipStart: poolEntry.clipStartSeconds,
       clipVersion: sql<string | null>`case when ${poolClip.storageKey} is not null
         then ${poolClip.version} end`,
@@ -453,11 +449,15 @@ export async function poolTracks(entryIds: readonly string[]): Promise<PoolTrack
     .leftJoin(artistProfile, eq(artistProfile.workspaceId, poolEntry.workspaceId))
     .leftJoin(poolClip, clipFits)
     .where(and(inArray(poolEntry.id, [...entryIds]), canBeHeard));
-  return rows.map((row) => ({
-    ...row.track,
-    genres: knownGenres(row.track.genres),
-    clip: { ...clipWindow(row.clipStart, row.track.durationMs), version: row.clipVersion },
-  }));
+  return rows.map((row) => {
+    const part = clipWindow(row.clipStart, row.track.durationMs);
+    const cut = cutVersion(part.startSeconds, row.audioId);
+    return {
+      ...row.track,
+      genres: knownGenres(row.track.genres),
+      clip: { ...part, version: row.clipVersion ?? cut, cut },
+    };
+  });
 }
 
 /** The genres that have a track now, in the order of the list. */
@@ -487,13 +487,17 @@ export async function listPoolGenres(): Promise<{ genre: Genre; tracks: number }
   });
 }
 
-async function openEntry(entryId: string) {
+/** What a listener may hear or see of a stay now, or null. */
+export async function openEntry(entryId: string) {
   const [row] = await db()
     .select({
       workspaceId: poolEntry.workspaceId,
       artworkUrl: track.artworkUrl,
+      audioId: trackAudio.id,
       streamKey: trackAudio.streamKey,
       storageKey: trackAudio.storageKey,
+      durationMs: trackAudio.durationMs,
+      clipStart: poolEntry.clipStartSeconds,
       clipKey: poolClip.storageKey,
       clipVersion: poolClip.version,
     })
@@ -511,95 +515,13 @@ async function openEntry(entryId: string) {
   return row ?? null;
 }
 
-async function overTodaysLimit(entryId: string, userId: string): Promise<boolean> {
-  const servedToday = async (of: SQL) => {
-    const [row] = await db()
-      .select({ bytes: sum(poolListen.bytesServed).mapWith(Number) })
-      .from(poolListen)
-      .where(and(of, eq(poolListen.day, today)));
-    return row?.bytes ?? 0;
-  };
-  const [listener, entry] = await Promise.all([
-    servedToday(eq(poolListen.userId, userId)),
-    servedToday(eq(poolListen.entryId, entryId)),
-  ]);
-  return listener >= LISTENER_BYTES_A_DAY || entry >= ENTRY_BYTES_A_DAY;
-}
-
-async function addPoolBytes(
-  row: { entryId: string; workspaceId: string; userId: string },
-  bytes: number,
-): Promise<void> {
-  await db()
-    .insert(poolListen)
-    .values({ ...row, day: today, bytesServed: bytes })
-    .onConflictDoUpdate({
-      target: [poolListen.entryId, poolListen.userId, poolListen.day],
-      set: { bytesServed: sql`${poolListen.bytesServed} + excluded.bytes_served` },
-    });
-}
-
-/**
- * Answers one listener has open. Bytes are added up when an answer ends, so
- * many at once would all pass the day's limit.
- */
-const openAnswers = processState("pool-open-answers", () => new Map<string, number>());
-/** A browser opens a second one while it jumps, and somebody may have two devices. */
-const OPEN_ANSWERS_EACH = 6;
-const countOpen = (userId: string, change: 1 | -1) => {
-  const now = (openAnswers.get(userId) ?? 0) + change;
-  if (now > 0) openAnswers.set(userId, now);
-  else openAnswers.delete(userId);
-};
-
 /** Each one fetches a picture from another host. Several pages of the pool in a minute are fine. */
 const artworkLimiter = processState("pool-artwork-limit", () =>
   createRateLimiter({ limit: 200, windowMs: 60_000 }),
 );
 
-const tooMany = () => new Response(null, { status: 429, headers: { "Cache-Control": "no-store" } });
-
-/**
- * Sound of a pool track for a signed-in listener, whom the caller checked. The
- * entry is looked up for every request and again while an answer runs, so its
- * end counts at once. The answer for everything that may not be heard is the
- * same.
- */
-export async function streamPoolAudio(input: {
-  entryId: string;
-  userId: string;
-  range: string | null;
-  /** Only the short, in the file that the page was told of. */
-  clipVersion?: string | null;
-}): Promise<Response> {
-  const { entryId, userId, clipVersion = null } = input;
-  const entry = await openEntry(entryId);
-  if (!entry) return unavailableResponse();
-  const wanted = clipVersion === null ? (entry.streamKey ?? entry.storageKey) : entry.clipKey;
-  // The rest of one part must never come out of another one's file.
-  if (wanted === null || (clipVersion !== null && clipVersion !== entry.clipVersion)) {
-    return unavailableResponse();
-  }
-  if ((openAnswers.get(userId) ?? 0) >= OPEN_ANSWERS_EACH) return tooMany();
-  if (await overTodaysLimit(entryId, userId)) return tooMany();
-  const { workspaceId } = entry;
-  const response = await audioResponse(
-    { storageKey: wanted, contentType: AUDIO_CONTENT_TYPES.mp3 },
-    input.range,
-  );
-  if (!response.ok) return response;
-  countOpen(userId, 1);
-  return counted(workspaceId, response, {
-    onEnd: async (bytes) => {
-      countOpen(userId, -1);
-      if (bytes > 0) await addPoolBytes({ entryId, workspaceId, userId }, bytes);
-    },
-    mayGoOn: async () => {
-      const [stillIn, blocked] = await Promise.all([openEntry(entryId), poolBlockReason(userId)]);
-      return stillIn !== null && blocked === null;
-    },
-  });
-}
+export const tooMany = () =>
+  new Response(null, { status: 429, headers: { "Cache-Control": "no-store" } });
 
 export async function streamPoolArtwork(entryId: string, userId: string): Promise<Response> {
   if (!artworkLimiter.hit(userId).allowed) return tooMany();
