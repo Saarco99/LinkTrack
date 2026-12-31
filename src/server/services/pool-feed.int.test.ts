@@ -165,6 +165,7 @@ it("shows three numbers from 5 listeners on, and all of them only to the artist"
     likes: 1,
     wouldPlay: 1,
     place: 1,
+    trackId: night.trackId,
     roles: [{ role: "others", listeners: 5 }],
   });
 });
