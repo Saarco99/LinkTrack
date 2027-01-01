@@ -594,7 +594,7 @@ describe("leaving LinkTrack as a listener", () => {
     expect(await db().select().from(privatePool).where(eq(privatePool.id, other))).toHaveLength(1);
   });
 
-  it("waits for a pool before it takes the listener, in the order of everybody who joins", async () => {
+  it("waits for a pool before it takes the account or the listener, in the order of everybody else", async () => {
     const maker = await createMaker();
     const poolId = await makePool(maker);
     let leaving: ReturnType<typeof leave> | undefined;
@@ -608,7 +608,13 @@ describe("leaving LinkTrack as a listener", () => {
         );
         expect(waiting.rows.length).toBeGreaterThan(0);
       });
-      // Somebody who joins asks for this next. It must be free.
+      // Whoever takes somebody out needs the first one next, and whoever joins
+      // the second. Both must be free.
+      await tx
+        .select({ id: user.id })
+        .from(user)
+        .where(eq(user.id, maker.userId))
+        .for("key share", { noWait: true });
       await tx
         .select({ userId: listenerProfile.userId })
         .from(listenerProfile)

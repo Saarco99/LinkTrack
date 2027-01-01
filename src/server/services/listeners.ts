@@ -409,9 +409,9 @@ export async function leavePool(input: {
     return { ok: false, code: "sign_in_again" };
   }
   return db().transaction(async (tx) => {
+    await lockPoolsOf(tx, input.userId);
     // A new workspace needs this row, so none can be added in between.
     await tx.select({ id: user.id }).from(user).where(eq(user.id, input.userId)).for("update");
-    await lockPoolsOf(tx, input.userId);
     // Listening or a press that is being saved now is waited for, and then counted.
     await tx
       .select({ userId: listenerProfile.userId })

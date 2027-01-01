@@ -57,8 +57,9 @@ async function lockPool(tx: Transaction, poolId: string): Promise<boolean> {
 
 /**
  * For somebody who leaves LinkTrack as a listener: their pools close and their
- * places go, and both are behind this lock. Call it before locking the
- * listener, which everybody who joins does second.
+ * places go, and both are behind this lock. Call it before locking the account
+ * or the listener: whoever takes somebody out needs the first one second, and
+ * whoever joins the other.
  */
 export async function lockPoolsOf(tx: Transaction, userId: string): Promise<void> {
   const theirs = tx
