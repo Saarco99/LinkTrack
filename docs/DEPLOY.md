@@ -520,6 +520,25 @@ much is used, and an upload that would go past it is refused. To change it, set
 then run `sudo ./scripts/server/update.sh`. Check the server's free disk space with
 `df -h /` before raising it.
 
+### Artist pages
+
+Each artist can have a public page at `https://your-address/@name`, with their
+links, releases and shows (`docs/adr/0010-artist-page.md`). It is off until you
+set `ARTIST_PAGES` in `.env` and run `sudo ./scripts/server/update.sh`:
+
+| Value | Who can have a page |
+|---|---|
+| `off` (default) | Nobody. The addresses do not exist, and nothing in the menu speaks of them. |
+| `admins` | Only workspaces with a platform admin among their members, to try it on the live server. Anybody with the address sees these pages, but search engines are told not to list them. |
+| `open` | Every artist. Search engines may list the pages. |
+
+Before `open`: publish a privacy page and terms that cover public pages (the
+template in the admin area has a part for it), and read what is still missing in
+the ADR: there is no button to report a page yet. To take a page down, suspend
+the account in Admin → Users.
+
+Going back to `off` or `admins` hides the pages at once and deletes nothing.
+
 ### Launch video
 
 The home page can show a short launch video. The file is not in the

@@ -36,6 +36,11 @@ the SIL Open Font License 1.1 (`node_modules/geist/LICENSE.txt`). They are
 built into the app and served from the server's own address; no page asks a
 font service for anything.
 
+The artist pages use Anton (© 2020 The Anton Project Authors) and Instrument
+Sans (© 2022 The Instrument Sans Project Authors), both under the SIL Open Font
+License 1.1. The Latin and Latin Extended files and their licences are in
+`public/fonts`, and are served from the server's own address too.
+
 These programs keep their own licences. LinkTrack's licence (FSL-1.1-ALv2)
 does not cover them, and theirs does not cover LinkTrack.
 
@@ -49,6 +54,8 @@ These come with LinkTrack itself, so they are part of every copy of the app.
 | What | Licence | Where | Source |
 |---|---|---|---|
 | Geist Sans and Geist Pixel fonts (`geist` package) | SIL Open Font License 1.1, © 2023 Vercel with basement.studio | `src/app/layout.tsx` | <https://github.com/vercel/geist-font> |
+| Anton | SIL Open Font License 1.1, © 2020 The Anton Project Authors | `public/fonts/anton-*`, on artist pages | <https://github.com/googlefonts/AntonFont> |
+| Instrument Sans | SIL Open Font License 1.1, © 2022 The Instrument Sans Project Authors | `public/fonts/instrument-sans-*`, on artist pages | <https://github.com/Instrument/instrument-sans> |
 | Lucide icons (`lucide-react` package) | ISC | Some buttons and menus | <https://lucide.dev> |
 | Country flags (`country-flag-icons` 1.6.20) | MIT, © 2020 @catamphetamine; the full text is in the file | `src/components/phone/flags.svg`, next to a contact's phone number | <https://gitlab.com/catamphetamine/country-flag-icons> |
 | Throwaway email domain list | CC0 1.0 (public domain) | `src/server/domain/disposable-domains.ts`, made by `scripts/update-disposable-domains.mjs` | <https://github.com/disposable-email-domains/disposable-email-domains> |
