@@ -1,13 +1,13 @@
 import "server-only";
 import { eq, sql } from "drizzle-orm";
 import { db } from "@/server/db/client";
-import { artistPicture, listeningLook, trackAudio } from "@/server/db/schema";
+import { artistPagePart, artistPicture, listeningLook, trackAudio } from "@/server/db/schema";
 import type { Executor } from "./messages";
 
 /** The look's logo and background picture together. */
 const lookFileBytes = sql<number>`coalesce(${listeningLook.logoSizeBytes}, 0) + coalesce(${listeningLook.backdropSizeBytes}, 0)`;
 
-/** Bytes of every file the workspace has stored: track audio, profile pictures, logos and background pictures. */
+/** Bytes of every file the workspace has stored: track audio, profile pictures, logos, background pictures and the pictures on the artist page. */
 export async function workspaceUploadBytes(
   workspaceId: string,
   executor: Executor = db(),
@@ -24,7 +24,11 @@ export async function workspaceUploadBytes(
     .select({ total: sql<string>`coalesce(sum(${lookFileBytes}), 0)::bigint` })
     .from(listeningLook)
     .where(eq(listeningLook.workspaceId, workspaceId));
-  return Number(audio?.total ?? 0) + Number(pictures?.total ?? 0) + Number(logos?.total ?? 0);
+  const [parts] = await executor
+    .select({ total: sql<string>`coalesce(sum(${artistPagePart.pictureSizeBytes}), 0)::bigint` })
+    .from(artistPagePart)
+    .where(eq(artistPagePart.workspaceId, workspaceId));
+  return [audio, pictures, logos, parts].reduce((sum, row) => sum + Number(row?.total ?? 0), 0);
 }
 
 /** Workspaces that store more than this many bytes, across the site, for the admin area. */
@@ -46,6 +50,14 @@ export async function listWorkspacesAbove(
           sizeBytes: lookFileBytes,
         })
         .from(listeningLook),
+    )
+    .unionAll(
+      db()
+        .select({
+          workspaceId: artistPagePart.workspaceId,
+          sizeBytes: sql<number>`coalesce(${artistPagePart.pictureSizeBytes}, 0)`,
+        })
+        .from(artistPagePart),
     )
     .as("files");
   const total = sql<string>`sum(${files.sizeBytes})`;

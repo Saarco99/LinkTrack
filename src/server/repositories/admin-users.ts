@@ -3,6 +3,7 @@ import { aliasedTable, and, desc, eq, ilike, or, sql, type SQL } from "drizzle-o
 import { db } from "@/server/db/client";
 import {
   adminAuditEvent,
+  artistPagePart,
   artistPicture,
   listeningLook,
   pushDevice,
@@ -48,6 +49,7 @@ const storageOf = (workspaceId: SQL) => sql<string>`(
   coalesce((select sum(${trackAudio.sizeBytes}) from ${trackAudio} where ${trackAudio.workspaceId} = ${workspaceId}), 0)
   + coalesce((select sum(${artistPicture.sizeBytes}) from ${artistPicture} where ${artistPicture.workspaceId} = ${workspaceId}), 0)
   + coalesce((select sum(coalesce(${listeningLook.logoSizeBytes}, 0) + coalesce(${listeningLook.backdropSizeBytes}, 0)) from ${listeningLook} where ${listeningLook.workspaceId} = ${workspaceId}), 0)
+  + coalesce((select sum(${artistPagePart.pictureSizeBytes}) from ${artistPagePart} where ${artistPagePart.workspaceId} = ${workspaceId}), 0)
 )::bigint`;
 
 /**

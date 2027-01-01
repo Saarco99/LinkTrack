@@ -2,6 +2,7 @@ import "server-only";
 import { and, count, eq, gte, sql, type SQL } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import {
+  artistPagePart,
   artistPicture,
   listeningLook,
   message,
@@ -88,6 +89,9 @@ export async function adminOverview(now: Date): Promise<AdminOverview> {
       total: sql<string>`coalesce(sum(coalesce(${listeningLook.logoSizeBytes}, 0) + coalesce(${listeningLook.backdropSizeBytes}, 0)), 0)::bigint`,
     })
     .from(listeningLook);
+  const [parts] = await db()
+    .select({ total: sql<string>`coalesce(sum(${artistPagePart.pictureSizeBytes}), 0)::bigint` })
+    .from(artistPagePart);
 
   return {
     signUps7d,
@@ -98,7 +102,9 @@ export async function adminOverview(now: Date): Promise<AdminOverview> {
     bounced7d,
     complaints7d: optOuts?.complaints ?? 0,
     optOuts7d: optOuts?.optOuts ?? 0,
-    uploadsBytes:
-      Number(audio?.total ?? 0) + Number(pictures?.total ?? 0) + Number(logos?.total ?? 0),
+    uploadsBytes: [audio, pictures, logos, parts].reduce(
+      (sum, row) => sum + Number(row?.total ?? 0),
+      0,
+    ),
   };
 }
