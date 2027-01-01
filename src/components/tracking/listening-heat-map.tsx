@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useState, type KeyboardEvent, type PointerEvent } from "react";
+import { usePart } from "@/components/tracking/use-part";
 import { cn } from "@/lib/utils";
 import { barHeights, formatPlayTime } from "@/server/domain/audio";
 import type { HeatMap, HeatMapBin } from "@/server/domain/listening/heat-map";
@@ -70,9 +70,8 @@ function ReadyHeatMap({
   inset: boolean;
 }) {
   const t = useTranslations("heatMap");
-  const [active, setActive] = useState<number | null>(null);
+  const { active, props } = usePart(map.bins.length);
   const heights = peaks === null ? null : barHeights(peaks, map.bins.length);
-  const last = map.bins.length - 1;
 
   const readout = (index: number) => {
     const bin = map.bins[index];
@@ -86,35 +85,6 @@ function ReadyHeatMap({
     return bin.replayers > 0 ? t("readoutReplayed", values) : t("readout", values);
   };
 
-  const indexAt = (event: PointerEvent<HTMLElement>) => {
-    const box = event.currentTarget.getBoundingClientRect();
-    if (box.width === 0) return 0;
-    const fraction = (event.clientX - box.left) / box.width;
-    // Logical direction: in RTL the track starts at the right.
-    const rtl = getComputedStyle(event.currentTarget).direction === "rtl";
-    const at = Math.min(1, Math.max(0, rtl ? 1 - fraction : fraction));
-    return Math.min(last, Math.floor(at * map.bins.length));
-  };
-
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const rtl = getComputedStyle(event.currentTarget).direction === "rtl";
-    const current = active ?? 0;
-    const moves: Record<string, number> = {
-      [rtl ? "ArrowLeft" : "ArrowRight"]: current + 1,
-      [rtl ? "ArrowRight" : "ArrowLeft"]: current - 1,
-      ArrowUp: current + 1,
-      ArrowDown: current - 1,
-      PageUp: current + 10,
-      PageDown: current - 10,
-      Home: 0,
-      End: last,
-    };
-    const target = moves[event.key];
-    if (target === undefined) return;
-    event.preventDefault();
-    setActive(Math.min(last, Math.max(0, target)));
-  };
-
   const { mostReplayed } = map;
   return (
     <figure className="flex flex-col gap-3">
@@ -123,21 +93,9 @@ function ReadyHeatMap({
       </p>
       <div className={cn("flex flex-col gap-1", inset && "ps-15")}>
         <div
-          role="slider"
-          tabIndex={0}
+          {...props}
           aria-label={t("label", { track: trackTitle })}
-          aria-valuemin={0}
-          aria-valuemax={last}
-          aria-valuenow={active ?? 0}
           aria-valuetext={active === null ? t("hint") : readout(active)}
-          onPointerDown={(event) => setActive(indexAt(event))}
-          onPointerMove={(event) => setActive(indexAt(event))}
-          onPointerLeave={(event) => {
-            if (event.pointerType === "mouse") setActive(null);
-          }}
-          onKeyDown={onKeyDown}
-          onFocus={() => setActive((current) => current ?? 0)}
-          onBlur={() => setActive(null)}
           className="flex h-16 cursor-crosshair touch-pan-y rounded-sm sm:gap-px focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
         >
           {map.bins.map((bin, index) => (

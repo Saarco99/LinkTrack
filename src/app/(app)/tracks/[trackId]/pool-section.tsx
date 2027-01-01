@@ -14,8 +14,10 @@ import type { ChartPlace } from "@/server/domain/pool-chart";
 import { firstClipStart, lastClipStart } from "@/server/domain/pool-clip";
 import { trackAudioSrc } from "@/server/domain/stream-copy";
 import type { TrackAudioView } from "@/server/repositories/track-audio";
+import { CURVE_FROM, CURVE_KINDS } from "@/server/domain/pool-curve";
 import { getPoolStanding, isInPool } from "@/server/services/pool";
 import { poolPlaces } from "@/server/services/pool-chart";
+import { poolCurves, type PoolCurves } from "@/server/services/pool-curves";
 import { writersAbout, WRITERS_SHOWN, type TrackWriter } from "@/server/services/pool-chats";
 import {
   PEOPLE_SHOWN,
@@ -33,6 +35,7 @@ import {
 } from "./pool-actions";
 import { PutInPoolForm } from "./put-in-pool-form";
 import { MoveShort } from "./short-picker";
+import { StopCurve } from "./stop-curve";
 import { TakeOutOfPool } from "./take-out-of-pool";
 
 /**
@@ -67,7 +70,7 @@ export async function PoolSection({
   const trackId = track.id;
   // Off for most artists for now: then a track page asks one small question.
   if (!open && !(await isInPool(workspaceId, trackId))) return null;
-  const [t, tGenres, standing, results, writers, downloads, places] = await Promise.all([
+  const [t, tGenres, standing, results, writers, downloads, places, curves] = await Promise.all([
     getTranslations("tracks.pool"),
     getTranslations("genres"),
     getPoolStanding(workspaceId, trackId),
@@ -75,6 +78,7 @@ export async function PoolSection({
     writersAbout(workspaceId, trackId),
     trackDownloads(workspaceId, trackId),
     poolPlaces(workspaceId, trackId),
+    poolCurves(workspaceId, trackId),
   ]);
   if (!standing) return null;
   const shortTrack = shortTrackOf(track, audio);
@@ -238,6 +242,7 @@ export async function PoolSection({
           {results ? (
             <PoolNumbers results={results} places={places} running={standing.state === "in"} />
           ) : null}
+          {curves ? <WherePeopleStop curves={curves} running={standing.state === "in"} /> : null}
           {writers.length > 0 ? <PoolWriters writers={writers} /> : null}
           <PoolDownloads
             downloads={downloads}
@@ -307,6 +312,35 @@ async function PoolNumbers({
           </div>
         ))}
       </dl>
+      <p className="max-w-xl text-xs text-muted-foreground">{t("note")}</p>
+    </div>
+  );
+}
+
+/** How far people got, second by second. Numbers only, and never of a few people. */
+async function WherePeopleStop({ curves, running }: { curves: PoolCurves; running: boolean }) {
+  const t = await getTranslations("tracks.pool.stops");
+  // A stay that is over and had few people will not get more.
+  if (!running && CURVE_KINDS.every((kind) => !curves[kind].ready)) return null;
+  return (
+    <div className="flex flex-col gap-4 border-t pt-4">
+      <h3 className="font-pixel text-base">{t("title")}</h3>
+      {CURVE_KINDS.map((kind) => {
+        const shown = curves[kind];
+        if (!shown.ready && !running) return null;
+        return (
+          <div key={kind} className="flex flex-col gap-2">
+            <h4 className="text-sm font-medium">{t(kind)}</h4>
+            {shown.ready ? (
+              <StopCurve curve={shown.curve} label={t(`label.${kind}`)} />
+            ) : (
+              <p className="max-w-xl text-sm text-muted-foreground">
+                {t(`few.${kind}`, { needed: CURVE_FROM, listeners: shown.listeners })}
+              </p>
+            )}
+          </div>
+        );
+      })}
       <p className="max-w-xl text-xs text-muted-foreground">{t("note")}</p>
     </div>
   );

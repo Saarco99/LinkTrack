@@ -65,6 +65,8 @@ export const beaconSchema = z.strictObject({
   track: z.uuid().optional(),
   /** Only in the pool's feed: they heard more than 5 seconds of the full track, and not only its short. */
   wentOn: z.literal(true).optional(),
+  /** Only in the pool's feed: they went on to something else, so `heard` is where they stopped. */
+  stopped: z.literal(true).optional(),
 });
 export type Beacon = z.infer<typeof beaconSchema>;
 

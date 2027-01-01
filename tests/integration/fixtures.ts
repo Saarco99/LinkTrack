@@ -55,6 +55,7 @@ import {
   poolChatBlock,
   poolClip,
   poolCopy,
+  poolCurve,
   poolDownload,
   poolEntry,
   poolHidden,
@@ -283,6 +284,9 @@ export async function createFullTree(workspaceId: string) {
     .insert(poolClip)
     .values({ entryId, workspaceId, audioId: randomUUID(), startSeconds: 0 });
   await database.insert(poolCopy).values({ entryId, workspaceId, audioId: randomUUID() });
+  await database
+    .insert(poolCurve)
+    .values({ entryId, workspaceId, kind: "short", audioId: randomUUID(), startMs: 0, heard: [1] });
   const chatId = one(
     await database
       .insert(poolChat)

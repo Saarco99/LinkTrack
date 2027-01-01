@@ -64,6 +64,7 @@ Three rules of ADR-0007 stand in the way: no downloads, one comment that nobody 
 
 - **Every listener sees three numbers** of a track: how many people listened, liked it and would play it. They show from 5 listeners on. Below that, the feed says that few people know the track.
 - **Everything else is for the artist**, on their own tracks: how many went on to the full track, how many heard three quarters of it, and who listens by role (DJs, producers and so on), never by name. A role with fewer than 3 people is counted under "others". Places in the Top 10 stay visible to every listener, as before.
+- **The artist sees where people stop** (2027-01-01, #369): how many heard each part of the short, and of the full track for those who went on to it, from 10 people on. Everybody is added once, when they go on to something else for the first time; 5 seconds or less is no listen, and what they jumped over is not heard. `pool_curve` keeps the totals. A listener's own row says only which curves they are in, never which parts they heard. Other 45 seconds, another upload and another stay start a new curve.
 
 ### 4. Messages
 

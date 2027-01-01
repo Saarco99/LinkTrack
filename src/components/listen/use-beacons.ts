@@ -45,10 +45,14 @@ export function useBeacons<Source extends BeaconSource>(basePath: string, create
         tracker.pageVisible();
         flush(false);
       } else {
+        tracker.leave?.(false);
         flush(true);
       }
     };
-    const onPageHide = () => flush(true);
+    const onPageHide = () => {
+      tracker.leave?.(true);
+      flush(true);
+    };
 
     if (visible()) {
       tracker.pageVisible();
@@ -61,7 +65,7 @@ export function useBeacons<Source extends BeaconSource>(basePath: string, create
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("pagehide", onPageHide);
-      flush(true);
+      onPageHide();
     };
   }, [basePath, tracker]);
 

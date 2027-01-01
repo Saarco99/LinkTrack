@@ -45,7 +45,7 @@ export type HeatMap =
     };
 
 /** Part length: a whole number of slots, at least a second, few enough parts. */
-function binLength(durationMs: number): number {
+export function partLength(durationMs: number): number {
   const perBin = Math.ceil(durationMs / HEAT_MAP_MAX_BINS / HEARD_SLOT_MS) * HEARD_SLOT_MS;
   return Math.max(MIN_BIN_MS, perBin);
 }
@@ -67,6 +67,26 @@ function slotPasses(runsList: readonly (readonly HeardRun[])[], slots: number, d
   return passes;
 }
 
+/**
+ * For each part of a sound: whether one person heard it, and heard it again.
+ * They did when audio played through at least half of it; a few stray slots are
+ * not a listen.
+ */
+export function partsHeard(
+  runsList: readonly (readonly HeardRun[])[],
+  durationMs: number,
+): { heard: boolean[]; again: boolean[] } {
+  const slots = Math.ceil(durationMs / HEARD_SLOT_MS);
+  const slotsPerPart = partLength(durationMs) / HEARD_SLOT_MS;
+  const passes = slotPasses(runsList, slots, durationMs);
+  const half = (atLeast: number) =>
+    Array.from({ length: Math.ceil(slots / slotsPerPart) }, (_, index) => {
+      const part = passes.subarray(index * slotsPerPart, (index + 1) * slotsPerPart);
+      return part.filter((count) => count >= atLeast).length >= part.length / 2;
+    });
+  return { heard: half(1), again: half(2) };
+}
+
 /** Players and copies of one file differ by less than this and the ratio together. */
 const LENGTH_SLACK_MS = 1000;
 
@@ -75,7 +95,10 @@ const LENGTH_SLACK_MS = 1000;
  * edit behind the track's link, or a file that was replaced since. A visit
  * without a length can only tell by what it heard past the file's end.
  */
-function heardAnotherVersion({ runs, lengthMs }: HeardSession, fileLengthMs: number): boolean {
+export function heardAnotherVersion(
+  { runs, lengthMs }: Pick<HeardSession, "runs" | "lengthMs">,
+  fileLengthMs: number,
+): boolean {
   const slack = fileLengthMs * LENGTH_TOLERANCE_RATIO + LENGTH_SLACK_MS;
   if (lengthMs != null) return Math.abs(lengthMs - fileLengthMs) > slack;
   return runs.some(([, end]) => end > fileLengthMs + slack);
@@ -83,10 +106,9 @@ function heardAnotherVersion({ runs, lengthMs }: HeardSession, fileLengthMs: num
 
 /**
  * Adds up heard maps into the listening heat map: for each part of the track,
- * how many people heard it and how many heard it again. A person hears a
- * part when audio played through at least half of it; a few stray slots are
- * not a listen. Only maps the server accepted (planHeard) come here, so seeks,
- * clicks, bots and the artist's own visits are already left out.
+ * how many people heard it and how many heard it again. Only maps the server
+ * accepted (planHeard) come here, so seeks, clicks, bots and the artist's own
+ * visits are already left out.
  *
  * With an uploaded file the map is drawn on that file's waveform, so visits
  * that heard another version are left out and counted. A length the artist
@@ -107,10 +129,8 @@ export function buildHeatMap(input: {
       : input.sessions.filter((session) => !heardAnotherVersion(session, fileLengthMs));
   const leftOut = input.sessions.length - sessions.length;
 
-  const binMs = binLength(durationMs);
+  const binMs = partLength(durationMs);
   const binCount = Math.ceil(durationMs / binMs);
-  const slots = Math.ceil(durationMs / HEARD_SLOT_MS);
-  const slotsPerBin = binMs / HEARD_SLOT_MS;
   const bins: HeatMapBin[] = Array.from({ length: binCount }, (_, index) => ({
     startMs: index * binMs,
     endMs: Math.min(durationMs, (index + 1) * binMs),
@@ -127,26 +147,12 @@ export function buildHeatMap(input: {
 
   let listeners = 0;
   for (const runsList of byPerson.values()) {
-    const passes = slotPasses(runsList, slots, durationMs);
-    let heardAny = false;
+    const { heard, again } = partsHeard(runsList, durationMs);
     bins.forEach((bin, index) => {
-      const from = index * slotsPerBin;
-      const to = Math.min(slots, from + slotsPerBin);
-      let heard = 0;
-      let again = 0;
-      for (let slot = from; slot < to; slot += 1) {
-        const count = passes[slot] ?? 0;
-        if (count >= 1) heard += 1;
-        if (count >= 2) again += 1;
-      }
-      const half = (to - from) / 2;
-      if (heard >= half) {
-        bin.listeners += 1;
-        heardAny = true;
-      }
-      if (again >= half) bin.replayers += 1;
+      if (heard[index]) bin.listeners += 1;
+      if (again[index]) bin.replayers += 1;
     });
-    if (heardAny) listeners += 1;
+    if (heard.includes(true)) listeners += 1;
   }
 
   if (listeners < HEAT_MAP_MIN_LISTENERS) {
