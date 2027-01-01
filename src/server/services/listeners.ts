@@ -29,6 +29,7 @@ import { LISTENER_NEWS } from "@/server/domain/pool-news";
 import { forgetListenerMarks } from "@/server/repositories/download-marks";
 import { keepTotalsOf } from "@/server/repositories/pool-totals";
 import { forgetPoolTester, isPoolTester } from "@/server/repositories/pool-testers";
+import { notificationData } from "./phone-devices";
 
 type Transaction = Parameters<Parameters<ReturnType<typeof db>["transaction"]>[0]>[0];
 
@@ -261,6 +262,7 @@ export async function listenerData(userId: string, workspaceId: string | null = 
     blockedWithoutChat,
     notifications,
     inboxEmail: email,
+    phoneNotifications: await notificationData(userId),
     reports,
   };
 }

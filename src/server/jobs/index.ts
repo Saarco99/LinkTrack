@@ -27,6 +27,7 @@ import {
   removeLeftoverLeakFiles,
 } from "@/server/services/leak-checks";
 import { leakFiles } from "@/server/storage/leak-files";
+import { sendPhoneNews } from "@/server/services/phone-news";
 import { workOutPoolChart } from "@/server/services/pool-chart";
 import { deleteOldChats } from "@/server/services/pool-chats";
 import { tidyPoolListens } from "@/server/services/pool-history";
@@ -92,6 +93,12 @@ import {
   runLeakSweep,
 } from "./leak-checks";
 import { RELEASE_DAY_QUEUE, RELEASE_DAY_SCHEDULE, runReleaseDaySweep } from "./release-day";
+import {
+  PHONE_NEWS_QUEUE,
+  PHONE_NEWS_QUEUE_OPTIONS,
+  PHONE_NEWS_SCHEDULE,
+  runPhoneNews,
+} from "./phone-news";
 import { POOL_CHART_QUEUE, POOL_CHART_SCHEDULE, runPoolChart } from "./pool-chart";
 import { POOL_NEWS_QUEUE, POOL_NEWS_SCHEDULE, runPoolNews } from "./pool-news";
 import { WEBSITE_CHECK_QUEUE, WEBSITE_CHECK_SCHEDULE } from "./website-check";
@@ -179,6 +186,15 @@ export async function registerJobs(boss: PgBoss, deps: JobDeps): Promise<void> {
       make: makePoolNews,
       email: sendInboxEmails,
       logger: deps.logger.child({ job: POOL_NEWS_QUEUE, jobId: job.id }),
+    });
+  });
+  await boss.createQueue(PHONE_NEWS_QUEUE, PHONE_NEWS_QUEUE_OPTIONS);
+  await boss.schedule(PHONE_NEWS_QUEUE, PHONE_NEWS_SCHEDULE, {});
+  await boss.work(PHONE_NEWS_QUEUE, async ([job]) => {
+    if (!job) return;
+    await runPhoneNews({
+      send: sendPhoneNews,
+      logger: deps.logger.child({ job: PHONE_NEWS_QUEUE, jobId: job.id }),
     });
   });
   if (systemMailEnabled()) await registerDailyDigestJob(boss, deps.logger);

@@ -45,6 +45,13 @@ export interface CurrentListener extends SignedIn {
   blocked: string | null;
 }
 
+/** Anybody who is signed in and has a side of LinkTrack, whichever it is. */
+export interface AccountHolder extends SignedIn {
+  isArtist: boolean;
+  /** The track pool is there for them now. */
+  hasPool: boolean;
+}
+
 /** Somebody with an inbox in the pool, as a listener, as an artist or as both (ADR-0008). */
 export interface InboxOwner extends SignedIn {
   /** The workspace whose chats they read; null for somebody who only listens. */
@@ -115,6 +122,18 @@ export async function findMember(): Promise<CurrentMember | null> {
   const signedIn = await loadSession();
   const membership = signedIn && (await loadMembership(signedIn.user.id));
   return membership ? { ...signedIn, membership } : null;
+}
+
+/** For actions about the account itself, which artists and listeners both have. */
+export async function findAccount(): Promise<AccountHolder | null> {
+  const signedIn = await loadSession();
+  if (!signedIn) return null;
+  const [membership, listener] = await Promise.all([
+    loadMembership(signedIn.user.id),
+    listenerSide(signedIn),
+  ]);
+  if (!membership && !listener) return null;
+  return { ...signedIn, isArtist: membership !== null, hasPool: listener?.open ?? false };
 }
 
 /** The account's listener side, or null when it has none and the pool is not open to it. */

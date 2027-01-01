@@ -17,6 +17,7 @@ import {
   catalogLink,
   channelAccount,
   erasedAddressKey,
+  pushKey,
   soundcloudConnection,
   suppression,
   trackAsset,
@@ -73,24 +74,15 @@ class Tally {
   }
 }
 
-/** The payment company's webhook secret: one row for the whole site, so it has no workspace to log it under. */
-async function rotateBillingSecret(
-  database: Database,
+/** A secret there is one of for the whole site, so it has no workspace to log it under. */
+async function rotateSiteSecret(
   tally: Tally,
-  prefix: string,
-  reEncrypt: (purpose: EncryptionPurpose, value: string) => string,
+  value: string | null | undefined,
+  save: (value: string) => Promise<unknown>,
 ) {
-  const secret = billingConnection.webhookSecretEncrypted;
-  const [row] = await database
-    .select({ value: secret })
-    .from(billingConnection)
-    .where(sql`not starts_with(${secret}, ${prefix})`);
-  if (!row?.value) return;
+  if (!value) return;
   try {
-    await database
-      .update(billingConnection)
-      .set({ webhookSecretEncrypted: reEncrypt("billing", row.value) })
-      .where(eq(secret, row.value));
+    await save(value);
     tally.total.reEncrypted += 1;
   } catch (error) {
     if (!(error instanceof DecryptionError)) throw error;
@@ -400,7 +392,31 @@ export async function rotateEncryptionKey(
     },
   });
 
-  await rotateBillingSecret(database, tally, prefix, reEncrypt);
+  // What the payment company signs its messages with.
+  const webhookSecret = billingConnection.webhookSecretEncrypted;
+  const [billing] = await database
+    .select({ value: webhookSecret })
+    .from(billingConnection)
+    .where(sql`not starts_with(${webhookSecret}, ${prefix})`);
+  await rotateSiteSecret(tally, billing?.value, (value) =>
+    database
+      .update(billingConnection)
+      .set({ webhookSecretEncrypted: reEncrypt("billing", value) })
+      .where(eq(webhookSecret, value)),
+  );
+
+  // What LinkTrack signs notifications for phones with.
+  const signingKey = pushKey.privateKeyEncrypted;
+  const [push] = await database
+    .select({ value: signingKey })
+    .from(pushKey)
+    .where(sql`not starts_with(${signingKey}, ${prefix})`);
+  await rotateSiteSecret(tally, push?.value, (value) =>
+    database
+      .update(pushKey)
+      .set({ privateKeyEncrypted: reEncrypt("push-key", value) })
+      .where(eq(signingKey, value)),
+  );
 
   const auditRows = [...tally.byWorkspace].map(([workspaceId, counts]) => ({
     workspaceId,

@@ -14,9 +14,17 @@ const ASKS = /\b(?:requireMember|findMember|requireAdmin)\(/;
 const ASKS_LISTENER = /\b(?:requireListener|findListener|findPoolListener)\(/;
 /** The inbox, and the file with what is in it, are also there for an artist without a listener side (ADR-0008). */
 const ASKS_INBOX = /\b(?:requireInbox|findInbox)\(/;
+/** Both an artist and a listener have notifications, and each sees their own kinds (ADR-0009). */
+const ASKS_ACCOUNT = /\bfindAccount\(/;
 const isInbox = (file: string) => /^pool\/(?:inbox|my-data)\//.test(file);
 const asksOf = (file: string) =>
-  isInbox(file) ? ASKS_INBOX : file.startsWith("pool/") ? ASKS_LISTENER : ASKS;
+  isInbox(file)
+    ? ASKS_INBOX
+    : file.startsWith("pool/")
+      ? ASKS_LISTENER
+      : file.startsWith("notifications/")
+        ? ASKS_ACCOUNT
+        : ASKS;
 
 /** What people without an account reach, and what guards it instead. */
 const PUBLIC = [
@@ -27,6 +35,7 @@ const PUBLIC = [
   /^api\/billing\/webhook\//, // the payment company's signature
   /^api\/health\//, // up or not, nothing else
   /^artist-(?:background|logo|picture)\//, // pictures on listening pages
+  /^notifications\/browser\//, // the secret address of a browser: it only keeps or ends its own notifications
   /^(?:icons\/maskable|launch\/video|theme\.css)\//, // the look of the app
 ];
 

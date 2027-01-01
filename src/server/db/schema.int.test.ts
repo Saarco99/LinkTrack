@@ -47,6 +47,11 @@ const GLOBAL_TABLES = new Set([
   "pool_inbox_email",
   // Who may try the pool before it opens; an address may have no account yet.
   "pool_tester",
+  // The same, for notifications on a device (ADR-0009).
+  "push_device",
+  "push_preference",
+  // One key for the whole site.
+  "push_key",
 ]);
 
 async function domainTables(): Promise<string[]> {

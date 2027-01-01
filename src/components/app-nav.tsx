@@ -4,20 +4,20 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useState, type ReactNode } from "react";
-import { AlertDialog } from "@base-ui/react/alert-dialog";
 // Loaded with the navigation so Chrome's install prompt is caught on any page.
 import "@/components/add-to-home/home-screen-store";
 import { ArtistAvatar } from "@/components/artist-avatar";
 import { useOptionalAppPlayer } from "@/components/audio/player-context";
 import { tellTabsSignedOut, useOneAccount } from "@/components/auth/use-one-account";
 import { Logo } from "@/components/brand/logo";
+import { LeaveQuestion } from "@/components/leave-question";
 import { PixelIcon, type PixelIconName } from "@/components/pixel/icons";
 import { InboxBadge } from "@/components/pool/inbox-badge";
 import { UploadWidget } from "@/components/uploads/upload-widget";
 import { uploads } from "@/components/uploads/uploads";
-import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 import { loadPage } from "@/lib/full-page-load";
+import { stopNotifications } from "@/lib/phone-notifications";
 import {
   askAboutUnsavedWork,
   forgetEverythingUnsaved,
@@ -115,7 +115,7 @@ function useSignOut() {
     setPending(true);
     uploads.stopAll();
     forgetEverythingUnsaved();
-    await authClient.signOut();
+    await Promise.all([authClient.signOut(), stopNotifications()]);
     tellTabsSignedOut();
     loadPage("/sign-in");
   };
@@ -162,27 +162,7 @@ function SignOutQuestion({
           stay: tUpload("stay"),
           leave: tUpload("leave"),
         };
-  return (
-    <AlertDialog.Root open={about !== null} onOpenChange={(open) => (open ? null : onStay())}>
-      <AlertDialog.Portal>
-        <AlertDialog.Backdrop className="fixed inset-0 z-40 bg-black/70 motion-safe:animate-in motion-safe:fade-in" />
-        <AlertDialog.Popup className="animate-rise fixed inset-x-4 top-1/2 z-50 mx-auto flex max-h-[calc(100dvh-2rem)] max-w-lg -translate-y-1/2 flex-col gap-4 overflow-y-auto pixel-box border bg-card p-5 text-card-foreground">
-          <AlertDialog.Title className="font-pixel text-xl">{words.title}</AlertDialog.Title>
-          <AlertDialog.Description className="text-sm text-muted-foreground">
-            {words.text}
-          </AlertDialog.Description>
-          <div className="flex flex-wrap justify-end gap-2">
-            <AlertDialog.Close render={<Button variant="outline" />}>
-              {words.stay}
-            </AlertDialog.Close>
-            <Button variant="destructive" onClick={onLeave}>
-              {words.leave}
-            </Button>
-          </div>
-        </AlertDialog.Popup>
-      </AlertDialog.Portal>
-    </AlertDialog.Root>
-  );
+  return <LeaveQuestion open={about !== null} words={words} onStay={onStay} onLeave={onLeave} />;
 }
 
 function SidebarLink({

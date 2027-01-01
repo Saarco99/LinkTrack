@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 import { Logo } from "@/components/brand/logo";
+import { HearPress } from "@/components/notifications/hear-press";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { HiddenOnPersonalCopy } from "./hidden-on-personal-copy";
@@ -32,6 +33,7 @@ export async function PublicShell({
   const t = await getTranslations("publicSite");
   return (
     <div className="flex flex-1 flex-col">
+      <HearPress />
       <header className="border-b border-border">
         <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-4 md:px-10">
           <Link href="/" aria-label={t("homeLink")} className={cn("tap-room rounded-lg", FOCUS)}>

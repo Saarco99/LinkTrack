@@ -13,6 +13,7 @@ import {
   reportPageCsp,
   type ListenRouteKind,
 } from "@/lib/listen-security";
+import { noticeLinkResponse } from "@/lib/notice-link";
 import { poolLinkResponse } from "@/lib/pool-link";
 import { createRateLimiter, type RateLimiter } from "@/lib/rate-limit";
 import { AUTH_COOKIE_PREFIX } from "@/server/auth/constants";
@@ -88,6 +89,7 @@ export function proxy(request: NextRequest) {
   if (!signedIn) {
     return NextResponse.redirect(new URL("/sign-in", request.url));
   }
+  if (path === "/dashboard") return noticeLinkResponse(request) ?? NextResponse.next();
   return NextResponse.next();
 }
 

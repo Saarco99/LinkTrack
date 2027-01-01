@@ -1,4 +1,5 @@
 import { AddToHomeSection } from "@/components/add-to-home/add-to-home";
+import { NotificationsSection } from "@/components/notifications/notifications-section";
 import { PageTitle } from "@/components/page-title";
 import { PageLoading } from "@/components/pixel/page-loading";
 import { io } from "next/cache";
@@ -45,6 +46,7 @@ async function ProfileContent({
   return (
     <>
       <AddToHomeSection />
+      <NotificationsSection place="account" />
       <PictureEditor name={displayName} pictureId={pictureId} />
       <ProfileForm
         initial={{

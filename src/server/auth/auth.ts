@@ -35,6 +35,7 @@ import { visitorAppearance } from "@/server/domain/app-theme";
 import { SITE_THEME_COOKIE } from "@/server/domain/site-theme";
 import { saveAppearance } from "@/server/repositories/appearance";
 import { poolIsOpenTo } from "@/server/services/listeners";
+import { hasDevice, moveDevice } from "@/server/services/phone-devices";
 import { sendAccountEmail, systemMailAccount } from "@/server/services/system-mail";
 import { EMAIL_VERIFIED_PATH, RESET_PASSWORD_PATH } from "@/lib/auth-paths";
 import { googleProvider, refusesProviderSession } from "./google";
@@ -148,6 +149,10 @@ function createAuth() {
     // they never proved. New Google users pass the same sign-up rule as
     // everyone else (the user.create hook below).
     socialProviders: google ? { google } : {},
+    // It ends only the sessions that have not run out, and would leave the
+    // notifications of the others on (ADR-0009). No page uses it, and
+    // /revoke-sessions ends them all.
+    disabledPaths: ["/revoke-other-sessions"],
     // Reset tokens and two-factor challenge ids are stored as SHA-256
     // hashes, so a copy of the verification table does not hand out live
     // reset links. Rows stored in plain text before still match.
@@ -201,6 +206,29 @@ function createAuth() {
               twoFactorEnabled: owner?.twoFactorEnabled ?? false,
             });
             if (refused) return false;
+          },
+          // Turning two-step sign-in on or off replaces the session of whoever
+          // did it, and deletes the old one right after this.
+          after: async (created, context) => {
+            const before = context?.context.session?.session;
+            if (!before || before.userId !== created.userId) return;
+            await moveDevice({
+              userId: created.userId,
+              fromSessionId: before.id,
+              toSessionId: created.id,
+            }).catch((error: unknown) => log.error("could not keep notifications on", { error }));
+          },
+        },
+        delete: {
+          // Deleting a session ends its notifications (db/schema/push.ts). This
+          // is the only place that deletes one because it ran out, and not
+          // because somebody wanted it to end: Better Auth tidies up while it
+          // looks who is signed in. With notifications on, the row stays, and
+          // whatever ends all of somebody's sessions finds it. A session that
+          // ran out signs nobody in, whether the row is there or not.
+          before: async (ended, context) => {
+            const isTidiedUp = context?.path === "/get-session" && ended.expiresAt < new Date();
+            if (isTidiedUp && (await hasDevice(ended.id))) return false;
           },
         },
       },

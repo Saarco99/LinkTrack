@@ -20,6 +20,7 @@ import {
   channelAccount,
   listenLink,
   message,
+  pushKey,
   suppression,
   trackAsset,
   watermarkKey,
@@ -282,6 +283,26 @@ describe("rotateEncryptionKey", () => {
     } finally {
       // Under a key of this test's own, no other file could read it.
       await db().delete(billingConnection);
+    }
+  });
+
+  it("re-encrypts the key that notifications for phones are signed with", async () => {
+    await db().delete(pushKey);
+    await db()
+      .insert(pushKey)
+      .values({
+        publicKey: "public-fixture",
+        privateKeyEncrypted: encrypt("push-key", "private-fixture", oldRing),
+      });
+    try {
+      await rotateEncryptionKey({ ring: rotatingRing });
+      const [row] = await db().select().from(pushKey);
+      expect(usesCurrentKey(row!.privateKeyEncrypted, newRing)).toBe(true);
+      expect(decrypt("push-key", row!.privateKeyEncrypted, newRing)).toBe("private-fixture");
+      // The browsers know this one, and it must not change.
+      expect(row!.publicKey).toBe("public-fixture");
+    } finally {
+      await db().delete(pushKey);
     }
   });
 });

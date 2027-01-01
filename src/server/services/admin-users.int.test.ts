@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import { createSubscription, createTrack, createWorkspace } from "@tests/integration/fixtures";
+import { createPushDevice } from "@tests/support/push-device";
 import type { Auth } from "@/server/auth/auth";
 import { db } from "@/server/db/client";
 import {
@@ -13,6 +14,7 @@ import {
   workspaceMember,
 } from "@/server/db/schema";
 import { activeGrant } from "@/server/repositories/billing";
+import { turnOnDevice } from "./phone-devices";
 
 // Open sign-up without a mailer, for this file only, so a new account can
 // sign in straight away.
@@ -192,6 +194,11 @@ describe("suspension", () => {
     const artist = await signedUpArtist();
     await getAuth().api.signInEmail({ body: { email: artist.email, password: PASSWORD } });
     const before = await sessionCount(artist.id);
+    expect(await getUserForAdminWithPlan(artist.id)).toMatchObject({
+      activeSessions: before,
+      canBeSignedOut: true,
+      lastSignInAt: expect.any(Date),
+    });
 
     expect(await signOutEverywhere({ actorUserId: admin.id, userId: artist.id })).toEqual({
       ok: true,
@@ -199,6 +206,25 @@ describe("suspension", () => {
     });
     expect(await sessionCount(artist.id)).toBe(0);
     expect((await auditFor(artist.id)).map((event) => event.action)).toEqual(["user_signed_out"]);
+  });
+
+  it("can do so as long as a device gets notifications, also after every sign-in ran out", async () => {
+    const admin = await createUser();
+    const artist = await createUser();
+    const canBeSignedOut = async () => (await getUserForAdminWithPlan(artist.id))?.canBeSignedOut;
+    expect(await canBeSignedOut()).toBe(false);
+    const [phone] = await db()
+      .insert(session)
+      .values({ userId: artist.id, token: randomUUID(), expiresAt: new Date(Date.now() - 1000) })
+      .returning({ id: session.id });
+    expect(await canBeSignedOut()).toBe(false);
+    await turnOnDevice(
+      { userId: artist.id, sessionId: phone!.id },
+      { endpoint: `https://web.push.apple.com/${randomUUID()}`, ...createPushDevice().keys },
+    );
+    expect(await canBeSignedOut()).toBe(true);
+    await signOutEverywhere({ actorUserId: admin.id, userId: artist.id });
+    expect(await canBeSignedOut()).toBe(false);
   });
 });
 

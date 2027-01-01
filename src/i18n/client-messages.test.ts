@@ -274,3 +274,31 @@ describe("pickMessages", () => {
     expect(() => pickMessages(messages, ["x.y"])).toThrow();
   });
 });
+
+// An iPhone has one window, and a press on a notification is sent to the page in it.
+it("lets every page but those for recipients hear a press on a notification", () => {
+  const files = readdirSync(APP, { recursive: true, encoding: "utf8" });
+  const hears = (file: string) =>
+    [...clientModules([path.join(APP, file)])].some((module) =>
+      module.endsWith("/notification-press.ts"),
+    );
+  const folders = files
+    .filter((file) => path.basename(file) === "layout.tsx" && hears(file))
+    .map((file) => `${path.dirname(file)}/`);
+  const silent = files
+    .filter((file) => path.basename(file) === "page.tsx" && !/^[lcr]\//.test(file))
+    .filter((file) => !folders.some((folder) => file.startsWith(folder)) && !hears(file));
+  expect(silent).toEqual([]);
+});
+
+it("keeps the switch for notifications away from recipients", () => {
+  const PAGES = [`${AREA_FOLDERS.listen}/`, `${AREA_FOLDERS.catalog}/`, "r/[token]/"];
+  const files = readdirSync(APP, { recursive: true, encoding: "utf8" })
+    .filter((file) => ROUTE_FILE.test(path.basename(file)))
+    .filter((file) => PAGES.some((folder) => file.startsWith(folder)))
+    .map((file) => path.join(APP, file));
+  expect(files.length).toBeGreaterThan(4);
+  const modules = [...clientModules(files)];
+  expect(modules.length).toBeGreaterThan(10);
+  expect(modules.filter((file) => file.includes("notifications"))).toEqual([]);
+});

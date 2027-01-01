@@ -5,6 +5,7 @@ import {
   adminAuditEvent,
   artistPicture,
   listeningLook,
+  pushDevice,
   session,
   track,
   trackAudio,
@@ -32,6 +33,8 @@ export interface AdminUserDetail extends AdminUserRow {
   platformRole: string | null;
   suspendReason: string | null;
   activeSessions: number;
+  /** Signed in somewhere, or a device still gets notifications after its sign-in ran out. */
+  canBeSignedOut: boolean;
 }
 
 /** The user's own (oldest) workspace, as getActiveMembership picks it. */
@@ -47,9 +50,15 @@ const storageOf = (workspaceId: SQL) => sql<string>`(
   + coalesce((select sum(coalesce(${listeningLook.logoSizeBytes}, 0) + coalesce(${listeningLook.backdropSizeBytes}, 0)) from ${listeningLook} where ${listeningLook.workspaceId} = ${workspaceId}), 0)
 )::bigint`;
 
+/**
+ * With its table: in a query of one table Drizzle leaves the names of tables
+ * out, and inside a subquery "id" would be the id of that other table.
+ */
+const thisUser = sql`${user}.${sql.identifier(user.id.name)}`;
+
 // Sessions are deleted at sign-out and expiry, so this is the newest one still known.
 const lastSignIn = sql<Date | string | null>`(
-  select max(${session.createdAt}) from ${session} where ${session.userId} = ${user.id}
+  select max(${session.createdAt}) from ${session} where ${session.userId} = ${thisUser}
 )`;
 
 const rowColumns = {
@@ -111,7 +120,10 @@ export async function getUserForAdmin(userId: string): Promise<AdminUserDetail |
       suspendReason: user.suspendReason,
       activeSessions: sql<number>`(
         select count(*)::int from ${session}
-        where ${session.userId} = ${user.id} and ${session.expiresAt} > now()
+        where ${session.userId} = ${thisUser} and ${session.expiresAt} > now()
+      )`,
+      hasDevice: sql<boolean>`exists(
+        select 1 from ${pushDevice} where ${pushDevice.userId} = ${thisUser}
       )`,
     })
     .from(user)
@@ -122,6 +134,7 @@ export async function getUserForAdmin(userId: string): Promise<AdminUserDetail |
     platformRole: raw.platformRole,
     suspendReason: raw.suspendReason,
     activeSessions: Number(raw.activeSessions ?? 0),
+    canBeSignedOut: Number(raw.activeSessions ?? 0) > 0 || raw.hasDevice,
   };
 }
 
