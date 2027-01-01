@@ -12,11 +12,7 @@
 
 ## Architecture decisions
 
-- [ADR index](adr/README.md)
-- [ADR-0001: Stack and architecture](adr/0001-stack-and-architecture.md)
-- [ADR-0002: Listening-page tracking](adr/0002-tracking-approach.md)
-- [ADR-0003: Data model](adr/0003-data-model.md)
-- [ADR-0006: linktrack.app is the only supported way to use LinkTrack](adr/0006-hosted-only.md)
+- [All decisions](adr/README.md) — what was decided, when and why: the stack, tracking, the licence, hosting and the features that are hard to change later.
 
 ## Screenshots
 
