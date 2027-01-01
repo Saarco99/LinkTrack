@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -17,6 +18,7 @@ async function copy(text: string): Promise<boolean> {
 /** Whether everybody can open the page, its address, and the button that changes it. */
 export function PageStatus({
   isOn,
+  takenDownReason,
   url,
   mustConfirm,
   pending,
@@ -24,6 +26,8 @@ export function PageStatus({
   onTurn,
 }: {
   isOn: boolean;
+  /** Why an admin took the page down; null for every other page. */
+  takenDownReason: string | null;
   url: string;
   /** The artist has to confirm the address of their account first. */
   mustConfirm: boolean;
@@ -41,6 +45,26 @@ export function PageStatus({
     // The button that was pressed is gone. The heading says what it did.
     heading.current?.focus({ preventScroll: true });
   }, [isOn]);
+  if (takenDownReason !== null) {
+    return (
+      <section
+        aria-labelledby="page-status"
+        className="flex flex-col items-start gap-3 pixel-box border bg-card p-5"
+      >
+        <h2 id="page-status" className="flex items-center gap-2 font-pixel text-xl">
+          <span aria-hidden className="size-3 bg-destructive" />
+          {t("takenDown")}
+        </h2>
+        <p dir="auto" className="max-w-prose wrap-anywhere whitespace-pre-line">
+          {t("takenDownWhy", { reason: takenDownReason })}
+        </p>
+        <p className="max-w-prose text-sm text-muted-foreground">{t("takenDownHint")}</p>
+        <Link href="/help/report" className={buttonVariants({ variant: "outline" })}>
+          {t("toUs")}
+        </Link>
+      </section>
+    );
+  }
   return (
     <section
       aria-labelledby="page-status"

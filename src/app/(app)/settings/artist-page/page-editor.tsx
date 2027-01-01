@@ -307,11 +307,14 @@ export function PageEditor({
 
   const openPart = draft.parts.find((part) => part.id === openId);
   const busy = saving || turning;
+  const savedWord =
+    page.takenDownReason !== null ? "savedTakenDown" : page.isOn ? "savedOn" : "savedOff";
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22.5rem] lg:items-start">
       <div className="flex min-w-0 flex-col gap-6">
         <PageStatus
           isOn={page.isOn}
+          takenDownReason={page.takenDownReason}
           url={site.pageUrl}
           mustConfirm={mustConfirm}
           pending={turning}
@@ -440,7 +443,7 @@ export function PageEditor({
               // On a small phone the button says it, and the bar stays one line high.
               <span className="max-[22.5rem]:sr-only">{t("save.unsaved")}</span>
             ) : null}
-            {justSaved && !isUnsaved ? t(page.isOn ? "save.savedOn" : "save.savedOff") : null}
+            {justSaved && !isUnsaved ? t(`save.${savedWord}`) : null}
           </p>
           {problem ? (
             <div role="alert" className="flex basis-full flex-wrap items-center gap-2 text-sm">
