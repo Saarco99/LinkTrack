@@ -3,6 +3,7 @@ import { audioLimits } from "./audio";
 import { GENRES, type Genre } from "./genres";
 import type { EffectivePlan } from "./plans";
 import { poolDownloadsSchema, type PoolDownloadFile, type PoolDownloads } from "./pool-download";
+import { trackInputSchema } from "./tracks";
 
 /** How long a track may stay, in days. The first one offered is the middle one. */
 export const POOL_DAYS = [7, 14, 30] as const;
@@ -82,6 +83,9 @@ export const putInPoolSchema = z
     days: z.coerce
       .number()
       .refine((days) => POOL_DAYS.some((offered) => offered === days), { error: "invalidChoice" }),
+    // The track's own: its page has the same two fields.
+    bpm: trackInputSchema.shape.bpm,
+    musicalKey: trackInputSchema.shape.musicalKey,
     /** Missing for a track without a waveform to choose on, or too short for it. */
     clipStart: z.preprocess((value) => (value === "" ? undefined : value), clipStart.optional()),
     // A box that is not ticked is not sent.
@@ -95,6 +99,8 @@ export const putInPoolSchema = z
       (id) => id !== null,
     ),
     days: sent.days,
+    bpm: sent.bpm ?? null,
+    musicalKey: sent.musicalKey ?? null,
     clipStart: sent.clipStart,
     takesMessages: sent.messages === "yes",
     downloads: sent.downloads,
@@ -103,6 +109,9 @@ export const putInPoolSchema = z
 export interface PutInPoolInput {
   genres: Genre[];
   days: number;
+  /** Saved for the track itself. Null empties it; left out, it stays as it is. */
+  bpm?: number | null | undefined;
+  musicalKey?: string | null | undefined;
   /** Where its short starts, in seconds; worked out when the artist chose nothing. */
   clipStart?: number | undefined;
   /** Left out, listeners may write. */

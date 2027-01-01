@@ -27,6 +27,7 @@ import { knownGenres, type Genre } from "@/server/domain/genres";
 import type { ListenerRole } from "@/server/domain/listener-profile";
 import type { PoolOrder } from "@/server/domain/pool";
 import { CHART_SIZE } from "@/server/domain/pool-chart";
+import { fits, isWorthAFilter, type Fit } from "@/server/domain/pool-fit";
 import {
   FEED_LENGTH,
   rolesShown,
@@ -50,6 +51,8 @@ export interface FeedView {
   order: PoolOrder;
   /** Null: every genre. */
   genres: readonly Genre[] | null;
+  /** What the tracks have to mix with. Never a part of the order, and not for the Top 10. */
+  fit?: Fit | null;
 }
 
 const inGenres = (genres: readonly Genre[]): SQL =>
@@ -85,6 +88,8 @@ const heardNow = () =>
       entryId: poolEntry.id,
       workspaceId: poolEntry.workspaceId,
       genres: poolEntry.genres,
+      bpm: track.bpm,
+      musicalKey: track.musicalKey,
       msLeft: sql<number>`extract(epoch from ${poolEntry.endsAt} - now()) * 1000`.mapWith(Number),
       workedOutAt: poolChart.workedOutAt,
     })
@@ -110,7 +115,7 @@ const topTen = (genres: readonly Genre[] | null) =>
 /** The ids of a listener's feed. Outside the Top 10, tracks they do not know come first. */
 export async function feedOrder(
   userId: string,
-  { order, genres }: FeedView,
+  { order, genres, fit }: FeedView,
 ): Promise<{ entryIds: string[]; workedOutAt: Date | null }> {
   if (order === "top") {
     const chart = await topTen(genres);
@@ -124,19 +129,29 @@ export async function feedOrder(
     sql`not ${hiddenBy(userId)}`,
     genres ? inGenres(genres) : undefined,
   );
+  const fitting = <Row extends { bpm: number | null; musicalKey: string | null }>(rows: Row[]) =>
+    fit ? rows.filter((row) => fits(fit, row)) : rows;
   if (order === "forYou") {
-    const tracks = await heardNow().where(and(theirs, sql`not ${isOwn(userId)}`));
+    const tracks = fitting(await heardNow().where(and(theirs, sql`not ${isOwn(userId)}`)));
     const entryIds = await inOrderForYou(
       userId,
       tracks.map((one) => ({ ...one, genres: knownGenres(one.genres) })),
     );
     return { entryIds: entryIds.slice(0, FEED_LENGTH), workedOutAt: null };
   }
-  const rows = await heardNow()
+  const sorted = heardNow()
     .where(theirs)
-    .orderBy(heardBy(userId), ...ORDER_OF[order])
-    .limit(FEED_LENGTH);
+    .orderBy(heardBy(userId), ...ORDER_OF[order]);
+  // A key is free text, so what fits is found here and not by the database.
+  const rows = fitting(await (fit ? sorted : sorted.limit(FEED_LENGTH))).slice(0, FEED_LENGTH);
   return { entryIds: rows.map((row) => row.entryId), workedOutAt: null };
+}
+
+/** Whether the feed offers to leave out what does not mix with a tempo and a key. */
+export async function offersFit(): Promise<boolean> {
+  return isWorthAFilter(
+    await heardNow().where(and(canBeHeard, isNotNull(track.bpm), isNotNull(track.musicalKey))),
+  );
 }
 
 /** Only for the artist of the track. */

@@ -2464,9 +2464,27 @@
         "button": "Genre",
         "title": "Pick a genre"
       },
+      "fit": {
+        "button": "Filter",
+        "title": "What do you want to hear?",
+        "heading": "Tempo and key",
+        "text": "Type what you are playing, and hear only tracks that mix with it.",
+        "bpm": "BPM",
+        "bpmWrong": "Enter a number from 40 to 250.",
+        "key": "Key",
+        "keyHint": "Like Am, F# minor or 8A.",
+        "keyWrong": "We do not know this key.",
+        "rule": "Tracks are up to 5% faster or slower, or at half or double tempo. Tracks that do not say their tempo or key are left out.",
+        "show": "Show these tracks",
+        "clear": "Any tempo and key",
+        "top": "The Top 10 is the same for everybody, whatever tempo and key you look for."
+      },
       "end": {
         "title": "You're up to date",
         "titleGenre": "You're up to date in {genre}",
+        "titleFit": "Those were all the tracks that fit",
+        "fitNone": "No track fits right now.",
+        "fitClear": "Any tempo and key",
         "topTitle": "That was the Top 10",
         "text": "Next time, the pool starts with the tracks you haven't heard yet.",
         "again": "Hear them again"
@@ -2977,6 +2995,11 @@
       "thirdGenre": "Third genre (optional)",
       "pickGenre": "Choose one",
       "noGenre": "None",
+      "bpm": "BPM (optional)",
+      "bpmHint": "From 40 to 250.",
+      "key": "Key (optional)",
+      "keyHint": "Like Am, F# minor or 8A.",
+      "keyUnknown": "We do not know this key. Like Am, F# minor or 8A. You can also leave it.",
       "howLong": "How long",
       "days": "{count, plural, one {# day} other {# days}}",
       "short": {

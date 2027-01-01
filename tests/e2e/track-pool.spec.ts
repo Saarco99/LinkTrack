@@ -121,6 +121,14 @@ test("the artist puts a track in, after confirming the rights and the rule about
   const row = await openDisclosure(artist, "Track pool");
   await expect(row.getByLabel("Main genre")).toHaveValue("melodic_techno");
   await row.getByLabel("Second genre (optional)").selectOption({ label: "Techno" });
+  const [tempo, key] = [row.getByLabel("BPM (optional)"), row.getByLabel("Key (optional)")];
+  await tempo.fill("12");
+  await key.fill("fast");
+  await tempo.focus();
+  await expect(key).toHaveAccessibleDescription(/We do not know this key/);
+  await key.fill("f#m");
+  await tempo.focus();
+  await expect(key).toHaveAccessibleDescription("Like Am, F# minor or 8A.");
   await row.getByRole("radio", { name: "7 days" }).check();
   await expect(row.getByRole("checkbox", { name: /Listeners may write to me/ })).toBeChecked();
   await expect(row.getByRole("radio", { name: /Ask me each time/ })).toBeChecked();
@@ -128,6 +136,14 @@ test("the artist puts a track in, after confirming the rights and the rule about
   await fitsPhone(artist);
   await artist.setViewportSize(PHONE);
   await shotEverywhere(artist, "artist-form");
+  await row.getByRole("button", { name: "Put in the pool" }).click();
+
+  // Error state: no track is that slow. What was typed stays.
+  await expect(tempo).toBeFocused();
+  await expect(tempo).toHaveAccessibleDescription("From 40 to 250. This number is out of range.");
+  await expect(tempo).toHaveValue("12");
+  await expect(key).toHaveValue("f#m");
+  await tempo.fill("124");
   await row.getByRole("button", { name: "Put in the pool" }).click();
 
   // Error state: the statement is missing, and what was chosen stays.
@@ -143,6 +159,10 @@ test("the artist puts a track in, after confirming the rights and the rule about
   await expect(row.getByText(/Everybody in the pool can hear this track until/)).toBeVisible();
   await expect(row.getByText("Melodic techno · Techno")).toBeVisible();
   await shot(artist, "artist-in");
+  // They belong to the track: saving its details later must not empty them.
+  const details = await openDisclosure(artist, "Details");
+  await expect(details.getByLabel("BPM", { exact: true })).toHaveValue("124");
+  await expect(details.getByLabel("Key", { exact: true })).toHaveValue("f#m");
 });
 
 test("a listener finds it by genre and hears it", async () => {
@@ -156,6 +176,8 @@ test("a listener finds it by genre and hears it", async () => {
   await expect(card.getByText("Nova Lights")).toBeVisible();
   await expect(card.getByText("Unreleased")).toBeVisible();
   await expect(card.getByText("6 days left")).toBeVisible();
+  await expect(card.getByText("124 BPM")).toBeVisible();
+  await expect(card.getByText("f#m", { exact: true })).toBeVisible();
 
   await (await openGenres(listener)).getByRole("link", { name: /^Techno/ }).click();
   await expect(listener).toHaveURL(/genre=techno/);

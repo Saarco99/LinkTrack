@@ -142,6 +142,35 @@ describe("putting a track in the pool", () => {
     expect(await inPool(trackId)).toBe(true);
   });
 
+  it("saves the tempo and the key for the track, and only when it goes in", async () => {
+    const artist = await createArtist();
+    const trackId = await createUploaded(artist.workspaceId);
+    const other = await createUploaded(artist.workspaceId, "Slow Tide");
+    const saved = async (id: string) => {
+      const [row] = await db().select().from(track).where(eq(track.id, id));
+      return [row!.bpm, row!.musicalKey];
+    };
+    await put(artist, trackId, { bpm: 124, musicalKey: "F minor" });
+    expect(await saved(trackId)).toEqual([124, "F minor"]);
+    expect(await saved(other)).toEqual([null, null]);
+    // There is no room for a second one, so nothing about it changes.
+    expect(await put(artist, other, { bpm: 90, musicalKey: "C" })).toEqual({
+      ok: false,
+      code: "full",
+    });
+    expect(await saved(other)).toEqual([null, null]);
+
+    await daysPass(trackId, 14);
+    await daysPass(trackId, 30);
+    // Left out, they stay; emptied in the form, they go.
+    expect(await put(artist, trackId)).toEqual({ ok: true });
+    expect(await saved(trackId)).toEqual([124, "F minor"]);
+    await daysPass(trackId, 14);
+    await daysPass(trackId, 30);
+    expect(await put(artist, trackId, { bpm: null, musicalKey: null })).toEqual({ ok: true });
+    expect(await saved(trackId)).toEqual([null, null]);
+  });
+
   it("keeps which statement the artist agreed to, when and who", async () => {
     const artist = await createArtist();
     const trackId = await createUploaded(artist.workspaceId);

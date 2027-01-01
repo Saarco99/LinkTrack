@@ -55,6 +55,8 @@ it("puts a track in with messages on or off, as the box says", async () => {
     userId: "nova",
     genres: ["techno"],
     days: 14,
+    bpm: null,
+    musicalKey: null,
     ...downloads,
   };
   expect(putInPool.mock.calls).toEqual([
@@ -67,6 +69,19 @@ it("keeps the box as it was when something else is missing", async () => {
   expect(
     await putInPoolAction(ID, idle, form({ ...filledIn, rights: "", messages: "yes" })),
   ).toMatchObject({ values: { messages: "yes" }, fieldErrors: { rights: "required" } });
+  expect(putInPool).not.toHaveBeenCalled();
+});
+
+it("passes the tempo and the key on, and keeps what was typed when one is wrong", async () => {
+  await putInPoolAction(ID, idle, form({ ...filledIn, bpm: " 124 ", musicalKey: " 8A " }));
+  expect(putInPool).toHaveBeenCalledWith(expect.objectContaining({ bpm: 124, musicalKey: "8A" }));
+  putInPool.mockClear();
+  expect(
+    await putInPoolAction(ID, idle, form({ ...filledIn, bpm: "12", musicalKey: "8A" })),
+  ).toMatchObject({
+    values: { bpm: "12", musicalKey: "8A" },
+    fieldErrors: { bpm: "outOfRange" },
+  });
   expect(putInPool).not.toHaveBeenCalled();
 });
 

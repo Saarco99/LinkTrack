@@ -409,6 +409,12 @@ export async function putInPool(
     const sound = await soundOf(tx, workspaceId, trackId);
     // It has a file, or it would have been refused above.
     if (!sound) return { ok: false, code: "no_file" };
+    if (input.bpm !== undefined || input.musicalKey !== undefined) {
+      await tx
+        .update(track)
+        .set({ bpm: input.bpm, musicalKey: input.musicalKey })
+        .where(and(eq(track.workspaceId, workspaceId), eq(track.id, trackId)));
+    }
     await tx.insert(poolEntry).values({
       workspaceId,
       trackId,
