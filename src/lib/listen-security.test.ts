@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { listeningPageCsp, listenRouteKind, reportPageCsp } from "./listen-security";
+import {
+  listeningPageCsp,
+  listenResponseHeaders,
+  listenRouteKind,
+  reportPageCsp,
+} from "./listen-security";
 
 const TOKEN = "AbCdEfGhIjKlMnOpQrStUv";
 
@@ -28,6 +33,21 @@ describe("listenRouteKind", () => {
   it("does not let a write borrow the generous media or beacon budgets", () => {
     expect(listenRouteKind("POST", `/l/${TOKEN}/audio`)).toBe("action");
     expect(listenRouteKind("GET", `/l/${TOKEN}/beacon`)).toBe("page");
+  });
+});
+
+describe("listenResponseHeaders", () => {
+  const policy = (path: string) => listenResponseHeaders(path)["Referrer-Policy"];
+
+  it("names the origin to this server on the opt-out pages only, and never the address to others", () => {
+    for (const kind of ["l", "c"]) {
+      expect(policy(`/${kind}/${TOKEN}/opt-out`)).toBe("same-origin");
+      for (const path of ["", "/privacy", "/download", "/opt-out/more"]) {
+        expect(policy(`/${kind}/${TOKEN}${path}`)).toBe("no-referrer");
+      }
+    }
+    expect(policy(`/r/${TOKEN}/opt-out`)).toBe("no-referrer");
+    expect(listenResponseHeaders(`/l/${TOKEN}/opt-out`)["X-Robots-Tag"]).toContain("noindex");
   });
 });
 

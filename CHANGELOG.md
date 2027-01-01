@@ -29,6 +29,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **“Stop messages” works on the first press.** Somebody who pressed it before the page was completely there, for example on a slow phone, saw an error and was not opted out. Now they are.
 - **A lost connection no longer loses the page.** When you pressed a button without a connection, or while LinkTrack was being updated, the whole page was replaced by “This page couldn't load”. Now the page stays with everything you typed, and one line says that LinkTrack did not answer. On Review, LinkTrack tells you that it does not know what was approved and shows it as soon as the connection is back. It never approves anything again by itself. If a page does fail, it has a “Try again” button in LinkTrack's own look.
 - **Admin → Users shows sign-ins again.** The last sign-in was always empty, the number of sign-ins always 0, and so the button “Sign out everywhere” was never there. It now also shows when only a device with notifications is left.
 - **Sending goes on by itself after the database restarts.** The part of LinkTrack that sends your emails and reads the replies stopped when the database closed one of its connections, and had to be started again. Now it notes it and goes on.
