@@ -87,6 +87,20 @@ export interface FeedTotals {
   tracks: ReadonlyMap<string, { shown: number; surplus: number }>;
 }
 
+/** The same as plain JSON. */
+export interface StoredFeedTotals {
+  usual: Usual;
+  tracks: [entryId: string, { shown: number; surplus: number }][];
+}
+export const storedTotals = ({ usual, tracks }: FeedTotals): StoredFeedTotals => ({
+  usual,
+  tracks: [...tracks],
+});
+export const totalsFrom = ({ usual, tracks }: StoredFeedTotals): FeedTotals => ({
+  usual,
+  tracks: new Map(tracks),
+});
+
 /** What is usual in this pool, and how much more or less each track got. */
 export function feedTotals(heard: readonly HeardBy[]): FeedTotals {
   const usualOf = (fit: Fit) => {

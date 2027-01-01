@@ -52,6 +52,8 @@ const GLOBAL_TABLES = new Set([
   "push_preference",
   // One key for the whole site.
   "push_key",
+  // Totals of the whole pool without names; one row.
+  "pool_feed_totals",
 ]);
 
 async function domainTables(): Promise<string[]> {

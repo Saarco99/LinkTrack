@@ -1,10 +1,17 @@
 import { rm } from "node:fs/promises";
 import { and, eq, sql } from "drizzle-orm";
-import { afterAll, beforeEach, expect, it } from "vitest";
+import { afterAll, afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createArtist, createListener, createUploaded } from "@tests/integration/pool";
 import { signListenSession } from "@/server/crypto/listening";
 import { db } from "@/server/db/client";
-import { listenerProfile, poolEntry, poolListen, poolReaction, user } from "@/server/db/schema";
+import {
+  listenerProfile,
+  poolEntry,
+  poolFeedTotals,
+  poolListen,
+  poolReaction,
+  user,
+} from "@/server/db/schema";
 import type { Genre } from "@/server/domain/genres";
 import {
   FEED_MEMORY_DAYS,
@@ -13,17 +20,28 @@ import {
   type FeedStep,
   type Fit,
 } from "@/server/domain/pool-for-you";
+import * as listeners from "./listeners";
 import { getListenerProfile, listenerData } from "./listeners";
 import { putInPool } from "./pool";
 import { feedOrder, hideTrack } from "./pool-feed";
-import { forgetFeedTotals, readFeedTotals, setFeedLearns } from "./pool-for-you";
+import {
+  forgetFeedTotals,
+  inOrderForYou,
+  readFeedTotals,
+  setFeedLearns,
+  workOutFeedTotals,
+} from "./pool-for-you";
 import { clearHistory, tidyPoolListens } from "./pool-history";
 import { recordPoolBeacon } from "./pool-results";
 
+let off = false;
 beforeEach(async () => {
+  vi.spyOn(listeners, "poolIsOff").mockImplementation(() => off);
   await db().delete(poolEntry);
+  await db().delete(poolFeedTotals);
   forgetFeedTotals();
 });
+afterEach(() => vi.restoreAllMocks());
 afterAll(() => rm(process.env.UPLOADS_DIR ?? "", { recursive: true, force: true }));
 
 async function inThePool(genres: Genre[] = ["techno"]) {
@@ -233,6 +251,80 @@ it("keeps what was swiped past for 30 days, and no longer", async () => {
   expect(left).toEqual([{ userId: recent }]);
 });
 
+const storedDays = async () =>
+  (await db().select({ day: poolFeedTotals.day }).from(poolFeedTotals)).map(({ day }) => day);
+const dayBefore = (days: number) =>
+  new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+
+/** Two tracks for a new listener: what others did with them decides which is first. */
+async function lovedAndSwiped() {
+  const [loved, swiped] = [await inThePool(), await inThePool()];
+  for (let n = 0; n < 12; n += 1) {
+    await did("pressed", loved, await listenerOf());
+    await did("swiped", swiped, await listenerOf());
+  }
+  return [loved.entryId, swiped.entryId];
+}
+
+it("gives the order of the stored totals, also in a process that has just started", async () => {
+  const [loved, swiped] = await lovedAndSwiped();
+  expect(await workOutFeedTotals()).toBe(2);
+  const mara = await listenerOf();
+  expect(await forYou(mara)).toEqual([loved, swiped]);
+  // What happens later today changes nothing, and the worker adds up once a day.
+  await db().delete(poolListen);
+  forgetFeedTotals();
+  expect(await workOutFeedTotals()).toBeNull();
+  expect(await forYou(mara)).toEqual([loved, swiped]);
+});
+
+it("takes the day before until the worker is done, and one row stays", async () => {
+  const [loved, swiped] = await lovedAndSwiped();
+  await workOutFeedTotals();
+  await db()
+    .update(poolFeedTotals)
+    .set({ day: dayBefore(1) });
+  const mara = await listenerOf();
+  expect(await forYou(mara)).toEqual([loved, swiped]);
+  expect(await workOutFeedTotals()).toBe(2);
+  expect(await storedDays()).toEqual([dayBefore(0)]);
+});
+
+it("has an order without any totals, and takes them soon after they are there", async () => {
+  const [loved, swiped] = await lovedAndSwiped();
+  const tracks = await Promise.all(
+    [loved, swiped].map(async (entryId) => {
+      const [entry] = await db().select().from(poolEntry).where(eq(poolEntry.id, entryId!));
+      return {
+        entryId: entryId!,
+        workspaceId: entry!.workspaceId,
+        genres: ["techno" as const],
+        msLeft: 1e9,
+      };
+    }),
+  );
+  // Listeners for whom chance alone puts the other one first.
+  const now = new Date();
+  let mara = "";
+  while (mara === "") {
+    const one = await listenerOf();
+    if ((await inOrderForYou(one, tracks, now))[0] === swiped) mara = one;
+  }
+  await workOutFeedTotals();
+  expect(await inOrderForYou(mara, tracks, now)).toEqual([swiped, loved]);
+  const soon = new Date(now.getTime() + 61_000);
+  expect(await inOrderForYou(mara, tracks, soon)).toEqual([loved, swiped]);
+});
+
+it("keeps no totals while the pool is off", async () => {
+  await lovedAndSwiped();
+  await workOutFeedTotals();
+  off = true;
+  expect(await workOutFeedTotals()).toBeNull();
+  off = false;
+  expect(await storedDays()).toEqual([]);
+});
+
 it("is ready at once with 300 tracks and 1,000 listeners", async () => {
   const base = await inThePool();
   const mara = await listenerOf();
@@ -258,6 +350,7 @@ it("is ready at once with 300 tracks and 1,000 listeners", async () => {
       on e.title like 'many %' and abs(hashtext(e.id::text || u.id::text)) % 5 = 0
     where u.name = 'many'`);
   await db().execute(sql`analyze`);
+  expect(await workOutFeedTotals()).toBeGreaterThan(100);
   forgetFeedTotals();
   const begin = performance.now();
   expect((await forYou(mara)).length).toBeGreaterThan(100);
@@ -265,6 +358,6 @@ it("is ready at once with 300 tracks and 1,000 listeners", async () => {
   const again = performance.now();
   await forYou(mara);
   expect(performance.now() - again).toBeLessThan(500);
-  // The first visit of the day adds everybody up.
-  expect(first).toBeLessThan(5000);
+  // Also the first visit after a start: the worker added everybody up.
+  expect(first).toBeLessThan(500);
 }, 60_000);
