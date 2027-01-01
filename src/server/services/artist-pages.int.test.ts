@@ -153,10 +153,10 @@ describe("who sees a page", () => {
     expect(await findArtistPage(address, now)).toBeNull();
   });
 
-  it("is everybody for an admin's page in the mode for admins, and no search engine", async () => {
+  it("is everybody for an admin's page in the mode for testers, and no search engine", async () => {
     const { address, userId } = await createPage();
     expect((await pageOf(address)).listed).toBe(true);
-    mode.now = "admins";
+    mode.now = "testers";
     expect(await findArtistPage(address, now)).toBeNull();
     await db().update(user).set({ platformRole: "admin" }).where(eq(user.id, userId));
     expect((await pageOf(address)).listed).toBe(false);

@@ -84,9 +84,13 @@ export const envSchema = z
           .filter((email) => email !== ""),
       )
       .pipe(z.array(z.email({ error: "must be email addresses with a comma between them" }))),
-    // Public pages of artists at /@name (ADR-0010). "admins" has them only for
-    // workspaces with a platform admin among their members.
-    ARTIST_PAGES: z.enum(ARTIST_PAGE_MODES).default("off"),
+    // Public pages of artists at /@name (ADR-0010). "testers" has them only for
+    // platform admins and the people on the list in Admin, Testers. It was
+    // called "admins" before there was a list.
+    ARTIST_PAGES: z
+      .enum([...ARTIST_PAGE_MODES, "admins"])
+      .default("testers")
+      .transform((mode) => (mode === "admins" ? "testers" : mode)),
     // Sells Pro and Max through Polar (polar.sh), the legal seller. Optional:
     // without the key nothing can be bought (docs/DEPLOY.md, "Selling plans").
     POLAR_ACCESS_TOKEN: oneLine.pipe(z.string().min(10).max(300)).optional(),

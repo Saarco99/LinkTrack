@@ -15,6 +15,7 @@ import {
 import type { ArtistPageMode } from "@/server/domain/artist-page/mode";
 import { grantPlan, revokeGrant } from "@/server/repositories/billing";
 import { workspaceUploadBytes } from "@/server/repositories/storage-usage";
+import { addTester, setTesterFeature } from "@/server/repositories/testers";
 import {
   askAboutAddress,
   changeAddress,
@@ -150,10 +151,39 @@ describe("who has artist pages", () => {
     expect(await hasArtistPages(workspaceId)).toBe(true);
     setting.mode = "off";
     expect(await hasArtistPages(workspaceId)).toBe(false);
-    setting.mode = "admins";
+    setting.mode = "testers";
     expect(await hasArtistPages(workspaceId)).toBe(false);
     await db().update(user).set({ platformRole: "admin" }).where(eq(user.id, userId));
     expect(await hasArtistPages(workspaceId)).toBe(true);
+  });
+
+  it("is the people on the list who confirmed their address, for this feature", async () => {
+    const { workspaceId, userId } = await createArtist();
+    const other = await createArtist();
+    const change = (values: Partial<typeof user.$inferInsert>) =>
+      db().update(user).set(values).where(eq(user.id, userId)).returning({ email: user.email });
+    const [account] = await change({ emailVerified: false });
+    const { email } = account!;
+    const tester = { email, adminUserId: other.userId };
+    setting.mode = "testers";
+
+    await addTester({ ...tester, features: ["pool"] });
+    await change({ emailVerified: true });
+    expect(await hasArtistPages(workspaceId)).toBe(false);
+    await setTesterFeature({ ...tester, feature: "artistPages", isOn: true });
+    expect(await hasArtistPages(workspaceId)).toBe(true);
+    expect(await hasArtistPages(other.workspaceId)).toBe(false);
+
+    await change({ emailVerified: false });
+    expect(await hasArtistPages(workspaceId)).toBe(false);
+    await change({ emailVerified: true, suspendedAt: new Date() });
+    expect(await hasArtistPages(workspaceId)).toBe(false);
+    await change({ suspendedAt: null });
+    setting.mode = "off";
+    expect(await hasArtistPages(workspaceId)).toBe(false);
+    setting.mode = "testers";
+    await setTesterFeature({ ...tester, feature: "artistPages", isOn: false });
+    expect(await hasArtistPages(workspaceId)).toBe(false);
   });
 });
 

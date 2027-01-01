@@ -38,6 +38,7 @@ export const adminAuditAction = pgEnum("admin_audit_action", [
   "pool_message_kept",
   "pool_tester_added",
   "pool_tester_removed",
+  "pool_tester_changed",
   "artist_page_taken_down",
   "artist_page_brought_back",
   "artist_page_reports_closed",

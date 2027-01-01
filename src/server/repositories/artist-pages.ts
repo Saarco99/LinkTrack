@@ -37,8 +37,9 @@ import type { HexColor } from "@/server/domain/color";
 import { releaseButtonName } from "@/server/domain/release-day";
 import { reportTrackName } from "@/server/domain/release-report";
 import { workspaceSuspendedCondition } from "./platform-access";
+import { testerCondition } from "./testers";
 
-/** Who may have a page now: nobody, the workspaces of platform admins, or everybody. */
+/** Who may have a page now: nobody, the workspaces of admins and testers, or everybody. */
 function allowedCondition(mode: ArtistPageMode, workspaceId: SQLWrapper | string): SQL {
   if (mode === "off") return sql`false`;
   const active = sql`not ${workspaceSuspendedCondition(workspaceId)}`;
@@ -47,8 +48,8 @@ function allowedCondition(mode: ArtistPageMode, workspaceId: SQLWrapper | string
     select 1 from ${workspaceMember}
     inner join ${user} on ${user.id} = ${workspaceMember.userId}
     where ${workspaceMember.workspaceId} = ${workspaceId}
-      and ${user.platformRole} = ${PLATFORM_ADMIN_ROLE}
       and ${user.suspendedAt} is null
+      and (${user.platformRole} = ${PLATFORM_ADMIN_ROLE} or ${testerCondition("artistPages")})
   )`;
 }
 

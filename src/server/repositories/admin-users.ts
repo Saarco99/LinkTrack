@@ -152,6 +152,8 @@ export interface AdminAuditRow {
   trackTitle: string | null;
   /** The artist page an action was about, under the address it had then. */
   pageAddress: string | null;
+  /** What a tester tries since then, with commas; null for other actions. */
+  features: string | null;
   /** The plan that was given or taken back; null for other actions. */
   plan: string | null;
   /** The old and new plan settings, as stored; null for other actions. */
@@ -177,6 +179,7 @@ export async function listAuditEvents(input: {
       targetEmail: target.email,
       trackTitle: track.title,
       pageAddress: sql<string | null>`${adminAuditEvent.details}->>'address'`,
+      features: sql<string | null>`${adminAuditEvent.details}->>'features'`,
       plan: sql<string | null>`${adminAuditEvent.details}->>'plan'`,
       changes: sql<unknown>`${adminAuditEvent.details}->'changes'`,
       note: adminAuditEvent.note,

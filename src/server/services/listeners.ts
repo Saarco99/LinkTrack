@@ -29,7 +29,7 @@ import type { Side } from "@/server/domain/pool-chat";
 import { LISTENER_NEWS } from "@/server/domain/pool-news";
 import { forgetListenerMarks } from "@/server/repositories/download-marks";
 import { keepTotalsOf } from "@/server/repositories/pool-totals";
-import { forgetPoolTester, isPoolTester } from "@/server/repositories/pool-testers";
+import { forgetTester, isTester } from "@/server/repositories/testers";
 import { notificationData } from "./phone-devices";
 
 type Transaction = Parameters<Parameters<ReturnType<typeof db>["transaction"]>[0]>[0];
@@ -63,7 +63,7 @@ export async function poolIsOpenTo(
 ): Promise<boolean> {
   const { POOL_MODE: mode, POOL_TESTERS: testers } = env();
   if (poolOpenTo(email, { mode, testers })) return true;
-  return mode === "testers" && isPoolTester(email, reader);
+  return mode === "testers" && isTester(email, "pool", reader);
 }
 
 /** Whether the pool is there for this account. Google may sign in an address that it has not confirmed. */
@@ -439,7 +439,7 @@ export async function leavePool(input: {
         .delete(user)
         .where(eq(user.id, input.userId))
         .returning({ email: user.email });
-      if (gone) await forgetPoolTester(gone.email, tx);
+      if (gone) await forgetTester(gone.email, tx);
     }
     return { ok: true, accountDeleted: !membership };
   });

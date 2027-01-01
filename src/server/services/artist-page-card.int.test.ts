@@ -79,7 +79,7 @@ describe("findArtistPageCard", () => {
     expect(await findArtistPageCard(address)).toBeNull();
     await change({ takenDownAt: null, takenDownReason: null });
     expect(await findArtistPageCard(address)).not.toBeNull();
-    mode.now = "admins";
+    mode.now = "testers";
     expect(await findArtistPageCard(address)).toBeNull();
     mode.now = "open";
     await db().update(user).set({ suspendedAt: new Date() }).where(eq(user.id, userId));

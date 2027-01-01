@@ -523,13 +523,16 @@ then run `sudo ./scripts/server/update.sh`. Check the server's free disk space w
 ### Artist pages
 
 Each artist can have a public page at `https://your-address/@name`, with their
-links, releases and shows (`docs/adr/0010-artist-page.md`). It is off until you
-set `ARTIST_PAGES` in `.env` and run `sudo ./scripts/server/update.sh`:
+links, releases and shows (`docs/adr/0010-artist-page.md`). At first only you and
+the people you choose can have one: add them in Admin → Testers, without a
+command. To
+change that for everybody, set `ARTIST_PAGES` in `.env` and run
+`sudo ./scripts/server/update.sh`:
 
 | Value | Who can have a page |
 |---|---|
-| `off` (default) | Nobody. The addresses do not exist, and nothing in the menu speaks of them. |
-| `admins` | Only workspaces with a platform admin among their members, to try it on the live server. Anybody with the address sees these pages, but search engines are told not to list them. |
+| `testers` (default) | Platform admins and the people in Admin → Testers, to try it on the live server. Anybody with the address sees these pages, but search engines are told not to list them. `admins` is the old name of this value and still works. |
+| `off` | Nobody. The addresses do not exist, and nothing in the menu speaks of them. |
 | `open` | Every artist. Search engines may list the pages. |
 
 Before `open`: publish a privacy page and terms that cover public pages (the
@@ -546,7 +549,8 @@ With `open`, the plan cards also list the address of one's own, which comes with
 Pro and Max. If you sell plans, press "Send plans to Polar" again in the admin
 area, so that the product texts there say it too.
 
-Going back to `off` or `admins` hides the pages at once and deletes nothing.
+Going back to `off` hides all pages at once, and going back to `testers` hides
+all but those of admins and testers. Neither deletes anything.
 
 ### Launch video
 

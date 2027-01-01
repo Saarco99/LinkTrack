@@ -23,6 +23,7 @@ import { CURVE_KINDS } from "../../domain/pool-curve";
 import { POOL_DOWNLOAD_FILES, POOL_DOWNLOADS } from "../../domain/pool-download";
 import type { StoredFeedTotals } from "../../domain/pool-for-you";
 import { POOL_NEWS_KINDS } from "../../domain/pool-news";
+import type { TestedFeature } from "../../domain/testing";
 import { user } from "./auth";
 import { track } from "./library";
 import { workspaceIdColumn } from "./columns";
@@ -631,6 +632,8 @@ export const poolTester = pgTable("pool_tester", {
   id: uuid().primaryKey().defaultRandom(),
   /** In small letters, as accounts have it. */
   email: text().notNull().unique(),
+  /** What this person tries. The list was there for the pool alone at first. */
+  features: text().array().$type<TestedFeature[]>().notNull().default(["pool"]),
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
 });
 

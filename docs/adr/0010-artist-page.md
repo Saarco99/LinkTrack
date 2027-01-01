@@ -12,7 +12,7 @@ Everything LinkTrack showed to people without an account so far was private: one
 
 ## Decision
 
-**Each workspace can have one public page at `linktrack.app/@name`.** It is off until the artist turns it on, and the whole feature is off until `ARTIST_PAGES` is set.
+**Each workspace can have one public page at `linktrack.app/@name`.** It is off until the artist turns it on, and only admins and testers have the feature until `ARTIST_PAGES=open` (section 10).
 
 ### 1. The address
 
@@ -85,7 +85,7 @@ The same function makes the preview in the editor, so the artist sees exactly wh
 
 ### 10. The setting
 
-`ARTIST_PAGES`: `off` (default), `admins`, `open`. While it is off, `/@name` is an address like any other that does not exist, and no menu speaks of it. `admins` is for trying it on the live server: only workspaces with a platform admin among the members can have a page, and search engines are told not to list it.
+`ARTIST_PAGES`: `testers` (default), `off`, `open`. `testers` is for trying it on the live server: only workspaces with a platform admin or somebody from Admin → Testers among the members can have a page, and search engines are told not to list it. Nobody is on that list at first, and an address counts only once its account confirmed it. While it is off, `/@name` is an address like any other that does not exist, and no menu speaks of it. Until #426 the default was `off`, and `testers` was called `admins` and had no list; the old name still works.
 
 ## Consequences
 

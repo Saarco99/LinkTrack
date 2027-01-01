@@ -17,10 +17,11 @@ import { SITE_THEME_COOKIE } from "@/server/domain/site-theme";
 import { getAppearance } from "@/server/repositories/appearance";
 import { listMessageTemplates } from "@/server/repositories/message-templates";
 import {
-  addPoolTester,
-  listPoolTesters,
-  removePoolTester,
-} from "@/server/repositories/pool-testers";
+  addTester,
+  listTesters,
+  removeTester,
+  setTesterFeature,
+} from "@/server/repositories/testers";
 import {
   getListenerProfile,
   leavePool,
@@ -172,15 +173,16 @@ describe("listener accounts", () => {
 
 describe("testers that an admin added", () => {
   const added = async (email: string) =>
-    (await listPoolTesters()).find((tester) => tester.email === email);
+    (await listTesters()).find((tester) => tester.email === email);
+  const features = ["pool"] as const;
 
   it("can sign up and use the pool until they are taken off, without a restart", async () => {
     const { userId: adminUserId } = await listenerOnly();
     const email = `added-${randomUUID()}@example.com`;
     await expect(signUp(email, { side: "listener" })).rejects.toThrow();
 
-    expect(await addPoolTester({ email: email.toUpperCase(), adminUserId })).toBe(true);
-    expect(await addPoolTester({ email, adminUserId })).toBe(false);
+    expect(await addTester({ email: email.toUpperCase(), features, adminUserId })).toBe(true);
+    expect(await addTester({ email, features, adminUserId })).toBe(false);
     expect(await added(email)).toMatchObject({ userId: null, state: "none" });
 
     const userId = await signUp(email, { side: "listener" });
@@ -196,8 +198,8 @@ describe("testers that an admin added", () => {
     expect(await added(email)).toMatchObject({ state: "suspended", onServer: false });
 
     const { id } = (await added(email))!;
-    await removePoolTester({ id: id!, adminUserId });
-    await removePoolTester({ id: id!, adminUserId });
+    await removeTester({ id: id!, adminUserId });
+    await removeTester({ id: id!, adminUserId });
     expect(await added(email)).toBeUndefined();
     expect(await poolIsThereFor(account(true))).toBe(false);
 
@@ -213,13 +215,61 @@ describe("testers that an admin added", () => {
   it("are listed with those from the settings, who cannot be added again", async () => {
     const { userId: adminUserId } = await listenerOnly();
     expect(await added(THROWAWAY)).toMatchObject({ id: null, onServer: true, state: "none" });
-    expect(await addPoolTester({ email: THROWAWAY, adminUserId })).toBe(false);
+    expect(await addTester({ email: THROWAWAY, features, adminUserId })).toBe(false);
+  });
+
+  it("try one feature or more, and only a change is logged", async () => {
+    const { userId: adminUserId } = await listenerOnly();
+    const email = `features-${randomUUID()}@example.com`;
+    const person = { email, adminUserId };
+    const turn = (feature: "pool" | "artistPages", isOn: boolean) =>
+      setTesterFeature({ ...person, feature, isOn });
+    // Nobody is put on the list by turning something off.
+    await turn("pool", false);
+    expect(await added(email)).toBeUndefined();
+
+    expect(await addTester({ ...person, features: ["artistPages"] })).toBe(true);
+    expect(await poolIsThereFor({ email, emailVerified: true })).toBe(false);
+    expect(await addTester({ ...person, features: ["artistPages", "pool"] })).toBe(true);
+    expect(await addTester({ ...person, features: ["pool"] })).toBe(false);
+    const { id, features: all } = (await added(email))!;
+    expect(all).toEqual(["pool", "artistPages"]);
+    expect(await poolIsThereFor({ email, emailVerified: true })).toBe(true);
+
+    await turn("pool", false);
+    await turn("pool", false);
+    await turn("artistPages", false);
+    // Still on the list, so that a wrong press is easy to take back.
+    expect(await added(email)).toMatchObject({ id, features: [] });
+    expect(await poolIsThereFor({ email, emailVerified: true })).toBe(false);
+
+    const log = await db().select().from(adminAuditEvent).where(eq(adminAuditEvent.targetId, id!));
+    expect(log.map(({ details }) => details.features).sort()).toEqual([
+      "",
+      "artistPages",
+      "artistPages",
+      "pool, artistPages",
+    ]);
+    expect(JSON.stringify(log)).not.toContain(email);
+  });
+
+  it("from the settings keep the pool, and can try something else", async () => {
+    const { userId: adminUserId } = await listenerOnly();
+    const person = { email: THROWAWAY, adminUserId };
+    await setTesterFeature({ ...person, feature: "artistPages", isOn: true });
+    expect(await added(THROWAWAY)).toMatchObject({
+      onServer: true,
+      features: ["pool", "artistPages"],
+    });
+    const { id } = (await added(THROWAWAY))!;
+    await removeTester({ id: id!, adminUserId });
+    expect(await added(THROWAWAY)).toMatchObject({ id: null, features: ["pool"] });
   });
 
   it("leave the list with their account", async () => {
     const { userId } = await listenerOnly();
     const email = `${userId}@example.com`;
-    await addPoolTester({ email, adminUserId: userId });
+    await addTester({ email, features, adminUserId: userId });
     await leavePool({ userId, signedInAt: new Date() });
     expect(await added(email)).toBeUndefined();
   });
