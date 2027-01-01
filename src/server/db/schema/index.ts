@@ -17,3 +17,4 @@ export * from "./tickets";
 export * from "./soundcloud";
 export * from "./pool";
 export * from "./push";
+export * from "./artist-page";

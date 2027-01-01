@@ -19,6 +19,10 @@ Your name, email address and password (stored only as a secure hash), and your t
 
 Your tracks, links, contacts, messages and settings. They belong to your workspace, and only members of your workspace can see them. The person who runs this LinkTrack sees account facts such as your email address, plan and storage used, but the admin screens never show your contacts, messages or tracks. Your artist profile (name, picture, bio and links) also shows on the listening pages you send, with your logo if you add one. A profile picture and a logo are stored without the camera details or location a photo can carry.
 
+## Your public artist page
+
+[[Keep this part only if artists can make a public page here.]] If you make an artist page, everybody can see it, and search engines may list it. It shows the name, picture, text and profile links of your artist profile, and the links, releases, dates and texts you put on it. Your address for bookings is shown to people who press its button. The page is gone when you turn it off, and its content is deleted with your account. When you change the page's address, the old one stays yours for 90 days. LinkTrack sets no cookies on these pages and keeps nothing about the people who visit them.
+
 ## People you send music to
 
 For each private listening link, LinkTrack records first-party activity: when the page was opened, plays, how much and which parts were heard, downloads, feedback, answers to the artist's questions and replies. Each listening page shows a short notice about this and a link to stop getting messages, and emails include an opt-out link unless the artist turned it off. An artist's catalog page, a private page with more of their music for one person, records the same kind of activity for that person: visits, plays, how much was heard, downloads and answers. It has the same notice and opt-out link.

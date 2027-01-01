@@ -1,0 +1,301 @@
+import "server-only";
+import {
+  and,
+  asc,
+  eq,
+  gt,
+  isNotNull,
+  isNull,
+  lte,
+  ne,
+  or,
+  sql,
+  type SQL,
+  type SQLWrapper,
+} from "drizzle-orm";
+import { db } from "@/server/db/client";
+import {
+  artistPage,
+  artistPageAddress,
+  artistPagePart,
+  artistPicture,
+  artistProfile,
+  track,
+  trackReleaseLink,
+  user,
+  workspace,
+  workspaceMember,
+  type ArtistLinks,
+} from "@/server/db/schema";
+import { PLATFORM_ADMIN_ROLE } from "@/server/domain/admin-access";
+import { ADDRESSES_A_PAGE, heldSince } from "@/server/domain/artist-page/address";
+import { DEFAULT_ACCENT, type PageLook } from "@/server/domain/artist-page/looks";
+import type { ArtistPageMode } from "@/server/domain/artist-page/mode";
+import { showsSchema, trackIsOut, type PagePart } from "@/server/domain/artist-page/parts";
+import type { HexColor } from "@/server/domain/color";
+import { releaseButtonName } from "@/server/domain/release-day";
+import { reportTrackName } from "@/server/domain/release-report";
+import { workspaceSuspendedCondition } from "./platform-access";
+
+/** Who may have a page now: nobody, the workspaces of platform admins, or everybody. */
+function allowedCondition(mode: ArtistPageMode, workspaceId: SQLWrapper | string): SQL {
+  if (mode === "off") return sql`false`;
+  const active = sql`not ${workspaceSuspendedCondition(workspaceId)}`;
+  if (mode === "open") return active;
+  return sql`${active} and exists (
+    select 1 from ${workspaceMember}
+    inner join ${user} on ${user.id} = ${workspaceMember.userId}
+    where ${workspaceMember.workspaceId} = ${workspaceId}
+      and ${user.platformRole} = ${PLATFORM_ADMIN_ROLE}
+      and ${user.suspendedAt} is null
+  )`;
+}
+
+export async function mayHaveArtistPage(
+  workspaceId: string,
+  mode: ArtistPageMode,
+): Promise<boolean> {
+  const [row] = await db()
+    .select({ id: workspace.id })
+    .from(workspace)
+    .where(and(eq(workspace.id, workspaceId), allowedCondition(mode, workspace.id)));
+  return row !== undefined;
+}
+
+export interface FoundArtistPage {
+  workspaceId: string;
+  /** Its address of now, which can be another one than it was asked for. */
+  address: string;
+  look: PageLook;
+  accent: HexColor;
+  timeZone: string;
+  name: string | null;
+  bio: string | null;
+  links: ArtistLinks;
+  pictureId: string | null;
+}
+
+/**
+ * The page behind an address, when visitors may see it now. An address that
+ * nobody has, a page that is off and an artist who may not have one give the
+ * same answer.
+ */
+export async function findPageByAddress(
+  address: string,
+  { mode, now }: { mode: ArtistPageMode; now: Date },
+): Promise<FoundArtistPage | null> {
+  if (mode === "off") return null;
+  const asked = db()
+    .$with("asked")
+    .as(
+      db()
+        .select({ workspaceId: artistPageAddress.workspaceId })
+        .from(artistPageAddress)
+        .where(
+          and(
+            eq(artistPageAddress.address, address),
+            or(
+              isNull(artistPageAddress.replacedAt),
+              gt(artistPageAddress.replacedAt, heldSince(now)),
+            ),
+          ),
+        ),
+    );
+  const [row] = await db()
+    .with(asked)
+    .select({
+      workspaceId: artistPage.workspaceId,
+      address: artistPageAddress.address,
+      look: artistPage.look,
+      accent: artistPage.accent,
+      timeZone: workspace.timezone,
+      name: artistProfile.displayName,
+      bio: artistProfile.bio,
+      links: artistProfile.links,
+      pictureId: artistPicture.publicId,
+    })
+    .from(asked)
+    .innerJoin(artistPage, eq(artistPage.workspaceId, asked.workspaceId))
+    .innerJoin(workspace, eq(workspace.id, artistPage.workspaceId))
+    .innerJoin(
+      artistPageAddress,
+      and(
+        eq(artistPageAddress.workspaceId, artistPage.workspaceId),
+        isNull(artistPageAddress.replacedAt),
+      ),
+    )
+    .leftJoin(artistProfile, eq(artistProfile.workspaceId, artistPage.workspaceId))
+    .leftJoin(artistPicture, eq(artistPicture.workspaceId, artistPage.workspaceId))
+    .where(and(eq(artistPage.isOn, true), allowedCondition(mode, artistPage.workspaceId)));
+  return row ? { ...row, links: row.links ?? {} } : null;
+}
+
+/** A part with what only the server needs of it. */
+export interface StoredPagePart extends PagePart {
+  /** The link's own picture. */
+  file: { id: string; storageKey: string; contentType: string } | null;
+  trackId: string | null;
+  /** The cover of the track, wherever the artist keeps it. Only for a track that is out. */
+  artworkUrl: string | null;
+}
+
+/** All parts of a page, top to bottom, with its tracks as they are at this moment. */
+export async function listPageParts(
+  workspaceId: string,
+  { timeZone, now }: { timeZone: string; now: Date },
+): Promise<StoredPagePart[]> {
+  const ofWorkspace = eq(artistPagePart.workspaceId, workspaceId);
+  const [rows, stores] = await Promise.all([
+    db()
+      .select({ part: artistPagePart, track })
+      .from(artistPagePart)
+      .leftJoin(
+        track,
+        and(
+          eq(track.workspaceId, artistPagePart.workspaceId),
+          eq(track.id, artistPagePart.trackId),
+        ),
+      )
+      .where(ofWorkspace)
+      .orderBy(asc(artistPagePart.position), asc(artistPagePart.id)),
+    db()
+      .selectDistinct({
+        trackId: trackReleaseLink.trackId,
+        position: trackReleaseLink.position,
+        url: trackReleaseLink.url,
+        label: trackReleaseLink.label,
+      })
+      .from(trackReleaseLink)
+      .innerJoin(
+        artistPagePart,
+        and(
+          eq(artistPagePart.workspaceId, trackReleaseLink.workspaceId),
+          eq(artistPagePart.trackId, trackReleaseLink.trackId),
+        ),
+      )
+      .where(ofWorkspace)
+      .orderBy(asc(trackReleaseLink.trackId), asc(trackReleaseLink.position)),
+  ]);
+  return rows.map(({ part, track: of }) => {
+    const isOut = of !== null && trackIsOut(of, timeZone, now);
+    const { pictureId, pictureStorageKey, pictureContentType } = part;
+    return {
+      id: part.id,
+      kind: part.kind,
+      isOn: part.isOn,
+      standsOut: part.standsOut,
+      showFrom: part.showFrom,
+      hideAfter: part.hideAfter,
+      title: part.title,
+      note: part.note,
+      url: part.url,
+      email: part.email,
+      shows: showsSchema.parse(part.shows),
+      picture: null,
+      trackId: part.trackId,
+      track: of && {
+        title: reportTrackName(of),
+        isOut,
+        stores: stores
+          .filter((store) => store.trackId === of.id)
+          .map((store) => ({ name: releaseButtonName(store), url: store.url })),
+      },
+      artworkUrl: isOut ? of.artworkUrl : null,
+      file:
+        pictureId && pictureStorageKey && pictureContentType
+          ? { id: pictureId, storageKey: pictureStorageKey, contentType: pictureContentType }
+          : null,
+    };
+  });
+}
+
+export type ClaimResult = "ok" | "taken" | "tooMany";
+
+class AddressTaken extends Error {}
+
+/**
+ * Gives a page its address, and makes the page when there is none. The
+ * primary key decides between two people who want one name at the same moment.
+ * The address before it stays with the page for 90 days, unless the page was
+ * never on: then nobody knows it.
+ */
+export async function claimAddress(
+  workspaceId: string,
+  address: string,
+  now: Date,
+): Promise<ClaimResult> {
+  const stillHeld = gt(artistPageAddress.replacedAt, heldSince(now));
+  const ofWorkspace = eq(artistPageAddress.workspaceId, workspaceId);
+  try {
+    return await db().transaction(async (tx): Promise<ClaimResult> => {
+      await tx
+        .insert(artistPage)
+        .values({ workspaceId, accent: DEFAULT_ACCENT })
+        .onConflictDoNothing();
+      // Two requests for one page take turns.
+      const [page] = await tx
+        .select({ wasOn: artistPage.wasOn })
+        .from(artistPage)
+        .where(eq(artistPage.workspaceId, workspaceId))
+        .for("update");
+      const own = await tx
+        .select({ address: artistPageAddress.address, replacedAt: artistPageAddress.replacedAt })
+        .from(artistPageAddress)
+        .where(and(ofWorkspace, or(isNull(artistPageAddress.replacedAt), stillHeld)));
+      if (own.some((one) => one.address === address && one.replacedAt === null)) return "ok";
+
+      const current = and(ofWorkspace, isNull(artistPageAddress.replacedAt));
+      if (page?.wasOn) {
+        const isNew = !own.some((one) => one.address === address);
+        if (isNew && own.length >= ADDRESSES_A_PAGE) return "tooMany";
+        await tx.update(artistPageAddress).set({ replacedAt: now }).where(current);
+      } else {
+        await tx.delete(artistPageAddress).where(current);
+      }
+      const [claimed] = await tx
+        .insert(artistPageAddress)
+        .values({ address, workspaceId })
+        .onConflictDoUpdate({
+          target: artistPageAddress.address,
+          set: { workspaceId, replacedAt: null, createdAt: now },
+          // Our own of before, or one that nobody holds any more.
+          setWhere: and(
+            isNotNull(artistPageAddress.replacedAt),
+            or(ofWorkspace, lte(artistPageAddress.replacedAt, heldSince(now))),
+          ),
+        })
+        .returning({ address: artistPageAddress.address });
+      if (!claimed) throw new AddressTaken();
+      return "ok";
+    });
+  } catch (error) {
+    if (error instanceof AddressTaken) return "taken";
+    throw error;
+  }
+}
+
+/** For the answer while somebody types. Only `claimAddress` decides. */
+export async function isAddressFree(
+  workspaceId: string,
+  address: string,
+  now: Date,
+): Promise<boolean> {
+  const [row] = await db()
+    .select({ address: artistPageAddress.address })
+    .from(artistPageAddress)
+    .where(
+      and(
+        eq(artistPageAddress.address, address),
+        ne(artistPageAddress.workspaceId, workspaceId),
+        or(isNull(artistPageAddress.replacedAt), gt(artistPageAddress.replacedAt, heldSince(now))),
+      ),
+    );
+  return row === undefined;
+}
+
+/** Forgets addresses that lead nowhere any more. */
+export async function deleteExpiredAddresses(now: Date): Promise<void> {
+  await db()
+    .delete(artistPageAddress)
+    .where(lte(artistPageAddress.replacedAt, heldSince(now)));
+}

@@ -405,7 +405,8 @@ export async function keepInPool(input: {
 /**
  * Undoes a removal. The stay goes on until the end it had, unless that has
  * passed or the artist took the track out in the meantime; then it may go in
- * again once it has rested. Its time is not made longer.
+ * again once it has rested, or at once as a second chance. Its time is not
+ * made longer.
  */
 export async function putBackInPool(input: {
   trackId: string;

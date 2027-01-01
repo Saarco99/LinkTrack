@@ -6,6 +6,7 @@ import { z } from "zod";
 import { fieldErrorsOf, readForm, type FormState, type FormValues } from "@/lib/form";
 import { requireMember } from "@/server/auth/session";
 import { RELEASE_DAY_FIELDS, isOutBy, releaseDayInputSchema } from "@/server/domain/release-day";
+import { listenersOffer } from "@/server/services/pool-out-now";
 import {
   countWaitingMessages,
   getReleaseDay,
@@ -19,7 +20,13 @@ const idSchema = z.uuid();
 export type ReleaseDayFormState =
   | FormState
   /** The date puts the track out at once: asked first, with how many messages still wait. */
-  | { status: "confirm"; values: FormValues; waiting: number };
+  | {
+      status: "confirm";
+      values: FormValues;
+      waiting: number;
+      /** How many listeners of the track pool get a notice, as the artist ticked. */
+      listeners: number;
+    };
 
 /**
  * Saves release day, then shows the track: out now, or set ahead. A date that
@@ -35,9 +42,13 @@ export async function saveReleaseDayAction(
   if (!idSchema.safeParse(trackId).success) {
     return { status: "error", values: {}, fieldErrors: {}, formError: "notFound" };
   }
-  const { values, input } = readForm(formData, RELEASE_DAY_FIELDS);
-  const parsed = releaseDayInputSchema.safeParse(input);
+  const { values, input: sent } = readForm(formData, [...RELEASE_DAY_FIELDS, "tellListeners"]);
+  const parsed = releaseDayInputSchema.safeParse(sent);
   if (!parsed.success) return { status: "error", values, fieldErrors: fieldErrorsOf(parsed.error) };
+  // The box about listeners of the pool is there only for some tracks.
+  const tellListeners = formData.has("asksAboutListeners")
+    ? formData.has("tellListeners")
+    : undefined;
   const view = await getReleaseDay(membership.workspaceId, trackId);
   if (
     view !== null &&
@@ -45,10 +56,15 @@ export async function saveReleaseDayAction(
     isOutBy(parsed.data.releaseDate, view.timeZone, new Date()) &&
     formData.get("confirmed") !== parsed.data.releaseDate
   ) {
-    const waiting = await countWaitingMessages(membership.workspaceId, trackId);
-    return { status: "confirm", values, waiting };
+    const [waiting, offer] = await Promise.all([
+      countWaitingMessages(membership.workspaceId, trackId),
+      tellListeners ? listenersOffer(membership.workspaceId, trackId) : null,
+    ]);
+    const listeners = offer && !offer.told ? offer.listeners : 0;
+    return { status: "confirm", values, waiting, listeners };
   }
-  const saved = await saveReleaseDay(membership.workspaceId, trackId, parsed.data, user.id);
+  const input = { ...parsed.data, tellListeners };
+  const saved = await saveReleaseDay(membership.workspaceId, trackId, input, user.id);
   if (!saved.ok) return { status: "error", values, fieldErrors: {}, formError: "notFound" };
   redirect(`/tracks/${trackId}?releaseDay=${saved.out ? "out" : "scheduled"}#release-day-heading`);
 }

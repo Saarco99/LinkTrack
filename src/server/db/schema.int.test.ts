@@ -12,6 +12,8 @@ import {
 import { db } from "./client";
 import { PG_CHECK_VIOLATION, PG_FOREIGN_KEY_VIOLATION, PG_UNIQUE_VIOLATION } from "./errors";
 import {
+  artistPage,
+  artistPagePart,
   campaign,
   campaignRecipient,
   contact,
@@ -312,6 +314,36 @@ describe("constraints", () => {
         soundcloudAvatarUrl: "https://evilsndcdnxcom/avatars-abc-large.jpg",
       }),
       PG_CHECK_VIOLATION,
+    );
+  });
+});
+
+describe("a part of an artist page", () => {
+  it("has what its kind needs, and a track of its own workspace", async () => {
+    const workspaceId = await createWorkspace();
+    await db().insert(artistPage).values({ workspaceId, accent: "#ff5a36" });
+    const insert = (part: Partial<typeof artistPagePart.$inferInsert>) =>
+      db()
+        .insert(artistPagePart)
+        .values({ workspaceId, position: 0, kind: "text", ...part });
+    const notAllowed: Partial<typeof artistPagePart.$inferInsert>[] = [
+      { kind: "link", title: "No address" },
+      { kind: "link", title: "Not secure", url: "http://example.com" },
+      { kind: "text", title: "A text with a link", url: "https://example.com" },
+      { kind: "release", title: "No track" },
+      { kind: "booking", title: "No email address" },
+      { kind: "shows" },
+      { kind: "text", standsOut: true },
+      { kind: "text", showFrom: "2026-06-02", hideAfter: "2026-06-01" },
+    ];
+    for (const part of notAllowed) await expectPgError(insert(part), PG_CHECK_VIOLATION);
+
+    const foreign = await createTrack(await createWorkspace());
+    await expectPgError(insert({ kind: "release", trackId: foreign }), PG_FOREIGN_KEY_VIOLATION);
+    await insert({ kind: "link", title: "First", url: "https://example.com", standsOut: true });
+    await expectPgError(
+      insert({ kind: "link", title: "Second", url: "https://example.com", standsOut: true }),
+      PG_UNIQUE_VIOLATION,
     );
   });
 });

@@ -24,6 +24,7 @@ const SECTIONS = [
   "account",
   "google",
   "content",
+  "artistPage",
   "recipients",
   "marks",
   "email",

@@ -19,6 +19,7 @@ import { poolBlockReason, poolIsThereFor } from "./listeners";
 import { deviceIsLive, devicesOf, forgetUnusedDevices } from "./phone-devices";
 import { createPhoneSender, type PhoneMessage, type PhoneSender } from "./phone-sender";
 import { unreadMessages } from "./pool-chats";
+import { noticeStands } from "./pool-out-now";
 import { getActiveMembership } from "./workspaces";
 
 const log = logger.child({ component: "phone-news" });
@@ -115,6 +116,7 @@ async function newsFor(person: Listening, { after, until }: NewsWindow): Promise
       and(
         eq(poolNotification.userId, userId),
         isNull(poolNotification.readAt),
+        noticeStands,
         gt(poolNotification.createdAt, after),
         lte(poolNotification.createdAt, until),
       ),

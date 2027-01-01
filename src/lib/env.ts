@@ -1,5 +1,6 @@
 import path from "node:path";
 import { z } from "zod";
+import { ARTIST_PAGE_MODES } from "@/server/domain/artist-page/mode";
 import { POOL_MODES } from "@/server/domain/pool-access";
 
 export const logLevels = ["debug", "info", "warn", "error"] as const;
@@ -83,6 +84,9 @@ export const envSchema = z
           .filter((email) => email !== ""),
       )
       .pipe(z.array(z.email({ error: "must be email addresses with a comma between them" }))),
+    // Public pages of artists at /@name (ADR-0010). "admins" has them only for
+    // workspaces with a platform admin among their members.
+    ARTIST_PAGES: z.enum(ARTIST_PAGE_MODES).default("off"),
     // Sells Pro and Max through Polar (polar.sh), the legal seller. Optional:
     // without the key nothing can be bought (docs/DEPLOY.md, "Selling plans").
     POLAR_ACCESS_TOKEN: oneLine.pipe(z.string().min(10).max(300)).optional(),

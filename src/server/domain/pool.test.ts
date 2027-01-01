@@ -3,6 +3,7 @@ import {
   STATEMENT_VERSION,
   clipStartSchema,
   closestGenre,
+  getsSecondChance,
   poolTracksAllowed,
   putInPoolSchema,
   timeLeft,
@@ -74,6 +75,28 @@ describe("putInPoolSchema", () => {
     ["no number", { clipStart: "soon" }],
   ])("refuses %s", (_case, change) =>
     expect(putInPoolSchema.safeParse({ ...sent, ...change }).success).toBe(false),
+  );
+});
+
+describe("a second chance", () => {
+  const ended = {
+    rests: true,
+    stayedToItsEnd: true,
+    takenOutByAdmin: false,
+    wasSecondChance: false,
+    listeners: 4,
+  };
+  it.each([0, 4])("is there when %i people listened until the time was over", (listeners) =>
+    expect(getsSecondChance({ ...ended, listeners })).toBe(true),
+  );
+  it.each([
+    ["5 people listened", { listeners: 5 }],
+    ["the artist took it out early", { stayedToItsEnd: false }],
+    ["an admin took it out", { takenOutByAdmin: true }],
+    ["it was the second chance", { wasSecondChance: true }],
+    ["it has rested, and goes in as any track", { rests: false }],
+  ])("is not there when %s", (_case, change) =>
+    expect(getsSecondChance({ ...ended, ...change })).toBe(false),
   );
 });
 

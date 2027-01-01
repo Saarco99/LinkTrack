@@ -1,5 +1,5 @@
 import "server-only";
-import { and, count, desc, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, gt, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import { db } from "@/server/db/client";
 import {
@@ -9,6 +9,7 @@ import {
   poolClip,
   poolCopy,
   poolEntry,
+  poolListen,
   track,
   trackAudio,
   user,
@@ -22,6 +23,7 @@ import { GENRES, knownGenres, type Genre } from "@/server/domain/genres";
 import {
   POOL_REST_DAYS,
   STATEMENT_VERSION,
+  getsSecondChance,
   poolTracksAllowed,
   type PutInPoolInput,
 } from "@/server/domain/pool";
@@ -98,7 +100,7 @@ export const canBeHeard = and(
  * An admin's decision may be about the title or the name, so neither shows any
  * more. It is about the track: earlier stays of it are withheld too.
  */
-const isWithheld = sql`(${ownerIsShutOut} or exists (
+export const isWithheld = sql`(${ownerIsShutOut} or exists (
   select 1 from ${poolEntry} as stay
   where stay.track_id = ${track.id} and stay.removed_at is not null))`;
 
@@ -120,9 +122,54 @@ export const artistForListener = sql<string | null>`case
 const msLeft =
   sql<number>`greatest(0, extract(epoch from ${poolEntry.endsAt} - now()) * 1000)`.mapWith(Number);
 
+/** The plays of a stay, for a query on pool_entry. Those of listeners who left are in its `gone_*` totals. */
+export const listensOfStay = sql`from ${poolListen} where ${poolListen.entryId} = ${poolEntry.id} and ${poolListen.played} and not ${poolListen.counted}`;
+
+/** Everybody who played a stay, for the same query. */
+export const listenersOfStay = sql<number>`(${poolEntry.goneListeners}
+  + (select count(distinct ${poolListen.userId}) ${listensOfStay}))::int`.mapWith(Number);
+
+/** From when on the track of this stay has rested. */
+const restsUntil = sql`least(${poolEntry.closedAt}, ${poolEntry.endsAt})
+  + make_interval(days => ${POOL_REST_DAYS})`;
+
+/** What `getsSecondChance` asks about a stay, for a query on pool_entry. */
+export const lastStay = {
+  rests: sql<boolean>`${restsUntil} > now()`,
+  // Closed at its end, or after it, is tidying up.
+  stayedToItsEnd: sql<boolean>`${poolEntry.endsAt} <= now()
+    and coalesce(${poolEntry.closedAt} >= ${poolEntry.endsAt}, true)`,
+  takenOutByAdmin: sql<boolean>`${poolEntry.removedAt} is not null`,
+  wasSecondChance: poolEntry.secondChance,
+  listeners: listenersOfStay,
+};
+
+/** The newest stay of its track, which could go in now if it did not rest and there is room. */
+export const couldGoInAgain = sql<boolean>`coalesce(${
+  and(
+    isNull(track.archivedAt),
+    hasPlayableFile,
+    sql`not ${ownerIsShutOut}`,
+    sql`not exists (select 1 from ${poolEntry} as later
+    where later.track_id = ${track.id} and later.starts_at > ${poolEntry.startsAt})`,
+  ) as SQL
+}, false)`;
+
 /** What keeps listeners from hearing a track, whether it is in or not. */
 type FileProblem = "no_file" | "preparing" | "failed" | "archived";
 export type PoolProblem = "blocked" | "removed" | FileProblem | "resting" | "full";
+
+/** A track that may go in again at once, and how it was in last time. */
+export interface SecondChance {
+  /** How many people played it. */
+  listeners: number;
+  genres: Genre[];
+  clipStart: number;
+  takesMessages: boolean;
+  downloads: PoolDownloads;
+  downloadFile: PoolDownloadFile;
+}
+
 export type PoolStanding =
   | {
       state: "in";
@@ -149,6 +196,8 @@ export type PoolStanding =
       restsUntil: Date | null;
       /** How many tracks the plan lets in at once; worked out only when nothing else is in the way. */
       allowed: number | null;
+      /** With room in the plan it goes in now, one time, without the rest. */
+      secondChance: SecondChance | null;
     };
 
 type Reader = Pick<ReturnType<typeof db>, "select">;
@@ -217,10 +266,8 @@ async function standing(
       removedReason: poolEntry.removedReason,
       isIn: sql<boolean>`${isIn}`,
       goesOn: sql<boolean>`${stayGoesOn}`,
-      restsUntil: sql<Date>`least(${poolEntry.closedAt}, ${poolEntry.endsAt})
-        + make_interval(days => ${POOL_REST_DAYS})`.mapWith(poolEntry.endsAt),
-      rests: sql<boolean>`least(${poolEntry.closedAt}, ${poolEntry.endsAt})
-        + make_interval(days => ${POOL_REST_DAYS}) > now()`,
+      restsUntil: sql<Date>`${restsUntil}`.mapWith(poolEntry.endsAt),
+      ...lastStay,
     })
     .from(poolEntry)
     .where(and(eq(poolEntry.workspaceId, workspaceId), eq(poolEntry.trackId, trackId)))
@@ -246,11 +293,22 @@ async function standing(
       silent,
     };
   }
-  if (last?.rests) return refused("resting", { restsUntil: last.restsUntil });
+  const secondChance =
+    last && getsSecondChance(last)
+      ? {
+          listeners: last.listeners,
+          genres: knownGenres(last.genres),
+          clipStart: last.clipStart,
+          takesMessages: last.takesMessages,
+          downloads: last.downloads,
+          downloadFile: last.downloadFile,
+        }
+      : null;
+  if (last?.rests && !secondChance) return refused("resting", { restsUntil: last.restsUntil });
   if (silent) return refused(silent);
   const { allowed, workspaceIds } = await room();
   const full = (await tracksIn(reader, workspaceIds)) >= allowed;
-  return { ...refused(full ? "full" : null), allowed };
+  return refused(full ? "full" : null, { allowed, secondChance });
 }
 
 type Out = Extract<PoolStanding, { state: "out" }>;
@@ -261,6 +319,7 @@ const refused = (problem: PoolProblem | null, more: Partial<Out> = {}): Out => (
   returnsUntil: null,
   restsUntil: null,
   allowed: null,
+  secondChance: null,
   ...more,
 });
 
@@ -316,7 +375,7 @@ export type PutInPoolResult = { ok: true } | { ok: false; code: PoolProblem | "n
  * Puts a track in the pool. The artist pressed the button and agreed to the
  * statement (`putInPoolSchema`); nothing else ever calls this. The rows of every workspace that
  * shares the allowance are locked, so that two presses at once cannot pass the
- * plan's number or make two entries.
+ * plan's number, make two entries or take a second chance twice.
  */
 export async function putInPool(
   input: { workspaceId: string; trackId: string; userId: string } & PutInPoolInput,
@@ -361,6 +420,7 @@ export async function putInPool(
       ),
       startsAt: sql`now()`,
       endsAt: sql`now() + make_interval(days => ${input.days})`,
+      secondChance: now.secondChance !== null,
       takesMessages: input.takesMessages,
       downloads: input.downloads ?? POOL_DOWNLOADS[0],
       downloadFile: input.downloadFile ?? POOL_DOWNLOAD_FILES[0],

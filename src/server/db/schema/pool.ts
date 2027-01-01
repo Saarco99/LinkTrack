@@ -82,6 +82,8 @@ export const poolEntry = pgTable(
     endsAt: timestamp({ withTimezone: true }).notNull(),
     /** Taken out, or tidied up after its end so that the track may come back. */
     closedAt: timestamp({ withTimezone: true }),
+    /** It came at once after a stay that few people heard (domain/pool.ts). Only one in a row. */
+    secondChance: boolean().notNull().default(false),
     /** Whether a listener may start a chat from it. */
     takesMessages: boolean().notNull().default(true),
     /** Who may download it, and which file. A question gives nobody a file, so it is the start. */
@@ -436,6 +438,34 @@ export const poolNotification = pgTable(
       .on(table.userId, table.kind, table.entryId, table.aboutUserId, table.number)
       .nullsNotDistinct(),
     index("pool_notification_entry_id_idx").on(table.entryId),
+  ],
+);
+
+/**
+ * What the artist agreed on the release day form that listeners of the pool may
+ * know once the track is out: the notice to those who liked it, and the store
+ * buttons in "My tracks". Without a row, or without `agreed_at`, they learn
+ * nothing.
+ */
+export const poolOutNow = pgTable(
+  "pool_out_now",
+  {
+    trackId: uuid().primaryKey(),
+    workspaceId: workspaceIdColumn(),
+    /** The words the form showed. A working title from after the yes stays with the artist. */
+    title: text().notNull(),
+    artist: text(),
+    /** Null again after "Not out yet", or once the box was saved without its tick. */
+    agreedAt: timestamp({ withTimezone: true }),
+    /** How many got the notice. Kept whatever happens to the release day: nobody gets a second one. */
+    told: integer(),
+  },
+  (table) => [
+    foreignKey({
+      name: "pool_out_now_track_fk",
+      columns: [table.workspaceId, table.trackId],
+      foreignColumns: [track.workspaceId, track.id],
+    }).onDelete("cascade"),
   ],
 );
 

@@ -638,6 +638,27 @@
       "when": 1798789386203,
       "tag": "0090_pool_ai_rule",
       "breakpoints": true
+    },
+    {
+      "idx": 91,
+      "version": "7",
+      "when": 1798792369492,
+      "tag": "0091_pool_out_now",
+      "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "7",
+      "when": 1798792905467,
+      "tag": "0092_artist_page",
+      "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "7",
+      "when": 1798793624739,
+      "tag": "0093_pool_second_chance",
+      "breakpoints": true
     }
   ]
 }

@@ -50,3 +50,10 @@ test("without a launch video file, the home page shows none", async ({ page }) =
   await expect(page.locator("video")).toHaveCount(0);
   expect((await page.request.get("/launch/video")).status()).toBe(404);
 });
+
+test("while artist pages are off, their addresses do not exist", async ({ page }) => {
+  const response = await page.goto("/@nova");
+  expect(response?.status()).toBe(404);
+  // The app's own page, as for every address without a page.
+  await expect(page.getByRole("link", { name: "Open your dashboard" })).toBeVisible();
+});
