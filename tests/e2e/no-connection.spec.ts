@@ -300,7 +300,10 @@ test("when nothing else is left, the last error page is LinkTrack's own as well"
   });
   await context.setOffline(true);
   await page.getByRole("button", { name: "Create contact" }).first().click();
-  await expect(page.getByRole("heading", { name: "Something went wrong" })).toBeVisible();
+  const title = page.getByRole("heading", { name: "Something went wrong" });
+  await expect(title).toBeVisible();
+  // The fonts come with the root layout, which is gone.
+  await expect(title).toHaveCSS("font-family", /geist.?pixel/i);
   await expect(page.getByRole("navigation")).toHaveCount(0);
   await expectToFit(page, "error-global");
   await page.getByRole("button", { name: "Try again" }).click();

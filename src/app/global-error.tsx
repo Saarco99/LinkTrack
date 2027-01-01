@@ -1,7 +1,10 @@
 "use client";
 
+import { GeistPixelSquare } from "geist/font/pixel/square";
+import { GeistSans } from "geist/font/sans";
 import { ErrorView } from "@/components/error-view";
 import { defaultLocale, getDirection } from "@/i18n/config";
+import { cn } from "@/lib/utils";
 import { GLOBAL_ERROR_TEXTS } from "./global-error-texts";
 import "./globals.css";
 
@@ -11,7 +14,11 @@ export default function GlobalError({ retry }: { retry: () => void }) {
     <html
       lang={defaultLocale}
       dir={getDirection(defaultLocale)}
-      className="dark h-full font-sans antialiased"
+      className={cn(
+        "dark h-full font-sans antialiased",
+        GeistSans.variable,
+        GeistPixelSquare.variable,
+      )}
     >
       <body className="flex min-h-full flex-col bg-background text-foreground">
         <title>{GLOBAL_ERROR_TEXTS.title}</title>

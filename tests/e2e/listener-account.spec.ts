@@ -187,6 +187,6 @@ test("a listener deletes the account by holding the button", async () => {
   await page.goto("/pool");
   await expect(page).toHaveURL(/\/sign-in/);
   await signIn();
-  await expect(page.getByRole("alert").first()).toBeVisible();
+  await expect(page.getByText("Email or password is incorrect.")).toBeVisible();
   await expect(page).toHaveURL(/\/sign-in/);
 });
