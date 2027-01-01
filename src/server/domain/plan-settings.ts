@@ -1,6 +1,6 @@
 import { z } from "zod";
 import {
-  benefitsOf,
+  listedBenefits,
   DEFAULT_PLAN_STORAGE_MB,
   PLAN_IDS,
   type PlanBenefit,
@@ -350,7 +350,10 @@ export interface ShownPlan {
  * The only way plans reach a page that is not for admins. While prices are
  * hidden the amounts are left out here, so no page can show or send one.
  */
-export function shownPlans({ plans, currency, showPrices }: PlanCatalog): ShownPlan[] {
+export function shownPlans(
+  { plans, currency, showPrices }: PlanCatalog,
+  has: { artistPages: boolean },
+): ShownPlan[] {
   return PLAN_IDS.map((id) => {
     const { name, description, storageMb, monthlyPriceMinor, yearlyPriceMinor } = plans[id];
     const price = (): ShownPrice => {
@@ -364,7 +367,7 @@ export function shownPlans({ plans, currency, showPrices }: PlanCatalog): ShownP
         yearlyMinor: yearlyPriceMinor,
       };
     };
-    return { id, name, description, storageMb, benefits: benefitsOf(id), price: price() };
+    return { id, name, description, storageMb, benefits: listedBenefits(id, has), price: price() };
   });
 }
 

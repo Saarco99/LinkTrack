@@ -127,6 +127,7 @@ export const PLAN_BENEFITS = [
   "pageVersions",
   "catalog",
   "emailButtons",
+  "ownAddress",
 ] as const;
 export type PlanBenefit = (typeof PLAN_BENEFITS)[number];
 
@@ -144,6 +145,8 @@ const BENEFIT_FROM: Record<PlanBenefit, GivenPlanId> = {
   catalog: "pro",
   // Emails with an HTML part whose links are buttons (domain/email-buttons.ts).
   emailButtons: "pro",
+  // The name in the address of the artist page (ADR-0010). Every plan has the page.
+  ownAddress: "pro",
 };
 
 export const lowestPlanWith = (benefit: PlanBenefit): GivenPlanId => BENEFIT_FROM[benefit];
@@ -155,4 +158,9 @@ export function includesBenefit(plan: EffectivePlan, benefit: PlanBenefit): bool
 
 export function benefitsOf(plan: PlanId): PlanBenefit[] {
   return PLAN_BENEFITS.filter((benefit) => includesBenefit(plan, benefit));
+}
+
+/** What a plan's card says it gives: only what this server has for artists. */
+export function listedBenefits(plan: PlanId, has: { artistPages: boolean }): PlanBenefit[] {
+  return benefitsOf(plan).filter((benefit) => benefit !== "ownAddress" || has.artistPages);
 }

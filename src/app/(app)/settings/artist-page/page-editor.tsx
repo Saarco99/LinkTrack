@@ -26,7 +26,7 @@ import type { HexColor } from "@/server/domain/color";
 import { moveItem } from "@/server/domain/release-order";
 import type { PageEditorData } from "@/server/services/artist-page-editor";
 import { savePageAction, turnPageAction, type SavePageAnswer } from "./actions";
-import { AddressTab } from "./address-tab";
+import { AddressTab, FixedAddress, type AddressChoice } from "./address-tab";
 import { LookTab } from "./look-tab";
 import { PagePreview } from "./page-preview";
 import { PageStatus } from "./page-status";
@@ -78,11 +78,13 @@ export function PageEditor({
   now,
   site,
   mustConfirm,
+  addressChoice,
 }: {
   data: PageEditorData;
   now: Date;
   site: { host: string; pageUrl: string };
   mustConfirm: boolean;
+  addressChoice: AddressChoice;
 }) {
   const t = useTranslations("artistPage");
   const format = useFormatter();
@@ -402,7 +404,11 @@ export function PageEditor({
             />
           </Tabs.Panel>
           <Tabs.Panel value="address" className="outline-none">
-            <AddressTab address={page.address} host={site.host} />
+            {addressChoice === "open" ? (
+              <AddressTab address={page.address} host={site.host} />
+            ) : (
+              <FixedAddress address={page.address} host={site.host} choice={addressChoice} />
+            )}
           </Tabs.Panel>
         </Tabs.Root>
 

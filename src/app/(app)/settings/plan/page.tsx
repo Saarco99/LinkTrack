@@ -10,13 +10,12 @@ import { TeamDeals } from "@/components/plans/team-deals";
 import { Badge } from "@/components/ui/badge";
 import { byteSizeLabel } from "@/lib/byte-size";
 import { requireMember } from "@/server/auth/session";
-import { shownPlans } from "@/server/domain/plan-settings";
 import { BILLING_INTERVALS, isLiveStatus } from "@/server/domain/billing";
 import { PAST_DUE_GRACE_DAYS } from "@/server/domain/plans";
 import { getSubscription } from "@/server/repositories/billing-connection";
 import { billingStatus } from "@/server/services/billing";
 import { planNames } from "@/server/services/plan-names";
-import { planCatalog, plansEnabled, workspacePlan } from "@/server/services/plans";
+import { listedPlans, planCatalog, plansEnabled, workspacePlan } from "@/server/services/plans";
 import { storageUsage } from "@/server/services/track-audio";
 import { BuyButtons, ManageBillingButton } from "./billing-buttons";
 import { PaymentCheck } from "./payment-check";
@@ -153,7 +152,7 @@ async function PlanContent({ searchParams }: Pick<PageProps<"/settings/plan">, "
           {t("allHeading")}
         </h2>
         <ul className="grid gap-4 sm:grid-cols-3">
-          {shownPlans(catalog).map((plan) => {
+          {listedPlans(catalog).map((plan) => {
             const { id } = plan;
             const intervals =
               id === "basic" || subscribed || !isOwner

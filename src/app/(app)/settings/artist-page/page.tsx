@@ -10,11 +10,15 @@ import { PageLoading } from "@/components/pixel/page-loading";
 import { env } from "@/lib/env";
 import { requireMember } from "@/server/auth/session";
 import { pagePath } from "@/server/domain/artist-page/view";
+import { lowestPlanWith } from "@/server/domain/plans";
 import {
   hasArtistPages,
   loadPageEditor,
+  mayChooseAddress,
   mustConfirmEmail,
 } from "@/server/services/artist-page-editor";
+import { isPersonalCopy } from "@/server/services/licence";
+import { planNames } from "@/server/services/plan-names";
 import { startPageAction } from "./actions";
 import { PageEditor } from "./page-editor";
 
@@ -64,6 +68,11 @@ async function ArtistPageContent() {
     );
   }
   const { origin, host } = new URL(env().APP_URL);
+  const addressChoice = (await mayChooseAddress(membership.workspaceId, { now }))
+    ? "open"
+    : isPersonalCopy(now)
+      ? "personalCopy"
+      : { planName: (await planNames())[lowestPlanWith("ownAddress")] };
   return (
     <>
       {heading}
@@ -73,6 +82,7 @@ async function ArtistPageContent() {
           now={now}
           site={{ host, pageUrl: origin + pagePath(editor.page.address) }}
           mustConfirm={mustConfirmEmail(user)}
+          addressChoice={addressChoice}
         />
       </StepGuardProvider>
     </>

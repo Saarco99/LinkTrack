@@ -8,14 +8,13 @@ import {
   parsePlanForm,
   PLAN_FORM_FIELDS,
   planChanges,
-  shownPlans,
   type PlanChange,
   type ShownPlan,
 } from "@/server/domain/plan-settings";
 import type { PlanId } from "@/server/domain/plans";
 import { loadPlanCatalog, savePlanCatalog } from "@/server/repositories/plan-settings";
 import { ownPlanText } from "@/server/services/plan-names";
-import { workspacesOverLimit } from "@/server/services/plans";
+import { listedPlans, workspacesOverLimit } from "@/server/services/plans";
 
 export interface PlanPreview {
   /** The saved version these changes are against. */
@@ -80,7 +79,7 @@ export async function planSettingsAction(
     values,
     preview: {
       version: stored.version,
-      plans: shownPlans(parsed.catalog),
+      plans: listedPlans(parsed.catalog),
       showPrices: parsed.catalog.showPrices,
       changes,
       overLimit: await workspacesOverLimit(parsed.catalog),

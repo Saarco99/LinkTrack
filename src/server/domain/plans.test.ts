@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   benefitsOf,
   includesBenefit,
+  listedBenefits,
   PAST_DUE_GRACE_DAYS,
   PLAN_BENEFITS,
   PLAN_IDS,
@@ -120,11 +121,26 @@ describe("planEndOfDay", () => {
 });
 
 describe("benefits", () => {
-  it("gives the look, page words, the catalog and email buttons to Pro and Max, not to Basic", () => {
-    const paid = ["ownLook", "pageStyle", "pageWords", "pageVersions", "catalog", "emailButtons"];
+  it("gives the look, page words, the catalog, email buttons and an address of one's own to Pro and Max, not to Basic", () => {
+    const paid = [
+      "ownLook",
+      "pageStyle",
+      "pageWords",
+      "pageVersions",
+      "catalog",
+      "emailButtons",
+      "ownAddress",
+    ];
     expect(benefitsOf("basic")).toEqual([]);
     expect(benefitsOf("pro")).toEqual(paid);
     expect(benefitsOf("max")).toEqual(paid);
+  });
+
+  it("lists nothing that this server does not have", () => {
+    expect(listedBenefits("pro", { artistPages: false })).not.toContain("ownAddress");
+    expect(listedBenefits("pro", { artistPages: false })).toContain("emailButtons");
+    expect(listedBenefits("pro", { artistPages: true })).toEqual(benefitsOf("pro"));
+    expect(listedBenefits("basic", { artistPages: true })).toEqual([]);
   });
 
   it("locks nothing on a server without plans", () => {

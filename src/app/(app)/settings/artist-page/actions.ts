@@ -63,6 +63,7 @@ export async function turnPageAction(isOn: boolean): Promise<{ ok: boolean }> {
 export async function changeAddressAction(typed: string): Promise<ChangeAddressResult> {
   const { membership } = await requireArtistPages();
   const changed = await changeAddress(membership.workspaceId, String(typed));
-  if (changed.ok) refresh();
+  // A plan that ended while the page was open takes the field away.
+  if (changed.ok || changed.error === "planNeeded") refresh();
   return changed;
 }

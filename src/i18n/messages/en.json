@@ -192,11 +192,16 @@
       "label": "The address of your page",
       "change": "Change address",
       "hint": "After a change, the old address still leads to your page for 90 days.",
+      "plan": {
+        "line": "This address stays yours. With {plan} you choose the name yourself, like {example}.",
+        "link": "See the plans"
+      },
       "standing": {
         "yours": "This is your address.",
         "free": "This one is free.",
         "changed": "Your page has its new address.",
         "taken": "Somebody else has this one. Try another.",
+        "planNeeded": "Your plan does not have this any more. Your address stays as it is.",
         "tooMany": "You changed it many times. Wait until an old address has ended, or go back to one of them.",
         "required": "Type a name for your page.",
         "length": "Use 3 to 30 characters.",
@@ -1190,7 +1195,8 @@
       "pageWords": "Your own words for the question, the buttons and the feedback labels on your listening pages",
       "pageVersions": "Page versions: other words and your own questions for DJs, labels, producers and press on your listening pages",
       "catalog": "A private catalog page for each contact, with more of your music",
-      "emailButtons": "Links in your emails as buttons, if you want them"
+      "emailButtons": "Links in your emails as buttons, if you want them",
+      "ownAddress": "The name in the address of your artist page, chosen by you"
     },
     "teams": {
       "heading": "Teams and groups",

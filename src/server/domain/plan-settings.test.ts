@@ -55,12 +55,14 @@ const PAID_BENEFITS = [
   "pageVersions",
   "catalog",
   "emailButtons",
+  "ownAddress",
 ];
+const everything = { artistPages: true };
 
 describe("the defaults", () => {
   it("give 1, 10 and 50 GB, the app's own names and no price", () => {
     const untouched = { name: null, description: null, price: { kind: "hidden" } };
-    expect(shownPlans(DEFAULT_PLAN_CATALOG)).toEqual([
+    expect(shownPlans(DEFAULT_PLAN_CATALOG, everything)).toEqual([
       { id: "basic", ...untouched, storageMb: 1024, benefits: [] },
       { id: "pro", ...untouched, storageMb: 10_240, benefits: PAID_BENEFITS },
       { id: "max", ...untouched, storageMb: 51_200, benefits: PAID_BENEFITS },
@@ -203,7 +205,7 @@ describe("shownPlans", () => {
   };
 
   it("leaves every amount out while prices are hidden", () => {
-    const shown = shownPlans(catalogOf(prices));
+    const shown = shownPlans(catalogOf(prices), everything);
     expect(shown.map((plan) => plan.price)).toEqual([
       { kind: "hidden" },
       { kind: "hidden" },
@@ -213,7 +215,9 @@ describe("shownPlans", () => {
   });
 
   it("gives the prices once an admin shows them", () => {
-    expect(shownPlans(catalogOf({ ...prices, showPrices: "on" })).map((p) => p.price)).toEqual([
+    expect(
+      shownPlans(catalogOf({ ...prices, showPrices: "on" }), everything).map((p) => p.price),
+    ).toEqual([
       { kind: "free" },
       { kind: "paid", currency: "USD", monthlyMinor: 700, yearlyMinor: 7000 },
       { kind: "paid", currency: "USD", monthlyMinor: 1900, yearlyMinor: null },

@@ -1,9 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useEffect, useState, useTransition } from "react";
+import { PersonalCopyNote } from "@/components/plans/personal-copy-note";
 import { askServer } from "@/components/press-notice";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { sendByHand } from "@/lib/form";
@@ -11,7 +13,7 @@ import { cn } from "@/lib/utils";
 import { ADDRESS_MAX, readAddress, type AddressProblem } from "@/server/domain/artist-page/address";
 import { changeAddressAction } from "./actions";
 
-type Standing = "yours" | "free" | "changed" | "taken" | "tooMany" | AddressProblem;
+type Standing = "yours" | "free" | "changed" | "taken" | "tooMany" | "planNeeded" | AddressProblem;
 const GOOD: readonly Standing[] = ["yours", "free", "changed"];
 /** Long enough that not every letter is a question to the server. */
 const TYPING_PAUSE_MS = 350;
@@ -26,6 +28,9 @@ async function askServerAbout(name: string, signal: AbortSignal): Promise<Standi
     return null;
   }
 }
+
+/** Whether the artist's plan lets them choose the name, or what would. */
+export type AddressChoice = "open" | { planName: string } | "personalCopy";
 
 /** The address of the page, with an answer while it is typed. Changing it is a step of its own. */
 export function AddressTab({ address, host }: { address: string; host: string }) {
@@ -113,5 +118,40 @@ export function AddressTab({ address, host }: { address: string; host: string })
         {t("change")}
       </Button>
     </form>
+  );
+}
+
+/** The address LinkTrack made, or one that stayed from a plan that ended. */
+export function FixedAddress({
+  address,
+  host,
+  choice,
+}: {
+  address: string;
+  host: string;
+  choice: Exclude<AddressChoice, "open">;
+}) {
+  const t = useTranslations("artistPage.address");
+  return (
+    <div className="flex max-w-prose flex-col items-start gap-4">
+      <div className="flex max-w-full flex-col gap-1">
+        <h2 className="text-sm font-medium">{t("label")}</h2>
+        <p dir="ltr" className="break-words">
+          {host}/@{address}
+        </p>
+      </div>
+      {choice === "personalCopy" ? (
+        <PersonalCopyNote titleId="address-note" headingClassName="font-pixel text-lg" />
+      ) : (
+        <>
+          <p className="text-sm text-muted-foreground">
+            {t("plan.line", { plan: choice.planName, example: `${host}/@novalights` })}
+          </p>
+          <Link href="/settings/plan" className={buttonVariants({ variant: "outline" })}>
+            {t("plan.link")}
+          </Link>
+        </>
+      )}
+    </div>
   );
 }
