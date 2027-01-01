@@ -51,6 +51,8 @@ const yours: PrivatePoolTrack = {
   sound: "upload-0a1b2c3d",
   peaks: null,
   isYours: true,
+  isNew: false,
+  takesMessages: false,
   likedByYou: false,
   likedBy: [],
   listeners: 3,

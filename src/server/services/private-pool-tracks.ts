@@ -30,6 +30,7 @@ import {
 import { compactPeaks } from "@/server/domain/audio";
 import type { ListenerRole } from "@/server/domain/listener-profile";
 import { STATEMENT_VERSION } from "@/server/domain/pool";
+import { namesTheProfile } from "@/server/domain/pool-chat";
 import { uploadVersion } from "@/server/domain/pool-full-track";
 import { PRIVATE_POOL_TRACKS, privatePoolRights } from "@/server/domain/private-pool";
 import { hasPlayableFile } from "@/server/repositories/playable-file";
@@ -40,6 +41,7 @@ import {
   listNewPrivateTracks,
   listPrivateTracks,
   wasTakenOutByAdmin,
+  type PrivateTrack,
 } from "@/server/repositories/private-pool-access";
 import { ownerShutOutOf } from "@/server/repositories/shut-out";
 import { fileProblem, type FileProblem } from "./pool";
@@ -333,6 +335,8 @@ export interface PrivatePoolTrack {
   isYours: boolean;
   /** It came in since they last had the pool in front of them. */
   isNew: boolean;
+  /** Its artist can be written to from here. */
+  takesMessages: boolean;
   likedByYou: boolean;
   /** The listener names of everybody else who likes it, the first one at the front. */
   likedBy: string[];
@@ -408,6 +412,7 @@ export async function privatePoolTracks(
       peaks: compactPeaks(peaksOf.get(one.audioId) ?? null),
       isYours: one.isYours,
       isNew: one.isNew,
+      takesMessages: takesMessages(one),
       likedByYou: theirs.some((like) => like.userId === userId),
       likedBy: theirs.filter((like) => like.userId !== userId).map((like) => like.name),
       listeners: one.isYours ? (peopleOf.get(one.trackId) ?? 0) : null,
@@ -415,6 +420,11 @@ export async function privatePoolTracks(
   });
   return { tracks: shown, window };
 }
+
+/** Not one's own, and not under a name that should not lead to the artist. */
+export const takesMessages = (
+  one: Pick<PrivateTrack, "isYours" | "artistOnTrack" | "artistInProfile">,
+): boolean => !one.isYours && namesTheProfile(one.artistOnTrack, one.artistInProfile);
 
 /** When each track came in that is new to somebody, by its pool. */
 export const newPrivateTracks = async (

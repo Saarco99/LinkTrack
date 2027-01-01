@@ -30,11 +30,12 @@ import {
 } from "@/server/domain/pool-news";
 import { getsSecondChance } from "@/server/domain/pool";
 import { CHART_IS_SHOWN } from "@/server/domain/pool-chart";
+import { privatePoolsAreOff } from "@/server/repositories/private-pool-access";
 import { ownerShutOutOf } from "@/server/repositories/shut-out";
 import { poolIsOff, poolIsThereFor } from "./listeners";
 import { canBeHeard, couldGoInAgain, lastStay, titleForListener } from "./pool";
 import { topTenEntries } from "./pool-chart";
-import { unreadMessages, type ChatReader } from "./pool-chats";
+import { chatsAreThereFor, unreadMessages, type ChatReader } from "./pool-chats";
 import { noticeStands, storeButtonsOf, type StoreButton } from "./pool-out-now";
 import { composeInboxEmail } from "./pool-emails";
 import { newPrivateTracks } from "./private-pool-tracks";
@@ -379,19 +380,19 @@ export async function sendInboxEmails(
   now = new Date(),
   deps: { send?: typeof sendSystemEmail } = {},
 ): Promise<number> {
-  if (poolIsOff() || !systemMailEnabled()) return 0;
+  if ((poolIsOff() && privatePoolsAreOff()) || !systemMailEnabled()) return 0;
   const send = deps.send ?? sendSystemEmail;
   let sent = 0;
   for (const person of await peopleToEmail()) {
     const { userId, name, emailedAt } = person;
-    if (!(await poolIsThereFor(person))) continue;
+    if (!(await chatsAreThereFor(person))) continue;
     const membership = await getActiveMembership(userId);
     const who: ChatReader = { userId, workspaceId: membership?.workspaceId ?? null };
     const countedFrom = await timeFor(userId);
     if (countedFrom === null) continue;
     const messages = messagesToEmail({ waiting: await unreadMessages(who), emailedAt, now });
     if (messages === 0) continue;
-    const notifications = await unreadNews(userId);
+    const notifications = (await poolIsThereFor(person)) ? await unreadNews(userId) : 0;
     const offKey = await claimEmail(userId, countedFrom);
     if (offKey === null) continue;
     const email = composeInboxEmail({

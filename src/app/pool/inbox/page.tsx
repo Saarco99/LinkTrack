@@ -196,7 +196,7 @@ async function Messages({
       <AutoRefresh active intervalMs={30_000} />
       {chats.length === 0 ? (
         <p className="max-w-xl text-muted-foreground">
-          {t(!hasFeed ? "noneYet" : who.workspaceId === null ? "noneListener" : "noneArtist")}
+          {t(hasFeed && who.workspaceId !== null ? "noneArtist" : "noneListener")}
         </p>
       ) : (
         <ul aria-label={t("messages")} className="flex flex-col divide-y">

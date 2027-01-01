@@ -88,6 +88,7 @@ function rowOf(poolId: string, track: PrivatePoolTrack, takesOutAny: boolean): P
     own: track.trackId === null ? null : { id: track.trackId, listeners: track.listeners ?? 0 },
     canTakeOut: isYours || takesOutAny,
     isNew: track.isNew,
+    takesMessages: track.takesMessages,
     likedByYou: track.likedByYou,
     likedBy: track.likedBy,
   };

@@ -771,6 +771,13 @@
       "when": 1798833737209,
       "tag": "0109_private_pool_news",
       "breakpoints": true
+    },
+    {
+      "idx": 110,
+      "version": "7",
+      "when": 1798834302758,
+      "tag": "0110_private_pool_messages",
+      "breakpoints": true
     }
   ]
 }

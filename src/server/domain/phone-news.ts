@@ -22,7 +22,8 @@ export const kindsOf = (account: {
   hasPrivatePools: boolean;
 }): PhoneNewsKind[] => [
   ...(account.isArtist ? ARTIST_KINDS : []),
-  ...(account.hasPool ? (["pool"] as const) : []),
+  // Messages come from tracks in private pools, too.
+  ...(account.hasPool || account.hasPrivatePools ? (["pool"] as const) : []),
   ...(account.hasPrivatePools ? (["privatePools"] as const) : []),
 ];
 
@@ -103,7 +104,7 @@ export function forNotice(text: string, longest: number): string {
 }
 
 export interface PhoneNews extends Record<ArtistKind, PeopleCount> {
-  /** Unread, and new in that time. */
+  /** Unread in the inbox, and new in that time. */
   pool: { messages: number; notifications: number };
   /** New tracks, by the time they came in. */
   privatePools: { tracks: number };

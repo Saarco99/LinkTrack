@@ -24,7 +24,7 @@ import { peopleSince, type NewsWindow } from "@/server/repositories/phone-news";
 import { poolBlockReason, poolIsThereFor } from "./listeners";
 import { deviceIsLive, devicesOf, forgetUnusedDevices } from "./phone-devices";
 import { createPhoneSender, type PhoneMessage, type PhoneSender } from "./phone-sender";
-import { unreadMessages } from "./pool-chats";
+import { chatsAreThereFor, unreadMessages } from "./pool-chats";
 import { noticeStands } from "./pool-out-now";
 import { newPrivateTracks } from "./private-pool-tracks";
 import { findNotContactable } from "./suppression";
@@ -143,6 +143,21 @@ interface Of {
   toldByBell: ReadonlySet<string>;
 }
 
+/** They are about tracks in the track pool, which is not there for everybody with an inbox. */
+async function poolNoticesIn(person: Listening, { after, until }: NewsWindow): Promise<number> {
+  if (!(await poolIsThereFor(person))) return 0;
+  return db().$count(
+    poolNotification,
+    and(
+      eq(poolNotification.userId, person.userId),
+      isNull(poolNotification.readAt),
+      noticeStands,
+      gt(poolNotification.createdAt, after),
+      lte(poolNotification.createdAt, until),
+    ),
+  );
+}
+
 async function newsFor(
   person: Listening,
   { workspaceId, toldByBell }: Of,
@@ -157,21 +172,12 @@ async function newsFor(
       : { plays: NOBODY, answers: NOBODY, downloads: NOBODY };
   const added = switches.privatePools ? await newPrivateTracks(userId) : [];
   const privatePools = { tracks: added.filter(({ addedAt }) => isInTime(addedAt)).length };
-  const hasPool =
-    switches.pool && (await poolIsThereFor(person)) && (await poolBlockReason(userId)) === null;
-  if (!hasPool) return { ...people, privatePools, pool: { messages: 0, notifications: 0 } };
+  const hasInbox =
+    switches.pool && (await chatsAreThereFor(person)) && (await poolBlockReason(userId)) === null;
+  if (!hasInbox) return { ...people, privatePools, pool: { messages: 0, notifications: 0 } };
   const [unread, notifications] = await Promise.all([
     unreadMessages({ userId, workspaceId }),
-    db().$count(
-      poolNotification,
-      and(
-        eq(poolNotification.userId, userId),
-        isNull(poolNotification.readAt),
-        noticeStands,
-        gt(poolNotification.createdAt, after),
-        lte(poolNotification.createdAt, until),
-      ),
-    ),
+    poolNoticesIn(person, { after, until }),
   ]);
   return {
     ...people,

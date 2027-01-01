@@ -203,6 +203,9 @@ function tracksFor(userId: string, which?: SQL, reader: Reader = db()) {
       title: track.title,
       version: track.version,
       artist: sql<string | null>`coalesce(${track.artistDisplay}, ${artistProfile.displayName})`,
+      /** Both names, which only the server may compare (domain/pool-chat.ts). */
+      artistOnTrack: track.artistDisplay,
+      artistInProfile: artistProfile.displayName,
       bpm: track.bpm,
       musicalKey: track.musicalKey,
       genre: track.genre,
@@ -247,6 +250,19 @@ export const listAllPrivateTracks = (userId: string): Promise<PrivateTrack[]> =>
 export const listNewPrivateTracks = async (userId: string): Promise<PrivateTrack[]> =>
   // Every open page of LinkTrack asks this again and again.
   privatePoolsAreOff() ? [] : tracksFor(userId, isNew);
+
+/**
+ * The titles of these tracks, as far as somebody hears them in a pool now. Once
+ * they do not, a title may have become one that nobody knows yet.
+ */
+export async function titlesOfPrivateTracks(
+  userId: string,
+  trackIds: readonly string[],
+): Promise<Map<string, string>> {
+  if (trackIds.length === 0) return new Map();
+  const heard = await tracksFor(userId, inArray(privatePoolTrack.trackId, [...trackIds]));
+  return new Map(heard.map(({ trackId, title }) => [trackId, title]));
+}
 
 /**
  * Takes a track out of every private pool it is in: it is being archived, and

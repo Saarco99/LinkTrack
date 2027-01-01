@@ -93,6 +93,8 @@ Somebody hears a track of a private pool when **all** of this is true at that mo
 - The artist of a track sees who listened, how far and when. That stays when the person leaves or is taken out, and when the track is taken out, or hearing everything and leaving would hide it. It goes with the track and with the person's listener side.
 - **Before they join, a person reads both**: what the people in the pool see, and that the artist of each track sees by name how far they listened, also after they left.
 - "Download my data" has what somebody heard in a pool they are in. For one they are not in any more it says the day and how far, without the track: the title may have changed since to one that nobody knows yet.
+- **What is new** is told by number alone: at "Private", at each pool in the list, and on a phone with notifications on, which has a switch of its own for it. A track is new until somebody has the pool in front of them.
+- **People write to the artist of a track from a private pool.** It is the same chat as from the track pool, one for each listener and artist, with the same limits, blocks and reports, and it needs no track pool. A chat shows the name of the artist's profile, so **a track under another name has no "Message"**: it would lead from one name to the other. A message keeps the track it was written from, not the pool. A listener reads the title only while they hear the track in some pool, as in "Download my data".
 - Nobody outside learns that a pool exists: not from the track pool's numbers, not from an artist page, not from a notice on another person's screen.
 
 ### 6. Plans

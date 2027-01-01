@@ -82,7 +82,8 @@ it("asks each side only about what it gets", () => {
   expect(kinds(true, false, false)).toEqual(["plays", "answers", "downloads"]);
   expect(kinds(true, true, true)).toEqual([...PHONE_NEWS_KINDS]);
   expect(kinds(false, true, false)).toEqual(["pool"]);
-  expect(kinds(false, false, true)).toEqual(["privatePools"]);
+  // They have an inbox as well, for the messages from there.
+  expect(kinds(false, false, true)).toEqual(["pool", "privatePools"]);
 });
 
 it("offers names only to somebody whose notifications can have one", () => {

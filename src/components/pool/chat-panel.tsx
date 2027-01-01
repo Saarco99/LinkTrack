@@ -46,9 +46,11 @@ import { setInboxCount } from "./inbox-badge";
 import { ReportForm } from "./report-form";
 import { useChat, type ChatTrouble } from "./use-chat";
 
-/** A chat, or a track in the pool whose artist somebody writes to. */
+/** A chat, or a track whose artist somebody writes to: in the pool, or its place in a private one. */
 export type WhichChat =
-  { chatId: string; entryId?: undefined } | { chatId?: undefined; entryId: string };
+  | { chatId: string; entryId?: undefined; placeId?: undefined }
+  | { chatId?: undefined; entryId: string; placeId?: undefined }
+  | { chatId?: undefined; entryId?: undefined; placeId: string };
 export type ChatPanelProps = WhichChat & {
   /** What the server read for the page; else the panel asks for it. */
   initial?: ChatView | null;
@@ -64,12 +66,12 @@ export type ChatPanelProps = WhichChat & {
 
 /**
  * One chat between a listener and an artist: with its id, or with the track
- * in the pool that somebody writes from. It needs nothing around it, loads by
+ * that somebody writes from. It needs nothing around it, loads by
  * itself and never renders the page again, so what plays goes on.
  */
 export function ChatPanel(props: ChatPanelProps) {
   // Another chat in the same place starts from nothing.
-  return <OneChat key={props.chatId ?? props.entryId} {...props} />;
+  return <OneChat key={props.chatId ?? props.entryId ?? props.placeId} {...props} />;
 }
 
 function OneChat({
@@ -168,6 +170,7 @@ function OneChat({
             chat={chat}
             name={name}
             entryId={which.entryId ?? null}
+            placeId={which.placeId ?? null}
             messages={known.messages}
             autoFocus={autoFocus}
             change={change}
@@ -767,6 +770,7 @@ function Composer({
   chat,
   name,
   entryId,
+  placeId,
   messages,
   autoFocus,
   change,
@@ -774,13 +778,14 @@ function Composer({
   chat: ChatView;
   name: string;
   entryId: string | null;
+  placeId: string | null;
   messages: ChatMessage[];
   autoFocus: boolean;
   change: Change;
 }) {
   const t = useTranslations("pool.chat");
   const id = useId();
-  const key = chat.id ?? entryId ?? "";
+  const key = chat.id ?? entryId ?? placeId ?? "";
   const [text, setText] = useState(() => chatDrafts.get(key)?.text ?? "");
   const [sending, setSending] = useState<string | null>(null);
   const [error, setError] = useState<NotSent | null>(null);
@@ -829,7 +834,8 @@ function Composer({
     setError(null);
     let answer: SendAnswer = { ok: false, code: "failed" };
     await change(async () => {
-      answer = await sendMessageAction({ id: message.id, chatId: chat.id, entryId, text: words });
+      const where = { chatId: chat.id, entryId, placeId };
+      answer = await sendMessageAction({ id: message.id, ...where, text: words });
       return answer.ok ? answer.chat : null;
     });
     setSending(null);

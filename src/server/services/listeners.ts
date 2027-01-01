@@ -29,6 +29,8 @@ import type { Side } from "@/server/domain/pool-chat";
 import { LISTENER_NEWS } from "@/server/domain/pool-news";
 import { forgetListenerMarks } from "@/server/repositories/download-marks";
 import { keepTotalsOf } from "@/server/repositories/pool-totals";
+import { titlesOfPrivateTracks } from "@/server/repositories/private-pool-access";
+import { titlesOfOwnTracks } from "@/server/repositories/tracks";
 import { forgetTester, isTester } from "@/server/repositories/testers";
 import { notificationData } from "./phone-devices";
 import { privatePoolsData } from "./private-pool-data";
@@ -313,7 +315,9 @@ async function chatsWithArtists(userId: string) {
     .leftJoin(artistProfile, eq(artistProfile.workspaceId, poolChat.workspaceId))
     .where(mine)
     .orderBy(asc(poolChat.createdAt), asc(poolChat.id));
-  return withMessages(chats, mine, { listener: "you", artist: "artist" });
+  return withMessages(chats, mine, { listener: "you", artist: "artist" }, (trackIds) =>
+    titlesOfPrivateTracks(userId, trackIds),
+  );
 }
 
 /** The same from the artist's side. The listener's address is not theirs to take along. */
@@ -331,7 +335,9 @@ async function chatsWithListenersOf(workspaceId: string) {
     .innerJoin(listenerProfile, eq(listenerProfile.userId, poolChat.listenerUserId))
     .where(theirs)
     .orderBy(asc(poolChat.createdAt), asc(poolChat.id));
-  return withMessages(chats, theirs, { listener: "listener", artist: "you" });
+  return withMessages(chats, theirs, { listener: "listener", artist: "you" }, (trackIds) =>
+    titlesOfOwnTracks(workspaceId, trackIds),
+  );
 }
 
 /**
@@ -357,6 +363,8 @@ async function withMessages<Chat extends { id: string }>(
   chats: Chat[],
   whose: SQL,
   names: Record<Side, string>,
+  /** Of tracks in private pools, as this side reads them in the chat. */
+  titlesOf: (trackIds: string[]) => Promise<Map<string, string>>,
 ) {
   const isArtists = names.artist === "you";
   const messages = await db()
@@ -364,6 +372,7 @@ async function withMessages<Chat extends { id: string }>(
       chatId: poolMessage.chatId,
       fromArtist: poolMessage.fromArtist,
       track: poolEntry.title,
+      privateTrackId: poolMessage.trackId,
       text: poolMessage.body,
       asksForDownload: poolMessage.asksDownload,
       allowedAt: poolMessage.allowedAt,
@@ -376,13 +385,16 @@ async function withMessages<Chat extends { id: string }>(
     .leftJoin(poolEntry, eq(poolEntry.id, poolMessage.entryId))
     .where(whose)
     .orderBy(asc(poolMessage.createdAt), asc(poolMessage.id));
+  const titles = await titlesOf([
+    ...new Set(messages.flatMap(({ privateTrackId }) => privateTrackId ?? [])),
+  ]);
   const messagesOf = Map.groupBy(messages, ({ chatId }) => chatId);
   return chats.map(({ id, ...chat }) => ({
     ...chat,
     messages: (messagesOf.get(id) ?? []).map(
-      ({ fromArtist, track, text, asksForDownload, allowedAt, declinedAt, sentAt, ...rest }) => ({
+      ({ fromArtist, text, asksForDownload, allowedAt, declinedAt, sentAt, ...rest }) => ({
         from: names[fromArtist ? "artist" : "listener"],
-        track,
+        track: rest.track ?? titles.get(rest.privateTrackId ?? "") ?? null,
         text,
         ...(asksForDownload ? { asksForDownload, allowedAt } : {}),
         // The listener is not told of a "Not now", here neither.

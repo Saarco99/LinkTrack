@@ -519,7 +519,7 @@ describe("the pool", () => {
     const { artist, entryId } = await talk();
     await phoneOf(artist.userId);
     expect(await run()).toMatchObject([
-      { kind: "pool", title: "1 new message in the track pool", path: "/pool/inbox" },
+      { kind: "pool", title: "1 new message in your inbox", path: "/pool/inbox" },
     ]);
     // Still unread, and told already.
     expect(await run()).toEqual([]);
@@ -536,7 +536,7 @@ describe("the pool", () => {
       });
     await told(artist.userId, 400);
     const [both] = await run();
-    expect(both!.title).toBe("1 new message and 1 notification in the track pool");
+    expect(both!.title).toBe("1 new message and 1 notification in your inbox");
     expect(JSON.stringify(both)).not.toMatch(/Mara|Nova|Night Drive|Great/);
   });
 
@@ -558,7 +558,7 @@ describe("the pool", () => {
     expect(await run()).toEqual([]);
     await db().delete(poolBlock).where(eq(poolBlock.userId, userId));
     await again();
-    expect(await titles()).toEqual(["1 new message in the track pool"]);
+    expect(await titles()).toEqual(["1 new message in your inbox"]);
 
     await again();
     const chat = await readChat({ userId, workspaceId }, chatId);
@@ -611,6 +611,40 @@ describe("private pools", () => {
       expect(JSON.stringify(one)).not.toMatch(/Night Crew|Not out yet|Ben|Nova/);
     }
     expect(await run()).toEqual([]);
+  });
+
+  it("tells of a message from there also without the track pool, whose own news stay silent", async () => {
+    const { friend, listenerId, id, trackId } = await trackComesIn();
+    poolIsThere = false;
+    const sent = await sendMessage(
+      { userId: listenerId, workspaceId: null },
+      { placeId: id, text: "Great track" },
+    );
+    if (!sent.ok) throw new Error(sent.code);
+    await db().execute(sql`update pool_message set created_at = now() - interval '1 minute'
+      where chat_id = ${sent.chatId}`);
+    const [entry] = await db()
+      .insert(poolEntry)
+      .values({
+        workspaceId: friend.workspaceId,
+        trackId,
+        title: "Not out yet",
+        genres: ["techno"],
+        startsAt: sql`now() - interval '14 days'`,
+        endsAt: sql`now()`,
+      })
+      .returning({ id: poolEntry.id });
+    await db()
+      .insert(poolNotification)
+      .values({
+        userId: friend.userId,
+        workspaceId: friend.workspaceId,
+        entryId: entry!.id,
+        kind: "time_over",
+        createdAt: ago(60),
+      });
+    await phoneOf(friend.userId);
+    expect(await titles()).toEqual(["1 new message in your inbox"]);
   });
 
   it("is silent when it is off, was seen, or they are not in the pool any more", async () => {

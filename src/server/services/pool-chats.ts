@@ -49,10 +49,17 @@ import {
   type WriteProblem,
 } from "@/server/domain/pool-chat";
 import { createContact } from "@/server/repositories/contacts";
+import {
+  findPrivateTrack,
+  takesPartNow,
+  titlesOfPrivateTracks,
+} from "@/server/repositories/private-pool-access";
 import { ownerShutOutOf } from "@/server/repositories/shut-out";
+import { titlesOfOwnTracks } from "@/server/repositories/tracks";
 import { poolIsThereFor } from "./listeners";
 import { canBeHeard, titleForListener } from "./pool";
 import { lockForListener } from "./pool-results";
+import { takesMessages } from "./private-pool-tracks";
 
 /*
  * Chats between listeners and artists (ADR-0008 section 4). Every function
@@ -180,17 +187,31 @@ const blockedBy = (chat: { artistBlockedAt: Date | null; listenerBlockedAt: Date
   listener: chat.listenerBlockedAt !== null,
 });
 
-/** Whether the pool is there for an account, and whether it is shut out, by the database. */
+/**
+ * Chats are there for an account that some pool is there for: the one for
+ * everybody, or private ones.
+ */
+export const chatsAreThereFor = async (
+  account: { userId: string; email: string; emailVerified: boolean },
+  reader: Executor = db(),
+): Promise<boolean> =>
+  (await poolIsThereFor(account, reader)) || (await takesPartNow(account.userId, reader));
+
+/** Whether that is so for an account, and whether it is shut out, by the database. */
 async function standingOf(
   reader: Executor,
   userId: string,
+  isThereFor = chatsAreThereFor,
 ): Promise<{ poolOpen: boolean; shutOut: boolean }> {
   const [account] = await reader
     .select({ email: user.email, emailVerified: user.emailVerified, shutOut: isShutOut })
     .from(user)
     .where(eq(user.id, userId));
   if (!account) return { poolOpen: false, shutOut: true };
-  return { poolOpen: await poolIsThereFor(account, reader), shutOut: account.shutOut };
+  return {
+    poolOpen: await isThereFor({ userId, ...account }, reader),
+    shutOut: account.shutOut,
+  };
 }
 
 async function problemOf(
@@ -241,6 +262,20 @@ function questionState(
   return message.declinedAt === null ? "waiting" : "declined";
 }
 
+/** What this side reads of the tracks in private pools that these messages were written from. */
+async function privateTitles(
+  chat: Chat,
+  side: Side,
+  trackIds: readonly (string | null)[],
+): Promise<(trackId: string | null) => string | null> {
+  const ids = [...new Set(trackIds.filter((id) => id !== null))];
+  const titles =
+    side === "listener"
+      ? await titlesOfPrivateTracks(chat.listenerUserId, ids)
+      : await titlesOfOwnTracks(chat.workspaceId, ids);
+  return (trackId) => (trackId === null ? null : (titles.get(trackId) ?? null));
+}
+
 async function messagesOf(
   chat: Chat,
   side: Side,
@@ -260,6 +295,7 @@ async function messagesOf(
       declinedAt: poolMessage.declinedAt,
       canDownload: sql<boolean>`coalesce(${canBeHeard} and ${poolEntry.downloads} <> 'nobody', false)`,
       track: trackTitle(side),
+      privateTrackId: poolMessage.trackId,
       reported: sql<boolean>`exists (
         select 1 from ${poolReport}
         where ${poolReport.messageId} = ${poolMessage.id} and ${poolReport.decidedAt} is null)`,
@@ -273,18 +309,23 @@ async function messagesOf(
     )
     .orderBy(desc(poolMessage.createdAt), desc(poolMessage.id))
     .limit(MESSAGES_SHOWN + 1);
+  const titleOf = await privateTitles(
+    chat,
+    side,
+    rows.map(({ privateTrackId }) => privateTrackId),
+  );
   return {
     hasOlder: rows.length > MESSAGES_SHOWN,
     messages: rows
       .slice(0, MESSAGES_SHOWN)
       .reverse()
-      .map(({ id, fromArtist, text, track: title, at, reported, ...asked }) => {
+      .map(({ id, fromArtist, text, track: title, privateTrackId, at, reported, ...asked }) => {
         const from = fromSide(fromArtist);
         return {
           id,
           from,
           text,
-          track: title,
+          track: title ?? titleOf(privateTrackId),
           at: at.toISOString(),
           question: questionState(asked, side),
           // Nobody reads here that their own message was reported.
@@ -358,9 +399,11 @@ export async function readChat(
 async function whyNotStartNow(
   reader: Executor,
   userId: string,
-  { workspaceId, takesMessages }: { workspaceId: string; takesMessages: boolean },
+  { workspaceId, takesMessages, entryId }: Omit<About, "trackId">,
 ): Promise<WriteProblem | StartProblem | null> {
-  const { poolOpen, shutOut } = await standingOf(reader, userId);
+  // A private pool is no way to the tracks of the one for everybody.
+  const isThereFor = entryId === null ? chatsAreThereFor : poolIsThereFor;
+  const { poolOpen, shutOut } = await standingOf(reader, userId, isThereFor);
   if (shutOut) return "shut_out";
   if (!poolOpen) return "closed";
   // The artist blocked them in a chat that is gone since.
@@ -393,24 +436,59 @@ async function chatWith(
   return chat?.id ?? null;
 }
 
+/** Where a listener writes from: a track in the pool, or a track's place in a private one. */
+type From = { entryId: string } | { placeId: string };
+
+/** What a message is about, and whether its artist takes messages from there. */
+interface About {
+  workspaceId: string;
+  takesMessages: boolean;
+  /** One of them, for the message. */
+  entryId: string | null;
+  trackId: string | null;
+}
+
+/** Null when they cannot hear it now, and for a track of their own. Holds the listener side. */
+async function aboutFor(tx: Transaction, userId: string, from: From): Promise<About | null> {
+  if ("entryId" in from) {
+    const entry = await lockForListener(tx, userId, from.entryId);
+    return entry && { ...entry, entryId: from.entryId, trackId: null };
+  }
+  await tx
+    .select({ userId: listenerProfile.userId })
+    .from(listenerProfile)
+    .where(eq(listenerProfile.userId, userId))
+    .for("key share");
+  const place = await findPrivateTrack(userId, from.placeId, tx);
+  // One that does not say so to anybody: why not would be an answer as well.
+  if (!place || !takesMessages(place)) return null;
+  const { workspaceId, trackId } = place;
+  return { workspaceId, trackId, entryId: null, takesMessages: true };
+}
+
 /**
  * The chat with the artist of a track that the listener can hear now, or an
  * empty one that says whether they may start it. Null when they cannot hear
  * the track, or it is their own.
  */
-export async function chatFromTrack(userId: string, entryId: string): Promise<ChatView | null> {
+export const chatFromTrack = (userId: string, entryId: string) => chatFrom(userId, { entryId });
+/** The same for a track in a private pool, by its place there. */
+export const chatFromPrivateTrack = (userId: string, placeId: string) =>
+  chatFrom(userId, { placeId });
+
+async function chatFrom(userId: string, from: From): Promise<ChatView | null> {
   const found = await db().transaction(async (tx) => {
-    const entry = await lockForListener(tx, userId, entryId);
-    if (!entry) return null;
-    const chatId = await chatWith(tx, userId, entry.workspaceId);
+    const about = await aboutFor(tx, userId, from);
+    if (!about) return null;
+    const chatId = await chatWith(tx, userId, about.workspaceId);
     if (chatId !== null) return { chatId };
     const [artist] = await tx
       .select({ name: artistProfile.displayName })
       .from(artistProfile)
-      .where(eq(artistProfile.workspaceId, entry.workspaceId));
+      .where(eq(artistProfile.workspaceId, about.workspaceId));
     return {
       name: artist?.name ?? null,
-      problem: await whyNotStartNow(tx, userId, entry),
+      problem: await whyNotStartNow(tx, userId, about),
     };
   });
   if (!found) return null;
@@ -446,7 +524,7 @@ async function addMessage(
   message: {
     id?: string;
     side: Side;
-    entryId: string | null;
+    about: Pick<About, "entryId" | "trackId"> | null;
     text: string;
     asksDownload?: boolean;
   },
@@ -458,7 +536,8 @@ async function addMessage(
       chatId: chat.id,
       workspaceId: chat.workspaceId,
       fromArtist: message.side === "artist",
-      entryId: message.entryId,
+      entryId: message.about?.entryId,
+      trackId: message.about?.trackId,
       body: message.text,
       asksDownload: message.asksDownload,
       // The time after the wait for the chat, so that messages stay in order.
@@ -529,17 +608,20 @@ async function startChat(tx: Transaction, listenerUserId: string, workspaceId: s
 
 /**
  * Writes in a chat, or to the artist of a track; then the first message makes
- * the chat. `entryId` is the track the listener writes from. `id` names the
- * message, so that one sent again after a lost answer is there once.
+ * the chat. `entryId` or `placeId` is where the listener writes from. `id`
+ * names the message, so that one sent again after a lost answer is there once.
  */
 export async function sendMessage(
   who: ChatReader,
   input: { id?: string; text: string } & (
-    { chatId: string; entryId?: string | null } | { chatId?: null; entryId: string }
+    | { chatId: string; entryId?: string | null; placeId?: string | null }
+    | { chatId?: null; entryId: string; placeId?: null }
+    | { chatId?: null; entryId?: null; placeId: string }
   ),
 ): Promise<SendResult> {
   if (!sendLimiter.hit(who.userId).allowed) return { ok: false, code: "too_fast" };
-  const { id, text } = input;
+  const { id, text, entryId, placeId } = input;
+  const from = entryId ? { entryId } : placeId ? { placeId } : null;
   return db().transaction(async (tx) => {
     if (input.chatId == null) {
       await holdListener(tx, who.userId);
@@ -547,15 +629,14 @@ export async function sendMessage(
       if (written !== null) return { ok: true, chatId: written };
     }
     // Before the chat is held: leaving the pool holds the listener first, too.
-    const entry = input.entryId ? await lockForListener(tx, who.userId, input.entryId) : null;
-    const about = entry && input.entryId ? { ...entry, id: input.entryId } : null;
+    const about = from && (await aboutFor(tx, who.userId, from));
     const chatId = input.chatId ?? (about && (await chatWith(tx, who.userId, about.workspaceId)));
     if (chatId === null) {
       if (!about) return { ok: false, code: "gone" };
       const problem = await whyNotStartNow(tx, who.userId, about);
       if (problem) return { ok: false, code: problem };
       const chat = await startChat(tx, who.userId, about.workspaceId);
-      await addMessage(tx, chat, { id, side: "listener", entryId: about.id, text });
+      await addMessage(tx, chat, { id, side: "listener", about, text });
       return { ok: true, chatId: chat.id };
     }
     // The rules are asked after the wait for the chat: of two messages at
@@ -569,7 +650,7 @@ export async function sendMessage(
     const problem = await problemOf(tx, chat, who);
     if (problem) return { ok: false, code: problem };
     const namesTrack = about?.workspaceId === chat.workspaceId && about.takesMessages;
-    await addMessage(tx, chat, { id, side, entryId: namesTrack ? about.id : null, text });
+    await addMessage(tx, chat, { id, side, about: namesTrack ? about : null, text });
     return { ok: true, chatId };
   });
 }
@@ -611,10 +692,11 @@ export async function askForDownload(
     }
     const problem = chat
       ? await problemOf(tx, chat, who)
-      : await whyNotStartNow(tx, userId, { workspaceId, takesMessages: true });
+      : await whyNotStartNow(tx, userId, { workspaceId, takesMessages: true, entryId });
     if (problem) return { ok: false, code: problem };
     const talk = chat ?? (await startChat(tx, userId, workspaceId));
-    await addMessage(tx, talk, { side: "listener", entryId, text: words, asksDownload: true });
+    const about = { entryId, trackId: null };
+    await addMessage(tx, talk, { side: "listener", about, text: words, asksDownload: true });
     return { ok: true, chatId: talk.id };
   });
 }

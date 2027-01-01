@@ -50,7 +50,7 @@ beforeEach(async () => {
   off = false;
   there = true;
   vi.spyOn(listeners, "poolIsOff").mockImplementation(() => off);
-  vi.spyOn(listeners, "poolIsThereFor").mockImplementation(async () => there);
+  vi.spyOn(listeners, "poolIsThereFor").mockImplementation(async () => there && !off);
   vi.spyOn(systemMail, "systemMailEnabled").mockReturnValue(true);
   await db().delete(poolEntry);
   await db().delete(poolChat);

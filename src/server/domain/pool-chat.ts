@@ -49,6 +49,28 @@ export function whyNotWrite(facts: WriteFacts): WriteProblem | null {
   return last.length === IN_A_ROW && last.every((from) => from === side) ? "wait" : null;
 }
 
+const wordsOf = (name: string): string[] =>
+  name
+    .normalize("NFKC")
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((word) => word !== "");
+
+/**
+ * Whether a track may lead to a chat, which shows the name of the artist's
+ * profile. From a track under another name it would connect the two, and an
+ * artist may have a name that nobody should connect with them. With a second
+ * artist beside it, the profile's name is still on the track.
+ */
+export function namesTheProfile(onTrack: string | null, profile: string | null): boolean {
+  const track = wordsOf(onTrack ?? "");
+  // The track has no name of its own, and shows the profile's.
+  if (track.length === 0) return (onTrack ?? "").trim() === "";
+  const name = wordsOf(profile ?? "");
+  if (name.length === 0) return false;
+  return track.some((_, start) => name.every((word, at) => track[start + at] === word));
+}
+
 /** Why a listener cannot start a chat from a track they can hear now. */
 export type StartProblem = "messages_off" | "too_many_chats";
 

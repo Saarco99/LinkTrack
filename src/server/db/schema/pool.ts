@@ -397,6 +397,8 @@ export const poolMessage = pgTable(
     fromArtist: boolean().notNull(),
     /** The track it was written from; null for one from the inbox, and once that stay is deleted. */
     entryId: uuid(),
+    /** The same for a track in a private pool, which it does not name (ADR-0012). */
+    trackId: uuid(),
     /** Null once an admin deleted the words. Empty in a question for a download without any. */
     body: text(),
     /** The listener asks for a download of that track, once for each stay. */
@@ -419,9 +421,17 @@ export const poolMessage = pgTable(
       columns: [table.workspaceId, table.entryId],
       foreignColumns: [poolEntry.workspaceId, poolEntry.id],
     }).onDelete("set null"),
+    // In the database: ON DELETE SET NULL ("track_id").
+    foreignKey({
+      name: "pool_message_track_fk",
+      columns: [table.workspaceId, table.trackId],
+      foreignColumns: [track.workspaceId, track.id],
+    }).onDelete("set null"),
     unique("pool_message_workspace_id_id_key").on(table.workspaceId, table.id),
     index("pool_message_chat_id_created_at_idx").on(table.chatId, table.createdAt),
     index("pool_message_entry_id_idx").on(table.entryId),
+    index("pool_message_track_id_idx").on(table.trackId),
+    check("pool_message_about_check", sql`num_nonnulls(${table.entryId}, ${table.trackId}) <= 1`),
     uniqueIndex("pool_message_question_key")
       .on(table.chatId, table.entryId)
       .where(sql`${table.asksDownload}`),

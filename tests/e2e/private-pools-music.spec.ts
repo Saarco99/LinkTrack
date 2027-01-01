@@ -170,6 +170,35 @@ test("somebody in the pool hears one track after the other, and likes one", asyn
   await expect(playing(listener)).toContainText("Short Goodbye");
 });
 
+test("they write to its artist while it plays, and the artist reads which track it is about", async () => {
+  await listener.goto(pool);
+  const first = row(listener, "Night Drive");
+  await first.getByRole("button", { name: "Play Night Drive (Dub)" }).click();
+  await expect.poll(() => soundAt(listener)).toBeGreaterThan(0);
+  const write = first.getByRole("button", { name: "Write to the artist of Night Drive (Dub)" });
+  await write.click();
+  const chat = listener.getByRole("dialog", { name: "Nova Lights" });
+  await chat.getByRole("textbox").fill("The break at the end!");
+  await chat.getByRole("button", { name: "Send" }).click();
+  await expect(chat.getByRole("list")).toContainText("The break at the end!");
+  await expect(chat.getByRole("list")).toContainText("Night Drive");
+  await shoot(listener, "private-chat");
+  const before = (await soundAt(listener))!;
+  await expect.poll(() => soundAt(listener)).toBeGreaterThan(before);
+  await listener.keyboard.press("Escape");
+  await expect(chat).toHaveCount(0);
+  await expect(write).toBeFocused();
+
+  await artist.goto("/pool/inbox");
+  await artist.getByRole("link", { name: /Mara Voss/ }).click();
+  await expect(artist.getByRole("main")).toContainText("The break at the end!");
+  await expect(artist.getByRole("main")).toContainText("Night Drive");
+  // Their own tracks have no such button.
+  await artist.goto(pool);
+  await expect(row(artist, "Night Drive")).toBeVisible();
+  await expect(artist.getByRole("button", { name: /^Write to/ })).toHaveCount(0);
+});
+
 test("the artist reads who listened, and nobody else does", async () => {
   await listener.goto(pool);
   await expect(row(listener, "Night Drive")).not.toContainText("played it");

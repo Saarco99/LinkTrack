@@ -4,6 +4,7 @@ import {
   isUnread,
   linkParts,
   mergeMessages,
+  namesTheProfile,
   withNewest,
   type Side,
   whyNotStart,
@@ -59,6 +60,46 @@ describe("a new chat", () => {
     expect(whyNotStart({ takesMessages: true, startedToday: CHATS_A_DAY - 1 })).toBeNull();
     expect(whyNotStart({ takesMessages: true, startedToday: CHATS_A_DAY })).toBe("too_many_chats");
     expect(whyNotStart({ takesMessages: false, startedToday: 0 })).toBe("messages_off");
+  });
+});
+
+describe("a track that leads to a chat with the name of the profile", () => {
+  it("has that name, or none of its own", () => {
+    for (const [onTrack, profile] of [
+      [null, "Nova Lights"],
+      [" ", "Nova Lights"],
+      [null, null],
+      ["Nova Lights", "Nova Lights"],
+      ["NOVA  LIGHTS", "Nova Lights"],
+      ["Nova Lights & Kyo", "Nova Lights"],
+      ["Kyo (feat. Nova Lights)", "Nova Lights"],
+      ["נועה ואורי", "נועה"],
+    ] as const) {
+      expect([onTrack, profile, namesTheProfile(onTrack, profile)]).toEqual([
+        onTrack,
+        profile,
+        true,
+      ]);
+    }
+  });
+
+  it("is not one under another name, also when it looks a little like it", () => {
+    for (const [onTrack, profile] of [
+      ["Kyo", "Nova Lights"],
+      ["Nova", "Nova Lights"],
+      ["Supernova Lights", "Nova Lights"],
+      ["Lights Nova", "Nova Lights"],
+      ["Novalights", "Nova Lights"],
+      ["Kyo", null],
+      ["Kyo", ""],
+      ["Kyo", "!!!"],
+    ] as const) {
+      expect([onTrack, profile, namesTheProfile(onTrack, profile)]).toEqual([
+        onTrack,
+        profile,
+        false,
+      ]);
+    }
   });
 });
 

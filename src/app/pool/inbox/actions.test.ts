@@ -142,6 +142,8 @@ it("does nothing with an id that is none, and never asks the database for it", a
     { id: SENT, chatId: bad, entryId: null, text },
     { id: SENT, chatId: null, entryId: bad, text },
     { id: SENT, chatId: null, entryId: null, text },
+    { id: SENT, chatId: null, entryId: null, placeId: bad, text },
+    { id: SENT, chatId: null, entryId: OTHER, placeId: OTHER, text },
     { id: bad, chatId: ID, entryId: null, text },
   ]) {
     expect(await actions.sendMessageAction(input)).toEqual({ ok: false, code: "gone" });
@@ -196,6 +198,12 @@ describe("sending", () => {
       text: "Great\ndrop.",
     });
     expect(chats.readChat).toHaveBeenCalledWith(who, ID);
+  });
+
+  it("starts from a track in a private pool, too", async () => {
+    const from = { id: SENT, chatId: null, entryId: null, placeId: OTHER, text: "Hi" };
+    expect(await actions.sendMessageAction(from)).toEqual({ ok: true, chat });
+    expect(chats.sendMessage).toHaveBeenCalledWith(who, from);
   });
 
   it("refuses nothing, too much, and what the rules refuse", async () => {
