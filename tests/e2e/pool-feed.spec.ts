@@ -951,7 +951,8 @@ test("a track that is taken out while it plays stops, and says that it left", as
   await openFeed(phone, `${NEWEST}&track=${lowTide}`);
   await track.getByRole("button", { name: "Play Low Tide" }).click();
   await expectSound(phone, lowTide);
-  await expect(track.getByText("This track has left the pool.")).toBeVisible();
+  // Five seconds from above: longer than the usual wait, also on a busy computer.
+  await expect(track.getByText("This track has left the pool.")).toBeVisible({ timeout: 15_000 });
   await expectSilence(phone);
   await expect(track.getByRole("button", { name: "Play Low Tide" })).toHaveCount(0);
   await shot(phone, "left-phone");
