@@ -126,7 +126,7 @@ test("the home page says what LinkTrack does and leads to answers artists look f
   );
   await expect(
     page.getByRole("main").getByRole("link", { name: "Create a free account" }),
-  ).toHaveAttribute("href", "/sign-up");
+  ).toHaveAttribute("href", "/sign-up/artist");
 });
 
 test("nothing leads to the track pool while it is off", async ({ page }) => {
@@ -135,9 +135,10 @@ test("nothing leads to the track pool while it is off", async ({ page }) => {
   for (const path of ["/", "/sign-in", "/sign-up"]) {
     await page.goto(path);
     await expect(page.locator('a[href="/privacy"]').first()).toBeVisible();
-    // The section about the pool would come in after the rest of the page.
+    // The two doors would come in after the rest of the page.
     await page.waitForLoadState("networkidle");
     await expect(toPool).toHaveCount(0);
+    await expect(page.getByText("I want to hear new music")).toHaveCount(0);
   }
   // Confirmed, because an address nobody confirmed never sees the pool.
   await signInAsNewMember(page, { ownWorkspace: true, emailVerified: true });
@@ -145,6 +146,21 @@ test("nothing leads to the track pool while it is off", async ({ page }) => {
   await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
   await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
   await expect(toPool).toHaveCount(0);
+});
+
+test("the two ways in are part of the home page from its first moment", async ({
+  browser,
+  baseURL,
+}) => {
+  const plain = await browser.newPage({
+    javaScriptEnabled: false,
+    ...(baseURL ? { baseURL } : {}),
+  });
+  await plain.goto("/");
+  const main = plain.getByRole("main");
+  await expect(main.getByRole("link", { name: "Create a free account" }).first()).toBeVisible();
+  await expect(main.getByRole("link", { name: "Sign in" })).toBeVisible();
+  await plain.close();
 });
 
 test("the home page tells search engines which LinkTrack this is", async ({ page, baseURL }) => {

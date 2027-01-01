@@ -22,7 +22,7 @@ test("capture the guide's pictures of sign-up, plans and Connect SoundCloud", as
   await page.emulateMedia({ reducedMotion: "reduce" });
 
   // Signed out.
-  await page.goto("/sign-up");
+  await page.goto("/sign-up/artist");
   await page.waitForLoadState("networkidle");
   await shotOf(page, "account", page.locator("form").first(), {
     from: page.getByRole("heading", { level: 1 }).first(),

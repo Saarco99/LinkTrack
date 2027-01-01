@@ -69,7 +69,10 @@ export default async function PlansPage() {
             }
           >
             {plan.id === "basic" ? (
-              <Link href="/sign-up" className={buttonVariants({ className: "mt-auto self-start" })}>
+              <Link
+                href="/sign-up/artist"
+                className={buttonVariants({ className: "mt-auto self-start" })}
+              >
                 {t("startFree")}
               </Link>
             ) : onSale ? (

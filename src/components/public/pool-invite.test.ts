@@ -15,7 +15,12 @@ vi.mock("@/server/repositories/pool-testers", () => ({
   isPoolTester: () => Promise.resolve(false),
 }));
 
-const { PoolLine, PoolSection } = await import("./pool-invite");
+const signUps = vi.hoisted(() => ({ allowed: true }));
+vi.mock("@/server/services/workspaces", () => ({
+  currentSignUpDecision: () => Promise.resolve(signUps),
+}));
+
+const { DoorsOr, PoolLine } = await import("./pool-invite");
 const { poolIsThereFor } = await import("@/server/services/listeners");
 
 const tester = { email: "mara@example.com", emailVerified: true };
@@ -23,27 +28,36 @@ const other = { email: "tom@example.com", emailVerified: true };
 
 beforeEach(() => {
   pool.POOL_MODE = "off";
+  signUps.allowed = true;
 });
+
+/** The home page and the sign-in page show what they showed before. */
+const nothingNew = async () =>
+  (await DoorsOr({ children: "button" })) === "button" && (await PoolLine()) === null;
 
 describe("the ways into the track pool", () => {
   it("are not there while the pool is off", async () => {
-    expect(await PoolSection()).toBeNull();
-    expect(await PoolLine()).toBeNull();
+    expect(await nothingNew()).toBe(true);
     expect(await poolIsThereFor(tester)).toBe(false);
   });
 
   it("are only in the menu of a tester while it is for testers", async () => {
     pool.POOL_MODE = "testers";
-    expect(await PoolSection()).toBeNull();
-    expect(await PoolLine()).toBeNull();
+    expect(await nothingNew()).toBe(true);
     expect(await poolIsThereFor(tester)).toBe(true);
     expect(await poolIsThereFor(other)).toBe(false);
   });
 
   it("are there for every visitor once it is open", async () => {
     pool.POOL_MODE = "open";
-    expect(await PoolSection()).not.toBeNull();
+    expect(await DoorsOr({ children: "button" })).not.toBe("button");
     expect(await PoolLine()).not.toBeNull();
     expect(await poolIsThereFor(other)).toBe(true);
+  });
+
+  it("offer no choice where nobody can sign up", async () => {
+    pool.POOL_MODE = "open";
+    signUps.allowed = false;
+    expect(await DoorsOr({ children: "button" })).toBe("button");
   });
 });

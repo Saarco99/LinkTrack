@@ -59,7 +59,7 @@ export async function AnswerPage({ page }: { page: AnswerPageKey }) {
           </section>
         ))}
         <div className="flex flex-wrap gap-3">
-          <Link href="/sign-up" className={buttonVariants({ size: "lg" })}>
+          <Link href="/sign-up/artist" className={buttonVariants({ size: "lg" })}>
             {site("signUp")}
           </Link>
           <Link href="/features" className={buttonVariants({ variant: "secondary", size: "lg" })}>
