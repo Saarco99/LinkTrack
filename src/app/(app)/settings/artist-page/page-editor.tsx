@@ -26,6 +26,7 @@ import type { HexColor } from "@/server/domain/color";
 import { moveItem } from "@/server/domain/release-order";
 import type { PageEditorData } from "@/server/services/artist-page-editor";
 import { savePageAction, turnPageAction, type SavePageAnswer } from "./actions";
+import { AddressCode } from "./address-code";
 import { AddressTab, FixedAddress, type AddressChoice } from "./address-tab";
 import { LookTab } from "./look-tab";
 import { PagePreview } from "./page-preview";
@@ -412,6 +413,11 @@ export function PageEditor({
             ) : (
               <FixedAddress address={page.address} host={site.host} choice={addressChoice} />
             )}
+            <AddressCode
+              address={page.address}
+              host={site.host}
+              isOn={page.isOn && page.takenDownReason === null}
+            />
           </Tabs.Panel>
         </Tabs.Root>
 
