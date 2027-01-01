@@ -72,41 +72,32 @@ function Words({ icon, hint, children }: { icon: PixelIconName; hint?: string; c
   );
 }
 
-/** Saves the track for this listener alone. It stays in the window, which says what happened. */
+/** Saves the track for this listener alone. The window stays open and says what happened. */
 function KeepRow({ kept, onKeep }: { kept: boolean; onKeep: (on: boolean) => Promise<boolean> }) {
   const t = useTranslations("pool.feed");
-  const [failed, setFailed] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [result, setResult] = useState<"saving" | "saved" | "failed" | null>(null);
   const press = async () => {
-    // A second press while the first is on its way would be lost.
-    if (saving) return;
-    setSaving(true);
-    setFailed(false);
-    setFailed(!(await onKeep(!kept)));
-    setSaving(false);
+    // A second press while the first is on its way would ask for the same again.
+    if (result === "saving") return;
+    setResult("saving");
+    setResult((await onKeep(!kept)) ? "saved" : "failed");
   };
+  const hint = t(result === "failed" ? "keepFailed" : kept ? "keptHint" : "keepHint");
   return (
     <li>
       <button
         type="button"
         aria-pressed={kept}
-        aria-describedby="keep-hint"
-        aria-disabled={saving}
         onClick={() => void press()}
         className={cn(ROW, PRESS, kept && "text-success")}
       >
-        <PixelIcon name={kept ? "check" : "plus"} className="size-5" />
-        <span>{t("keep")}</span>
+        <Words icon={kept ? "check" : "plus"} hint={hint}>
+          {t("keep")}
+        </Words>
       </button>
-      <p
-        id="keep-hint"
-        role="status"
-        className={cn(
-          "-mt-3 ps-9 pb-3 text-sm",
-          failed ? "text-destructive" : "text-muted-foreground",
-        )}
-      >
-        {t(failed ? "keepFailed" : kept ? "keptHint" : "keepHint")}
+      {/* A screen reader says the button's own words only when it gets the focus. */}
+      <p role="status" className="sr-only">
+        {result === "saved" || result === "failed" ? hint : null}
       </p>
     </li>
   );

@@ -86,21 +86,21 @@ const isKept = async () =>
 test("Keep saves a track for the listener alone, and says so", async () => {
   await openFeed(listener);
   const more = await openMore();
-  const keep = more.getByRole("button", { name: "Keep", exact: true });
+  const keep = more.getByRole("button", { name: /^Keep/ });
   await expect(keep).toHaveAttribute("aria-pressed", "false");
-  await expect(more.getByText("for you alone. The artist is not told.")).toBeVisible();
+  await expect(keep.getByText("for you alone. The artist is not told.")).toBeVisible();
   await shoot(listener, "keep-before");
 
   // Without a connection it is not saved, and the window says it.
   await listener.context().setOffline(true);
   await keep.click();
-  await expect(more.getByText("That did not work. Try again.")).toBeVisible();
+  await expect(keep.getByText("That did not work. Try again.")).toBeVisible();
   await expect(keep).toHaveAttribute("aria-pressed", "false");
   await listener.context().setOffline(false);
 
   await keep.press("Enter");
   await expect(keep).toHaveAttribute("aria-pressed", "true");
-  await expect(more.getByText("It is in My tracks")).toBeVisible();
+  await expect(keep.getByText("It is in My tracks")).toBeVisible();
   await expect(keep).toBeFocused();
   await fitsSmallPhone(listener, "keep");
   await shoot(listener, "keep-after");
@@ -113,9 +113,10 @@ test("Keep saves a track for the listener alone, and says so", async () => {
   ).toEqual([]);
 
   await listener.reload();
-  await expect(
-    (await openMore()).getByRole("button", { name: "Keep", exact: true }),
-  ).toHaveAttribute("aria-pressed", "true");
+  await expect((await openMore()).getByRole("button", { name: /^Keep/ })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   await listener.keyboard.press("Escape");
 });
 

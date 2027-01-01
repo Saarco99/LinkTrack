@@ -83,9 +83,9 @@ async function MyTracks({ searchParams }: Pick<PageProps<"/pool/mine">, "searchP
           <p className="text-sm text-muted-foreground">{t("newest", { count: HISTORY_READ })}</p>
         ) : null}
       </OwnList>
-      {canClear ? (
-        <OwnList id="history" title={t("clear.title")}>
-          <p className="text-sm text-muted-foreground">{t("clear.text")}</p>
+      <OwnList id="history" title={t("clear.title")}>
+        <p className="text-sm text-muted-foreground">{t(canClear ? "clear.text" : "clear.none")}</p>
+        {canClear ? (
           <TakeBack
             action={clearHistoryAction}
             done={t("clear.done")}
@@ -93,8 +93,8 @@ async function MyTracks({ searchParams }: Pick<PageProps<"/pool/mine">, "searchP
           >
             {t("clear.button")}
           </TakeBack>
-        </OwnList>
-      ) : null}
+        ) : null}
+      </OwnList>
     </>
   );
 }
@@ -135,7 +135,7 @@ async function Search({ view }: { view: MineView }) {
       role="search"
       // So that the fields say what the address says, also after Back and "Show all".
       key={`${show} ${sort} ${q}`}
-      className="flex max-w-xl flex-wrap items-end gap-3"
+      className="flex max-w-xl flex-wrap items-end gap-x-3 gap-y-5"
     >
       {show === "all" ? null : <input type="hidden" name="show" value={show} />}
       <div className="min-w-0 flex-1 basis-full">
@@ -235,7 +235,7 @@ async function Track({ track, canOpen }: { track: ShownTrack; canOpen: boolean }
             })}
           </p>
         )}
-        <div className="-ms-3 flex flex-wrap empty:hidden">
+        <div className="-ms-2.5 flex flex-wrap empty:hidden">
           {track.keptAt ? (
             <TakeBack
               variant="ghost"
