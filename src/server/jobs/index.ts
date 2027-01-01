@@ -34,6 +34,7 @@ import { workOutPoolChart } from "@/server/services/pool-chart";
 import { workOutFeedTotals } from "@/server/services/pool-for-you";
 import { deleteOldChats } from "@/server/services/pool-chats";
 import { tidyPoolListens } from "@/server/services/pool-history";
+import { tidyPrivatePools } from "@/server/services/private-pools";
 import { clearOldReportedWords } from "@/server/services/pool-message-reports";
 import { deleteOldDownloads } from "@/server/services/pool-downloads";
 import { deleteOldNews, makePoolNews, sendInboxEmails } from "@/server/services/pool-news";
@@ -175,6 +176,7 @@ export async function registerJobs(boss: PgBoss, deps: JobDeps): Promise<void> {
         await deleteExpiredAddresses(new Date());
         await deleteOldPageReports(new Date());
         await deleteOldPageDays(new Date());
+        await tidyPrivatePools();
         await tidyPoolListens();
       },
       workOut: workOutPoolChart,

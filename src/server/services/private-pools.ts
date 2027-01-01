@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, desc, eq, gt, lte, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, inArray, lt, lte, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { generateListenToken, hashListenToken, isListenTokenFormat } from "@/server/crypto/tokens";
 import { db } from "@/server/db/client";
@@ -50,6 +50,24 @@ async function lockPool(tx: Transaction, poolId: string): Promise<boolean> {
     .where(eq(privatePool.id, poolId))
     .for("no key update");
   return rows.length > 0;
+}
+
+/**
+ * For somebody who leaves LinkTrack as a listener: their pools close and their
+ * places go, and both are behind this lock. Call it before locking the
+ * listener, which everybody who joins does second.
+ */
+export async function lockPoolsOf(tx: Transaction, userId: string): Promise<void> {
+  const theirs = tx
+    .select({ poolId: privatePoolMember.poolId })
+    .from(privatePoolMember)
+    .where(eq(privatePoolMember.userId, userId));
+  await tx
+    .select({ id: privatePool.id })
+    .from(privatePool)
+    .where(inArray(privatePool.id, theirs))
+    .orderBy(asc(privatePool.id))
+    .for("no key update");
 }
 
 /**
@@ -477,4 +495,19 @@ export async function privatePoolDesk(userId: string, poolId: string) {
     poolRests(db(), pool, limits),
   ]);
   return { pool, open, people, rests, room: limits.people };
+}
+
+/**
+ * Forgets links that are over, and who was taken out once every link from
+ * before that is over too. Also while private pools are off.
+ */
+export async function tidyPrivatePools(): Promise<void> {
+  await db()
+    .delete(privatePoolInvite)
+    .where(lte(privatePoolInvite.expiresAt, sql`now()`));
+  await db()
+    .delete(privatePoolTakenOut)
+    .where(
+      lt(privatePoolTakenOut.takenOutAt, sql`now() - make_interval(days => ${INVITE_DAYS})`),
+    );
 }

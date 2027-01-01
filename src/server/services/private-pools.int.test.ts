@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createSubscription } from "@tests/integration/fixtures";
 import { createArtist, createListener } from "@tests/integration/pool";
@@ -16,7 +16,7 @@ import {
 } from "@/server/db/schema";
 import type { PrivatePoolsMode } from "@/server/domain/private-pool";
 import { findPrivatePool } from "@/server/repositories/private-pool-access";
-import { saveListenerProfile } from "./listeners";
+import { leavePool, saveListenerProfile } from "./listeners";
 import {
   changePrivatePool,
   closePrivatePool,
@@ -30,6 +30,7 @@ import {
   setManager,
   takeBackInvitation,
   takeOutOfPrivatePool,
+  tidyPrivatePools,
 } from "./private-pools";
 
 // Fictional people and example.com addresses only (CLAUDE.md §9).
@@ -492,5 +493,89 @@ describe("who may do what", () => {
       .where(eq(privatePoolInvite.poolId, theirPool));
     expect(await takeBackInvitation({ userId: manager, poolId, inviteId: row!.id })).toBe(false);
     expect(await readInvitation(theirs)).not.toBeNull();
+  });
+});
+
+describe("what is tidied every hour", () => {
+  it("deletes links that are over and lets go of who was taken out once no link can be older", async () => {
+    const maker = await createMaker();
+    const poolId = await makePool(maker);
+    const [lately, longAgo] = [await bringIn(maker, poolId), await bringIn(maker, poolId)];
+    const [over, open] = [
+      await linkFrom(maker.userId, poolId, "Over"),
+      await linkFrom(maker.userId, poolId, "Open"),
+    ];
+    for (const otherId of [lately, longAgo]) {
+      await takeOutOfPrivatePool({ userId: maker.userId, poolId, otherId });
+    }
+    await db()
+      .update(privatePoolInvite)
+      .set({ expiresAt: new Date(Date.now() - 1000) })
+      .where(eq(privatePoolInvite.forWhom, "Over"));
+    await db()
+      .update(privatePoolTakenOut)
+      .set({ takenOutAt: sql`now() - interval '14 days 1 minute'` })
+      .where(eq(privatePoolTakenOut.userId, longAgo));
+    await tidyPrivatePools();
+    const links = await db()
+      .select({ forWhom: privatePoolInvite.forWhom })
+      .from(privatePoolInvite)
+      .where(eq(privatePoolInvite.poolId, poolId));
+    expect(links).toEqual([{ forWhom: "Open" }]);
+    const takenOut = await db()
+      .select({ userId: privatePoolTakenOut.userId })
+      .from(privatePoolTakenOut)
+      .where(eq(privatePoolTakenOut.poolId, poolId));
+    expect(takenOut).toEqual([{ userId: lately }]);
+    expect(await readInvitation(over)).toBeNull();
+    expect(await readInvitation(open)).not.toBeNull();
+  });
+});
+
+describe("leaving LinkTrack as a listener", () => {
+  const leave = (userId: string) => leavePool({ userId, signedInAt: new Date() });
+
+  it("closes the pools somebody made and takes them out of the others", async () => {
+    const maker = await createMaker();
+    const own = await makePool(maker);
+    const friend = await bringIn(maker, own);
+    const host = await createMaker();
+    const other = await makePool(host, "Theirs");
+    await joinPrivatePool({ userId: maker.userId, token: await linkFrom(host.userId, other) });
+    expect(await leave(maker.userId)).toMatchObject({ ok: true });
+    expect(await isIn(friend, own)).toBe(false);
+    expect(await db().select().from(privatePool).where(eq(privatePool.id, own))).toEqual([]);
+    expect(
+      await db().select().from(privatePoolMember).where(eq(privatePoolMember.userId, maker.userId)),
+    ).toEqual([]);
+    expect(await db().select().from(privatePool).where(eq(privatePool.id, other))).toHaveLength(1);
+  });
+
+  it("waits for a pool before it takes the listener, in the order of everybody who joins", async () => {
+    const maker = await createMaker();
+    const poolId = await makePool(maker);
+    let leaving: ReturnType<typeof leave> | undefined;
+    await db().transaction(async (tx) => {
+      await tx
+        .select()
+        .from(privatePool)
+        .where(eq(privatePool.id, poolId))
+        .for("no key update");
+      leaving = leave(maker.userId);
+      await vi.waitFor(async () => {
+        const waiting = await db().execute(
+          sql`select 1 from pg_stat_activity
+              where datname = current_database() and wait_event_type = 'Lock'`,
+        );
+        expect(waiting.rows.length).toBeGreaterThan(0);
+      });
+      // Somebody who joins asks for this next. It must be free.
+      await tx
+        .select({ userId: listenerProfile.userId })
+        .from(listenerProfile)
+        .where(eq(listenerProfile.userId, maker.userId))
+        .for("key share", { noWait: true });
+    });
+    expect(await leaving).toMatchObject({ ok: true });
   });
 });
