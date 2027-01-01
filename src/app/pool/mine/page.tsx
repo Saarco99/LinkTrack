@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { Suspense, type ReactNode } from "react";
+import { OutNowLinks } from "@/components/listen/out-now-links";
 import { PageTitle } from "@/components/page-title";
 import { PageLoading } from "@/components/pixel/page-loading";
 import { requireListener } from "@/server/auth/session";
@@ -142,6 +143,11 @@ async function List<Track extends LikedTrack | PlayedTrack>({
             {track.inPool || track.title === null ? null : (
               <p className="text-sm text-muted-foreground">{t("over")}</p>
             )}
+            {track.links.length > 0 ? (
+              <div className="py-2">
+                <OutNowLinks name={track.title ?? t("withheld")} links={track.links} />
+              </div>
+            ) : null}
             {children(track)}
           </li>
         ))}

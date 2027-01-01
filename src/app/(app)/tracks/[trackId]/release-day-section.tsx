@@ -6,6 +6,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { countStorePresses, releaseButtonName } from "@/server/domain/release-day";
 import type { ReleaseDayView } from "@/server/repositories/release-day";
+import type { ListenersOffer } from "@/server/services/pool-out-now";
 import { undoReleaseDayAction } from "./release-day/actions";
 
 /**
@@ -16,10 +17,13 @@ import { undoReleaseDayAction } from "./release-day/actions";
 export async function ReleaseDaySection({
   trackId,
   view,
+  listeners,
   justSaved,
 }: {
   trackId: string;
   view: ReleaseDayView;
+  /** Null for a track that was never in the pool. */
+  listeners: ListenersOffer | null;
   justSaved: "out" | "scheduled" | null;
 }) {
   const [t, format] = await Promise.all([getTranslations("tracks.releaseDay"), getFormatter()]);
@@ -114,6 +118,8 @@ export async function ReleaseDaySection({
             )
           ) : null}
 
+          {isSet && listeners ? <ListenersLine listeners={listeners} isOut={isOut} /> : null}
+
           <div className="flex flex-wrap gap-2">
             <Link
               href={`/tracks/${trackId}/release-day`}
@@ -134,4 +140,21 @@ export async function ReleaseDaySection({
       </Disclosure>
     </section>
   );
+}
+
+/** What people in the track pool hear of it, as the artist decided on the form. */
+async function ListenersLine({
+  listeners: { told, agreed, listeners: count },
+  isOut,
+}: {
+  listeners: ListenersOffer;
+  isOut: boolean;
+}) {
+  const t = await getTranslations("tracks.releaseDay.listeners");
+  if (told) return <p className="text-sm">{t("told", { count: told })}</p>;
+  // Out, and nobody was there to be told.
+  if (count === 0 && (isOut || !agreed)) return null;
+  // The notices went out to nobody, and these came after it.
+  const hears = agreed && told === null;
+  return <p className="text-sm">{t(hears ? "yes" : "no", { count })}</p>;
 }

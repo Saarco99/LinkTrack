@@ -6,6 +6,7 @@ import {
   listenerProfile,
   poolEntry,
   poolListen,
+  poolOutNow,
   poolReaction,
   track,
   trackAudio,
@@ -14,7 +15,14 @@ import { CHART_DAYS } from "@/server/domain/pool-chart";
 import { FEED_MEMORY_DAYS } from "@/server/domain/pool-for-you";
 import { FULL_FROM_BYTES, LOADS_KEPT_DAYS } from "@/server/domain/pool-full-track";
 import { keepTotalsOf } from "@/server/repositories/pool-totals";
-import { artistForListener, canBeHeard, titleForListener, today } from "./pool";
+import { canBeHeard, today } from "./pool";
+import {
+  artistOnceOut,
+  outTrackId,
+  storeButtonsOf,
+  titleOnceOut,
+  type StoreButton,
+} from "./pool-out-now";
 
 /*
  * What a listener did in the pool, for their own page (#276). It names tracks
@@ -31,6 +39,8 @@ interface OwnTrack {
   artist: string | null;
   /** It is in the pool now. */
   inPool: boolean;
+  /** Where to find it, once it is out and its artist agreed to tell listeners. */
+  links: StoreButton[];
 }
 export interface LikedTrack extends OwnTrack {
   like: boolean;
@@ -45,15 +55,21 @@ export interface PlayedTrack extends OwnTrack {
 
 const ownTrack = {
   entryId: poolEntry.id,
-  title: titleForListener,
-  artist: artistForListener,
+  title: titleOnceOut,
+  artist: artistOnceOut,
   inPool: sql<boolean>`coalesce(${canBeHeard}, false)`,
+  outTrackId,
 };
+
+async function withLinks<Row extends { outTrackId: string | null }>(rows: Row[]) {
+  const buttons = await storeButtonsOf(rows.map((row) => row.outTrackId));
+  return rows.map(({ outTrackId: id, ...row }) => ({ ...row, links: buttons.get(id ?? "") ?? [] }));
+}
 
 /** The newest press first. */
 export async function likedTracks(userId: string): Promise<LikedTrack[]> {
   const { likedAt, wouldPlayAt } = poolReaction;
-  return db()
+  const rows = await db()
     .select({
       ...ownTrack,
       like: sql<boolean>`${likedAt} is not null`,
@@ -64,9 +80,11 @@ export async function likedTracks(userId: string): Promise<LikedTrack[]> {
     .innerJoin(track, eq(track.id, poolEntry.trackId))
     .leftJoin(trackAudio, eq(trackAudio.trackId, track.id))
     .leftJoin(artistProfile, eq(artistProfile.workspaceId, poolEntry.workspaceId))
+    .leftJoin(poolOutNow, eq(poolOutNow.trackId, track.id))
     .where(eq(poolReaction.userId, userId))
     .orderBy(desc(sql`greatest(${likedAt}, ${wouldPlayAt})`), poolEntry.id)
     .limit(HISTORY_SHOWN);
+  return withLinks(rows);
 }
 
 /** Something that "Clear my history" deletes: a play, or a track they only swiped past. */
@@ -91,15 +109,17 @@ export async function playedTracks(userId: string): Promise<PlayedTrack[]> {
     .where(and(eq(poolListen.userId, userId), poolListen.played))
     .groupBy(poolListen.entryId)
     .as("played");
-  return db()
+  const rows = await db()
     .select({ ...ownTrack, day: played.day, depth: played.depth })
     .from(played)
     .innerJoin(poolEntry, eq(poolEntry.id, played.entryId))
     .innerJoin(track, eq(track.id, poolEntry.trackId))
     .leftJoin(trackAudio, eq(trackAudio.trackId, track.id))
     .leftJoin(artistProfile, eq(artistProfile.workspaceId, poolEntry.workspaceId))
+    .leftJoin(poolOutNow, eq(poolOutNow.trackId, track.id))
     .orderBy(desc(played.day), poolEntry.title, poolEntry.id)
     .limit(HISTORY_SHOWN);
+  return withLinks(rows);
 }
 
 /**

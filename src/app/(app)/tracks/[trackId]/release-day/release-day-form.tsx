@@ -2,15 +2,16 @@
 
 import { useServerAction } from "@/components/use-server-action";
 import { useTranslations } from "next-intl";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { FormError } from "@/components/form-error";
-import { FormField } from "@/components/form-field";
+import { CheckboxField, FormField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
 import { useErrorText } from "@/components/use-error-text";
 import { useFirstError } from "@/components/use-first-error";
 import { idleFormState, type FormAction } from "@/lib/form";
 import { MAX_RELEASE_LINKS, RELEASE_LABEL_MAX, storeNameOf } from "@/server/domain/release-day";
 
+import type { ListenersOffer } from "@/server/services/pool-out-now";
 import type { ReleaseDayFormState } from "./actions";
 
 export type ReleaseDayFormValues = Record<string, string>;
@@ -26,6 +27,8 @@ export function ReleaseDayForm({
   track,
   today,
   isOut,
+  listeners,
+  notice,
 }: {
   action: FormAction<ReleaseDayFormState>;
   initial: ReleaseDayFormValues;
@@ -34,6 +37,10 @@ export function ReleaseDayForm({
   today: string;
   /** The track is out already: saving changes the date or the links only. */
   isOut: boolean;
+  /** Null for a track that was never in the pool: nothing to ask. */
+  listeners: ListenersOffer | null;
+  /** The very words that these listeners get. */
+  notice: ReactNode;
 }) {
   const t = useTranslations("tracks.releaseDay.form");
   const errorText = useErrorText();
@@ -93,6 +100,9 @@ export function ReleaseDayForm({
           />
         ))}
       </fieldset>
+      {listeners ? (
+        <TellListeners offer={listeners} notice={notice} isOutThen={date !== "" && date <= today} />
+      ) : null}
       {/* Off while the question is open, so Enter in a field never answers it. */}
       <Button
         ref={saveButton}
@@ -124,6 +134,7 @@ export function ReleaseDayForm({
             {asked.waiting > 0 ? (
               <p className="text-signal">{t("ask.waiting", { count: asked.waiting })}</p>
             ) : null}
+            {asked.listeners > 0 ? <p>{t("ask.listeners", { count: asked.listeners })}</p> : null}
           </div>
           <div className="flex flex-wrap gap-2">
             <Button type="submit" name="confirmed" value={date} pending={pending}>
@@ -141,6 +152,49 @@ export function ReleaseDayForm({
         </div>
       ) : null}
     </form>
+  );
+}
+
+/**
+ * Whether people in the track pool hear that it is out: off until the artist
+ * says so, with how many they are and the very words they read.
+ */
+function TellListeners({
+  offer,
+  notice,
+  isOutThen,
+}: {
+  offer: ListenersOffer;
+  notice: ReactNode;
+  isOutThen: boolean;
+}) {
+  const t = useTranslations("tracks.releaseDay.form.listeners");
+  // Kept here: React puts a form back to its first values after each answer.
+  const [tell, setTell] = useState(offer.agreed);
+  const { told, listeners: count } = offer;
+  return (
+    <fieldset className="flex flex-col gap-3">
+      <legend className="mb-3 font-pixel text-lg">{t("title")}</legend>
+      <input type="hidden" name="asksAboutListeners" value="yes" />
+      <CheckboxField
+        id="tellListeners"
+        label={t("label")}
+        value="yes"
+        checked={tell}
+        onChange={(event) => setTell(event.currentTarget.checked)}
+        aria-describedby="tell-listeners-what"
+      />
+      <div id="tell-listeners-what" className="flex flex-col gap-3 text-sm text-muted-foreground">
+        <p>
+          {told ? t("told", { count: told }) : t("count", { count })}{" "}
+          {told ? null : !isOutThen ? t("ahead") : count > 0 ? t("now", { count }) : null}
+        </p>
+        <p className="border-s-2 ps-3 wrap-anywhere text-foreground">{notice}</p>
+        <p>
+          {t("buttons")} {t("off")}
+        </p>
+      </div>
+    </fieldset>
   );
 }
 
