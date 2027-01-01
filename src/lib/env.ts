@@ -96,8 +96,8 @@ export const envSchema = z
     // The list "Sent to you" in the inbox (ADR-0011). "testers" has it only for
     // platform admins and the people on the list in Admin, Testers.
     SENT_TO_YOU: z.enum(SENT_TO_YOU_MODES).default("testers"),
-    // Private pools (ADR-0012), which are being built: "off" until they can be used.
-    PRIVATE_POOLS: z.enum(PRIVATE_POOLS_MODES).default("off"),
+    // Private pools (ADR-0012), for the same people until they are opened.
+    PRIVATE_POOLS: z.enum(PRIVATE_POOLS_MODES).default("testers"),
     // Sells Pro and Max through Polar (polar.sh), the legal seller. Optional:
     // without the key nothing can be bought (docs/DEPLOY.md, "Selling plans").
     POLAR_ACCESS_TOKEN: oneLine.pipe(z.string().min(10).max(300)).optional(),

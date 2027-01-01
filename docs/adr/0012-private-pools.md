@@ -50,7 +50,7 @@ Somebody hears a track of a private pool when **all** of this is true at that mo
 - It is asked for every request, and again every 2 seconds while sound runs. Nothing about it is kept in the session or in an address.
 - The id of a pool or a track is no secret and opens nothing. **Everybody else gets the answer of a pool that never was**, with the same status and words.
 - The address of a file is never given out. What is sent is what a listening page sends: the lighter copy of a WAV, FLAC or AIFF, never the file itself, and an MP3 as it was uploaded.
-- **Limits from the first sound on.** The step that sends sound also counts what each person got of each track on a day (UTC), and stops at a daily amount for a person and for a track, as the track pool does. The track pool's first day with shorts alone does not apply: the person was invited.
+- **Limits from the first sound on.** The step that sends sound also counts what each person got of each track on a day (UTC), and stops at two daily amounts for that person: of one track, and of all of them together. The track pool also has one for a track over all people; a private pool has at most 200 of them, and each has their own limits. Its first day with shorts alone does not apply either: the person was invited.
 - Two things never ask the rule, because nobody may be kept from them: leaving a pool, and taking out a track of one's own.
 
 ### 3. Getting in
@@ -104,7 +104,7 @@ Somebody hears a track of a private pool when **all** of this is true at that mo
 
 ### 7. Who has it
 
-`PRIVATE_POOLS` is `off`, `testers` or `open`, as with "Sent to you" (ADR-0011): with `testers`, platform admins and the people an admin chose in Admin, Testers. It starts as `off` and becomes `testers` with the step that makes a pool usable. It does not need the track pool: a private pool is there for somebody to whom the track pool is not open.
+`PRIVATE_POOLS` is `off`, `testers` or `open`, as with "Sent to you" (ADR-0011): with `testers`, platform admins and the people an admin chose in Admin, Testers. It was `off` until the step that made a pool usable, and is `testers` since. It does not need the track pool: a private pool is there for somebody to whom the track pool is not open.
 
 Turning it off closes every private pool at once, through the same rule. Nothing is deleted.
 

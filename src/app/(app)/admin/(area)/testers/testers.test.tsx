@@ -55,6 +55,10 @@ it("says where to go for each feature that is being tried, and that nobody is on
   expect(sentToYou).toContain('href="https://app.example.com/pool/inbox?show=sent"');
   expect(sentToYou).toContain("they need Pro or Max too");
   expect(sentToYou).not.toContain("Artist page");
+
+  const privatePools = show(await TesterList({ inTesting: ["privatePools"] }));
+  expect(privatePools).toContain('href="https://app.example.com/pool/private"');
+  expect(privatePools).toContain("Everybody they invite has to be on this list too");
 });
 
 it("adds nobody while nothing is being tried, and still takes addresses off", async () => {
