@@ -11,6 +11,14 @@ export const DEFAULT_POOL_DAYS = 14;
 /** A track that was in the pool comes back after this, so that the time means something. */
 export const POOL_REST_DAYS = 30;
 
+/**
+ * The text an artist agrees to when a track goes in: the rights, and since 2
+ * also that AI did not make it. Another meaning is another number. A track
+ * that is in already stays, and its artist is asked at its next stay.
+ */
+export const STATEMENT_VERSION = 2;
+export const agreedToAiRule = (statementVersion: number): boolean => statementVersion >= 2;
+
 const TRACKS_AT_ONCE: Record<EffectivePlan, number> = {
   basic: 1,
   personal: 1,
@@ -56,7 +64,8 @@ export const putInPoolSchema = z
     // A box that is not ticked is not sent.
     messages: z.literal("yes").optional(),
     ...poolDownloadsSchema.shape,
-    rights: z.literal("yes", { error: "required" }),
+    // The version, so that a page with an older text cannot agree to this one.
+    rights: z.literal(String(STATEMENT_VERSION), { error: "required" }),
   })
   .transform((sent) => ({
     genres: [...new Set([sent.mainGenre, sent.secondGenre, sent.thirdGenre])].filter(

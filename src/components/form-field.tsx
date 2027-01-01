@@ -161,7 +161,9 @@ export function CheckboxField({
           aria-invalid={error ? true : undefined}
           {...inputProps}
         />
-        <Label htmlFor={id}>{label}</Label>
+        <Label htmlFor={id} className="leading-snug">
+          {label}
+        </Label>
       </div>
       <FieldMessages id={id} hint={hint} error={error} />
     </div>

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  STATEMENT_VERSION,
   clipStartSchema,
   closestGenre,
   poolTracksAllowed,
@@ -39,7 +40,7 @@ describe("putInPoolSchema", () => {
     days: "14",
     downloads: "ask",
     downloadFile: "mp3",
-    rights: "yes",
+    rights: String(STATEMENT_VERSION),
   };
 
   it("keeps the main genre first, and each one once", () => {
@@ -66,7 +67,8 @@ describe("putInPoolSchema", () => {
     ["another time", { days: "365" }],
     ["no word about downloads", { downloads: undefined }],
     ["a file there is not", { downloadFile: "stems" }],
-    ["the rights not confirmed", { rights: undefined }],
+    ["a statement nobody made", { rights: undefined }],
+    ["the statement of a page from before the rule about AI", { rights: "yes" }],
     ["a start before the beginning", { clipStart: "-1" }],
     ["half a second", { clipStart: "1.5" }],
     ["no number", { clipStart: "soon" }],

@@ -310,6 +310,8 @@ test("a message is reported, and the admin reads it with what came just before",
   await fitsPhone(admin);
   await shot(admin, "admin-report");
   await reported.getByRole("button", { name: "Delete the message" }).click();
+  // The answer empties the form: what is typed before it would be gone.
+  await expect(reported.getByLabel("Reason for whoever wrote it")).toBeFocused();
   await reported.getByLabel("Reason for whoever wrote it").fill("It is an advert.");
   await reported.getByRole("button", { name: "Delete the message" }).click();
   await expect(admin.getByText("No report is waiting.")).toBeVisible();

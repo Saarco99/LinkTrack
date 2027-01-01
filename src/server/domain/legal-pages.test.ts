@@ -22,6 +22,11 @@ describe("legal page templates", () => {
     expect(template.length).toBeLessThan(LEGAL_BODY_MAX);
   });
 
+  it("has the rule about AI music in the terms", () => {
+    expect(LEGAL_TEMPLATES.terms).toMatch(/wholly or for the most part by AI is not allowed/);
+    expect(LEGAL_TEMPLATES.terms).toMatch(/small helper/);
+  });
+
   it("names no company, person or address, except who carries notifications", () => {
     const every = LEGAL_PAGE_SLUGS.map((slug) => LEGAL_TEMPLATES[slug]).join("\n");
     // The companies that make browsers, and so the same ones for everybody.

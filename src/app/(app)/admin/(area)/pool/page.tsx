@@ -177,6 +177,9 @@ async function Reported({ track }: { track: ReportedTrack }) {
     getTranslations("pool.report.reasons"),
     getFormatter(),
   ]);
+  const waitsForAiRule = track.reports.some(
+    ({ reason, decision }) => reason === "made_by_ai" && decision === null,
+  );
   return (
     <article className="flex min-w-0 flex-col gap-4 pixel-box border bg-card p-4">
       <header className="flex flex-wrap items-start justify-between gap-2">
@@ -238,6 +241,12 @@ async function Reported({ track }: { track: ReportedTrack }) {
             </li>
           ))}
         </ul>
+        {waitsForAiRule ? (
+          <p className="max-w-prose text-sm text-muted-foreground">
+            {t("aiRule")}
+            {track.agreedToAiRule ? null : ` ${t("beforeAiRule")}`}
+          </p>
+        ) : null}
       </div>
       {track.state === "removed" ? (
         <ActionForm

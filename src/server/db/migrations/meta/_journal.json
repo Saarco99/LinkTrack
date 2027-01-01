@@ -631,6 +631,13 @@
       "when": 1798767335540,
       "tag": "0089_pool_feed_totals",
       "breakpoints": true
+    },
+    {
+      "idx": 90,
+      "version": "7",
+      "when": 1798789386203,
+      "tag": "0090_pool_ai_rule",
+      "breakpoints": true
     }
   ]
 }

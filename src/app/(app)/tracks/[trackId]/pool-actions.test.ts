@@ -1,4 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
+import { STATEMENT_VERSION } from "@/server/domain/pool";
 
 const { requireMember, isThere, putInPool, setDownloads, setTakesMessages, takeOutOfPool } =
   vi.hoisted(() => ({
@@ -31,7 +32,12 @@ function form(fields: Record<string, string>): FormData {
   return formData;
 }
 const downloads = { downloads: "ask", downloadFile: "mp3" };
-const filledIn = { mainGenre: "techno", days: "14", rights: "yes", ...downloads };
+const filledIn = {
+  mainGenre: "techno",
+  days: "14",
+  rights: String(STATEMENT_VERSION),
+  ...downloads,
+};
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -61,6 +67,15 @@ it("keeps the box as it was when something else is missing", async () => {
   expect(
     await putInPoolAction(ID, idle, form({ ...filledIn, rights: "", messages: "yes" })),
   ).toMatchObject({ values: { messages: "yes" }, fieldErrors: { rights: "required" } });
+  expect(putInPool).not.toHaveBeenCalled();
+});
+
+it("refuses a track without the statement about the rights and AI, and one with an older text", async () => {
+  for (const rights of ["", "yes", String(STATEMENT_VERSION - 1)]) {
+    expect(await putInPoolAction(ID, idle, form({ ...filledIn, rights }))).toMatchObject({
+      fieldErrors: { rights: "required" },
+    });
+  }
   expect(putInPool).not.toHaveBeenCalled();
 });
 

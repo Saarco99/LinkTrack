@@ -120,6 +120,33 @@ describe("a report", () => {
   });
 });
 
+describe("the rule about AI music", () => {
+  const soundsLikeAi = (userId: string, entryId: string) =>
+    reportTrack({ userId, entryId, reason: "made_by_ai" });
+
+  it("takes nothing out by itself, however many people report it", async () => {
+    const { workspaceId, trackId, entryId } = await inThePool();
+    const people = [await createRegular(), await createRegular(), await createRegular()];
+    for (const person of people) {
+      expect(await soundsLikeAi(person, entryId)).toMatchObject({ ok: true });
+    }
+    expect(await canHear(entryId, people[0]!)).toBe(true);
+    expect(await getPoolStanding(workspaceId, trackId)).toMatchObject({ state: "in" });
+    expect(await waiting()).toMatchObject([
+      { trackId, state: "in", openReports: 3, agreedToAiRule: true },
+    ]);
+  });
+
+  it("leaves a track in that came before the rule, and tells the admin", async () => {
+    const { entryId } = await inThePool();
+    await db().update(poolEntry).set({ statementVersion: 1 }).where(eq(poolEntry.id, entryId));
+    const mara = await createRegular();
+    await soundsLikeAi(mara, entryId);
+    expect(await canHear(entryId, mara)).toBe(true);
+    expect(await waiting()).toMatchObject([{ state: "in", agreedToAiRule: false }]);
+  });
+});
+
 describe("an admin's decision", () => {
   it("takes a track out for everybody, and only an admin brings it back", async () => {
     const { workspaceId, userId, trackId, entryId } = await inThePool();
