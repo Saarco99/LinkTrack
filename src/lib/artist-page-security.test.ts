@@ -9,6 +9,23 @@ describe("artistPageRoute", () => {
   ])("leads %s to %s", (path, route) => {
     expect(artistPageRoute(path)).toBe(route);
   });
+  it.each([
+    "/@..",
+    "/@../dashboard",
+    "/@%2e%2e/dashboard",
+    "/%40../api/health",
+    "/@nova/../dashboard",
+    "/@nova/picture/../../dashboard",
+    "/@nova/picture/%2e%2e",
+    "/@nova%2f..%2fdashboard",
+    "/@nova\\..\\dashboard",
+    "/@/dashboard",
+    "/@nova/settings",
+    "/@nova/picture/1/more",
+    "/@nova/Booking/1",
+  ])("finds nobody at %s", (path) => {
+    expect(artistPageRoute(path)).toBe("/artist-page/-");
+  });
   it.each(["/", "/@", "/nova", "/l/@nova", "/artist-page/nova"])("leaves %s alone", (path) => {
     expect(artistPageRoute(path)).toBeNull();
   });

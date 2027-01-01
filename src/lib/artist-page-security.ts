@@ -10,12 +10,21 @@ export const ARTIST_PAGE_FOLDER = "/artist-page";
 
 /** Some browsers and apps write the at sign as %40. */
 const ARTIST_PAGE_PATH = /^\/(?:@|%40)(?=.)/i;
+/** A name, and the picture or the booking form of one of its parts. There is nothing else. */
+const KNOWN = /^[A-Za-z0-9][A-Za-z0-9._-]*(?:\/(?:picture|booking)\/[A-Za-z0-9-]+)?$/;
+/** No artist can have this name, so its route says what it says for every unknown one. */
+const NOBODY = "-";
 
-/** The route that answers for a path such as /@nova, or null for every other path. */
-export const artistPageRoute = (pathname: string): string | null =>
-  ARTIST_PAGE_PATH.test(pathname)
-    ? pathname.replace(ARTIST_PAGE_PATH, `${ARTIST_PAGE_FOLDER}/`)
-    : null;
+/**
+ * The route that answers for a path such as /@nova, or null for every other
+ * path. The rest of the path becomes part of another one, so only what an
+ * artist page has goes along; "..", for one, would lead out of the folder.
+ */
+export function artistPageRoute(pathname: string): string | null {
+  if (!ARTIST_PAGE_PATH.test(pathname)) return null;
+  const rest = pathname.replace(ARTIST_PAGE_PATH, "");
+  return `${ARTIST_PAGE_FOLDER}/${KNOWN.test(rest) ? rest : NOBODY}`;
+}
 
 export type ArtistPageRouteKind = Exclude<ListenRouteKind, "beacon">;
 
