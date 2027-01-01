@@ -36,7 +36,7 @@ const filledIn = { mainGenre: "techno", days: "14", rights: "yes", ...downloads 
 beforeEach(() => {
   vi.resetAllMocks();
   requireMember.mockResolvedValue({ user: { id: "nova" }, membership: { workspaceId: "ws-1" } });
-  isThere.mockReturnValue(true);
+  isThere.mockResolvedValue(true);
   putInPool.mockResolvedValue({ ok: true });
 });
 
@@ -65,14 +65,14 @@ it("keeps the box as it was when something else is missing", async () => {
 });
 
 it("puts nothing in for somebody the pool is closed to", async () => {
-  isThere.mockReturnValue(false);
+  isThere.mockResolvedValue(false);
   expect(await putInPoolAction(ID, idle, form(filledIn))).toMatchObject({ problem: "not_found" });
   expect(putInPool).not.toHaveBeenCalled();
 });
 
 it("turns messages on and off, and takes a track out, in the own workspace only", async () => {
   // Also while the pool is closed: what is in can always be changed back.
-  isThere.mockReturnValue(false);
+  isThere.mockResolvedValue(false);
   await setTakesMessagesAction(ID, false);
   await setTakesMessagesAction(ID, true);
   await takeOutOfPoolAction(ID);
@@ -93,7 +93,7 @@ it("ignores what the page never sends", async () => {
 });
 
 it("changes who may download a track that is in, also while the pool is closed", async () => {
-  isThere.mockReturnValue(false);
+  isThere.mockResolvedValue(false);
   setDownloads.mockResolvedValue(true);
   const everybody = { downloads: "everybody", downloadFile: "upload" };
   expect(await setDownloadsAction(ID, "idle", form(everybody))).toBe("saved");

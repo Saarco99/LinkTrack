@@ -189,7 +189,7 @@ async function standingOf(
     .from(user)
     .where(eq(user.id, userId));
   if (!account) return { poolOpen: false, shutOut: true };
-  return { poolOpen: poolIsThereFor(account), shutOut: account.shutOut };
+  return { poolOpen: await poolIsThereFor(account, reader), shutOut: account.shutOut };
 }
 
 async function problemOf(

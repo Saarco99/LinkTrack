@@ -537,6 +537,19 @@ export const poolBlock = pgTable("pool_block", {
 });
 
 /**
+ * Who may use the pool while it is for testers only, next to the addresses in
+ * POOL_TESTERS. By address, because an admin adds people who have no account
+ * yet. Goes when an admin takes it off, or with the account.
+ */
+export const poolTester = pgTable("pool_tester", {
+  /** What the admin log names instead of the address, which it may not hold. */
+  id: uuid().primaryKey().defaultRandom(),
+  /** In small letters, as accounts have it. */
+  email: text().notNull().unique(),
+  createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
  * The points of a stay for the Top 10, worked out every hour. The places come
  * from them when somebody looks, so a track that left the pool is in no list.
  * Nothing is lost when these rows are.

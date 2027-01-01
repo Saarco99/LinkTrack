@@ -209,7 +209,7 @@ function createAuth() {
           before: async (newUser, context) => {
             // Until the pool opens, there are no listener accounts to sign up for.
             const listener = await signUpAsListener(context);
-            if (listener && !poolIsOpenTo(newUser.email)) {
+            if (listener && !(await poolIsOpenTo(newUser.email))) {
               throw new APIError("FORBIDDEN", SIGN_UP_REFUSALS.signup_closed);
             }
             const decision = await currentSignUpDecision(newUser.email);

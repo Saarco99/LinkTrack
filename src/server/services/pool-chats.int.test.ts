@@ -44,7 +44,7 @@ import { reportMessage } from "./pool-message-reports";
 let open = true;
 beforeEach(async () => {
   open = true;
-  vi.spyOn(listeners, "poolIsThereFor").mockImplementation(() => open);
+  vi.spyOn(listeners, "poolIsThereFor").mockImplementation(async () => open);
   await db().delete(poolEntry);
   await db().delete(poolChat);
 });

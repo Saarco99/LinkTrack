@@ -5,7 +5,9 @@ import { after } from "next/server";
 import { z } from "zod";
 import { fieldErrorsOf, readForm, type FormState } from "@/lib/form";
 import { requireAdmin } from "@/server/auth/admin";
+import { normalizeEmail } from "@/server/domain/contacts/normalize";
 import { adminReasonSchema } from "@/server/domain/pool-reports";
+import { addPoolTester, removePoolTester } from "@/server/repositories/pool-testers";
 import { sendPoolEmails } from "@/server/services/pool-emails";
 import { decideAboutMessage } from "@/server/services/pool-message-reports";
 import {
@@ -133,5 +135,29 @@ export async function unblockFromPoolAction(userId: string): Promise<void> {
   const { user } = await requireAdmin();
   if (!idSchema.safeParse(userId).success) return;
   await unblockFromPool({ userId, adminUserId: user.id });
+  refresh();
+}
+
+/** Opens the pool to one more address while it is for testers only. Nobody gets an email. */
+export async function addTesterAction(
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const { user } = await requireAdmin();
+  const { values, input } = readForm(formData, ["email"]);
+  const refused = (email: string) =>
+    ({ status: "error", values, fieldErrors: { email } }) satisfies FormState;
+  const address = normalizeEmail(input.email ?? "");
+  if (!address.ok) return refused("invalid");
+  const email = address.value.normalized;
+  if (!(await addPoolTester({ email, adminUserId: user.id }))) return refused("already");
+  refresh();
+  return { status: "saved" };
+}
+
+export async function removeTesterAction(id: string): Promise<void> {
+  const { user } = await requireAdmin();
+  if (!idSchema.safeParse(id).success) return;
+  await removePoolTester({ id, adminUserId: user.id });
   refresh();
 }

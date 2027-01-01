@@ -610,6 +610,13 @@
       "when": 1798723028059,
       "tag": "0086_pool_lighter_sound",
       "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1798762497558,
+      "tag": "0087_pool_testers",
+      "breakpoints": true
     }
   ]
 }

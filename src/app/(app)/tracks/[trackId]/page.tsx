@@ -14,7 +14,7 @@ import { ListeningHeatMap } from "@/components/tracking/listening-heat-map";
 import { TrackSoundCloudSignals } from "@/components/soundcloud/soundcloud-signals";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { answersPlainPost } from "@/lib/plain-post";
-import { requireMember } from "@/server/auth/session";
+import { poolIsThereForSignedIn, requireMember } from "@/server/auth/session";
 import { localDateIn } from "@/server/domain/release-day";
 import { listenerPlaybackOf } from "@/server/domain/stream-copy";
 import { isAiffLink } from "@/server/domain/track-assets";
@@ -37,7 +37,6 @@ import {
 import { draftFromPresetAction } from "../../campaigns/presets/actions";
 import { TrackForm, type TrackFormValues } from "../track-form";
 import { AddAssetForm } from "./add-asset-form";
-import { poolIsThereFor } from "@/server/services/listeners";
 import { marksAreOn } from "@/server/services/marked-downloads";
 import { AudioUpload } from "./audio-upload";
 import { RemoveLink } from "./remove-link";
@@ -83,19 +82,31 @@ async function TrackDetail({
     getTranslations("tracks"),
   ]);
   if (!z.uuid().safeParse(trackId).success) notFound();
-  const [track, assets, presets, audio, storage, heatMap, heatT, releaseDay, marksOn, timeZone] =
-    await Promise.all([
-      getTrack(membership.workspaceId, trackId),
-      listTrackAssets(membership.workspaceId, trackId),
-      listPresets(membership.workspaceId),
-      getTrackAudio(membership.workspaceId, trackId),
-      storageUsage(membership.workspaceId),
-      loadListeningHeatMap(membership.workspaceId, trackId),
-      getTranslations("heatMap"),
-      getReleaseDay(membership.workspaceId, trackId),
-      marksAreOn(),
-      getWorkspaceTimeZone(membership.workspaceId),
-    ]);
+  const [
+    track,
+    assets,
+    presets,
+    audio,
+    storage,
+    heatMap,
+    heatT,
+    releaseDay,
+    marksOn,
+    timeZone,
+    poolIsThere,
+  ] = await Promise.all([
+    getTrack(membership.workspaceId, trackId),
+    listTrackAssets(membership.workspaceId, trackId),
+    listPresets(membership.workspaceId),
+    getTrackAudio(membership.workspaceId, trackId),
+    storageUsage(membership.workspaceId),
+    loadListeningHeatMap(membership.workspaceId, trackId),
+    getTranslations("heatMap"),
+    getReleaseDay(membership.workspaceId, trackId),
+    marksAreOn(),
+    getWorkspaceTimeZone(membership.workspaceId),
+    poolIsThereForSignedIn(user),
+  ]);
   const drafted = Number(query.drafted);
   if (!track) notFound();
   if (track.isSample) return <SampleTrack track={track} />;
@@ -266,7 +277,7 @@ async function TrackDetail({
         workspaceId={membership.workspaceId}
         track={track}
         audio={audio}
-        open={poolIsThereFor(user)}
+        open={poolIsThere}
         marksOn={marksOn}
       />
 

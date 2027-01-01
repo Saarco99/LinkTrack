@@ -28,6 +28,7 @@ import type { Side } from "@/server/domain/pool-chat";
 import { LISTENER_NEWS } from "@/server/domain/pool-news";
 import { forgetListenerMarks } from "@/server/repositories/download-marks";
 import { keepTotalsOf } from "@/server/repositories/pool-totals";
+import { forgetPoolTester, isPoolTester } from "@/server/repositories/pool-testers";
 
 type Transaction = Parameters<Parameters<ReturnType<typeof db>["transaction"]>[0]>[0];
 
@@ -50,15 +51,24 @@ export function poolIsOpenToEverybody(): boolean {
   return env().POOL_MODE === "open";
 }
 
-/** Whether the pool exists for this address; until it opens, only for the testers. */
-export function poolIsOpenTo(email: string): boolean {
+/**
+ * Whether the pool exists for this address. Until it opens, only for the
+ * testers: those in the settings, and those an admin added.
+ */
+export async function poolIsOpenTo(
+  email: string,
+  reader: Pick<Transaction, "select"> = db(),
+): Promise<boolean> {
   const { POOL_MODE: mode, POOL_TESTERS: testers } = env();
-  return poolOpenTo(email, { mode, testers });
+  if (poolOpenTo(email, { mode, testers })) return true;
+  return mode === "testers" && isPoolTester(email, reader);
 }
 
 /** Whether the pool is there for this account. Google may sign in an address that it has not confirmed. */
-export const poolIsThereFor = (account: { email: string; emailVerified: boolean }): boolean =>
-  account.emailVerified && poolIsOpenTo(account.email);
+export const poolIsThereFor = async (
+  account: { email: string; emailVerified: boolean },
+  reader?: Pick<Transaction, "select">,
+): Promise<boolean> => account.emailVerified && poolIsOpenTo(account.email, reader);
 
 /** Why an admin shut this account out of the pool, or null. */
 export async function poolBlockReason(userId: string): Promise<string | null> {
@@ -411,7 +421,11 @@ export async function leavePool(input: {
           ),
         );
     } else {
-      await tx.delete(user).where(eq(user.id, input.userId));
+      const [gone] = await tx
+        .delete(user)
+        .where(eq(user.id, input.userId))
+        .returning({ email: user.email });
+      if (gone) await forgetPoolTester(gone.email, tx);
     }
     return { ok: true, accountDeleted: !membership };
   });

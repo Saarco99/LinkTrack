@@ -85,6 +85,9 @@ const loadSession = cache(async (): Promise<SignedIn | null> => {
 
 const loadMembership = cache(getActiveMembership);
 
+const loadPoolIsThere = cache((email: string, emailVerified: boolean) =>
+  poolIsThereFor({ email, emailVerified }),
+);
 const loadListenerProfile = cache(getListenerProfile);
 const loadPoolBlock = cache(poolBlockReason);
 const loadHasChat = cache(workspaceHasChat);
@@ -103,6 +106,10 @@ export async function requireMember(): Promise<CurrentMember> {
   return { ...signedIn, membership };
 }
 
+/** Whether the pool is there for the signed-in account. Asked once for each page, however many parts need it. */
+export const poolIsThereForSignedIn = (user: SignedIn["user"]): Promise<boolean> =>
+  loadPoolIsThere(user.email, user.emailVerified);
+
 /** The same check for route handlers, which answer 401 instead of redirecting. */
 export async function findMember(): Promise<CurrentMember | null> {
   const signedIn = await loadSession();
@@ -112,8 +119,8 @@ export async function findMember(): Promise<CurrentMember | null> {
 
 /** The account's listener side, or null when it has none and the pool is not open to it. */
 async function listenerSide(signedIn: SignedIn): Promise<CurrentListener | null> {
-  const isThere = poolIsThereFor(signedIn.user);
-  const [profile, blocked] = await Promise.all([
+  const [isThere, profile, blocked] = await Promise.all([
+    poolIsThereForSignedIn(signedIn.user),
     loadListenerProfile(signedIn.user.id),
     loadPoolBlock(signedIn.user.id),
   ]);

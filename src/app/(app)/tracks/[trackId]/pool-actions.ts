@@ -48,7 +48,8 @@ export async function putInPoolAction(
   const { values, input } = readForm(formData, FIELDS);
   const refused = (problem: PoolProblem | "not_found" | null, fieldErrors: FieldErrors = {}) =>
     ({ status: "error", values, fieldErrors, problem }) as const;
-  if (!poolIsThereFor(user) || !idSchema.safeParse(trackId).success) return refused("not_found");
+  if (!idSchema.safeParse(trackId).success || !(await poolIsThereFor(user)))
+    return refused("not_found");
   const parsed = putInPoolSchema.safeParse(input);
   if (!parsed.success) return refused(null, fieldErrorsOf(parsed.error));
   const { workspaceId } = membership;
