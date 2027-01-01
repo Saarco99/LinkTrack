@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, sql, sum } from "drizzle-orm";
+import { and, eq, lt, not, sql, sum } from "drizzle-orm";
 import { processState } from "@/lib/process-state";
 import { createRateLimiter } from "@/lib/rate-limit";
 import { verifyListenSession } from "@/server/crypto/listening";
@@ -194,4 +194,15 @@ export async function recordPrivateBeacon(input: {
     const change = row && added(row);
     if (change) await tx.update(privatePoolListen).set(change).where(thatDay);
   });
+}
+
+/**
+ * Forgets how much sound somebody was sent of a track they did not play. The
+ * limits need that for its day, and an artist never reads it. Also while
+ * private pools are off.
+ */
+export async function tidyPrivateListens(): Promise<void> {
+  await db()
+    .delete(privatePoolListen)
+    .where(and(not(privatePoolListen.played), lt(privatePoolListen.day, sql`${today} - 1`)));
 }

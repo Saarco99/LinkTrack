@@ -32,6 +32,7 @@ import {
   recordPrivateBeacon,
   streamPrivateArtwork,
   streamPrivateTrack,
+  tidyPrivateListens,
 } from "./private-pool-sound";
 import {
   addTrackToPrivatePool,
@@ -258,6 +259,22 @@ describe("the limits of a day", () => {
     await got(made, listenerId, PRIVATE_TRACK_BYTES_A_DAY);
     expect(await statusOf(ask(made, listenerId))).toBe(429);
     expect(await statusOf(ask(made, maker.userId))).toBe(200);
+  });
+
+  it("are forgotten after two days, and a play is not", async () => {
+    const made = await createPool();
+    const { listenerId, maker, trackId } = made;
+    await got(made, listenerId, 1_000, sql`${today} - 2`);
+    await got(made, listenerId, 2_000, sql`${today} - 1`);
+    await got(made, maker.userId, 3_000, sql`${today} - 2`);
+    await db()
+      .update(privatePoolListen)
+      .set({ played: true, heardAt: new Date() })
+      .where(eq(privatePoolListen.userId, maker.userId));
+    setting.mode = "off";
+    await tidyPrivateListens();
+    const kept = (await rowsOf(trackId)).map(({ bytesServed }) => bytesServed);
+    expect(kept.sort()).toEqual([2_000, 3_000]);
   });
 
   it("end everything for one person who got far too much of many tracks", async () => {
