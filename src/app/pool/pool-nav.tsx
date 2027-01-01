@@ -60,10 +60,10 @@ export function PoolNav({
       person={{
         name,
         pictureId,
-        // An artist has the same menu on both sides, and their listener settings under You.
+        // An artist has the same menu on both sides, and their listener account in the bar.
         places: isArtist
           ? artistPlaces
-          : { own: [{ href: YOU.href, icon: YOU.icon, label: t("settings") }] },
+          : { own: [{ href: YOU.href, icon: YOU.icon, label: t("you") }] },
       }}
       sidebar={<SidebarPlaces places={places} />}
       way={isArtist ? { href: "/dashboard", icon: "disc", label: t("artist") } : undefined}

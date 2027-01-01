@@ -632,7 +632,7 @@ test("Not for me takes a track away, and the settings bring it back", async () =
   await expect(computer.getByRole("feed")).toBeFocused();
   await expectOnScreen(computer, "Glasshouse");
   await expect(computer.getByRole("heading", { name: /^Night Drive/ })).toHaveCount(0);
-  await computer.getByRole("link", { name: "You", exact: true }).click();
+  await computer.getByRole("link", { name: "Listener account", exact: true }).click();
   const hidden = computer.getByRole("region", { name: "Tracks you don't want to see" });
   await expect(hidden.getByText("Your feed leaves out 1 track")).toBeVisible();
   await hidden.getByRole("button", { name: "Show them again" }).click();
@@ -865,7 +865,7 @@ test("the player of the artist's own pages falls silent on the way to the pool",
   const audio = (await artist.locator("audio").elementHandle())!;
   const paused = () => audio.evaluate((element: HTMLAudioElement) => element.paused);
   await expect.poll(paused).toBe(false);
-  await artist.getByRole("link", { name: /^Pool/ }).click();
+  await artist.getByRole("link", { name: /^Feed/ }).click();
   await expect(artist.getByRole("feed")).toBeVisible();
   expect(await paused()).toBe(true);
 });
@@ -994,9 +994,9 @@ test("more tracks come before the end, each of them once", async () => {
   await expectOnScreen(computer, "Sketch K");
   await like.click();
   await expect(like).toHaveAttribute("aria-pressed", "true");
-  await computer.getByRole("link", { name: "You", exact: true }).click();
-  await expect(computer.getByRole("heading", { name: "Listener settings" })).toBeVisible();
-  await computer.getByRole("link", { name: "Pool", exact: true }).click();
+  await computer.getByRole("link", { name: "Listener account", exact: true }).click();
+  await expect(computer.getByRole("heading", { name: "Listener account" })).toBeVisible();
+  await computer.getByRole("link", { name: "Feed", exact: true }).click();
   await computer.getByRole("link", { name: "New", exact: true }).click();
   await expect(computer).toHaveURL(/order=new/);
   // What this listener has not heard yet comes first.

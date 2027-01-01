@@ -501,7 +501,7 @@ export const poolNotification = pgTable(
 /**
  * What the artist agreed on the release day form that listeners of the pool may
  * know once the track is out: the notice to those who liked it, and the store
- * buttons in "My tracks". Without a row, or without `agreed_at`, they learn
+ * buttons in "Saved". Without a row, or without `agreed_at`, they learn
  * nothing.
  */
 export const poolOutNow = pgTable(

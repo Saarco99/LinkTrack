@@ -16,7 +16,7 @@ const view = (change: Partial<MineView> = {}): MineView => ({ ...readMineView({}
 const titles = (all: MineFacts[], change: Partial<MineView> = {}) =>
   minePage(all, view(change)).tracks.map(({ title }) => title);
 
-describe("the address of My tracks", () => {
+describe("the address of Saved", () => {
   it("holds the list, the order, the search and the page, and nothing that is usual", () => {
     expect(mineAddress({})).toBe("/pool/mine");
     expect(mineAddress(view())).toBe("/pool/mine");
@@ -32,7 +32,7 @@ describe("the address of My tracks", () => {
   });
 });
 
-describe("a list of My tracks", () => {
+describe("a list of Saved", () => {
   const all = [
     track("Kept", { likedAt: null, keptAt: at(3) }),
     track("Liked", { likedAt: at(2) }),

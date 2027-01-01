@@ -3,7 +3,7 @@ import { pageWindow, type PageWindow } from "@/lib/pages";
 import { keyOrder, keyPlaceOf, type KeyPlace } from "./musical-key";
 
 /*
- * "My tracks" in the pool (#366): which of a listener's tracks the page shows,
+ * "Saved" in the pool (#366): which of a listener's tracks the page shows,
  * and in what order. It looks only at what the page may show: a track that has
  * left the pool has a title and a name, and no tempo or key to find it by.
  */

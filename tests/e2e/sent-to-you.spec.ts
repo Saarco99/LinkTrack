@@ -59,7 +59,7 @@ test("an artist without the pool plays a promo and answers it in the list", asyn
   await expect(page.getByRole("heading", { name: "Inbox", level: 1 })).toBeVisible();
   await expect(page.getByText(`Every promo that artists sent to ${email}`)).toBeVisible();
   // Nothing of the pool is there, and with one part there are no tabs.
-  await expect(page.getByRole("link", { name: /Messages|Notifications|My tracks/ })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /Messages|Notifications|Saved/ })).toHaveCount(0);
   await expect(page.getByText("Email about new messages")).toHaveCount(0);
 
   const row = rowOf(page);

@@ -204,8 +204,8 @@ test("a listener finds it by genre and hears it", async () => {
   expect(new URL(answer.url()).pathname).toMatch(/^\/pool\/tracks\/[0-9a-f-]{36}\/audio$/);
   await expect.poll(async () => (await soundOf(listener))?.at ?? 0).toBeGreaterThan(0.3);
   // Another page of the pool: the sound stops with the page.
-  await listener.getByRole("link", { name: "You", exact: true }).click();
-  await expect(listener.getByRole("heading", { name: "Listener settings" })).toBeVisible();
+  await listener.getByRole("link", { name: "Listener account", exact: true }).click();
+  await expect(listener.getByRole("heading", { name: "Listener account" })).toBeVisible();
   await expectSilence(listener);
   // Back in the feed, the track on the screen is the one that is heard.
   await listener.goBack();
@@ -260,8 +260,8 @@ test("a listener likes it, and the artist gets numbers without a name", async ()
     timeout: 20_000,
   });
   await expectSilence(listener);
-  await listener.getByRole("link", { name: "You", exact: true }).click();
-  await expect(listener.getByRole("heading", { name: "Listener settings" })).toBeVisible();
+  await listener.getByRole("link", { name: "Listener account", exact: true }).click();
+  await expect(listener.getByRole("heading", { name: "Listener account" })).toBeVisible();
 
   const row = artist.locator("section", {
     has: artist.getByRole("heading", { name: "Track pool" }),
@@ -357,7 +357,7 @@ test("nobody meets a Top 10, also with its old address", async () => {
 test("a listener finds their tracks again, and clears the history", async () => {
   await listener.setViewportSize(PHONE);
   await listener.goto("/pool");
-  await listener.getByRole("link", { name: "My tracks" }).click();
+  await listener.getByRole("link", { name: "Saved" }).click();
   // One row for the track, with all they did.
   const mine = listener.getByRole("region", { name: "All your tracks" });
   const history = listener.getByRole("region", { name: "Your history" });
@@ -379,7 +379,7 @@ test("a listener finds their tracks again, and clears the history", async () => 
   // The rest of the pool is there all the same.
   await expect(card.getByRole("button", { name: "Play Night Drive" })).toBeVisible();
 
-  await listener.getByRole("link", { name: "My tracks" }).click();
+  await listener.getByRole("link", { name: "Saved" }).click();
   const clear = history.getByRole("button", { name: "Clear my history" });
   await expect(history.getByText("the tracks you keep")).toBeVisible();
   await clear.click();

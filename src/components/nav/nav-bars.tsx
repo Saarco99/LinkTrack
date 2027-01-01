@@ -79,7 +79,7 @@ function TabLink({ place }: { place: NavPlace }) {
       href={place.href}
       aria-current={place.current}
       className={cn(
-        "group relative flex min-h-11 flex-col items-center gap-1.5 py-2.5 font-pixel text-[0.65rem] leading-none [-webkit-tap-highlight-color:transparent] active:bg-sidebar-accent",
+        "group relative flex min-h-11 flex-col items-center gap-1.5 px-1 py-2.5 font-pixel text-[0.65rem] leading-none [-webkit-tap-highlight-color:transparent] active:bg-sidebar-accent",
         FOCUS,
         "focus-visible:ring-inset",
         active
@@ -214,7 +214,13 @@ export function NavBars({
         data-tab-bar
         className={cn(TAB_BAR, "bg-sidebar/95 pb-[env(safe-area-inset-bottom)] backdrop-blur")}
       >
-        <ul className="grid auto-cols-fr grid-flow-col">
+        {/* Few places give a long name its room. Many share the screen, also with large text. */}
+        <ul
+          className={cn(
+            "grid grid-flow-col",
+            tabs.length > 4 ? "auto-cols-fr" : "auto-cols-[minmax(max-content,1fr)]",
+          )}
+        >
           {tabs.map((place) => (
             <li key={place.href}>
               <TabLink place={place} />
