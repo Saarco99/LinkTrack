@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CLIP_KBITS, createClipEncoder, cutOut } from "./clip-encoder";
-import { plainWav, sampleAt, type PcmFormat } from "./wav";
+import { plainHeader, plainWav, sampleAt, type PcmFormat } from "./wav";
 
 // Some tests start real programs, which is slow while the whole suite runs.
 vi.setConfig({ testTimeout: 40_000 });
@@ -77,6 +77,18 @@ describe("cutOut", () => {
       await expect(cutOut(inPieces(bytes, 99), part)).rejects.toMatchObject({ reason: "failed" });
     }
   });
+});
+
+it("refuses more sound than LAME takes, before any of it is kept", async () => {
+  const wide: PcmFormat = { sampleRate: 192_000, channels: 8, bits: 32, float: false };
+  let given = 0;
+  async function* endless() {
+    yield plainHeader(60 * wide.sampleRate * 32, wide);
+    for (; given < 100; given += 1) yield Buffer.alloc(1024);
+  }
+  const cut = cutOut(endless(), { startSeconds: 0, seconds: 45 });
+  await expect(cut).rejects.toMatchObject({ reason: "failed" });
+  expect(given).toBe(0);
 });
 
 describe("clip encoder", () => {

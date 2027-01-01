@@ -2,12 +2,12 @@ import { decodeStep } from "./marking-tool";
 import { findProgram, ProgramError, readProgram, runPipe } from "./programs";
 import { POOL_KBITS } from "./stream-encoder";
 import {
-  fadedInto,
+  fadeFromSilence,
   frameBytes,
   PLAIN_HEADER_BYTES,
+  plainHeader,
   plainHeaderFormat,
   plainHeaderSoundBytes,
-  plainWav,
 } from "./wav";
 
 /*
@@ -25,8 +25,8 @@ export const CLIP_KBITS = POOL_KBITS;
 
 /** The end of a long file is read all the same, on a slow, shared core. */
 const TIMEOUT_MS = 5 * 60_000;
-/** 45 seconds at 192 kHz with 32 bits and 8 channels, and some room. */
-const MAX_BYTES = 320 * 1024 ** 2;
+/** 45 seconds at 192 kHz with 32 bits in stereo, and some room. LAME takes no more channels. */
+const MAX_BYTES = 80 * 1024 ** 2;
 
 export interface ClipEncoder {
   /** Writes `seconds` of any uploaded file, from `startSeconds` on, to `output`. */
@@ -42,7 +42,8 @@ export interface ClipEncoder {
 /**
  * That part of a WAV as it is unpacked, as a WAV of its own that begins and
  * ends in silence. A part past the end moves forward to the last seconds.
- * Fails when the sound breaks off before the part is whole.
+ * Fails when the sound breaks off before the part is whole. The part is in
+ * memory only once: the worker has little, and some parts are large.
  */
 export async function cutOut(
   wav: AsyncIterable<Buffer>,
@@ -52,7 +53,7 @@ export async function cutOut(
   let format = null;
   let skip = 0;
   let missing = 0;
-  const kept: Buffer[] = [];
+  let clip = Buffer.alloc(0);
   for await (const piece of wav) {
     let sound = piece;
     if (head !== null) {
@@ -68,19 +69,21 @@ export async function cutOut(
       skip = start * size;
       missing = wanted * size;
       if (missing === 0 || missing > MAX_BYTES) throw new ProgramError("failed");
+      clip = Buffer.alloc(PLAIN_HEADER_BYTES + missing);
+      plainHeader(missing, format).copy(clip);
       sound = head.subarray(PLAIN_HEADER_BYTES);
       head = null;
     }
     const skipped = Math.min(skip, sound.length);
     skip -= skipped;
     const taken = sound.subarray(skipped, skipped + missing);
+    taken.copy(clip, clip.length - missing);
     missing -= taken.length;
-    if (taken.length > 0) kept.push(taken);
     if (missing === 0) break;
   }
   if (format === null || missing > 0) throw new ProgramError("failed");
-  const sound = Buffer.concat(kept);
-  return plainWav(fadedInto(Buffer.alloc(sound.length), sound, format), format);
+  fadeFromSilence(clip.subarray(PLAIN_HEADER_BYTES), format);
+  return clip;
 }
 
 export function createClipEncoder(programs: { audiowmark: string; lame: string }): ClipEncoder {
