@@ -1,13 +1,15 @@
 import "server-only";
-import { and, asc, desc, eq, isNull, not, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, isNull, not, or, sql, type SQL } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import { env } from "@/lib/env";
 import { db } from "@/server/db/client";
 import {
   artistProfile,
+  listenerProfile,
   poolBlock,
   poolEntry,
   privatePool,
+  privatePoolInvite,
   privatePoolMember,
   privatePoolTrack,
   track,
@@ -20,6 +22,8 @@ import type { PrivatePoolRole } from "@/server/domain/private-pool";
 import { hasPlayableFile } from "./playable-file";
 import { ownerShutOutOf } from "./shut-out";
 import { testerCondition } from "./testers";
+
+type Reader = Pick<ReturnType<typeof db>, "select">;
 
 /*
  * Private pools (ADR-0012): who is in which one, and what they may hear there.
@@ -45,6 +49,16 @@ function isLetIn(): SQL {
     and ${tries}`;
 }
 
+/** Whether somebody may make a pool or join one. */
+export async function takesPartNow(userId: string, reader: Reader = db()): Promise<boolean> {
+  if (env().PRIVATE_POOLS === "off") return false;
+  const [row] = await reader
+    .select({ id: user.id })
+    .from(user)
+    .where(and(eq(user.id, userId), isLetIn()));
+  return row !== undefined;
+}
+
 /**
  * The account in this column of another table takes part. Whoever made a pool
  * or added a track has to as well, or their music would play on where they
@@ -65,18 +79,21 @@ const joinPool = and(
   eq(privatePool.id, privatePoolMember.poolId),
 );
 
-function poolsOf(userId: string, which?: SQL) {
-  return db()
+/** What somebody is in a pool, in a query that has both tables. */
+export const roleInPool = sql<PrivatePoolRole>`case
+  when ${privatePool.makerId} = ${privatePoolMember.userId} then 'maker'
+  when ${privatePoolMember.isManager} then 'manager'
+  else 'member' end`;
+
+function poolsOf(userId: string, which?: SQL, reader: Reader = db()) {
+  return reader
     .select({
       id: privatePool.id,
       /** Whose plan it came with, not the workspace of the person who asks. */
       workspaceId: privatePool.workspaceId,
       name: privatePool.name,
       adders: privatePool.adders,
-      role: sql<PrivatePoolRole>`case
-        when ${privatePool.makerId} = ${privatePoolMember.userId} then 'maker'
-        when ${privatePoolMember.isManager} then 'manager'
-        else 'member' end`,
+      role: roleInPool,
     })
     .from(privatePoolMember)
     .innerJoin(privatePool, joinPool)
@@ -88,8 +105,9 @@ export type PrivatePoolInside = Awaited<ReturnType<typeof poolsOf>>[number];
 export async function findPrivatePool(
   userId: string,
   poolId: string,
+  reader?: Reader,
 ): Promise<PrivatePoolInside | null> {
-  const [found] = await poolsOf(userId, eq(privatePool.id, poolId));
+  const [found] = await poolsOf(userId, eq(privatePool.id, poolId), reader);
   return found ?? null;
 }
 
@@ -109,6 +127,25 @@ const wasTakenOutByAdmin = sql`exists (
   where ${poolEntry.workspaceId} = ${privatePoolTrack.workspaceId}
     and ${poolEntry.trackId} = ${privatePoolTrack.trackId}
     and ${poolEntry.removedAt} is not null)`;
+
+/** What everybody in the pool may hear of it, in a query that has `track` and `track_audio`. */
+const canBeHeard = () =>
+  and(
+    takesPart(privatePoolTrack.addedBy),
+    adderIsOfTheArtist,
+    not(ownerShutOutOf(privatePoolTrack.workspaceId)),
+    isNull(track.archivedAt),
+    hasPlayableFile,
+    not(wasTakenOutByAdmin),
+  );
+const joinTrack = and(
+  eq(track.workspaceId, privatePoolTrack.workspaceId),
+  eq(track.id, privatePoolTrack.trackId),
+);
+const joinAudio = and(
+  eq(trackAudio.workspaceId, track.workspaceId),
+  eq(trackAudio.trackId, track.id),
+);
 
 function tracksFor(userId: string, which: SQL) {
   return db()
@@ -131,30 +168,10 @@ function tracksFor(userId: string, which: SQL) {
     .from(privatePoolTrack)
     .innerJoin(privatePoolMember, eq(privatePoolMember.poolId, privatePoolTrack.poolId))
     .innerJoin(privatePool, joinPool)
-    .innerJoin(
-      track,
-      and(
-        eq(track.workspaceId, privatePoolTrack.workspaceId),
-        eq(track.id, privatePoolTrack.trackId),
-      ),
-    )
-    .innerJoin(
-      trackAudio,
-      and(eq(trackAudio.workspaceId, track.workspaceId), eq(trackAudio.trackId, track.id)),
-    )
+    .innerJoin(track, joinTrack)
+    .innerJoin(trackAudio, joinAudio)
     .leftJoin(artistProfile, eq(artistProfile.workspaceId, privatePoolTrack.workspaceId))
-    .where(
-      and(
-        isInside(userId),
-        which,
-        takesPart(privatePoolTrack.addedBy),
-        adderIsOfTheArtist,
-        not(ownerShutOutOf(privatePoolTrack.workspaceId)),
-        isNull(track.archivedAt),
-        hasPlayableFile,
-        not(wasTakenOutByAdmin),
-      ),
-    );
+    .where(and(isInside(userId), which, canBeHeard()));
 }
 export type PrivateTrack = Awaited<ReturnType<typeof tracksFor>>[number];
 
@@ -170,3 +187,62 @@ export const listPrivateTracks = (userId: string, poolId: string): Promise<Priva
     desc(privatePoolTrack.addedAt),
     desc(privatePoolTrack.id),
   );
+
+/**
+ * What an open link leads to. Whoever made it is in the pool and may invite
+ * now, they and the one who made the pool take part, and its time is not over.
+ * Whether the pool takes somebody new is a question of its plan, which
+ * services/private-pools.ts asks as well.
+ */
+export async function findOpenInvitation(tokenHash: string, reader: Reader = db()) {
+  const [found] = await reader
+    .select({
+      id: privatePoolInvite.id,
+      poolId: privatePool.id,
+      workspaceId: privatePool.workspaceId,
+      poolName: privatePool.name,
+      inviterId: privatePoolInvite.invitedBy,
+      inviter: listenerProfile.publicName,
+      forWhom: privatePoolInvite.forWhom,
+      createdAt: privatePoolInvite.createdAt,
+    })
+    .from(privatePoolInvite)
+    .innerJoin(
+      privatePoolMember,
+      and(
+        eq(privatePoolMember.poolId, privatePoolInvite.poolId),
+        eq(privatePoolMember.userId, privatePoolInvite.invitedBy),
+      ),
+    )
+    .innerJoin(privatePool, joinPool)
+    .innerJoin(listenerProfile, eq(listenerProfile.userId, privatePoolMember.userId))
+    .where(
+      and(
+        eq(privatePoolInvite.tokenHash, tokenHash),
+        gt(privatePoolInvite.expiresAt, sql`now()`),
+        or(privatePoolMember.isManager, eq(privatePool.makerId, privatePoolMember.userId)),
+        takesPart(privatePoolMember.userId),
+        takesPart(privatePool.makerId),
+      ),
+    );
+  return found ?? null;
+}
+
+/** How many people are in a pool, and how many tracks they can hear. Two numbers, for an invitation. */
+export async function countInPrivatePool(
+  poolId: string,
+): Promise<{ people: number; tracks: number }> {
+  const [[members], [tracks]] = await Promise.all([
+    db()
+      .select({ value: count() })
+      .from(privatePoolMember)
+      .where(eq(privatePoolMember.poolId, poolId)),
+    db()
+      .select({ value: count() })
+      .from(privatePoolTrack)
+      .innerJoin(track, joinTrack)
+      .innerJoin(trackAudio, joinAudio)
+      .where(and(eq(privatePoolTrack.poolId, poolId), canBeHeard())),
+  ]);
+  return { people: members?.value ?? 0, tracks: tracks?.value ?? 0 };
+}

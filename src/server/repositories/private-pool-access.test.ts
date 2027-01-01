@@ -10,6 +10,7 @@ import { expect, it } from "vitest";
 const READERS = [
   "src/server/db/schema/private-pool.ts",
   "src/server/repositories/private-pool-access.ts",
+  "src/server/services/private-pools.ts",
 ];
 
 const TABLES = /\bprivatePool(?:Member|Invite|TakenOut|Track)?\b|\bprivate_pool/;
