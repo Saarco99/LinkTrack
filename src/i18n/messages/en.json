@@ -2320,6 +2320,7 @@
       "messages": "Messages",
       "notifications": "Notifications",
       "new": "{count, plural, one {# new} other {# new}}",
+      "came": "{count, plural, one {# new notification} other {# new notifications}}",
       "noneListener": "No messages yet. Press \"Message\" on a track in the pool to start a chat.",
       "noneArtist": "No messages yet. Listeners can write to you from your tracks in the pool, and you can write to artists from theirs.",
       "noneNew": "Nothing new. We tell you here when an artist lets you download a track, when a track you like leaves the pool soon or comes out, and how your own tracks do.",

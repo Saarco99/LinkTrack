@@ -3,7 +3,7 @@ import { createRateLimiter } from "@/lib/rate-limit";
 import { findInbox } from "@/server/auth/session";
 import { countNew } from "@/server/services/pool-news";
 
-/** A page asks about once a minute: enough for many windows. */
+/** A browser asks four times a minute, and once more when somebody comes back: enough for many devices. */
 const limiter = processState("pool-count-limit", () =>
   createRateLimiter({ limit: 60, windowMs: 60_000 }),
 );

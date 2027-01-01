@@ -207,7 +207,7 @@ function messageConditions(
 }
 
 /** Newest first. The index message_workspace_id_latest_idx has the same expression. */
-const latestAt = sql`coalesce(${message.sentAt}, ${message.updatedAt}, ${message.createdAt})`;
+export const latestAt = sql`coalesce(${message.sentAt}, ${message.updatedAt}, ${message.createdAt})`;
 
 /**
  * The filtered messages with only what the filters ask for. The rest of a row

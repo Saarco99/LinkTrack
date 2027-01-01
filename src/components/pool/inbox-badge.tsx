@@ -1,62 +1,22 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect } from "react";
+import { createLiveQuestion, useAsking, useLiveAnswer } from "@/components/live-question";
 import type { InboxCount } from "@/server/services/pool-news";
-import { useIsLookedAt } from "./use-is-looked-at";
 
 /*
  * How much is new in the inbox. The server says it with the page; reading a
  * chat or the notifications says it again, without a new page. A layout stays
  * while somebody moves around, so the number also asks by itself.
  */
-let newest: InboxCount | null = null;
-const watching = new Set<() => void>();
-const watch = (changed: () => void) => {
-  watching.add(changed);
-  return () => watching.delete(changed);
-};
+const question = createLiveQuestion<InboxCount>("/pool/inbox/count");
 
 /** Shows this number at every way into the inbox. */
-export function setInboxCount(answer: InboxCount): void {
-  if (newest && newest.at > answer.at) return;
-  newest = answer;
-  for (const changed of watching) changed();
-}
+export const setInboxCount = question.hear;
 
-export function useInboxCount(fromServer: InboxCount): InboxCount {
-  const kept = useSyncExternalStore(
-    watch,
-    () => newest,
-    () => null,
-  );
-  return kept && kept.at > fromServer.at ? kept : fromServer;
-}
-
-const ASK_EVERY_MS = 60_000;
-/** Several numbers on one page ask once. */
-let askedAt = 0;
-
-function useFreshCount(): void {
-  const lookedAt = useIsLookedAt();
-  useEffect(() => {
-    if (!lookedAt) return;
-    const ask = async () => {
-      if (Date.now() - askedAt < ASK_EVERY_MS / 2) return;
-      askedAt = Date.now();
-      try {
-        const answer = await fetch("/pool/inbox/count", { cache: "no-store" });
-        // It comes from this site alone.
-        if (answer.ok) setInboxCount((await answer.json()) as InboxCount);
-      } catch {
-        // The next question comes in a minute.
-      }
-    };
-    void ask();
-    const timer = setInterval(ask, ASK_EVERY_MS);
-    return () => clearInterval(timer);
-  }, [lookedAt]);
-}
+export const useInboxCount = (fromServer: InboxCount): InboxCount =>
+  useLiveAnswer(question, fromServer);
 
 const MOST_SHOWN = 99;
 
@@ -88,7 +48,7 @@ export function InboxBadge({
   part?: "messages" | "notifications";
 }) {
   const { messages, notifications } = useInboxCount(count);
-  useFreshCount();
+  useAsking(question);
   // What one part of the page has just heard, every other part shows too.
   useEffect(() => setInboxCount(count), [count]);
   if (part) return <NewCount value={part === "messages" ? messages : notifications} />;
