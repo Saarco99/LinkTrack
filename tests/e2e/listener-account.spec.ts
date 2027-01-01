@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { deleteMessages, waitForMessage } from "../support/mailpit";
-import { E2E_BASE_URL } from "./config";
+import { E2E_BASE_URL, E2E_MAIL_BASE_URL } from "./config";
 import { becomeListener } from "./support/listener";
 import { signInAsNewMember } from "./support/member";
 
@@ -54,6 +54,10 @@ test("nothing of the pool exists while it is off", async ({ browser }) => {
 });
 
 test("a listener signs up, confirms the address and says who they are", async () => {
+  // They picked the light page before they signed up.
+  await page
+    .context()
+    .addCookies([{ name: "linktrack_site_theme", value: "light", url: E2E_MAIL_BASE_URL }]);
   await page.goto("/sign-up/listener");
   await expect(page.getByRole("button", { name: "Continue with Google" })).toBeVisible();
   await page.getByLabel("Your name").fill(listener.name);
@@ -74,6 +78,10 @@ test("a listener signs up, confirms the address and says who they are", async ()
   await expect(page).toHaveURL(/\/pool$/);
   await expect(page.getByRole("heading", { name: "Tell us who you are" })).toBeVisible();
   await expect(page.getByLabel("Name artists see")).toHaveValue(listener.name);
+  await page.context().clearCookies({ name: "linktrack_site_theme" });
+  await page.reload();
+  const scheme = await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
+  expect(scheme).toBe("light");
 
   // Error state: what was filled in stays.
   await page.getByLabel("Name artists see").fill("DJ Wren");

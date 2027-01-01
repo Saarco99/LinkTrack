@@ -273,14 +273,13 @@ function createAuth() {
                 userName: createdUser.name,
                 timeZone: await signUpTimeZone(context),
               });
-              // The page they signed up on was light: so is the app, until they
-              // choose. Not for listeners, who have no page to choose on.
-              if (context?.getCookie(SITE_THEME_COOKIE) === "light") {
-                await saveAppearance(createdUser.id, visitorAppearance("light")).catch(
-                  // The account is there: colours are no reason to say that it failed.
-                  (error: unknown) => log.error("could not keep the light theme", { error }),
-                );
-              }
+            }
+            // The page they signed up on was light: so is the app, until they choose.
+            if (context?.getCookie(SITE_THEME_COOKIE) === "light") {
+              await saveAppearance(createdUser.id, visitorAppearance("light")).catch(
+                // The account is there: colours are no reason to say that it failed.
+                (error: unknown) => log.error("could not keep the light theme", { error }),
+              );
             }
             log.info("user signed up", { userId: createdUser.id, listener });
           },
