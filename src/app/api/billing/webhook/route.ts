@@ -1,5 +1,6 @@
 import { clientIpFrom } from "@/lib/client-ip";
 import { createRateLimiter } from "@/lib/rate-limit";
+import { readBody } from "@/lib/read-body";
 import { receiveBillingWebhook, type WebhookOutcome } from "@/server/services/billing";
 
 /** Far above what a payment company sends, and enough to stop a flood of guesses. */
@@ -20,20 +21,6 @@ const STATUS: Record<WebhookOutcome, number> = {
 
 const answer = (status: number) =>
   new Response(null, { status, headers: { "Cache-Control": "no-store" } });
-
-/** Reads at most `max` bytes, so a sender cannot fill the memory. Null when there is more. */
-async function readBody(request: Request, max: number): Promise<string | null> {
-  if (Number(request.headers.get("content-length") ?? 0) > max) return null;
-  if (!request.body) return "";
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for await (const chunk of request.body) {
-    size += chunk.byteLength;
-    if (size > max) return null;
-    chunks.push(chunk);
-  }
-  return Buffer.concat(chunks).toString("utf8");
-}
 
 /**
  * The payment company reports payments and plan changes here. It has no

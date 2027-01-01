@@ -50,6 +50,7 @@ export default async function AdminAuditPage({ searchParams }: PageProps<"/admin
       plan.success ? names[plan.data] : null,
       row.targetEmail,
       row.trackTitle,
+      row.pageAddress && `@${row.pageAddress}`,
     ]
       .filter((part) => part !== null)
       .map((part) => ` · ${part}`)

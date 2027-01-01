@@ -1,5 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import { PageTitle } from "@/components/page-title";
+import { env } from "@/lib/env";
 import { requireAdmin } from "@/server/auth/admin";
 import { isPersonalCopy } from "@/server/services/licence";
 import { AdminTabs } from "./admin-tabs";
@@ -16,7 +17,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
   return (
     <>
       <PageTitle tagline="admin">{t("title")}</PageTitle>
-      <AdminTabs showPlans={!isPersonalCopy()} />
+      <AdminTabs showPlans={!isPersonalCopy()} showArtistPages={env().ARTIST_PAGES !== "off"} />
       {children}
     </>
   );

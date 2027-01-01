@@ -38,6 +38,9 @@ export const adminAuditAction = pgEnum("admin_audit_action", [
   "pool_message_kept",
   "pool_tester_added",
   "pool_tester_removed",
+  "artist_page_taken_down",
+  "artist_page_brought_back",
+  "artist_page_reports_closed",
 ]);
 /** Ids, plan names and plan settings only: never secrets, tokens, email bodies or audio URLs. */
 export type AdminAuditDetails = Record<string, string | number | boolean | PlanChange[]>;

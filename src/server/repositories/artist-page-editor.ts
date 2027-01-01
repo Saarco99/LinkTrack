@@ -18,6 +18,8 @@ import { reportTrackName } from "@/server/domain/release-report";
 
 export interface EditablePage {
   isOn: boolean;
+  /** Why an admin took it down; null for every other page. */
+  takenDownReason: string | null;
   /** Its address of now. */
   address: string;
   look: PageLook;
@@ -34,6 +36,7 @@ export async function getEditablePage(workspaceId: string): Promise<EditablePage
   const [row] = await db()
     .select({
       isOn: artistPage.isOn,
+      takenDownReason: artistPage.takenDownReason,
       address: artistPageAddress.address,
       look: artistPage.look,
       accent: artistPage.accent,
@@ -203,12 +206,18 @@ export async function storePage(
   });
 }
 
-/** On or off. The version stays: what somebody has open in the editor is still the newest. */
-export async function setPageOn(workspaceId: string, isOn: boolean): Promise<void> {
-  await db()
+/**
+ * On or off; false for a page that an admin took down, which stays as it is
+ * until they bring it back. The version stays: what somebody has open in the
+ * editor is still the newest.
+ */
+export async function setPageOn(workspaceId: string, isOn: boolean): Promise<boolean> {
+  const set = await db()
     .update(artistPage)
     .set({ isOn, ...(isOn ? { wasOn: true } : {}), updatedAt: sql`${artistPage.updatedAt}` })
-    .where(eq(artistPage.workspaceId, workspaceId));
+    .where(and(eq(artistPage.workspaceId, workspaceId), isNull(artistPage.takenDownAt)))
+    .returning({ workspaceId: artistPage.workspaceId });
+  return set.length > 0;
 }
 
 /** A link's picture for the artist themselves, also while the page is off. */

@@ -533,9 +533,14 @@ set `ARTIST_PAGES` in `.env` and run `sudo ./scripts/server/update.sh`:
 | `open` | Every artist. Search engines may list the pages. |
 
 Before `open`: publish a privacy page and terms that cover public pages (the
-template in the admin area has a part for it), and read what is still missing in
-the ADR: there is no button to report a page yet. To take a page down, suspend
-the account in Admin → Users.
+templates in the admin area have a part for it), and read what is still missing
+in the ADR.
+
+Every page has a link to report it. Look at Admin → Artist pages regularly while
+pages are public: LinkTrack sends no email about a new report. There you see the
+page as it is now and take it down with a reason, which the artist reads above
+their editor, or keep it. You can bring a page back later. Somebody who left an
+email address wants an answer, and you write it yourself.
 
 With `open`, the plan cards also list the address of one's own, which comes with
 Pro and Max. If you sell plans, press "Send plans to Polar" again in the admin

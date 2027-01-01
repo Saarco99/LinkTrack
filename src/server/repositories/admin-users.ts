@@ -150,6 +150,8 @@ export interface AdminAuditRow {
   targetEmail: string | null;
   /** The track an action in the pool was about, as it is called now. */
   trackTitle: string | null;
+  /** The artist page an action was about, under the address it had then. */
+  pageAddress: string | null;
   /** The plan that was given or taken back; null for other actions. */
   plan: string | null;
   /** The old and new plan settings, as stored; null for other actions. */
@@ -174,6 +176,7 @@ export async function listAuditEvents(input: {
       targetId: adminAuditEvent.targetId,
       targetEmail: target.email,
       trackTitle: track.title,
+      pageAddress: sql<string | null>`${adminAuditEvent.details}->>'address'`,
       plan: sql<string | null>`${adminAuditEvent.details}->>'plan'`,
       changes: sql<unknown>`${adminAuditEvent.details}->'changes'`,
       note: adminAuditEvent.note,

@@ -14,7 +14,8 @@ export type AdminAuditTarget =
   | "ticket"
   | "billing"
   | "track"
-  | "pool_tester";
+  | "pool_tester"
+  | "artist_page";
 
 export interface AdminAuditInput {
   /** Null when the action came from the server command line. */

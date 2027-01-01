@@ -18,6 +18,10 @@ You must be at least [[minimum age]] years old. Give a real email address, keep 
 
 You keep every right to the tracks, pictures and texts you add. You allow us to store them and to play or deliver them to the people you send them to, only so that LinkTrack can work. [[Keep this sentence only if artists can make a public page here.]] What you put on your public artist page, you allow us to show to everybody who opens it. Add only music you are allowed to share.
 
+## Public artist pages
+
+[[Keep this part only if artists can make a public page here.]] Put only things on your page that are yours or that you may show. Do not pretend to be somebody else, and do not link to anything illegal or harmful. Anybody can report a page, and a person decides, never a program. If we take your page down, you see the reason above its editor and can answer us. You cannot turn the page on again yourself until we bring it back.
+
 ## Music in the track pool
 
 [[Keep this part only if the track pool is open on your site.]] The pool is for music that people made. Music made wholly or for the most part by AI is not allowed there. AI as a small helper, like for mixing or splitting stems, is fine. You confirm this when you put a track in. Listeners can report a track, and a person decides, never a program. If we take your track out, we tell you why and how to answer.

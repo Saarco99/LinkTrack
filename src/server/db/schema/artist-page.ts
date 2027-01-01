@@ -18,6 +18,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { PAGE_LOOKS } from "../../domain/artist-page/looks";
 import { PART_KINDS, type Show } from "../../domain/artist-page/parts";
+import { PAGE_REPORT_REASONS } from "../../domain/artist-page/reports";
 import type { HexColor } from "../../domain/color";
 import { timestamps, workspaceIdColumn } from "./columns";
 import { track } from "./library";
@@ -25,6 +26,11 @@ import { workspace } from "./workspace";
 
 export const artistPageLook = pgEnum("artist_page_look", PAGE_LOOKS);
 export const artistPagePartKind = pgEnum("artist_page_part_kind", PART_KINDS);
+export const artistPageReportReason = pgEnum("artist_page_report_reason", PAGE_REPORT_REASONS);
+export const artistPageReportDecision = pgEnum("artist_page_report_decision", [
+  "taken_down",
+  "kept",
+]);
 
 /**
  * The public page of an artist, linktrack.app/@name (ADR-0010), one for each
@@ -43,12 +49,19 @@ export const artistPage = pgTable(
     wasOn: boolean().notNull().default(false),
     look: artistPageLook().notNull().default("classic"),
     accent: text().$type<HexColor>().notNull(),
+    /** An admin took it down: nobody sees it, whatever the artist sets. The artist reads the reason. */
+    takenDownAt: timestamp({ withTimezone: true }),
+    takenDownReason: text(),
     ...timestamps,
   },
   (table) => [
     // The accent ends up in the page's CSS, so nothing but a colour is ever stored.
     check("artist_page_accent_check", sql`${table.accent} ~ '^#[0-9a-f]{6}$'`),
     check("artist_page_was_on_check", sql`${table.wasOn} or not ${table.isOn}`),
+    check(
+      "artist_page_taken_down_check",
+      sql`(${table.takenDownAt} is null) = (${table.takenDownReason} is null)`,
+    ),
   ],
 );
 
@@ -157,6 +170,34 @@ export const artistPagePart = pgTable(
     check(
       "artist_page_part_picture_check",
       sql`num_nonnulls(${table.pictureId}, ${table.pictureStorageKey}, ${table.pictureContentType}, ${table.pictureSizeBytes}) in (0, 4) and ${table.pictureContentType} in ('image/webp', 'image/jpeg') and ${table.pictureSizeBytes} > 0`,
+    ),
+  ],
+);
+
+/**
+ * What a visitor reported about a page. Nothing says who it was, except an
+ * address they left for an answer. Deleted after a time
+ * (domain/artist-page/reports.ts).
+ */
+export const artistPageReport = pgTable(
+  "artist_page_report",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    workspaceId: uuid()
+      .notNull()
+      .references(() => artistPage.workspaceId, { onDelete: "cascade" }),
+    reason: artistPageReportReason().notNull(),
+    words: text(),
+    email: text(),
+    decision: artistPageReportDecision(),
+    decidedAt: timestamp({ withTimezone: true }),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("artist_page_report_workspace_id_idx").on(table.workspaceId, table.createdAt),
+    check(
+      "artist_page_report_decided_check",
+      sql`(${table.decision} is null) = (${table.decidedAt} is null)`,
     ),
   ],
 );
