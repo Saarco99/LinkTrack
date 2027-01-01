@@ -34,6 +34,7 @@ const PUBLIC = [
   /^api\/auth\//, // Better Auth: signing in and up
   /^api\/billing\/webhook\//, // the payment company's signature
   /^api\/health\//, // up or not, nothing else
+  /^artist-page\//, // a page that an artist turned on for everybody (services/artist-pages.ts)
   /^artist-(?:background|logo|picture)\//, // pictures on listening pages
   /^notifications\/browser\//, // the secret address of a browser: it only keeps or ends its own notifications
   /^(?:icons\/maskable|launch\/video|theme\.css)\//, // the look of the app

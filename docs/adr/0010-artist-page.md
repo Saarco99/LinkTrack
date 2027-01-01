@@ -1,0 +1,73 @@
+# ADR-0010: A public page for each artist at /@name
+
+- **Status:** Proposed
+- **Date:** 2027-01-01
+- **Deciders:** maintainer (the looks, and that the artist picks one); the rest is a proposal with the pull request
+
+## Context
+
+Artists put one address in their profile on Instagram or SoundCloud and need everything behind it: the new release, dates, a mix, an address for bookings. Most use a service that knows nothing of their music. LinkTrack has their tracks, covers, shops and release days already.
+
+Everything LinkTrack showed to people without an account so far was private: one link for one person, hidden from search engines. This is the first page that is meant for everybody, so unreleased music must not be able to get there, and it is the first place where strangers see what an artist typed without being sent there by them.
+
+## Decision
+
+**Each workspace can have one public page at `linktrack.app/@name`.** It is off until the artist turns it on, and the whole feature is off until `ARTIST_PAGES` is set.
+
+### 1. The address
+
+- Lower-case Latin letters, digits, dot, dash and underscore, 3 to 30 of them, with a letter or a digit at both ends. Other alphabets are refused because their letters can look like Latin ones, and an address has to be typed from a flyer. The **name** on the page can be in any writing.
+- "@" keeps artists' names and pages of LinkTrack apart for ever. Names of our pages are refused anyway, with names that sound like staff or like LinkTrack, also in another spelling ("L1nk-Track"). A test compares the list with the folders of the app.
+- All addresses are in one table with the address as its primary key. So the database decides when two people want one name at the same moment, and no code has to.
+- After a change the old address leads to the new one for **90 days**, and nobody else can take it: a printed flyer keeps working, and nobody can pose as the artist the day after. A page holds at most five addresses, so that nobody collects names. An address that was changed before the page was ever on is free at once, because nobody knows it.
+
+Next.js gives folders that start with `@` a meaning of its own (parallel routes), so `src/proxy.ts` leads `/@name` to `src/app/artist-page/[address]`. That folder has no address of its own: asked for directly, it is not found.
+
+### 2. What is on it
+
+- Name, picture, a line or two and the profile icons come from the artist's profile. They are kept in one place only. Of a long bio the page shows the beginning.
+- Parts, in the artist's order: a **link**, a **release**, **shows**, a **text**, an address for **bookings**. Each can be off, or be there between two days on the artist's clock. One link may stand out.
+- **Shows** have a day and no hour or time zone: it is the day at the place of the show. A date is there until that day is over everywhere on Earth, which is 12:00 UTC of the next one. A list without a coming date is not shown.
+- **Bookings** is a button. The address is not in the page, only in the answer to the press, because programs collect addresses from pages.
+
+### 3. Unreleased music cannot get there
+
+A release on the page is a pointer to a track and holds no title, cover or shop of its own. All of it is read from the track at every view, and only when the track is marked as released, is not archived, is not sample data, and its release date, if it has one, has come on the artist's clock. When the artist takes a release back, it is gone from the page and its cover answers "not found" at the next request. The unreleased title is in no page source, and the server writes it in no log. There is no audio on the page.
+
+An EP or album (`release`) has no state of its own yet that says it is out, so only tracks can be on the page for now.
+
+### 4. Two looks, and room for more
+
+"Classic" has a small round photo and every link in a row of one height. It is what a page starts with. "Headliner" has the photo over the whole top with the name on it. A look is a name in `PAGE_LOOKS`, a value of the enum in the database, and one file in `src/components/artist-page/looks` with its style sheet and its markup. The artist picks the look and one colour; words on that colour are black or white, whichever is readable. All of it is free.
+
+### 5. The page is HTML of our own, not React
+
+It is an answer of a route handler, written by a small template function that makes text of everything an artist typed. With React, the page would bring more than 100 kB of script for a list of links, on a phone with a weak connection in front of a club. Now it has about 15 kB before compression and 5 kB after it, two typefaces from this server, and no script at all unless there is an address for bookings. It works without JavaScript: what opens is a `<details>`, and the button for bookings is a form.
+
+The same function makes the preview in the editor, so the artist sees exactly what visitors get.
+
+### 6. Protection
+
+- Nothing comes from another host. Covers that an artist keeps elsewhere are fetched by the server, as on listening pages.
+- A CSP that starts at `default-src 'none'`, no cookies, no referrer for the sites it links to, `rel="noreferrer nofollow ugc"` on everything an artist typed, https only.
+- An address nobody has, a page that is off, an artist who may not have one and a suspended account give one and the same answer. The page that says so is the same for all of them.
+- The rate limits of listening pages, counted apart.
+
+### 7. The setting
+
+`ARTIST_PAGES`: `off` (default), `admins`, `open`. While it is off, `/@name` is an address like any other that does not exist, and no menu speaks of it. `admins` is for trying it on the live server: only workspaces with a platform admin among the members can have a page, and search engines are told not to list it.
+
+## Consequences
+
+- LinkTrack is now a place where strangers can read what somebody typed. Before `open`, the published privacy page and terms have to cover that, and a way to report a page is needed. Until then an admin can only suspend the whole account.
+- HTML of our own has no React and no components of the app. The looks do not follow the themes of the app, which is right for a page that belongs to the artist.
+- The photo is the artist's picture of 512 pixels. It is sharp in "Classic" and on a phone, and soft in "Headliner" on a large screen. A larger original needs a change of the picture upload.
+- Later, each in an issue of its own: a player, a Share button and a QR code, numbers, reports, more looks, sitemap entries.
+
+## Alternatives considered
+
+- **`linktrack.app/name`.** Shorter, and every new page of LinkTrack could meet an artist who has that name.
+- **`name.linktrack.app`.** Needs a certificate for all subdomains, and cookies and security rules for each.
+- **A page in React like the rest.** Measured on the listening page: several times the size for no gain here.
+- **Copying the title, cover and shops into the part when it is made.** Simpler to read, and wrong as soon as the artist changes the track or takes it back.
+- **Permanent redirects from old addresses.** Browsers keep them for ever, also after somebody else has the name.

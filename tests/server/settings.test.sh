@@ -60,6 +60,7 @@ SYSTEM_SMTP_PASSWORD='made\$up\$\$'
 SYSTEM_MAIL_FROM=accounts@example.com
 POOL_MODE=testers
 POOL_TESTERS=wren@example.com,avery@example.com
+ARTIST_PAGES=open
 GOOGLE_CLIENT_ID=made-up
 GOOGLE_CLIENT_SECRET=made-up
 GMAIL_CONNECT_ENABLED=true

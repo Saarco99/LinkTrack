@@ -645,6 +645,13 @@
       "when": 1798792369492,
       "tag": "0091_pool_out_now",
       "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "7",
+      "when": 1798792905467,
+      "tag": "0092_artist_page",
+      "breakpoints": true
     }
   ]
 }

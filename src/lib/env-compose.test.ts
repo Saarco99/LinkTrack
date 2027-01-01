@@ -50,6 +50,7 @@ describe("each service of the Docker stack starts with every feature on", () => 
     SUPPORT_EMAIL: "support@example.com",
     POOL_MODE: "testers",
     POOL_TESTERS: "wren@example.com",
+    ARTIST_PAGES: "open",
     SYSTEM_SMTP_HOST: "smtp.example.com",
     SYSTEM_MAIL_FROM: "accounts@example.com",
     GOOGLE_CLIENT_ID: "client",

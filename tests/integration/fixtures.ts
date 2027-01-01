@@ -6,6 +6,9 @@ import { generateListenToken } from "@/server/crypto/tokens";
 import { db } from "@/server/db/client";
 import { pgErrorCode } from "@/server/db/errors";
 import {
+  artistPage,
+  artistPageAddress,
+  artistPagePart,
   artistPicture,
   artistProfile,
   campaignPreset,
@@ -211,6 +214,13 @@ export async function createFullTree(workspaceId: string) {
     contentType: "image/webp",
     sizeBytes: 1024,
   });
+  await database.insert(artistPage).values({ workspaceId, accent: "#ff5a36" });
+  await database
+    .insert(artistPageAddress)
+    .values({ workspaceId, address: `a${randomUUID().slice(0, 12)}` });
+  await database
+    .insert(artistPagePart)
+    .values({ workspaceId, kind: "text", position: 0, note: "Fictional words" });
   await database.insert(listeningLook).values({
     workspaceId,
     accent: "#5ad1ff",
