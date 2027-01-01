@@ -1,9 +1,12 @@
 import { sql } from "drizzle-orm";
 import {
+  bigint,
   boolean,
   check,
+  date,
   foreignKey,
   index,
+  integer,
   pgEnum,
   pgTable,
   primaryKey,
@@ -181,5 +184,81 @@ export const privatePoolTrack = pgTable(
     unique("private_pool_track_pool_id_track_id_key").on(table.poolId, table.trackId),
     index("private_pool_track_workspace_id_track_id_idx").on(table.workspaceId, table.trackId),
     index("private_pool_track_pool_id_added_by_idx").on(table.poolId, table.addedBy),
+  ],
+);
+
+/**
+ * What somebody got and heard of a track on one day (UTC), in all private pools
+ * together. It hangs on the artist's track and not on its place in a pool: any
+ * manager can take a track out, and the artist still reads who heard it. It
+ * goes with the track and with the person's listener side.
+ */
+export const privatePoolListen = pgTable(
+  "private_pool_listen",
+  {
+    workspaceId: workspaceIdColumn(),
+    trackId: uuid().notNull(),
+    userId: uuid()
+      .notNull()
+      .references(() => listenerProfile.userId, { onDelete: "cascade" }),
+    day: date({ mode: "string" }).notNull(),
+    bytesServed: bigint({ mode: "number" }).notNull().default(0),
+    /** The longest listen of one visit that day; seeks and pauses are not listening. */
+    listenedMs: integer().notNull().default(0),
+    /** More than 5 seconds of it (domain/listening/play.ts). */
+    played: boolean().notNull().default(false),
+    /** The furthest milestone in percent: 0, 25, 50, 75 or 100. */
+    depth: smallint().notNull().default(0),
+    /** The last time they listened. Null while the sound was only sent. */
+    heardAt: timestamp({ withTimezone: true }),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.trackId, table.userId, table.day] }),
+    foreignKey({
+      name: "private_pool_listen_track_fk",
+      columns: [table.workspaceId, table.trackId],
+      foreignColumns: [track.workspaceId, track.id],
+    }).onDelete("cascade"),
+    index("private_pool_listen_workspace_id_track_id_idx").on(table.workspaceId, table.trackId),
+    index("private_pool_listen_user_id_day_idx").on(table.userId, table.day),
+    check(
+      "private_pool_listen_numbers_check",
+      sql`${table.bytesServed} >= 0 and ${table.listenedMs} >= 0 and ${table.depth} between 0 and 100`,
+    ),
+    check(
+      "private_pool_listen_played_check",
+      sql`not ${table.played} or ${table.heardAt} is not null`,
+    ),
+  ],
+);
+
+/**
+ * Somebody likes a track in one pool. It goes with their place in the pool and
+ * with the track's, so that nobody stays on show in a pool they left. Both
+ * references are without a workspace, which is the artist's (ADR-0012).
+ */
+export const privatePoolLike = pgTable(
+  "private_pool_like",
+  {
+    poolId: uuid().notNull(),
+    trackId: uuid().notNull(),
+    userId: uuid().notNull(),
+    workspaceId: workspaceIdColumn(),
+    likedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.poolId, table.trackId, table.userId] }),
+    foreignKey({
+      name: "private_pool_like_track_fk",
+      columns: [table.poolId, table.trackId],
+      foreignColumns: [privatePoolTrack.poolId, privatePoolTrack.trackId],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "private_pool_like_member_fk",
+      columns: [table.poolId, table.userId],
+      foreignColumns: [privatePoolMember.poolId, privatePoolMember.userId],
+    }).onDelete("cascade"),
+    index("private_pool_like_pool_id_user_id_idx").on(table.poolId, table.userId),
   ],
 );

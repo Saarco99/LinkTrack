@@ -70,6 +70,8 @@ import {
   poolReport,
   privatePool,
   privatePoolInvite,
+  privatePoolLike,
+  privatePoolListen,
   privatePoolMember,
   privatePoolTakenOut,
   privatePoolTrack,
@@ -331,6 +333,10 @@ export async function createFullTree(workspaceId: string) {
   await database
     .insert(privatePoolTrack)
     .values({ ...inPrivatePool, trackId, addedBy: ownerId, statementVersion: 2 });
+  await database.insert(privatePoolLike).values({ ...inPrivatePool, trackId, userId: ownerId });
+  await database
+    .insert(privatePoolListen)
+    .values({ workspaceId, trackId, userId: ownerId, day: "2026-12-29", bytesServed: 1 });
   await database.insert(trackAsset).values({
     workspaceId,
     trackId,

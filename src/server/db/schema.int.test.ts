@@ -60,10 +60,15 @@ const GLOBAL_TABLES = new Set([
 
 /**
  * A private pool is shared by people of several workspaces, so a track in it
- * points at the member who added it without one (ADR-0012). Its `workspace_id`
- * is the artist's, and `private_pool_track_track_fk` holds it to the track.
+ * points at the member who added it without one (ADR-0012), and a like at the
+ * member and the track. Their `workspace_id` is the artist's, and
+ * `private_pool_track_track_fk` holds it to the track.
  */
-const ACROSS_WORKSPACES = ["private_pool_track_member_fk"];
+const ACROSS_WORKSPACES = [
+  "private_pool_like_member_fk",
+  "private_pool_like_track_fk",
+  "private_pool_track_member_fk",
+];
 
 async function domainTables(): Promise<string[]> {
   const result = await db().execute<{ table_name: string }>(sql`
@@ -110,7 +115,7 @@ describe("workspace scoping (ADR-0003 §1)", () => {
     const unscoped = betweenDomainTables.filter(
       (row) => row.source_columns[0] !== "workspace_id" || row.target_columns[0] !== "workspace_id",
     );
-    expect(unscoped.map((row) => row.name)).toEqual(ACROSS_WORKSPACES);
+    expect(unscoped.map((row) => row.name).sort()).toEqual(ACROSS_WORKSPACES);
   });
 
   it("rejects a campaign that points at another workspace's track", async () => {
