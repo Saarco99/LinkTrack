@@ -4,14 +4,18 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { renderSVG } from "uqr";
+import { CodeField } from "@/components/code-field";
 import { FormError } from "@/components/form-error";
 import { FormField } from "@/components/form-field";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { usePhone } from "@/components/use-phone";
 import { authClient } from "@/lib/auth-client";
 import { authErrorKey, type AuthErrorKey } from "@/lib/auth-errors";
+import { authenticatorLink } from "@/lib/authenticator-link";
 import { sendByHand } from "@/lib/form";
+import { codeTyped } from "@/lib/one-time-code";
 import { EmailPasswordLink } from "./email-password-link";
 
 interface Setup {
@@ -33,6 +37,7 @@ export function TwoFactorSettings({
 }) {
   const t = useTranslations();
   const router = useRouter();
+  const phone = usePhone();
   const [setup, setSetup] = useState<Setup | null>(null);
   const [pending, setPending] = useState(false);
   const [errorKey, setErrorKey] = useState<AuthErrorKey | null>(null);
@@ -60,7 +65,8 @@ export function TwoFactorSettings({
   }
 
   async function verify(form: FormData) {
-    const code = String(form.get("code")).trim();
+    const typed = String(form.get("code"));
+    const code = codeTyped(typed) ?? typed.trim();
     if (await run(() => authClient.twoFactor.verifyTotp({ code }))) {
       setSetup(null);
       setNotice(t("security.twoFactor.enabledMessage"));
@@ -112,6 +118,21 @@ export function TwoFactorSettings({
               height={192}
               className="rounded-md bg-white p-2"
             />
+            {phone ? (
+              <div className="flex flex-col items-start gap-2">
+                <a
+                  href={authenticatorLink(setup.totpURI, phone, location.hostname)}
+                  className={buttonVariants({ variant: "outline" })}
+                >
+                  {t("security.twoFactor.onThisPhone")}
+                </a>
+                <p className="text-xs text-muted-foreground">
+                  {phone === "ios"
+                    ? t("security.twoFactor.onThisIphoneHint")
+                    : t("security.twoFactor.onThisPhoneHint")}
+                </p>
+              </div>
+            ) : null}
             <dl className="flex flex-col gap-1 text-sm">
               <dt className="font-medium">{t("security.twoFactor.setupKey")}</dt>
               <dd>
@@ -129,15 +150,8 @@ export function TwoFactorSettings({
                 </ul>
               </dd>
             </dl>
-            <FormField
-              id="code"
-              label={t("security.twoFactor.verifyLabel")}
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              pattern="[0-9]{6}"
-              maxLength={6}
-              required
-            />
+            {/* No sending by itself here: the backup codes above go away with it. */}
+            <CodeField id="code" label={t("security.twoFactor.verifyLabel")} pending={pending} />
             <Button type="submit" pending={pending}>
               {pending ? t("security.twoFactor.verifying") : t("security.twoFactor.verify")}
             </Button>

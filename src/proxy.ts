@@ -25,7 +25,7 @@ import {
 import { noticeLinkResponse } from "@/lib/notice-link";
 import { poolLinkResponse } from "@/lib/pool-link";
 import { createRateLimiter, type RateLimiter, type RateLimitRule } from "@/lib/rate-limit";
-import { AUTH_COOKIE_PREFIX } from "@/server/auth/constants";
+import { AUTH_COOKIE_PREFIX, TWO_FACTOR_COOKIE } from "@/server/auth/constants";
 
 const limitersFor = <Kind extends string>(rules: Record<Kind, RateLimitRule>) =>
   Object.fromEntries(
@@ -128,7 +128,9 @@ export function proxy(request: NextRequest) {
   // Cheap redirect for signed-out visitors. It only checks that a session cookie
   // exists; requireMember() validates the session on the server.
   if (!signedIn) {
-    return NextResponse.redirect(new URL("/sign-in", request.url));
+    // Back from the app with the codes, perhaps through the Home Screen icon.
+    const codeDue = Boolean(getSessionCookie(request, TWO_FACTOR_COOKIE));
+    return NextResponse.redirect(new URL(codeDue ? "/two-factor" : "/sign-in", request.url));
   }
   if (path === "/dashboard") return noticeLinkResponse(request) ?? NextResponse.next();
   return NextResponse.next();

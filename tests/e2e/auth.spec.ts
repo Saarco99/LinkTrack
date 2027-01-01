@@ -144,12 +144,11 @@ test("sign-in asks for an authenticator code and rejects a wrong one", async ({ 
   await signIn(page);
   await expect(page).toHaveURL(/\/two-factor$/);
 
+  // Six digits go out without a press.
   await page.getByLabel("Authentication code").fill("000000");
-  await page.getByRole("button", { name: "Verify" }).click();
   await expect(alertWith(page, "That code is not valid. Try again.")).toBeVisible();
 
   await page.getByLabel("Authentication code").fill(freshCode());
-  await page.getByRole("button", { name: "Verify" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await expect(page.getByRole("heading", { name: `Hi, ${artist.name}` })).toBeVisible();
 });
