@@ -10,6 +10,7 @@ import { browserAddressSchema } from "@/server/domain/push-service";
 import {
   devicesOf,
   setNewsSwitch,
+  setShowNames,
   turnOffAllDevices,
   turnOffDevice,
   turnOnDevice,
@@ -54,6 +55,15 @@ export async function setNewsSwitchAction(kind: unknown, on: unknown): Promise<b
   return true;
 }
 
+/** Names and track titles, for the browser that asks. Only an artist's news has any. */
+export async function setShowNamesAction(on: unknown): Promise<boolean> {
+  const account = await findAccount();
+  if (!account || !account.isArtist || typeof on !== "boolean") return false;
+  const isSaved = await setShowNames({ userId: account.user.id, sessionId: account.sessionId }, on);
+  refresh();
+  return isSaved;
+}
+
 /** Only to the browser that asks. A press on it opens the page with the switch. */
 export async function sendTestAction(
   place: "account" | "pool",
@@ -67,7 +77,7 @@ export async function sendTestAction(
   const send = await createPhoneSender();
   const outcome = await send(
     device,
-    testMessage(place === "pool" ? "/pool/settings" : "/settings/profile"),
+    testMessage(place === "pool" ? "/pool/settings" : "/settings/profile", device),
   );
   if (outcome === "gone") refresh();
   return outcome;

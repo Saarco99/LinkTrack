@@ -19,7 +19,10 @@ const AT_ONCE = 8;
 /** A company that did not answer so often is left alone until the next run. */
 const GIVES_UP_AFTER = 3;
 
-/** What the browser gets (public/notifications.js). Texts have no name, address or title. */
+/**
+ * What the browser gets (public/notifications.js). Names and track titles are in
+ * it only for a device that shows them, so no text of it is ever in a log.
+ */
 export interface PhoneMessage {
   /** A newer one of the same kind takes the place of an older one. */
   kind: string;

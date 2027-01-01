@@ -72,7 +72,8 @@ export async function pushSigningKeys(): Promise<SigningKeys> {
 const FORGOTTEN_AFTER = sql`now() - interval '90 days'`;
 
 /**
- * Also when its sign-in ran out: a notification has only numbers in it. A
+ * Also when its sign-in ran out: a notification has only numbers in it, or the
+ * names that somebody asked for on that device after reading who may see them. A
  * sign-in that somebody ended has no device any more (db/schema/push.ts).
  * In a query that joins `user`.
  */
@@ -82,6 +83,8 @@ export interface Device extends DeviceKeys {
   id: string;
   sessionId: string;
   endpoint: string;
+  /** Its notifications may have names and track titles. */
+  showNames: boolean;
 }
 
 export const devicesOf = async (userId: string): Promise<Device[]> =>
@@ -92,6 +95,7 @@ export const devicesOf = async (userId: string): Promise<Device[]> =>
       endpoint: pushDevice.endpoint,
       p256dh: pushDevice.p256dh,
       auth: pushDevice.auth,
+      showNames: pushDevice.showNames,
     })
     .from(pushDevice)
     .innerJoin(user, eq(user.id, pushDevice.userId))
@@ -143,7 +147,8 @@ export async function turnOnDevice(
 ): Promise<boolean> {
   if (!areFromBrowser(device)) return false;
   const { endpoint, p256dh, auth } = device;
-  const values = { ...who, endpoint, p256dh, auth };
+  // Names are a choice for this time only: who turns them on again is asked again.
+  const values = { ...who, endpoint, p256dh, auth, showNames: false };
   await quietly(
     "turning on notifications",
     db().transaction(async (tx) => {
@@ -274,6 +279,8 @@ export interface NotificationSettings {
   isOn: boolean;
   /** How many other browsers of this person do. */
   others: number;
+  /** The browser of this sign-in shows names and track titles. */
+  showNames: boolean;
   switches: PhoneNewsSwitches;
 }
 
@@ -293,8 +300,26 @@ export async function readNotificationSettings(who: {
       .from(pushPreference)
       .where(eq(pushPreference.userId, who.userId)),
   ]);
-  const others = devices.filter(({ sessionId }) => sessionId !== who.sessionId).length;
-  return { isOn: devices.length > others, others, switches: switches ?? ALL_ON };
+  const here = devices.find(({ sessionId }) => sessionId === who.sessionId);
+  return {
+    isOn: here !== undefined,
+    others: devices.filter((device) => device !== here).length,
+    showNames: here?.showNames ?? false,
+    switches: switches ?? ALL_ON,
+  };
+}
+
+/** Names and track titles, for the browser of this sign-in only. False when it has none on. */
+export async function setShowNames(
+  who: { userId: string; sessionId: string },
+  on: boolean,
+): Promise<boolean> {
+  const changed = await db()
+    .update(pushDevice)
+    .set({ showNames: on })
+    .where(and(eq(pushDevice.sessionId, who.sessionId), eq(pushDevice.userId, who.userId)))
+    .returning({ id: pushDevice.id });
+  return changed.length > 0;
 }
 
 /**
@@ -322,6 +347,7 @@ export async function notificationData(userId: string) {
         turnedOnAt: pushDevice.createdAt,
         lastSentAt: pushDevice.lastSentAt,
         lastSeenAt: pushDevice.seenAt,
+        showsNamesAndTitles: pushDevice.showNames,
       })
       .from(pushDevice)
       .where(eq(pushDevice.userId, userId))

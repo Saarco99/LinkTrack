@@ -5,6 +5,7 @@ import { useId, useOptimistic, useRef, useState, useTransition } from "react";
 import {
   sendTestAction,
   setNewsSwitchAction,
+  setShowNamesAction,
   turnOffNotificationsAction,
   turnOnNotificationsAction,
 } from "@/app/notifications/actions";
@@ -61,6 +62,10 @@ export function NotificationsCard({
     settings.switches,
     (now, [kind, on]: [PhoneNewsKind, boolean]) => ({ ...now, [kind]: on }),
   );
+  const [showNames, flipNames] = useOptimistic(
+    settings.showNames,
+    (_now: boolean, on: boolean) => on,
+  );
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [, startTransition] = useTransition();
   const [pending, startWork] = useTransition();
@@ -90,17 +95,28 @@ export function NotificationsCard({
   const sendTest = () => run(async () => TEST_ANSWERS[await sendTestAction(place)]);
   const saving = useRef({ count: 0, failed: false });
   /** Side by side, however fast somebody presses. The last one that ends answers for all. */
-  const setSwitch = (kind: PhoneNewsKind, on: boolean) =>
+  const save = (show: () => void, write: () => Promise<boolean>) =>
     startTransition(async () => {
-      flip([kind, on]);
+      show();
       const all = saving.current;
       if (all.count === 0) all.failed = false;
       all.count += 1;
-      const isSaved = await setNewsSwitchAction(kind, on).catch(() => false);
+      const isSaved = await write().catch(() => false);
       all.count -= 1;
       all.failed ||= !isSaved;
       if (all.count === 0) setAnswer(all.failed ? "failed" : "saved");
     });
+
+  const setSwitch = (kind: PhoneNewsKind, on: boolean) =>
+    save(
+      () => flip([kind, on]),
+      () => setNewsSwitchAction(kind, on),
+    );
+  const setNames = (on: boolean) =>
+    save(
+      () => flipNames(on),
+      () => setShowNamesAction(on),
+    );
 
   const isReady = here === "ready";
   const isOn = isReady && isOnHere;
@@ -116,7 +132,9 @@ export function NotificationsCard({
           <h2 id={`${id}-title`} className="font-pixel text-lg">
             {t("title")}
           </h2>
-          <p className="text-sm text-muted-foreground">{t("body")}</p>
+          <p className="text-sm text-muted-foreground">
+            {t(isOn && showNames ? "bodyNamed" : "body")}
+          </p>
         </div>
       </div>
 
@@ -173,6 +191,20 @@ export function NotificationsCard({
       <p role="status" className="text-sm text-signal empty:hidden">
         {answer ? t(`answer.${answer}`) : null}
       </p>
+      {/* The track pool never names anybody, so who only listens has nothing to choose. */}
+      {isOn && kinds.some((kind) => kind !== "pool") ? (
+        <CheckboxField
+          id={`${id}-names`}
+          label={t("showNames")}
+          hint={
+            kinds.includes("pool")
+              ? `${t("showNamesHint")} ${t("showNamesPool")}`
+              : t("showNamesHint")
+          }
+          checked={showNames}
+          onChange={(event) => setNames(event.target.checked)}
+        />
+      ) : null}
       {isOn ? <p className="text-sm text-muted-foreground">{t("until")}</p> : null}
 
       {isOn || settings.others > 0 ? (

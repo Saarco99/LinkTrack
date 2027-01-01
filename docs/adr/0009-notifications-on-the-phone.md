@@ -1,7 +1,7 @@
 # ADR-0009: Notifications on the phone go through the browser's company
 
 - **Status:** Accepted
-- **Date:** 2026-12-31
+- **Date:** 2026-12-31; section 2 changed 2027-01-01 (#394)
 - **Deciders:** maintainer
 
 ## Context
@@ -20,13 +20,22 @@ A website cannot reach a closed browser by itself. Each browser keeps a connecti
 - It sees that linktrack.app sends something to this browser, when, and how large it is. LinkTrack makes every text the same length, and the name under which a newer notification replaces an older one looks random. So neither says what kind of news it is.
 - It gets no name, no email address and no account number from LinkTrack. LinkTrack signs with a key of its own (RFC 8292) and names its web address as the contact.
 
-### 2. No names, no titles
+### 2. Numbers, and names only for a device that asks for them
 
 A notification has numbers: "3 people played your music". Encryption does not help against the person beside the phone, unreleased music is confidential, and recipients never agreed to stand on somebody's lock screen. Names are one press away, behind the sign-in.
 
+Since 2027-01-01 an artist can choose "Show names and track titles" (maintainer decision, #394). The words beside it say that anyone who sees the screen can read them.
+
+- It is a choice for **one device** (`push_device.show_names`): a phone in a pocket and a computer in a studio are not the same. It is off on every device that had notifications before, and off again whenever they are turned on anew.
+- It stays while the sign-in has run out, like the notifications themselves (section 3). A sign-in ends after a day, so names that end with it would be no choice at all.
+- It names the **newest** person and title, and counts the others: "Mara Example and 2 others played your music". A newer notification takes the place of the older one, so the oldest name would say again what is known already.
+- A release stands under its own title, and somebody who was deleted from the contacts is a number.
+- Names and titles are cut. So the text stays readable, and every message keeps the one length of section 1.
+- **The track pool has numbers, whatever the switch says.** Artists are promised numbers there.
+
 ### 3. A device belongs to a person, and ends when somebody ends it
 
-A sign-in ends after a day without use. Notifications that end with it would leave exactly the people alone who open LinkTrack only when it tells them something. A notification has only numbers in it, so it goes on when the sign-in has **run out**. It ends at once when somebody **ends** the sign-in, or takes the access away.
+A sign-in ends after a day without use. Notifications that end with it would leave exactly the people alone who open LinkTrack only when it tells them something. A notification has only numbers in it, or the names that somebody asked for on that device, so it goes on when the sign-in has **run out**. It ends at once when somebody **ends** the sign-in, or takes the access away.
 
 **The mechanism.** `push_device` points to the session it was turned on in, and the database deletes it together with that session. So every way to end a session ends the device: Better Auth's own, our own queries, a deleted account, and one that somebody writes next year. The one exception is made in one place: Better Auth deletes a session that ran out while it looks who is signed in, and its hook (`session.delete.before` in `src/server/auth/auth.ts`) refuses that when a device hangs on the session. The row then stays, and signs nobody in.
 
@@ -90,7 +99,7 @@ LinkTrack makes the key on first use and keeps it in the database, encrypted wit
 - Somebody who looks at everything on a computer without notifications still gets the whole number on the phone, because that computer says nothing.
 - "Download my data" with the devices exists only in the track pool. An artist who is not in the pool has no such download yet.
 - The server has to reach `fcm.googleapis.com`, `*.push.apple.com`, `*.push.services.mozilla.com` and `*.notify.windows.com`. A company that adds another host is not reached until the list has it.
-- Somebody who picks up a phone or computer on which a person did not sign out sees numbers about that person's music for up to 90 days after that person was last signed in there. Accepted: there is no name in them, and any new sign-in of somebody else, a password reset or "Turn off on all devices" ends it.
+- Somebody who picks up a phone or computer on which a person did not sign out sees numbers about that person's music, and with the choice of section 2 also names and titles, for up to 90 days after that person was last signed in there. Accepted: the names are there only after somebody read who may see them, and any new sign-in of somebody else, a password reset or "Turn off on all devices" ends it.
 - A session row stays in the database after it ran out, as long as a device hangs on it. Code that tidies up sessions has to leave these alone.
 - On an iPhone it works only from the icon on the Home Screen, which has a sign-in of its own.
 - The app for the iPhone (#329) needs Apple's other way for apps. What is told, how it is counted and the switches can stay.
@@ -100,6 +109,6 @@ LinkTrack makes the key on first use and keeps it in the database, encrypted wit
 - **A service for notifications** (OneSignal, Firebase and others). Less code, and a third party that knows every account and can read the texts.
 - **The package `web-push`.** It works. The format is two short standards with worked examples, `node:crypto` has all it needs, and the check of the address has to be ours anyway.
 - **Asking for the permission when somebody opens LinkTrack.** Most people say no to that, and a browser does not let a page ask again.
-- **Names in the notification, as a choice.** Can follow when somebody asks for it. It would need its own warning, and recipients would have no say.
+- **Names in the notification for all devices at once.** One switch less to explain, and a choice made in a studio would also count for the phone on a table.
 - **A number on the icon.** On an iPhone it stays until LinkTrack takes it away, so it has to be kept right on every device. Left out for now.
 - **Pages that work without a connection.** The same file could do it, and could then show an old version of LinkTrack. Nobody asked for it.
