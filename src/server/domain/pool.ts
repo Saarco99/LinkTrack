@@ -2,6 +2,7 @@ import { z } from "zod";
 import { audioLimits } from "./audio";
 import { GENRES, type Genre } from "./genres";
 import type { EffectivePlan } from "./plans";
+import { CHART_IS_SHOWN } from "./pool-chart";
 import { poolDownloadsSchema, type PoolDownloadFile, type PoolDownloads } from "./pool-download";
 import { trackInputSchema } from "./tracks";
 
@@ -169,6 +170,10 @@ export function timeLeft(ms: number): { unit: "days" | "hours" | "soon"; count: 
   return hours >= 1 ? { unit: "hours", count: hours } : { unit: "soon", count: 0 };
 }
 
-/** The pool opens with the first one. */
-export const POOL_ORDERS = ["forYou", "new", "top", "ending"] as const;
-export type PoolOrder = (typeof POOL_ORDERS)[number];
+const ORDERS = ["forYou", "new", "top", "ending"] as const;
+export type PoolOrder = (typeof ORDERS)[number];
+/** The pool opens with this one, and so does an address with an order that is not there. */
+export const FIRST_ORDER: PoolOrder = ORDERS[0];
+export const POOL_ORDERS: readonly PoolOrder[] = ORDERS.filter(
+  (order) => order !== "top" || CHART_IS_SHOWN,
+);

@@ -38,6 +38,12 @@ import { reactInPool } from "./pool-results";
 import type { sendSystemEmail, SystemEmailOutcome } from "./system-mail";
 import * as systemMail from "./system-mail";
 
+// The chart works as before, for the day it comes back (pool-no-chart.int.test.ts).
+vi.mock("@/server/domain/pool-chart", async (load) => ({
+  ...(await load<object>()),
+  CHART_IS_SHOWN: true,
+}));
+
 let off = false;
 let there = true;
 beforeEach(async () => {

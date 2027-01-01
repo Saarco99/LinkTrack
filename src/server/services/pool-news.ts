@@ -29,6 +29,7 @@ import {
   type PoolNewsKind,
 } from "@/server/domain/pool-news";
 import { getsSecondChance } from "@/server/domain/pool";
+import { CHART_IS_SHOWN } from "@/server/domain/pool-chart";
 import { poolIsOff, poolIsThereFor } from "./listeners";
 import { canBeHeard, couldGoInAgain, lastStay, ownerShutOutOf, titleForListener } from "./pool";
 import { topTenEntries } from "./pool-chart";
@@ -207,7 +208,7 @@ async function tellArtists(): Promise<number> {
         stays.map(({ entryId }) => entryId),
       ),
     );
-  const inTopTen = await topTenEntries();
+  const inTopTen = CHART_IS_SHOWN ? await topTenEntries() : new Set<string>();
   const rows = stays.flatMap(({ entryId, workspaceId, ownerId, over, listeners }) =>
     artistNewsDue({
       over,

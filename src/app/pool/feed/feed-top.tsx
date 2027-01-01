@@ -54,7 +54,7 @@ export function FeedTop({
               >
                 {order === "ending" ? (
                   <>
-                    {/* Four of them and the genre have to fit on a small phone. */}
+                    {/* All of them and the genre have to fit on a small phone. */}
                     <span className="@3xl/feed:hidden">{t("endingShort")}</span>
                     <span className="@max-3xl/feed:hidden">{t(order)}</span>
                   </>

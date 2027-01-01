@@ -13,6 +13,12 @@ import { poolPlaces, workOutPoolChart } from "./pool-chart";
 import { blockFromPool } from "./pool-reports";
 import { reactInPool } from "./pool-results";
 
+// The chart works as before, for the day it comes back (pool-no-chart.int.test.ts).
+vi.mock("@/server/domain/pool-chart", async (load) => ({
+  ...(await load<object>()),
+  CHART_IS_SHOWN: true,
+}));
+
 let off = false;
 beforeEach(async () => {
   vi.spyOn(listeners, "poolIsOff").mockImplementation(() => off);

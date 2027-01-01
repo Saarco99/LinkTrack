@@ -11,6 +11,7 @@ import {
   expectSilence,
   fullTrackAddress,
   inFeed,
+  openFeed,
   putInFeed,
   soundOf,
   watchSound,
@@ -322,49 +323,35 @@ test("a listener writes from the track, and the artist finds who it was", async 
   await expect(row.getByText("Listeners can write to you about this track.")).toBeVisible();
 });
 
-test("the Top 10 shows places, and says how they are worked out", async () => {
-  await listener.setViewportSize(PHONE);
-  await listener.goto("/pool");
-  const order = listener.getByRole("navigation", { name: "Order" });
-  await order.getByRole("link", { name: "Top 10" }).click();
-  await expect(listener).toHaveURL(/order=top/);
-  await expect(listener.getByText("No Top 10 here yet.")).toBeVisible();
-  await listener.getByText("How the Top 10 works").click();
-  await expect(listener.getByText("Nobody can pay for a place.")).toBeVisible();
-
-  // The suite runs no worker, which works the points out every hour.
+test("nobody meets a Top 10, also with its old address", async () => {
+  // The worker goes on adding up the points.
   await queryMail(
     `insert into pool_chart (entry_id, workspace_id, points, worked_out_at)
      select id, workspace_id, 12, now() from pool_entry where workspace_id = $1`,
     [workspaceId],
   );
-  await listener.reload();
+  await listener.setViewportSize(PHONE);
+  await openFeed(listener, "/pool?order=top&genre=techno");
+  const order = listener.getByRole("navigation", { name: "Order" });
+  await expect(order.getByRole("link")).toHaveText(["For you", "New", /Ending/]);
+  await expect(order.getByRole("link", { name: "For you" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
   const card = inFeed(listener, "Night Drive");
-  await expect(card.getByText("Place 1", { exact: true })).toBeVisible();
-  // The same ten for everybody, so nobody takes one out.
-  await card.getByRole("button", { name: "More for Night Drive" }).click();
-  const more = listener.getByRole("dialog");
-  await expect(more.getByRole("button", { name: "Share" })).toBeVisible();
-  await expect(more.getByRole("button", { name: /^Not for me/ })).toHaveCount(0);
-  await shot(listener, "top-more");
-  await listener.keyboard.press("Escape");
-  await listener.getByRole("feed").press("ArrowDown");
-  await expect(listener.getByRole("heading", { name: "That was the Top 10" })).toBeInViewport();
-  await expect(listener.getByText(/^Worked out every hour, the last time/)).toBeVisible();
+  await expect(card).toBeVisible();
+  await expect(card.getByText("Place 1")).toHaveCount(0);
   await fitsPhone(listener);
   await listener.setViewportSize(PHONE);
-  await shot(listener, "top");
-  await listener.getByRole("feed").press("Home");
-  await (await openGenres(listener)).getByRole("link", { name: /^Techno/ }).click();
-  await expect(listener).toHaveURL(/genre=techno/);
-  await expect(card.getByText("Place 1", { exact: true })).toBeVisible();
+  await shot(listener, "no-top");
 
   await artist.reload();
-  await expect(artist.getByText("Place 1 in the Top 10", { exact: true })).toBeVisible();
-  await expect(artist.getByText("Place 1 in the Top 10 of Melodic techno")).toBeVisible();
-  await fitsPhone(artist);
-  await artist.setViewportSize(PHONE);
-  await shot(artist, "artist-places");
+  const row = artist.locator("section", {
+    has: artist.getByRole("heading", { name: "Track pool" }),
+  });
+  await expect(row.getByText(/people? played|listeners?/i).first()).toBeVisible();
+  await expect(artist.getByText(/Top 10/)).toHaveCount(0);
+  await shot(artist, "artist-no-places");
 });
 
 test("a listener finds their tracks again, and clears the history", async () => {

@@ -6,7 +6,7 @@ import { PageLoading } from "@/components/pixel/page-loading";
 import { env } from "@/lib/env";
 import { requireListener } from "@/server/auth/session";
 import { GENRES } from "@/server/domain/genres";
-import { POOL_ORDERS } from "@/server/domain/pool";
+import { FIRST_ORDER, POOL_ORDERS } from "@/server/domain/pool";
 import { fitOf } from "@/server/domain/pool-fit";
 import { ListenerForm } from "./listener-form";
 import { PoolFeed, type PoolView } from "./pool-feed";
@@ -15,7 +15,7 @@ const viewSchema = z.object({
   genre: z.enum(GENRES).nullable().catch(null),
   bpm: z.string().catch(""),
   key: z.string().catch(""),
-  order: z.enum(POOL_ORDERS).catch(POOL_ORDERS[0]),
+  order: z.enum(POOL_ORDERS).catch(FIRST_ORDER),
   track: z.uuid().nullable().catch(null),
 });
 
@@ -28,7 +28,7 @@ function viewOf(query: unknown): PoolView {
     ...view,
     genre: null,
     fit: null,
-    order: view.order === "top" ? POOL_ORDERS[0] : view.order,
+    order: view.order === "top" ? FIRST_ORDER : view.order,
   };
 }
 

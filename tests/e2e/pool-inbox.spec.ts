@@ -570,18 +570,18 @@ test("notifications are new once", async () => {
      where entry.workspace_id = $1`,
     [workspaceId],
   );
-  // Two of these, and the message that was sent by keyboard. The Pool button
-  // of the artist's app says so on every page.
+  // One of these, because nobody sees the Top 10 now, and the message that was
+  // sent by keyboard. The Pool button of the artist's app says so on every page.
   await artist.goto("/contacts");
   const button = artist.getByRole("banner").getByRole("link", { name: "Pool" });
-  await expect(button).toHaveAccessibleName(/Pool\s*3 new/);
+  await expect(button).toHaveAccessibleName(/Pool\s*2 new/);
   await fitsPhone(artist);
   await shot(artist, "pool-button");
   await artist.goto("/pool/inbox");
-  await expect(inboxLink(artist)).toHaveAccessibleName(/3 new/);
+  await expect(inboxLink(artist)).toHaveAccessibleName(/2 new/);
   await artist.getByRole("link", { name: /^Notifications/ }).click();
-  await expect(artist.getByText("Glass Harbour is in the Top 10.")).toBeVisible();
   await expect(artist.getByText("25 people played Glass Harbour.")).toBeVisible();
+  await expect(artist.getByText(/Top 10/)).toHaveCount(0);
   await expect(artist.getByRole("link", { name: /^Notifications/ })).toHaveText("Notifications");
   await expect(inboxLink(artist)).toHaveAccessibleName(/ 1 new/);
   await fitsPhone(artist);
