@@ -200,6 +200,8 @@ const CORRECTED: Record<string, Record<string, unknown>> = {
 
 /** Added columns that start with a value other than null. */
 const ADDED_DEFAULTS: Record<string, unknown> = {
+  // No platform had a text of its own.
+  channel_texts: {},
   from_pool: false,
   release_thanks: false,
   normal_page: false,
@@ -236,7 +238,7 @@ describe("campaigns from before releases, after the migration", () => {
       const columns = Object.keys(now[0] ?? {}).filter((name) => !(name in (old[0] ?? {})));
       if (columns.length > 0) added[table] = columns;
       for (const row of now) {
-        for (const name of columns) expect(row[name], name).toBe(ADDED_DEFAULTS[name] ?? null);
+        for (const name of columns) expect(row[name], name).toEqual(ADDED_DEFAULTS[name] ?? null);
       }
     }
     expect(added).toEqual({
@@ -245,7 +247,7 @@ describe("campaigns from before releases, after the migration", () => {
       // From 0050: tracks from before release day have none set, and old
       // campaigns are not thank-you drafts.
       track: ["release_day_set_at", "released_at"],
-      campaign: ["release_id", "release_thanks"],
+      campaign: ["release_id", "release_thanks", "channel_texts"],
       // From 0055: whose entry it still is after a merge. None here.
       // From 0070: nobody had a page picked for them.
       campaign_recipient: ["merged_contact_id", "page_version_id", "normal_page"],
