@@ -13,6 +13,7 @@ import {
   sql,
   sum,
 } from "drizzle-orm";
+import { pageWindow, type PageWindow } from "@/lib/pages";
 import { db } from "@/server/db/client";
 import { PG_FOREIGN_KEY_VIOLATION, pgErrorCode } from "@/server/db/errors";
 import {
@@ -26,6 +27,7 @@ import {
   trackAudio,
   workspaceMember,
 } from "@/server/db/schema";
+import { compactPeaks } from "@/server/domain/audio";
 import type { ListenerRole } from "@/server/domain/listener-profile";
 import { STATEMENT_VERSION } from "@/server/domain/pool";
 import { uploadVersion } from "@/server/domain/pool-full-track";
@@ -311,6 +313,8 @@ export async function placesOfTrack(workspaceId: string, trackId: string): Promi
 /** A track as everybody in the pool sees it. Nothing here says who added it (ADR-0012, section 5). */
 export interface PrivatePoolTrack {
   placeId: string;
+  /** For the way to its own page. Null for a track that is not yours. */
+  trackId: string | null;
   title: string;
   version: string | null;
   /** As on a listening page: what the artist wrote for the track or in Profile. */
@@ -323,24 +327,43 @@ export interface PrivatePoolTrack {
   hasArtwork: boolean;
   /** For `v` in the address of its sound. Another file has another one. */
   sound: string;
+  /** For the small player. */
+  peaks: readonly number[] | null;
   isYours: boolean;
-  likes: number;
   likedByYou: boolean;
-  /** The listener names of everybody who likes it, the first one at the front. */
+  /** The listener names of everybody else who likes it, the first one at the front. */
   likedBy: string[];
   /** How many people heard it, in all private pools. Null for a track that is not yours. */
   listeners: number | null;
 }
 
-/** What somebody can hear in a pool now, the newest at the front. Nothing for everybody who is not in it. */
+/** Each one comes with its waveform, so that a press on a phone finds everything there. */
+export const PRIVATE_TRACKS_ON_A_PAGE = 50;
+
+/**
+ * What somebody can hear in a pool now, the newest at the front, one page of
+ * it. Nothing for everybody who is not in it.
+ */
 export async function privatePoolTracks(
   userId: string,
   poolId: string,
-): Promise<PrivatePoolTrack[]> {
-  const tracks = await listPrivateTracks(userId, poolId);
-  if (tracks.length === 0) return [];
+  page = 1,
+): Promise<{ tracks: PrivatePoolTrack[]; window: PageWindow }> {
+  const all = await listPrivateTracks(userId, poolId);
+  const window = pageWindow(all.length, page, PRIVATE_TRACKS_ON_A_PAGE);
+  const tracks = all.slice(window.offset, window.to);
+  if (tracks.length === 0) return { tracks: [], window };
   const own = tracks.filter((one) => one.isYours).map((one) => one.trackId);
-  const [likes, listened] = await Promise.all([
+  const [waveforms, likes, listened] = await Promise.all([
+    db()
+      .select({ audioId: trackAudio.id, peaks: trackAudio.peaks })
+      .from(trackAudio)
+      .where(
+        inArray(
+          trackAudio.id,
+          tracks.map((one) => one.audioId),
+        ),
+      ),
     db()
       .select({
         trackId: privatePoolLike.trackId,
@@ -362,12 +385,14 @@ export async function privatePoolTracks(
           .where(and(inArray(privatePoolListen.trackId, own), privatePoolListen.played))
           .groupBy(privatePoolListen.trackId),
   ]);
+  const peaksOf = new Map(waveforms.map((one) => [one.audioId, one.peaks]));
   const likesOf = Map.groupBy(likes, (like) => like.trackId);
   const peopleOf = new Map(listened.map((one) => [one.trackId, one.people]));
-  return tracks.map((one) => {
+  const shown = tracks.map((one) => {
     const theirs = likesOf.get(one.trackId) ?? [];
     return {
       placeId: one.id,
+      trackId: one.isYours ? one.trackId : null,
       title: one.title,
       version: one.version,
       artist: one.artist,
@@ -377,13 +402,14 @@ export async function privatePoolTracks(
       durationMs: one.durationMs,
       hasArtwork: one.artworkUrl !== null,
       sound: uploadVersion(one.audioId),
+      peaks: compactPeaks(peaksOf.get(one.audioId) ?? null),
       isYours: one.isYours,
-      likes: theirs.length,
       likedByYou: theirs.some((like) => like.userId === userId),
-      likedBy: theirs.map((like) => like.name),
+      likedBy: theirs.filter((like) => like.userId !== userId).map((like) => like.name),
       listeners: one.isYours ? (peopleOf.get(one.trackId) ?? 0) : null,
     };
   });
+  return { tracks: shown, window };
 }
 
 /** Likes a track, or takes it back. False when they cannot hear it now, and for a track of their own. */

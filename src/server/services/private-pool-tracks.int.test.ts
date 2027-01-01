@@ -23,6 +23,7 @@ import {
   workspaceMember,
   workspaceSubscription,
 } from "@/server/db/schema";
+import { audioLimits, compactPeaks } from "@/server/domain/audio";
 import { STATEMENT_VERSION } from "@/server/domain/pool";
 import { uploadVersion } from "@/server/domain/pool-full-track";
 import { PRIVATE_POOL_TRACKS, type PrivatePoolsMode } from "@/server/domain/private-pool";
@@ -31,6 +32,7 @@ import {
   addTrackToPrivatePool,
   listenersOfPrivateTrack,
   placesOfTrack,
+  PRIVATE_TRACKS_ON_A_PAGE,
   privatePoolTracks,
   setPrivateLike,
   takeOwnTrackOut,
@@ -76,8 +78,10 @@ const no = (code: string) => ({ ok: false, code });
 
 const placesIn = (poolId: string) =>
   db().select().from(privatePoolTrack).where(eq(privatePoolTrack.poolId, poolId));
+const tracksFor = async (userId: string, poolId: string) =>
+  (await privatePoolTracks(userId, poolId)).tracks;
 const titlesFor = async (userId: string, poolId: string) =>
-  (await privatePoolTracks(userId, poolId)).map(({ title }) => title);
+  (await tracksFor(userId, poolId)).map(({ title }) => title);
 const likesIn = (poolId: string) =>
   db().select().from(privatePoolLike).where(eq(privatePoolLike.poolId, poolId));
 
@@ -131,10 +135,8 @@ describe("the list and the likes are nothing for anybody when", () => {
       expect(await titlesFor(made.listenerId, made.pool.id)).toEqual(["Not out yet"]);
       const userId = await prepare(made, setting);
       // The same as for a pool and a track that never were.
-      expect(await privatePoolTracks(userId, made.pool.id)).toEqual(
-        await privatePoolTracks(userId, randomUUID()),
-      );
-      expect(await privatePoolTracks(userId, made.pool.id)).toEqual([]);
+      expect(await tracksFor(userId, made.pool.id)).toEqual(await tracksFor(userId, randomUUID()));
+      expect(await tracksFor(userId, made.pool.id)).toEqual([]);
       expect(await setPrivateLike({ userId, placeId: made.id, liked: true })).toBe(false);
       expect(await setPrivateLike({ userId, placeId: randomUUID(), liked: true })).toBe(false);
       expect(await likesIn(made.pool.id)).toEqual([]);
@@ -397,7 +399,7 @@ describe("taking a track out", () => {
     const putIn = async (artist: Artist) => {
       const trackId = await createUploaded(artist.workspaceId, "Another");
       expect(await add(artist, pool.id, trackId)).toEqual(OK);
-      return (await privatePoolTracks(maker.userId, pool.id))[0]!.placeId;
+      return (await tracksFor(maker.userId, pool.id))[0]!.placeId;
     };
     const takeOut = (userId: string, placeId: string, poolId = pool.id) =>
       takeTrackOut({ userId, poolId, placeId });
@@ -479,6 +481,7 @@ describe("the list of a pool", () => {
     const [audio] = await db().select().from(trackAudio).where(eq(trackAudio.trackId, trackId));
     const seen = {
       placeId: id,
+      trackId: null as string | null,
       title: "Not out yet",
       version: "Dub",
       artist: "Second Name",
@@ -488,21 +491,43 @@ describe("the list of a pool", () => {
       durationMs: 200_000,
       hasArtwork: true,
       sound: uploadVersion(audio!.id),
+      peaks: null,
       isYours: false,
-      likes: 0,
       likedByYou: false,
       likedBy: [],
       listeners: null,
     };
-    expect(await privatePoolTracks(listenerId, pool.id)).toEqual([seen]);
-    expect(await privatePoolTracks(friend.userId, pool.id)).toEqual([
-      { ...seen, isYours: true, listeners: 0 },
+    expect(await tracksFor(listenerId, pool.id)).toEqual([seen]);
+    expect(await tracksFor(friend.userId, pool.id)).toEqual([
+      { ...seen, trackId, isYours: true, listeners: 0 },
     ]);
+  });
+
+  it("comes with the waveforms, a small one for each track", async () => {
+    const { pool, listenerId, trackId } = await createPrivatePool();
+    const peaks = Array.from({ length: audioLimits.peaks }, (_, index) => index % 2);
+    await db().update(trackAudio).set({ peaks }).where(eq(trackAudio.trackId, trackId));
+    const [only] = await tracksFor(listenerId, pool.id);
+    expect(only?.peaks).toEqual(compactPeaks(peaks));
+  });
+
+  it("is one page of a long list, and the nearest one that exists", async () => {
+    const { pool, friend, listenerId } = await createPool();
+    for (let more = 0; more < PRIVATE_TRACKS_ON_A_PAGE; more += 1) {
+      await add(friend, pool.id, await createUploaded(friend.workspaceId, `Track ${more}`));
+    }
+    const first = await privatePoolTracks(listenerId, pool.id);
+    expect(first.window).toMatchObject({ page: 1, pageCount: 2, total: 51 });
+    expect(first.tracks).toHaveLength(PRIVATE_TRACKS_ON_A_PAGE);
+    for (const page of [2, 9]) {
+      const last = await privatePoolTracks(listenerId, pool.id, page);
+      expect(last.tracks.map(({ title }) => title)).toEqual(["Not out yet"]);
+    }
   });
 
   it("calls an artist without a name on the track what their profile does", async () => {
     const { pool, listenerId } = await createPrivatePool();
-    const [only] = await privatePoolTracks(listenerId, pool.id);
+    const [only] = await tracksFor(listenerId, pool.id);
     expect(only).toMatchObject({ artist: "Nova Lights", hasArtwork: false, genre: null });
   });
 
@@ -512,8 +537,7 @@ describe("the list of a pool", () => {
     await heard(made, listenerId);
     await heard(made, listenerId, { day: "2027-01-05" });
     await heard(made, maker.userId, { played: false, heardAt: null });
-    const numberFor = async (userId: string) =>
-      (await privatePoolTracks(userId, pool.id))[0]?.listeners;
+    const numberFor = async (userId: string) => (await tracksFor(userId, pool.id))[0]?.listeners;
     expect(await numberFor(friend.userId)).toBe(1);
     expect(await numberFor(maker.userId)).toBeNull();
     expect(await numberFor(listenerId)).toBeNull();
@@ -530,13 +554,15 @@ describe("a like", () => {
       true,
     ]);
     expect(await press(maker.userId, true)).toBe(true);
-    const seenBy = async (userId: string) => (await privatePoolTracks(userId, pool.id))[0];
-    const both = { likes: 2, likedBy: ["Mara", "Nova"] };
-    expect(await seenBy(listenerId)).toMatchObject({ ...both, likedByYou: true });
-    expect(await seenBy(friend.userId)).toMatchObject({ ...both, likedByYou: false });
+    const seenBy = async (userId: string) => (await tracksFor(userId, pool.id))[0];
+    expect(await seenBy(listenerId)).toMatchObject({ likedByYou: true, likedBy: ["Nova"] });
+    expect(await seenBy(friend.userId)).toMatchObject({
+      likedByYou: false,
+      likedBy: ["Mara", "Nova"],
+    });
     expect(await press(maker.userId, false)).toBe(true);
     expect(await press(maker.userId, false)).toBe(true);
-    expect(await seenBy(maker.userId)).toMatchObject({ likes: 1, likedBy: ["Mara"] });
+    expect(await seenBy(maker.userId)).toMatchObject({ likedByYou: false, likedBy: ["Mara"] });
   });
 
   it("is not for a track of one's own", async () => {
@@ -553,13 +579,16 @@ describe("a like", () => {
     await add(friend, other.pool.id, trackId);
     await setPrivateLike({ userId: listenerId, placeId: id, liked: true });
     await setPrivateLike({ userId: maker.userId, placeId: id, liked: true });
-    const inTheOther = (await privatePoolTracks(listenerId, other.pool.id)).find(
-      (one) => one.likes > 0,
+    const inTheOther = (await tracksFor(listenerId, other.pool.id)).find(
+      (one) => one.likedByYou || one.likedBy.length > 0,
     );
     expect(inTheOther).toBeUndefined();
 
     await leavePrivatePool({ userId: listenerId, poolId: pool.id });
-    expect((await privatePoolTracks(maker.userId, pool.id))[0]?.likedBy).toEqual(["Nova"]);
+    expect((await tracksFor(maker.userId, pool.id))[0]).toMatchObject({
+      likedByYou: true,
+      likedBy: [],
+    });
     await takeTrackOut({ userId: maker.userId, poolId: pool.id, placeId: id });
     expect(await likesIn(pool.id)).toEqual([]);
   });

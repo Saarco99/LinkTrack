@@ -13,6 +13,7 @@ import {
 } from "react";
 import { HoldButton } from "@/components/hold-button";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 const Done = createContext<(message: string) => void>(() => {});
 
@@ -24,12 +25,16 @@ const Done = createContext<(message: string) => void>(() => {});
 export function OwnList({
   id,
   title,
+  isInner = false,
   children,
 }: {
   id: string;
   title: string;
+  /** Inside a part of the page that has its own heading. */
+  isInner?: boolean;
   children: ReactNode;
 }) {
+  const Heading = isInner ? "h3" : "h2";
   const heading = useRef<HTMLHeadingElement>(null);
   const [message, setMessage] = useState<string | null>(null);
   const done = useCallback((what: string) => {
@@ -40,9 +45,14 @@ export function OwnList({
   useEffect(() => () => setMessage(null), []);
   return (
     <section aria-labelledby={id} className="flex max-w-xl flex-col gap-4">
-      <h2 id={id} ref={heading} tabIndex={-1} className="font-pixel text-2xl outline-none">
+      <Heading
+        id={id}
+        ref={heading}
+        tabIndex={-1}
+        className={cn("font-pixel outline-none", isInner ? "text-base" : "text-2xl")}
+      >
         {title}
-      </h2>
+      </Heading>
       <p role="status" className="text-sm wrap-anywhere text-success empty:-mt-4">
         {message}
       </p>
