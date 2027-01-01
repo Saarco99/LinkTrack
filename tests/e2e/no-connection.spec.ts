@@ -232,25 +232,25 @@ test("signing in without a connection says so and can be tried again", async ({
   await context.setOffline(false);
 });
 
-/** Makes the next drawing of a list fail, until it is put back. */
-const breakLists = (page: Page) =>
-  page.evaluate(() => {
+/** Makes the page fail when it next draws the list with this item, until `mendList`. */
+const breakList = (page: Page, item: unknown) =>
+  page.evaluate((known) => {
     const { map } = Array.prototype;
-    Object.assign(window, { mendLists: () => (Array.prototype.map = map) });
-    Array.prototype.map = () => {
-      throw new Error("maya@example.com could not be drawn");
-    };
-  });
-const mendLists = (page: Page) => page.evaluate("mendLists()");
+    Object.assign(window, { mendList: () => (Array.prototype.map = map) });
+    Array.prototype.map = function (this: unknown[], ...rest: Parameters<typeof map>) {
+      if (this.includes(known)) throw new Error("maya@example.com could not be drawn");
+      return map.apply(this, rest);
+    } as typeof map;
+  }, item);
+const mendList = (page: Page) => page.evaluate("mendList()");
 
 async function expectTryAgain(page: Page, context: BrowserContext, name: string) {
   const title = page.getByRole("heading", { level: 1, name: "Something went wrong" });
   await expect(title).toBeVisible();
   await expect(title).toBeFocused();
   await expect(page.getByText("maya@example.com could not be drawn")).toHaveCount(0);
-  await mendLists(page);
+  await mendList(page);
   await expectToFit(page, name);
-  await context.setOffline(true);
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByText("LinkTrack still does not answer.")).toBeVisible();
   await context.setOffline(false);
@@ -265,7 +265,9 @@ test("a page that fails has LinkTrack's own error page, with the menu and a way 
   await signInAsNewMember(page, { ownWorkspace: true });
   await page.goto("/contacts/new");
   await expect(page.getByLabel("Name", { exact: true })).toBeVisible();
-  await breakLists(page);
+  await page.getByLabel("Name", { exact: true }).fill("Maya Stone");
+  await breakList(page, "press");
+  await context.setOffline(true);
   await page.getByRole("button", { name: "Create contact" }).first().click();
   const menu = page.getByRole("navigation", { name: "Main" });
   await expect(menu.getByRole("link", { name: "Contacts" })).toBeVisible();
@@ -278,7 +280,8 @@ test("a recipient's page that fails has no link into the app", async ({ page, co
   const { token } = await seedListenLink();
   await page.goto(`/l/${token}`);
   await expect(page.getByRole("button", { name: "Send feedback" })).toBeEnabled();
-  await breakLists(page);
+  await breakList(page, 5);
+  await context.setOffline(true);
   await page.getByRole("button", { name: "Send feedback" }).click();
   await expect(page.getByRole("heading", { name: "Something went wrong" })).toBeVisible();
   await expect(page.getByRole("link")).toHaveCount(0);

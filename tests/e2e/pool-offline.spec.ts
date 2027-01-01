@@ -71,12 +71,11 @@ async function shots(name: string) {
 }
 
 const reactions = async () =>
-  (
-    await queryMail<{ reaction: string }>(
-      "select reaction from pool_reaction where user_id = $1 order by reaction",
-      [listenerId],
-    )
-  ).map((row) => row.reaction);
+  queryMail<{ liked: boolean; wouldPlay: boolean }>(
+    `select liked_at is not null as liked, would_play_at is not null as "wouldPlay"
+       from pool_reaction where user_id = $1`,
+    [listenerId],
+  );
 
 test("Like, “I'd play it” and a double tap are undone and say so, and the sound goes on", async () => {
   const track = inFeed(page, "Night Drive");
@@ -105,7 +104,7 @@ test("Like, “I'd play it” and a double tap are undone and say so, and the so
   await expect(like).toHaveAttribute("aria-pressed", "true");
   await expect(track.getByText(FAILED)).toHaveCount(0);
   await expect(wouldPlay).toHaveAttribute("aria-pressed", "false");
-  expect(await reactions()).toEqual(["like"]);
+  expect(await reactions()).toEqual([{ liked: true, wouldPlay: false }]);
 });
 
 test("a report keeps its words until it is sent", async () => {
@@ -154,19 +153,20 @@ test("the listener settings keep what was changed", async () => {
 });
 
 test("a feed that fails keeps the pool's bar, and comes back", async () => {
+  // The genres of the track fail as soon as a press draws it again.
   await page.evaluate(() => {
     const { map } = Array.prototype;
-    Object.assign(window, { mendLists: () => (Array.prototype.map = map) });
-    Array.prototype.map = () => {
-      throw new Error("not drawn");
-    };
+    Object.assign(window, { mendList: () => (Array.prototype.map = map) });
+    Array.prototype.map = function (this: unknown[], ...rest: Parameters<typeof map>) {
+      if (this.includes("techno")) throw new Error("not drawn");
+      return map.apply(this, rest);
+    } as typeof map;
   });
-  await page
-    .locator('[role="feed"] > article:not([inert])')
-    .getByRole("button", { name: /^More/ })
-    .click();
+  await page.context().setOffline(true);
+  await inFeed(page, "Night Drive").getByRole("button", { name: /Like$/ }).click();
   await expect(page.getByRole("heading", { name: "Something went wrong" })).toBeVisible();
-  await page.evaluate("mendLists()");
+  await page.evaluate("mendList()");
+  await page.context().setOffline(false);
   await expect(page.locator("header")).toBeVisible();
   await shots("pool-error");
   await page.getByRole("button", { name: "Try again" }).click();
