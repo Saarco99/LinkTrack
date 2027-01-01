@@ -16,10 +16,17 @@ test.skip(!canReachDatabase, "needs the suite's isolated database to seed promos
 const LIST = "/pool/inbox?show=sent";
 const UNKNOWN = "AAAAAAAAAAAAAAAAAAAAAA";
 
-/** An artist without the pool who has the list. */
+/** An artist who tries the list and nothing else. */
 async function signInAsReader(page: Page) {
   const member = await signInAsNewMember(page, { ownWorkspace: true, emailVerified: true });
-  await setPlatformAccess(member.userId, { admin: true, twoFactor: false });
+  const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 1 });
+  try {
+    await pool.query("insert into pool_tester (email, features) values ($1, '{sentToYou}')", [
+      member.email,
+    ]);
+  } finally {
+    await pool.end();
+  }
   return member;
 }
 

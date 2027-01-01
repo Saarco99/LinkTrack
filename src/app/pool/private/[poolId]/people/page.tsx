@@ -64,13 +64,18 @@ export default async function PrivatePoolPeoplePage({
           />
         </section>
       ) : null}
-      {open.length > 0 ? (
+      {/* Also without any: the list says what happened to the last one. */}
+      {desk ? (
         <OwnList id="open" title={t("open.title")}>
-          <ul className="flex flex-col divide-y border-y">
-            {open.map((one) => (
-              <Invited key={one.id} poolId={pool.id} invitation={one} />
-            ))}
-          </ul>
+          {open.length === 0 ? (
+            <p className="text-sm text-muted-foreground">{t("open.none")}</p>
+          ) : (
+            <ul className="flex flex-col divide-y border-y">
+              {open.map((one) => (
+                <Invited key={one.id} poolId={pool.id} invitation={one} />
+              ))}
+            </ul>
+          )}
         </OwnList>
       ) : null}
       <OwnList id="people" title={t("people.title")}>

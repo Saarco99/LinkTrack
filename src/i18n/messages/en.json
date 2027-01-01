@@ -2627,7 +2627,8 @@
         "refused": "That did not work. Read this page again and try once more."
       },
       "open": {
-        "title": "Not here yet",
+        "title": "Open invitations",
+        "none": "No link is open now.",
         "somebody": "Somebody",
         "from": "Invited by {name}",
         "until": "The link works until",

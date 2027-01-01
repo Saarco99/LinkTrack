@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createSubscription } from "@tests/integration/fixtures";
-import { createArtist, createListener } from "@tests/integration/pool";
+import { createArtist, createListener, createUploaded } from "@tests/integration/pool";
 import { db } from "@/server/db/client";
 import {
   listenerProfile,
@@ -11,6 +11,8 @@ import {
   privatePoolInvite,
   privatePoolMember,
   privatePoolTakenOut,
+  privatePoolTrack,
+  track,
   user,
   workspaceSubscription,
 } from "@/server/db/schema";
@@ -25,6 +27,8 @@ import {
   leavePrivatePool,
   listPeople,
   makePrivatePool,
+  myPrivatePools,
+  namesOfOwnPools,
   privatePoolDesk,
   readInvitation,
   setManager,
@@ -129,6 +133,45 @@ describe("making a pool", () => {
       ok: false,
       code: "not_there",
     });
+  });
+});
+
+describe("the list of somebody's pools", () => {
+  it("counts people and the tracks that can be heard, each pool for itself", async () => {
+    const maker = await createMaker("max");
+    const [crew, label] = [await makePool(maker), await makePool(maker, "Label")];
+    const friend = await bringIn(maker, crew);
+    const { workspaceId, userId: addedBy } = maker;
+    const heard = await createUploaded(workspaceId, "Night Drive");
+    const archived = await createUploaded(workspaceId, "Old");
+    await db()
+      .insert(privatePoolTrack)
+      .values(
+        [heard, archived].map((trackId) => ({
+          poolId: crew,
+          workspaceId,
+          trackId,
+          addedBy,
+          statementVersion: 1,
+        })),
+      );
+    await db().update(track).set({ archivedAt: new Date() }).where(eq(track.id, archived));
+
+    expect(await myPrivatePools(maker.userId)).toMatchObject([
+      { id: crew, name: "Night Crew", role: "maker", people: 2, tracks: 1 },
+      { id: label, name: "Label", role: "maker", people: 1, tracks: 0 },
+    ]);
+    expect(await myPrivatePools(friend)).toMatchObject([{ id: crew, role: "member", people: 2 }]);
+    expect(await myPrivatePools(await createListener())).toEqual([]);
+  });
+
+  it("names the pools that close with whoever made them, also while they cannot open them", async () => {
+    const maker = await createMaker();
+    const poolId = await makePool(maker);
+    const friend = await bringIn(maker, poolId);
+    setting.mode = "off";
+    expect(await namesOfOwnPools(maker.userId)).toEqual(["Night Crew"]);
+    expect(await namesOfOwnPools(friend)).toEqual([]);
   });
 });
 
