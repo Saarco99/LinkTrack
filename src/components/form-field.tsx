@@ -151,12 +151,12 @@ export function CheckboxField({
 }: FieldProps & Omit<ComponentProps<"input">, "type">) {
   return (
     <div className="flex flex-col gap-1">
-      <div className="flex items-center gap-2">
+      <div className="flex items-start gap-2">
         <input
           type="checkbox"
           id={id}
           name={id}
-          className="size-4 shrink-0 accent-primary focus-visible:outline-2 focus-visible:outline-ring"
+          className="mt-px size-4 shrink-0 accent-primary focus-visible:outline-2 focus-visible:outline-ring"
           aria-describedby={describedBy({ id, label, hint, error })}
           aria-invalid={error ? true : undefined}
           {...inputProps}

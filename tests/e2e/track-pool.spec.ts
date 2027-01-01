@@ -46,7 +46,6 @@ async function shot(page: Page, name: string) {
   await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
 }
 
-/** Presses "More" on the track, and gives the window. Its name changes with the place in it. */
 /** The whole page on a phone, a small phone, a computer, and from right to left. */
 async function shotEverywhere(page: Page, name: string) {
   if (!SHOTS) return;
@@ -64,6 +63,7 @@ async function shotEverywhere(page: Page, name: string) {
   await page.setViewportSize(PHONE);
 }
 
+/** Presses "More" on the track, and gives the window. Its name changes with the place in it. */
 async function openMore(page: Page, title: string) {
   await inFeed(page, title)
     .getByRole("button", { name: `More for ${title}` })
