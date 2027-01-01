@@ -15,6 +15,7 @@ import type { FullTrackAccess } from "@/server/domain/pool-full-track";
 import { POOL_REACTIONS } from "@/server/domain/pool-reactions";
 import { REPORT_FIELDS, reportSchema } from "@/server/domain/pool-reports";
 import { feedTracks, hideTrack, showAgain, type FeedTrack } from "@/server/services/pool-feed";
+import { artistBehind, type ArtistInPool } from "@/server/services/pool-artists";
 import { leavePool, saveListenerProfile, type LeavePoolResult } from "@/server/services/listeners";
 import { askForDownload, shareEmail, type SendResult } from "@/server/services/pool-chats";
 import { readDownloadAccess } from "@/server/services/pool-downloads";
@@ -185,6 +186,13 @@ export async function feedTracksAction(entryIds: string[]): Promise<FeedTrack[] 
   const listener = await findPoolListener();
   const ids = z.array(z.uuid()).max(FEED_BATCH).safeParse(entryIds);
   return listener && ids.success ? feedTracks(listener.user.id, ids.data) : null;
+}
+
+/** The artist behind a track. Null when they do not show it, or this listener may not hear the track. */
+export async function artistBehindAction(entryId: string): Promise<ArtistInPool | null> {
+  const listener = await findPoolListener();
+  const id = z.uuid().safeParse(entryId);
+  return listener && id.success ? artistBehind(listener.user.id, id.data) : null;
 }
 
 /** What stands between a listener and a full track now. Null for somebody who may not hear any. */

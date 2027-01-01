@@ -8,6 +8,7 @@ import { OutNowLinks } from "@/components/listen/out-now-links";
 import { ListPager } from "@/components/list-pager";
 import { PageTitle } from "@/components/page-title";
 import { PageLoading } from "@/components/pixel/page-loading";
+import { SmallCover } from "@/components/pool/small-cover";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { requireListener } from "@/server/auth/session";
@@ -27,7 +28,6 @@ import {
 } from "@/server/services/pool-history";
 import { clearHistoryAction, stopKeepingAction, takeBackLikesAction } from "../actions";
 import { OwnList, TakeBack } from "../own-list";
-import { SmallCover } from "./small-cover";
 
 export default async function MyTracksPage({ searchParams }: PageProps<"/pool/mine">) {
   // Before the title: it would tell of a pool that is off.

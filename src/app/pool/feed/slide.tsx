@@ -30,6 +30,8 @@ export interface SlideSound {
   lapped: boolean;
 }
 
+const artistName = cn(styles.artist, "font-medium wrap-anywhere @3xl/feed:text-xl");
+
 /** One track of the feed, filling the screen. */
 export function Slide({
   track,
@@ -40,6 +42,7 @@ export function Slide({
   hint,
   listenerName,
   onHear,
+  onArtist,
   onChat,
   onDownload,
   onMore,
@@ -57,12 +60,14 @@ export function Slide({
   /** Over the cover while the full track plays, for whoever films the screen. */
   listenerName: string;
   onHear: (full: boolean) => void;
+  onArtist: () => void;
   onChat: () => void;
   onDownload: () => void;
   onMore: () => void;
   onNumbers: () => void;
 }) {
   const t = useTranslations("pool.feed");
+  const tArtist = useTranslations("pool.artist");
   const tTrack = useTranslations("pool.track");
   const tChart = useTranslations("pool.chart");
   const tPlayer = useTranslations("player");
@@ -189,10 +194,18 @@ export function Slide({
           {track.title}
           {track.version ? <span className="text-muted-foreground"> {track.version}</span> : null}
         </h2>
-        {track.artist ? (
-          <p className={cn(styles.artist, "font-medium wrap-anywhere @3xl/feed:text-xl")}>
-            {track.artist}
-          </p>
+        {track.artist && track.hasProfile ? (
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            aria-label={tArtist("open", { artist: track.artist })}
+            onClick={onArtist}
+            className="tap-room max-w-full text-start hover:text-primary-ink focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+          >
+            <span className={cn(artistName, "underline underline-offset-4")}>{track.artist}</span>
+          </button>
+        ) : track.artist ? (
+          <p className={artistName}>{track.artist}</p>
         ) : null}
         <p className="flex flex-wrap gap-x-3 text-sm text-muted-foreground @3xl/feed:text-base">
           {track.bpm === null ? null : (
