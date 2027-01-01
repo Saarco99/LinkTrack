@@ -28,7 +28,7 @@ import {
 import { textOverLimit, type MessageValues } from "@/server/domain/message-compose";
 import { useTemplateText } from "./use-template-text";
 
-type Part = keyof MessageValues;
+type Part = "subject" | "body";
 
 const MAIN_FIELDS: readonly MergeField[] = ["first_name", "track", "listen_link"];
 
@@ -60,6 +60,7 @@ export function MessageFields({
   soundcloudLink,
   isRelease = false,
   withSubject = true,
+  submits = true,
 }: {
   values: MessageValues;
   onChange: (values: MessageValues) => void;
@@ -74,6 +75,8 @@ export function MessageFields({
    * have no subject line. The subject then goes along unchanged.
    */
   withSubject?: boolean;
+  /** False when the form sends the texts with inputs of its own. */
+  submits?: boolean;
 }) {
   const t = useTranslations("campaigns.message");
   const text = useTemplateText();
@@ -134,11 +137,12 @@ export function MessageFields({
           onBlur={() => setTyping(false)}
           onPick={pickIn("subject")}
           problems={problemsOf("subject")}
+          submits={submits}
           singleLine
         />
-      ) : (
+      ) : submits ? (
         <input type="hidden" name="subject" value={values.subject} />
-      )}
+      ) : null}
       <FieldBar
         target={part}
         typing={typing}
@@ -164,6 +168,7 @@ export function MessageFields({
         onBlur={() => setTyping(false)}
         onPick={pickIn("body")}
         problems={problemsOf("body")}
+        submits={submits}
         warnings={[
           ...(noListenLink ? [t("noListenLink")] : []),
           ...(untrackedLink ? [t("untrackedLink")] : []),
@@ -173,7 +178,7 @@ export function MessageFields({
   );
 }
 
-/** One labelled editor with its messages, and the hidden input the form submits. */
+/** One labelled editor with its messages, and the hidden input a form submits. */
 function TagField({
   ref,
   name,
@@ -186,6 +191,7 @@ function TagField({
   onPick,
   problems,
   warnings = [],
+  submits,
   singleLine = false,
 }: {
   ref: RefObject<TagEditorHandle | null>;
@@ -199,6 +205,7 @@ function TagField({
   onPick: (field: MergeField | null) => void;
   problems: readonly string[];
   warnings?: readonly string[];
+  submits: boolean;
   singleLine?: boolean;
 }) {
   // A page can list many editors, so ids cannot come from the field's name.
@@ -229,7 +236,7 @@ function TagField({
         aria-required
         {...(singleLine ? {} : { className: "min-h-64" })}
       />
-      <input type="hidden" name={name} value={value} />
+      {submits ? <input type="hidden" name={name} value={value} /> : null}
       {hint ? (
         <p id={`${id}-hint`} className="text-xs text-muted-foreground">
           {hint}

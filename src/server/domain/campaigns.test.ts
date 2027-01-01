@@ -10,6 +10,7 @@ import {
   recipientAccessSchema,
   recipientBlock,
   receivedSubjectWarning,
+  readChannelTexts,
   receivedTrackWarning,
   recipientPickSchema,
 } from "./campaigns";
@@ -488,5 +489,42 @@ describe("campaignDisplayStatus", () => {
 
   it("stays cancelled", () => {
     expect(campaignDisplayStatus("cancelled", { sent: 4 })).toBe("cancelled");
+  });
+});
+
+describe("readChannelTexts", () => {
+  it("takes the texts as they were typed, and none when none were sent", () => {
+    const texts = { whatsapp: " Hey\n", instagram: "Hi" };
+    expect(readChannelTexts(JSON.stringify(texts))).toEqual({ ok: true, texts });
+    expect(readChannelTexts(null)).toEqual({ ok: true, texts: {} });
+  });
+
+  it("passes on nothing beside the channels", () => {
+    const answer = readChannelTexts('{"email":"Hi","__proto__":"x"}');
+    expect(answer.ok && Object.keys(answer.texts)).toEqual(["email"]);
+  });
+
+  it("names the channel whose text cannot be saved", () => {
+    expect(readChannelTexts(JSON.stringify({ whatsapp: "  ", instagram: "Hi" }))).toEqual({
+      ok: false,
+      errors: { whatsapp: "required" },
+    });
+    const long = "x".repeat(campaignLimits.body + 1);
+    expect(readChannelTexts(JSON.stringify({ email: long }))).toEqual({
+      ok: false,
+      errors: { email: "tooLong" },
+    });
+  });
+
+  it("refuses what is no text of a channel", () => {
+    for (const raw of [
+      "{",
+      "[]",
+      "1",
+      JSON.stringify({ fax: "Hi" }),
+      JSON.stringify({ email: 1 }),
+    ]) {
+      expect(readChannelTexts(raw).ok).toBe(false);
+    }
   });
 });

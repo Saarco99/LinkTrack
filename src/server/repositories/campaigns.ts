@@ -53,9 +53,11 @@ import {
   recipientBlock,
   type ReceivedDelivery,
   type ReceivedWarning,
+  RECIPIENT_CHANNELS,
   type RecipientChannel,
   type CampaignSettings,
   type CampaignTemplate,
+  type ChannelTexts,
   type MessageText,
   type RecipientAccess,
 } from "@/server/domain/campaigns";
@@ -145,6 +147,7 @@ export interface CampaignDetails {
   playLimit: number | null;
   subjectTemplate: string | null;
   bodyTemplate: string;
+  channelTexts: ChannelTexts;
   createdAt: Date;
   /** The workspace's postal address for the opt-out footer, when set. */
   mailingAddress: string | null;
@@ -366,6 +369,7 @@ export async function getCampaign(
       playLimit: campaign.playLimit,
       subjectTemplate: campaign.subjectTemplate,
       bodyTemplate: campaign.bodyTemplate,
+      channelTexts: campaign.channelTexts,
       createdAt: campaign.createdAt,
       mailingAddress: workspace.mailingAddress,
       optOutLine: workspace.optOutLine,
@@ -674,7 +678,7 @@ export async function sharedMessage(
   executor: Executor,
   workspaceId: string,
   subject: CampaignSubject,
-  saved: { subjectTemplate: string | null; bodyTemplate: string },
+  saved: SavedTemplate,
 ) {
   const context = await renderContext(executor, workspaceId, subject);
   const template = templateOf(saved);
@@ -709,9 +713,14 @@ function hasOwnText(
   return !(shared?.ok === true && shared.subject === draft.subject && shared.body === draft.body);
 }
 
-function templateOf(row: { subjectTemplate: string | null; bodyTemplate: string }) {
+type SavedTemplate = Pick<
+  typeof campaign.$inferSelect,
+  "subjectTemplate" | "bodyTemplate" | "channelTexts"
+>;
+
+function templateOf(row: SavedTemplate): CampaignTemplate | null {
   return row.subjectTemplate !== null && row.bodyTemplate !== ""
-    ? { subject: row.subjectTemplate, body: row.bodyTemplate }
+    ? { subject: row.subjectTemplate, body: row.bodyTemplate, channels: row.channelTexts }
     : null;
 }
 
@@ -1017,6 +1026,7 @@ export async function addRecipientChannels(
         releaseThanks: campaign.releaseThanks,
         subjectTemplate: campaign.subjectTemplate,
         bodyTemplate: campaign.bodyTemplate,
+        channelTexts: campaign.channelTexts,
         allowDownload: campaign.allowDownload,
         playLimit: campaign.playLimit,
       })
@@ -1471,7 +1481,8 @@ export type TemplateSaveResult =
   | { ok: false; error: "not_found" }
   /** Another tab or member saved a message that the artist has not seen. */
   | { ok: false; error: "changed_elsewhere" }
-  | { ok: false; error: "render"; problem: RenderProblem };
+  /** `channel`: whose own text it is, null for the one for everyone. */
+  | { ok: false; error: "render"; problem: RenderProblem; channel: RecipientChannel | null };
 
 /**
  * Saves the shared template and re-renders every draft that still holds the
@@ -1492,26 +1503,38 @@ export async function saveCampaignTemplate(
         releaseId: campaign.releaseId,
         subjectTemplate: campaign.subjectTemplate,
         bodyTemplate: campaign.bodyTemplate,
+        channelTexts: campaign.channelTexts,
       })
       .from(campaign)
       .where(and(eq(campaign.workspaceId, workspaceId), eq(campaign.id, campaignId)))
       .for("update");
     if (!campaignRow) return { ok: false, error: "not_found" };
-    const { subjectTemplate, bodyTemplate } = campaignRow;
+    const { subjectTemplate, bodyTemplate, channelTexts } = campaignRow;
     const stands =
-      subjectTemplate === null ? null : { subject: subjectTemplate, body: bodyTemplate };
+      subjectTemplate === null
+        ? null
+        : { subject: subjectTemplate, body: bodyTemplate, channels: channelTexts };
     if (known && !isOneOf(stands, [...known, template])) {
       return { ok: false, error: "changed_elsewhere" };
     }
     const context = await renderContext(tx, workspaceId, subjectOf(campaignRow));
 
-    // Problems in the template itself are reported before anything is saved.
-    const sample = renderForStorage(template, {
-      recipient: { name: "Sample Recipient" },
-      ...context,
-    });
-    if (!sample.ok && sample.error === "invalid_template") {
-      return { ok: false, error: "render", problem: sample };
+    // Problems in the texts themselves are reported before anything is saved.
+    const missing = new Set<ValueField>();
+    const own = RECIPIENT_CHANNELS.filter((channel) => template.channels?.[channel] !== undefined);
+    for (const channel of [null, ...own]) {
+      const text = channel === null ? template : templateForChannel(channel, template);
+      const sample = renderForStorage(
+        { subject: text.subject, body: text.body },
+        { recipient: { name: "Sample Recipient" }, ...context },
+      );
+      if (sample.ok) continue;
+      if (sample.error === "invalid_template") {
+        return { ok: false, error: "render", problem: sample, channel };
+      }
+      // Values missing for everyone (the track, the artist profile) are named so
+      // the artist knows where to fill them in; per-contact ones show on review.
+      if (sample.error === "missing_values") for (const field of sample.fields) missing.add(field);
     }
 
     await tx
@@ -1519,6 +1542,7 @@ export async function saveCampaignTemplate(
       .set({
         subjectTemplate: template.subject,
         bodyTemplate: template.body,
+        channelTexts: template.channels ?? {},
         updatedAt: new Date(),
       })
       .where(and(eq(campaign.workspaceId, workspaceId), eq(campaign.id, campaignId)));
@@ -1541,10 +1565,7 @@ export async function saveCampaignTemplate(
     const unrendered = texts.filter(
       (text) => text.body === null && saved.has(text.messageId),
     ).length;
-    // Values missing for everyone (the track, the artist profile) are named so
-    // the artist knows where to fill them in; per-contact ones show on review.
-    const missing = !sample.ok && sample.error === "missing_values" ? sample.fields : [];
-    return { ok: true, rendered, personal, unrendered, missing };
+    return { ok: true, rendered, personal, unrendered, missing: [...missing] };
   });
 }
 
@@ -1611,6 +1632,7 @@ export async function rewriteSharedDrafts(
           releaseId: campaign.releaseId,
           subjectTemplate: campaign.subjectTemplate,
           bodyTemplate: campaign.bodyTemplate,
+          channelTexts: campaign.channelTexts,
         })
         .from(campaign)
         .where(and(eq(campaign.workspaceId, workspaceId), eq(campaign.id, id)))
@@ -1667,6 +1689,7 @@ export async function getPreviewRows(
       releaseId: campaign.releaseId,
       subjectTemplate: campaign.subjectTemplate,
       bodyTemplate: campaign.bodyTemplate,
+      channelTexts: campaign.channelTexts,
       fromName: channelAccount.fromName,
     })
     .from(campaign)
@@ -1747,6 +1770,7 @@ async function draftWithContext(executor: Executor, workspaceId: string, message
       releaseId: campaign.releaseId,
       subjectTemplate: campaign.subjectTemplate,
       bodyTemplate: campaign.bodyTemplate,
+      channelTexts: campaign.channelTexts,
       name: contact.name,
       alias: contact.alias,
       channel: campaignRecipient.channel,
@@ -1865,6 +1889,7 @@ export async function listRenderProblems(
       releaseId: campaign.releaseId,
       subjectTemplate: campaign.subjectTemplate,
       bodyTemplate: campaign.bodyTemplate,
+      channelTexts: campaign.channelTexts,
       channel: campaignRecipient.channel,
       name: contact.name,
       alias: contact.alias,

@@ -1,0 +1,1 @@
+ALTER TABLE "campaign" ADD COLUMN "channel_texts" jsonb DEFAULT '{}'::jsonb NOT NULL;

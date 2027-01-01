@@ -1,9 +1,34 @@
 import { z } from "zod";
+import { RECIPIENT_CHANNELS, type ChannelTexts, type RecipientChannel } from "./campaigns";
 import { parseTemplate, type MergeField } from "./merge-fields";
 
 export interface MessageValues {
   subject: string;
+  /** For every channel without a text of its own. */
   body: string;
+  channels?: ChannelTexts;
+}
+
+/** What one channel's people get: the text of that channel, or the one for everyone. */
+export const bodyFor = (text: Omit<MessageValues, "subject">, channel: RecipientChannel): string =>
+  text.channels?.[channel] ?? text.body;
+
+/** With another text for one channel, or for everyone (null). */
+export function withBody(
+  text: MessageValues,
+  channel: RecipientChannel | null,
+  body: string,
+): MessageValues {
+  return channel === null
+    ? { ...text, body }
+    : { ...text, channels: { ...text.channels, [channel]: body } };
+}
+
+/** The channel gets the text for everyone again. */
+export function withoutOwnBody(text: MessageValues, channel: RecipientChannel): MessageValues {
+  const channels = { ...text.channels };
+  delete channels[channel];
+  return { ...text, channels };
 }
 
 /** Saved texts hold CRLF, because forms submit it; the editor works with LF only. */
@@ -11,10 +36,39 @@ export function normalizeLineBreaks(text: string): string {
   return text.replace(/\r\n?/g, "\n");
 }
 
-const knownMessages = z
-  .array(z.object({ subject: z.string(), body: z.string() }).nullable())
-  .min(1)
-  .max(3);
+/** A message as the browser kept or sent it: read, not judged. */
+export const messageValuesSchema = z.object({
+  subject: z.string(),
+  body: z.string(),
+  channels: z.partialRecord(z.enum(RECIPIENT_CHANNELS), z.string()).optional(),
+});
+
+/** Saved texts with the line breaks the editor works with. */
+export function editable(text: MessageValues): MessageValues {
+  const channels = Object.entries(text.channels ?? {});
+  return {
+    subject: normalizeLineBreaks(text.subject),
+    body: normalizeLineBreaks(text.body),
+    ...(channels.length === 0
+      ? {}
+      : {
+          channels: Object.fromEntries(
+            channels.map(([channel, body]) => [channel, normalizeLineBreaks(body)]),
+          ),
+        }),
+  };
+}
+
+export function sameText(a: MessageValues | null, b: MessageValues | null): boolean {
+  if (a === null || b === null) return a === b;
+  return (
+    a.subject === b.subject &&
+    a.body === b.body &&
+    RECIPIENT_CHANNELS.every((channel) => a.channels?.[channel] === b.channels?.[channel])
+  );
+}
+
+const knownMessages = z.array(messageValuesSchema.nullable()).min(1).max(3);
 
 /**
  * What a save says it may replace, as the form sends it: the saved message the
@@ -35,13 +89,8 @@ export function isOneOf(
   saved: MessageValues | null,
   known: readonly (MessageValues | null)[],
 ): boolean {
-  return known.some((text) => {
-    if (text === null || saved === null) return text === saved;
-    return (
-      normalizeLineBreaks(text.subject) === normalizeLineBreaks(saved.subject) &&
-      normalizeLineBreaks(text.body) === normalizeLineBreaks(saved.body)
-    );
-  });
+  const now = saved && editable(saved);
+  return known.some((text) => sameText(text && editable(text), now));
 }
 
 /**

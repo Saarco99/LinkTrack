@@ -6,6 +6,7 @@ import {
   foreignKey,
   index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   text,
@@ -15,6 +16,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { BOUNCE_REASONS } from "../../domain/bounces";
+import type { ChannelTexts } from "../../domain/campaigns";
 import { MESSAGE_STATES, TRANSITION_ACTORS } from "../../domain/message-state";
 import { user } from "./auth";
 import { channelAccount } from "./channels";
@@ -42,6 +44,8 @@ export const campaign = pgTable(
     channelAccountId: uuid(),
     subjectTemplate: text(),
     bodyTemplate: text().notNull().default(""),
+    /** The platforms with a text of their own, in place of `body_template`. */
+    channelTexts: jsonb().$type<ChannelTexts>().notNull().default({}),
     linkExpiryDays: integer().notNull(),
     allowDownload: boolean().notNull().default(false),
     /** Downloads unlock only once the recipient rated the track and commented. */

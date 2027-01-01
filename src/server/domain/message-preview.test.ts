@@ -103,6 +103,16 @@ it("templateForChannel drops the subject outside email", () => {
   });
 });
 
+it("templateForChannel takes the text of the channel, when it has one", () => {
+  const both = { ...template, channels: { whatsapp: "Short, {{first_name}}" } };
+  expect(templateForChannel("whatsapp", both)).toEqual({
+    subject: null,
+    body: "Short, {{first_name}}",
+  });
+  expect(templateForChannel("instagram", both).body).toBe(template.body);
+  expect(templateForChannel("email", both)).toEqual(template);
+});
+
 describe("keptReason", () => {
   it("saving rewrites only drafts without a text of their own", () => {
     expect(keptReason("draft", false)).toBeNull();

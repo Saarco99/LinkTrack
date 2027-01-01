@@ -21,6 +21,7 @@ import {
   CAMPAIGN_FIELDS,
   campaignSettingsSchema,
   campaignTemplateSchema,
+  readChannelTexts,
   messageTextSchema,
   recipientAccessSchema,
   recipientPickSchema,
@@ -226,12 +227,14 @@ export async function saveTemplateAction(
   if (!parsed.success) {
     return { status: "error", values, fieldErrors: fieldErrorsOf(parsed.error) };
   }
+  const channels = readChannelTexts(formData.get("channels"));
+  if (!channels.ok) return { status: "error", values, fieldErrors: channels.errors };
   const known = parseKnownMessages(formData.get("known"));
   // Text is saved as typed, so the composer shows exactly what the artist wrote.
   const saved = await saveCampaignTemplate(
     membership.workspaceId,
     campaignId,
-    { subject: values.subject ?? "", body: values.body ?? "" },
+    { subject: values.subject ?? "", body: values.body ?? "", channels: channels.texts },
     known ?? [],
   );
   if (!saved.ok) {
@@ -243,7 +246,13 @@ export async function saveTemplateAction(
     if (saved.error === "not_found") {
       return { status: "error", values, fieldErrors: {}, formError: "notFound" };
     }
-    return { status: "error", values, fieldErrors: {}, problem: saved.problem };
+    return {
+      status: "error",
+      values,
+      fieldErrors: {},
+      problem: saved.problem,
+      channel: saved.channel,
+    };
   }
   refresh();
   const { rendered, personal, unrendered, missing } = saved;
