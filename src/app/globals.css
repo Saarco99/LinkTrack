@@ -409,6 +409,31 @@ html:has(dialog:modal) {
 }
 
 /*
+ * The bars of every signed-in page (components/nav/nav-bars.tsx): a top bar and
+ * a tab bar on phones, a sidebar on wide screens. What fills the rest of the
+ * screen begins where they end.
+ */
+:root {
+  --top-bar: calc(4rem + 1px);
+  --tab-bar: calc(3.525rem + 1px + env(safe-area-inset-bottom));
+  --side-bar: 0px;
+  @media (pointer: coarse) {
+    --top-bar: calc(4.25rem + 1px);
+  }
+  @media (width >= 48rem) {
+    --top-bar: 0px;
+    --tab-bar: 0px;
+    --side-bar: 15rem;
+  }
+}
+/* Some phones make the page smaller for the keyboard. That must not lift the tab bar onto a chat's field. */
+@media (pointer: coarse) and (height < 36rem) {
+  [data-pool]:has(textarea:focus, input:focus) [data-tab-bar] {
+    display: none;
+  }
+}
+
+/*
  * What is docked at the bottom of every app page, above the phones' tab bar:
  * the small player and the uploads. Pages and their own bars stay clear of it.
  * On wide screens the uploads sit in the sidebar and take no room here.

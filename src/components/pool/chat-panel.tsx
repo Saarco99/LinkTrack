@@ -41,6 +41,7 @@ import {
   type WriteProblem,
 } from "@/server/domain/pool-chat";
 import type { ChatMessage, ChatView, QuestionState } from "@/server/services/pool-chats";
+import { chatDrafts } from "./chat-drafts";
 import { setInboxCount } from "./inbox-badge";
 import { ReportForm } from "./report-form";
 import { useChat, type ChatTrouble } from "./use-chat";
@@ -716,13 +717,6 @@ function Words({ text }: { text: string }) {
   );
 }
 
-/** A message that got no good answer. Sent again it has the same id, so it is there once. */
-interface Failed {
-  id: string;
-  words: string;
-}
-/** What somebody typed and did not send, while this page is open. */
-const drafts = new Map<string, { text: string; failed: Failed | null }>();
 /** Nothing that was typed is lost, also not what came after it. */
 const joined = (words: string, since: string) => (since === "" ? words : `${words}\n${since}`);
 const COUNT_FROM = 50;
@@ -752,10 +746,10 @@ function Composer({
   const t = useTranslations("pool.chat");
   const id = useId();
   const key = chat.id ?? entryId ?? "";
-  const [text, setText] = useState(() => drafts.get(key)?.text ?? "");
+  const [text, setText] = useState(() => chatDrafts.get(key)?.text ?? "");
   const [sending, setSending] = useState<string | null>(null);
   const [error, setError] = useState<NotSent | null>(null);
-  const [failed, setFailed] = useState(() => drafts.get(key)?.failed ?? null);
+  const [failed, setFailed] = useState(() => chatDrafts.get(key)?.failed ?? null);
   // Only the answer was lost, and the message is there: so nothing failed.
   if (failed && messages.some(({ id: arrived }) => arrived === failed.id)) {
     setFailed(null);
@@ -765,8 +759,8 @@ function Composer({
   const field = useRef<HTMLTextAreaElement>(null);
   const notice = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (text === "") drafts.delete(key);
-    else drafts.set(key, { text, failed });
+    if (text === "") chatDrafts.delete(key);
+    else chatDrafts.set(key, { text, failed });
   }, [key, text, failed]);
 
   useEffect(() => {
@@ -809,7 +803,7 @@ function Composer({
     setError(answer.code);
     setText((since) => joined(words, since));
     // Also for somebody who closed the chat meanwhile and opens it again.
-    drafts.set(key, { text: joined(words, drafts.get(key)?.text ?? ""), failed: message });
+    chatDrafts.set(key, { text: joined(words, chatDrafts.get(key)?.text ?? ""), failed: message });
   };
 
   const whyNot = (problem: WriteProblem | StartProblem) =>
