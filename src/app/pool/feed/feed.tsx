@@ -105,6 +105,8 @@ export function Feed({
     load,
   });
   const scroller = useRef<HTMLDivElement>(null);
+  /** The place that a press is scrolling to. Until it is there, the next press counts from it. */
+  const goal = useRef<number | null>(null);
   const [place, setPlace] = useState(0);
   const at = Math.min(place, items.length);
   const [moving, setMoving] = useState(false);
@@ -153,7 +155,8 @@ export function Feed({
   // A page Next.js kept, or a phone that was turned, shows the same track again.
   const stand = useEffectEvent(() => {
     const box = scroller.current;
-    if (box) box.scrollTop = at * box.clientHeight;
+    // Or the one that a press is scrolling to, which this would stop half-way.
+    if (box) box.scrollTop = (goal.current ?? at) * box.clientHeight;
   });
   useLayoutEffect(() => {
     const box = scroller.current;
@@ -189,8 +192,6 @@ export function Feed({
     return () => window.removeEventListener("online", back);
   }, []);
 
-  /** The place that a press is scrolling to. Until it is there, the next press counts from it. */
-  const goal = useRef<number | null>(null);
   const still = useRef<ReturnType<typeof setTimeout> | null>(null);
   const standStill = () => {
     clearTimeout(still.current ?? undefined);

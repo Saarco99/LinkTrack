@@ -375,6 +375,20 @@ test("each quick press of an arrow moves one track, and a held one does not run 
   await expectOnScreen(computer, "Glasshouse");
 });
 
+test("a window that changes its size does not take back a press", async () => {
+  await openFeed(computer);
+  await expectOnScreen(computer, "Night Drive Extended mix");
+  // At once, so that the page hears of the size after the press.
+  await computer.evaluate(() => {
+    const feed = document.querySelector<HTMLElement>('[role="feed"]')!;
+    feed.style.bottom = "60px";
+    feed.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+  });
+  await expectOnScreen(computer, "Glasshouse");
+  await computer.waitForTimeout(400);
+  await expectOnScreen(computer, "Glasshouse");
+});
+
 test("the next short waits until the first one is heard", async () => {
   const asked: string[] = [];
   let send = () => {};
