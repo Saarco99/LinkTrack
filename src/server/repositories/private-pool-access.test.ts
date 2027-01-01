@@ -10,6 +10,7 @@ import { expect, it } from "vitest";
 const READERS = [
   "src/server/db/schema/private-pool.ts",
   "src/server/repositories/private-pool-access.ts",
+  "src/server/services/private-pool-sound.ts",
   "src/server/services/private-pool-tracks.ts",
   "src/server/services/private-pools.ts",
 ];

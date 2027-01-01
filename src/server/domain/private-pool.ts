@@ -35,6 +35,17 @@ export const INVITE_DAYS = 14;
 /** In one pool, on every plan. */
 export const PRIVATE_POOL_TRACKS = 200;
 
+/**
+ * The most that one person is sent of private pools in a day (UTC), as in the
+ * track pool, but from their first sound on: they were invited, so there is no
+ * first day with shorts alone. The lighter copy has 320 kbit/s. Of one track
+ * that is 40 times a track of 6 minutes, or the longest set there may be (3
+ * hours) once with a good part of it again. Of all tracks together it is 15
+ * hours of music. Beyond that it is no listening.
+ */
+export const PRIVATE_TRACK_BYTES_A_DAY = 600 * 1024 ** 2;
+export const PRIVATE_LISTENER_BYTES_A_DAY = 2 * 1024 ** 3;
+
 export interface PrivatePoolLimits {
   pools: number;
   /** In one pool, with the one who made it. */
