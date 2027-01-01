@@ -1414,7 +1414,13 @@
     "signOut": "Sign out",
     "settings": "Account",
     "admin": "Admin",
-    "help": "Help"
+    "help": "Help",
+    "unsent": {
+      "title": "Sign out without sending?",
+      "text": "You typed a message in a chat and did not send it. If you sign out now, it is lost.",
+      "stay": "Stay here",
+      "leave": "Sign out"
+    }
   },
   "addToHome": {
     "button": "Add to Home Screen",
