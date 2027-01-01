@@ -278,6 +278,32 @@ export const poolReaction = pgTable(
 );
 
 /**
+ * "Keep": a track that a listener saved for themselves, from one of its stays.
+ * Only their own page reads it. No artist learns of it, also not as a number,
+ * and it changes no order and no notice.
+ */
+export const poolKeep = pgTable(
+  "pool_keep",
+  {
+    userId: uuid()
+      .notNull()
+      .references(() => listenerProfile.userId, { onDelete: "cascade" }),
+    entryId: uuid().notNull(),
+    workspaceId: workspaceIdColumn(),
+    keptAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.entryId] }),
+    foreignKey({
+      name: "pool_keep_entry_fk",
+      columns: [table.workspaceId, table.entryId],
+      foreignColumns: [poolEntry.workspaceId, poolEntry.id],
+    }).onDelete("cascade"),
+    index("pool_keep_entry_id_idx").on(table.entryId),
+  ],
+);
+
+/**
  * The talk between one listener and one artist (ADR-0008 section 4). It goes
  * with the listener side, with the workspace, and a year after its last message.
  */

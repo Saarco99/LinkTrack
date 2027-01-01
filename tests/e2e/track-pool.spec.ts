@@ -318,15 +318,17 @@ test("a listener finds their tracks again, and clears the history", async () => 
   await listener.setViewportSize(PHONE);
   await listener.goto("/pool");
   await listener.getByRole("link", { name: "My tracks" }).click();
-  const liked = listener.getByRole("region", { name: "Liked" });
-  const played = listener.getByRole("region", { name: "Played" });
-  await expect(liked.getByText("I'd play it")).toBeVisible();
-  await expect(played.getByText(/heard to the end$/)).toBeVisible();
+  // One row for the track, with all they did.
+  const mine = listener.getByRole("region", { name: "All your tracks" });
+  const history = listener.getByRole("region", { name: "Your history" });
+  await expect(mine.getByRole("heading", { name: "Night Drive" })).toHaveCount(1);
+  await expect(mine.getByText("I'd play it")).toBeVisible();
+  await expect(mine.getByText(/heard to the end$/)).toBeVisible();
   await fitsPhone(listener);
   await listener.setViewportSize(PHONE);
   await shot(listener, "mine");
 
-  await played.getByRole("link", { name: "Night Drive" }).click();
+  await mine.getByRole("link", { name: "Night Drive" }).click();
   await expect(listener).toHaveURL(/\/pool\?track=/);
   const card = inFeed(listener, "Night Drive");
   await expect(card.getByRole("button", { name: /^(Play|Pause) Night Drive$/ })).toBeVisible();
@@ -338,18 +340,20 @@ test("a listener finds their tracks again, and clears the history", async () => 
   await expect(card.getByRole("button", { name: "Play Night Drive" })).toBeVisible();
 
   await listener.getByRole("link", { name: "My tracks" }).click();
-  const clear = played.getByRole("button", { name: "Clear my history" });
+  const clear = history.getByRole("button", { name: "Clear my history" });
+  await expect(history.getByText("the tracks you keep")).toBeVisible();
   await clear.click();
-  await expect(played.getByRole("status").getByText("Hold the button")).toBeVisible();
+  await expect(history.getByRole("status").getByText("Hold the button")).toBeVisible();
   await clear.click({ delay: 1200 });
-  await expect(played.getByText("Nothing yet.")).toBeVisible();
-  await expect(played.getByRole("status").getByText("Your history is deleted.")).toBeVisible();
-  // The button went with the list, so the keyboard goes on from the heading.
-  await expect(played.getByRole("heading", { name: "Played" })).toBeFocused();
-  await liked.getByRole("button", { name: "Take back what you pressed on Night Drive" }).click();
-  await expect(liked.getByText("Nothing yet.")).toBeVisible();
-  await expect(liked.getByRole("status").getByText("Taken back: Night Drive")).toBeVisible();
-  await expect(liked.getByRole("heading", { name: "Liked" })).toBeFocused();
+  await expect(history.getByText("Nothing to delete.")).toBeVisible();
+  await expect(history.getByRole("status").getByText("Your history is deleted.")).toBeVisible();
+  // The button went with what it deleted, so the keyboard goes on from the heading.
+  await expect(history.getByRole("heading", { name: "Your history" })).toBeFocused();
+  await expect(mine.getByText(/heard to the end$/)).toHaveCount(0);
+  await mine.getByRole("button", { name: "Take back what you pressed on Night Drive" }).click();
+  await expect(mine.getByText("Nothing yet.")).toBeVisible();
+  await expect(mine.getByRole("status").getByText("Taken back: Night Drive")).toBeVisible();
+  await expect(mine.getByRole("heading", { name: "All your tracks" })).toBeFocused();
   // Back shows the pool as it is now, not as Next.js kept it.
   await listener.goBack();
   const wouldPlay = card.getByRole("button", { name: /I'd play it/ });

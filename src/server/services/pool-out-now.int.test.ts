@@ -12,11 +12,12 @@ import {
   track as trackTable,
   user,
 } from "@/server/db/schema";
+import { readMineView } from "@/server/domain/pool-mine";
 import { leavePool, listenerData } from "./listeners";
 import * as listeners from "./listeners";
 import { putInPool, takeOutOfPool } from "./pool";
 import { blockChat, sendMessage } from "./pool-chats";
-import { likedTracks, playedTracks } from "./pool-history";
+import { keepTrack, myTracks } from "./pool-history";
 import { countNew, listNews } from "./pool-news";
 import { listenersOffer, tellListenersOfReleases } from "./pool-out-now";
 import { reactInPool } from "./pool-results";
@@ -127,6 +128,8 @@ describe("what the release day form offers", () => {
       reaction: "wouldPlay",
       on: true,
     });
+    // "Keep" is private: the artist does not learn of it, also not here.
+    await keepTrack(await createListener(), second.entryId, true);
     expect(await offerOf(second)).toMatchObject({ listeners: 2 });
   });
 
@@ -347,7 +350,10 @@ describe("My tracks, once a track is out", () => {
       values (${stay.entryId}, ${stay.workspaceId}, ${userId}, '2026-12-30', true)`);
     await takeOutOfPool(stay.workspaceId, stay.trackId);
     await release(stay, { tell: false });
-    const both = async () => [...(await likedTracks(userId)), ...(await playedTracks(userId))];
+    const both = async () => [
+      ...(await myTracks(userId, readMineView({ show: "liked" }))).tracks,
+      ...(await myTracks(userId, readMineView({ show: "played" }))).tracks,
+    ];
     const asBefore = { title: "Night Drive", artist: "Nova Lights", links: [] };
     expect(await both()).toMatchObject([asBefore, asBefore]);
     await release(stay, { tell: true });

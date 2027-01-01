@@ -13,6 +13,7 @@ import {
   poolEntry,
   poolHidden,
   poolInboxEmail,
+  poolKeep,
   poolListen,
   poolMessage,
   poolNotification,
@@ -168,6 +169,15 @@ export async function listenerData(userId: string, workspaceId: string | null = 
     )
     .where(eq(poolReaction.userId, userId))
     .orderBy(asc(poolEntry.title), asc(poolEntry.id));
+  const kept = await db()
+    .select({ track: poolEntry.title, keptAt: poolKeep.keptAt })
+    .from(poolKeep)
+    .innerJoin(
+      poolEntry,
+      and(eq(poolEntry.workspaceId, poolKeep.workspaceId), eq(poolEntry.id, poolKeep.entryId)),
+    )
+    .where(eq(poolKeep.userId, userId))
+    .orderBy(asc(poolKeep.keptAt), asc(poolKeep.entryId));
   const downloaded = await db()
     .select({ track: poolEntry.title, downloadedAt: poolDownload.downloadedAt })
     .from(poolDownload)
@@ -253,6 +263,7 @@ export async function listenerData(userId: string, workspaceId: string | null = 
     ...row,
     heard,
     pressed,
+    kept,
     downloaded,
     markedCopies,
     notForMe,

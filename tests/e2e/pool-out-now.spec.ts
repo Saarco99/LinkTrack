@@ -113,7 +113,7 @@ test("the listener finds the notice and the store buttons", async () => {
   await shoot(listener, "notice");
 
   await listener.goto("/pool/mine");
-  const liked = listener.getByRole("region", { name: "Liked" }).getByRole("listitem");
+  const liked = listener.getByRole("region", { name: "All your tracks" }).getByRole("listitem");
   await expect(liked.first()).toContainText("Out now");
   await expect(liked.getByRole("link", { name: /^Beatport/ })).toHaveAttribute("href", BEATPORT);
   await shoot(listener, "mine-out-now");
