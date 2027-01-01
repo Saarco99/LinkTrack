@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { rm } from "node:fs/promises";
 import { eq, sql } from "drizzle-orm";
-import { afterAll, beforeEach, expect, it } from "vitest";
+import { afterAll, beforeEach, expect, it, vi } from "vitest";
 import { createArtist, createListener, createUploaded } from "@tests/integration/pool";
 import { db } from "@/server/db/client";
 import { poolChart, poolEntry, poolListen, track } from "@/server/db/schema";
@@ -19,6 +19,12 @@ import {
   type FeedView,
 } from "./pool-feed";
 import { reactInPool } from "./pool-results";
+
+// The chart works as before, for the day it comes back (pool-no-chart.int.test.ts).
+vi.mock("@/server/domain/pool-chart", async (load) => ({
+  ...(await load<object>()),
+  CHART_IS_SHOWN: true,
+}));
 
 beforeEach(() => db().delete(poolEntry));
 afterAll(() => rm(process.env.UPLOADS_DIR ?? "", { recursive: true, force: true }));

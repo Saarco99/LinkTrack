@@ -6,6 +6,15 @@ import type { Genre } from "./genres";
  * messages) says the same in plain words.
  */
 
+/**
+ * Whether anybody sees the Top 10. Off since 2027-01-01 (#397): with few tracks
+ * and few listeners it says little. The worker goes on adding up the points, so
+ * `true` brings all of it back: the order in the feed, the places on the
+ * artist's page and in their numbers, and the notices. ADR-0007 section 7 says
+ * what else to look at then.
+ */
+export const CHART_IS_SHOWN: boolean = false;
+
 export const CHART_SIZE = 10;
 /** Today and the days before it, in UTC. */
 export const CHART_DAYS = 7;

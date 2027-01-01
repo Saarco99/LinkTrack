@@ -87,6 +87,8 @@ This is the written exception to "every domain table has a `workspaceId`" (CLAUD
 
 ### 7. The Top 10
 
+**Not shown since 2027-01-01 (maintainer, #397).** The pool has few tracks and few listeners, so a place says little. The worker goes on adding up the points and nobody sees them. `CHART_IS_SHOWN` in `src/server/domain/pool-chart.ts` brings all of it back: the order in the feed (an old address with it opens "For you" until then), the places on the artist's page and in their numbers, and the notices. Notices about a place are not made meanwhile, and the ones there are wait unseen and uncounted. With it, "Clear my history" has to say again that it takes back the points that somebody's plays gave. What follows describes the Top 10 as it is when it shows.
+
 Points per **listener**, not per play, over the last 7 days (today and the six days before, in UTC). A listener who played a track gives it 1 point, 1 more for hearing three quarters or more, and 2 more for a like or "I'd play it". A track needs 5 different listeners. With equal points, the track that joined later is first. A plan never changes a place, and "How the Top 10 works" says so.
 
 - **Left out:** the track's own workspace and other accounts with a mailbox they sign in with or send from, addresses that are not confirmed, accounts younger than a day, suspended accounts, and every account of a blocked mailbox. Accounts of one mailbox count together as one listener. For this, everything after a "+" is dropped on every domain (`voterMailboxOf`), which is stricter than for storage: here a mistake only makes two people count as one.

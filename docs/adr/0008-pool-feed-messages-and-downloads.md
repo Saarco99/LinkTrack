@@ -15,7 +15,7 @@ Three rules of ADR-0007 stand in the way: no downloads, one comment that nobody 
 
 ### 1. The feed
 
-- `/pool` shows **one track per screen** and replaces the list. New, Top 10, Ending soon and Genre stay.
+- `/pool` shows **one track per screen** and replaces the list. New, Top 10, Ending soon and Genre stay. (The Top 10 does not show since 2027-01-01, in the feed, the numbers or the notices: ADR-0007 section 7.)
 - **The track you see is the one you hear.** The first sound needs a press, because browsers ask for one. After it, a track starts when it stands still, and the one before it stops at once.
 - The same two `<audio>` elements play every track: one is heard while the other has the next sound ready. Phones let only an element that was pressed once start by itself, so the first press starts both.
 - **Tracks the listener has not heard come first**, and the end of the feed says so. More tracks load before the end is reached. The page asks for what follows the last track it has, not for a page number, so nothing repeats or is left out while tracks come and go.

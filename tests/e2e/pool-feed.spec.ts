@@ -1082,14 +1082,12 @@ test("a filter for tempo and key leaves what mixes, and can be taken off", async
   await expectOnScreen(phone, "Those were all the tracks that fit");
   await shot(phone, "filter-end-phone");
 
-  // The Top 10 leaves it alone and keeps it, and a genre goes together with it.
+  // Another order keeps it, and a genre goes together with it.
   const order = phone.getByRole("navigation", { name: "Order" });
-  await order.getByRole("link", { name: "Top 10" }).click();
-  await expect(phone).toHaveURL(/key=8A&order=top/);
-  await filter(phone).click();
-  await expect(sheet.getByText(/^The Top 10 is the same for everybody/)).toBeVisible();
-  await sheet.getByRole("button", { name: "Close" }).click();
+  await order.getByRole("link", { name: "Ending soon" }).click();
+  await expect(phone).toHaveURL(/key=8A&order=ending/);
   await order.getByRole("link", { name: "New" }).click();
+  await expect(phone).toHaveURL(/key=8A&order=new/);
   await phone.getByRole("button", { name: "124 BPM · 8A" }).click();
   await sheet.getByRole("link", { name: "House", exact: true }).click();
   await expect(phone.getByRole("button", { name: "House · 124 BPM · 8A" })).toBeVisible();
@@ -1248,7 +1246,6 @@ test("everything can be reached by keyboard, and the focus always shows", async 
       expect.arrayContaining([
         "For you",
         "New",
-        "Top 10",
         "Ending soon",
         "Genre",
         "Tracks in the pool",
@@ -1375,13 +1372,6 @@ test("pictures of the feed, dark and light", async () => {
   await phone.waitForTimeout(3200);
   await shot(phone, "plays-small");
   await phone.setViewportSize(PHONE);
-  await queryMail(
-    `insert into pool_chart (entry_id, workspace_id, points, worked_out_at)
-     select id, workspace_id, 12, now() from pool_entry where workspace_id = $1`,
-    [workspaceId],
-  );
-  await openFeed(phone, "/pool?order=top");
-  await shot(phone, "top-phone");
 
   await queryMail(`update "user" set app_theme = 'daylight' where id = $1`, [listenerId]);
   await openFeed(phone);

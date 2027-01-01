@@ -3,6 +3,7 @@ import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { Disclosure } from "@/components/disclosure";
 import { cn } from "@/lib/utils";
+import { CHART_IS_SHOWN } from "@/server/domain/pool-chart";
 import { FIRST_LISTENERS } from "@/server/domain/pool-for-you";
 import { shownNumbers } from "@/server/domain/pool-feed";
 import type { OwnTrackNumbers } from "@/server/services/pool-feed";
@@ -110,9 +111,11 @@ export function OwnNumbers({ numbers }: { numbers: OwnTrackNumbers }): ReactNode
         rows={roles.map(({ role, listeners: value }) => ({ label: t(`who.${role}`), value }))}
       />
       <p className="text-sm text-muted-foreground">{t("only")}</p>
-      <Disclosure heading={<h3 className="font-pixel text-base">{tChart("how")}</h3>}>
-        <ChartRules />
-      </Disclosure>
+      {CHART_IS_SHOWN ? (
+        <Disclosure heading={<h3 className="font-pixel text-base">{tChart("how")}</h3>}>
+          <ChartRules />
+        </Disclosure>
+      ) : null}
     </>
   );
 }

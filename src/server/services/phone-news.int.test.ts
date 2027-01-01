@@ -515,7 +515,8 @@ describe("the pool", () => {
         userId: artist.userId,
         workspaceId: artist.workspaceId,
         entryId,
-        kind: "top_ten",
+        kind: "listeners",
+        number: 10,
         createdAt: ago(60),
       });
     await told(artist.userId, 400);

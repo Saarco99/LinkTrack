@@ -26,7 +26,7 @@ import {
 import { knownGenres, type Genre } from "@/server/domain/genres";
 import type { ListenerRole } from "@/server/domain/listener-profile";
 import type { PoolOrder } from "@/server/domain/pool";
-import { CHART_SIZE } from "@/server/domain/pool-chart";
+import { CHART_IS_SHOWN, CHART_SIZE } from "@/server/domain/pool-chart";
 import { fits, isWorthAFilter, type Fit } from "@/server/domain/pool-fit";
 import {
   FEED_LENGTH,
@@ -156,7 +156,7 @@ export async function offersFit(): Promise<boolean> {
 
 /** Only for the artist of the track. */
 export interface OwnTrackNumbers extends PoolResults {
-  /** Its place in the Top 10 of all genres. */
+  /** Its place in the Top 10 of all genres. Null also while nobody sees that. */
   place: number | null;
   /** Leads to their page of it. */
   trackId: string;
@@ -221,7 +221,7 @@ export async function feedTracks(
       )
       .where(inArray(poolEntry.id, [...entryIds])),
   ]);
-  const chart = rows.some((row) => row.isOwn) ? await topTen(null) : [];
+  const chart = CHART_IS_SHOWN && rows.some((row) => row.isOwn) ? await topTen(null) : [];
   const about = new Map(
     await Promise.all(
       rows.map(async ({ entryId, numbers, isOwn: own, trackId, ...theirs }) => {

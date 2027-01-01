@@ -16,6 +16,7 @@ import {
 import { knownGenres } from "@/server/domain/genres";
 import {
   CHART_DAYS,
+  CHART_IS_SHOWN,
   CHART_SIZE,
   chartPlaces,
   chartPoints,
@@ -153,9 +154,9 @@ export async function workOutPoolChart(): Promise<number | null> {
   return points.length;
 }
 
-/** The places of the track's stay that runs; none while it has no place in a Top 10. */
+/** The places of the track's stay that runs; none while it has no place in a Top 10, or nobody sees that. */
 export async function poolPlaces(workspaceId: string, trackId: string): Promise<ChartPlace[]> {
-  if (poolIsOff()) return [];
+  if (!CHART_IS_SHOWN || poolIsOff()) return [];
   const [entry] = await db()
     .select({ id: poolEntry.id })
     .from(poolEntry)

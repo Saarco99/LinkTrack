@@ -1,5 +1,5 @@
 import type { Genre } from "@/server/domain/genres";
-import { POOL_ORDERS, type PoolOrder } from "@/server/domain/pool";
+import { FIRST_ORDER, type PoolOrder } from "@/server/domain/pool";
 import { keyName, type Fit } from "@/server/domain/pool-fit";
 
 /** Which tracks the feed has, and in which order. All of it is in the address. */
@@ -15,6 +15,6 @@ export function addressOf({ order, genre, fit }: FeedAddress): string {
   if (genre) query.set("genre", genre);
   if (fit?.bpm) query.set("bpm", String(fit.bpm));
   if (fit?.key) query.set("key", keyName(fit.key));
-  if (order !== POOL_ORDERS[0]) query.set("order", order);
+  if (order !== FIRST_ORDER) query.set("order", order);
   return query.size > 0 ? `/pool?${query}` : "/pool";
 }

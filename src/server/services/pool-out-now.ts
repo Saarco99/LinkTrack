@@ -18,6 +18,7 @@ import {
   user,
   workspace,
 } from "@/server/db/schema";
+import { CHART_IS_SHOWN } from "@/server/domain/pool-chart";
 import { OUT_IS_NEWS_DAYS } from "@/server/domain/pool-news";
 import { releaseButtonName } from "@/server/domain/release-day";
 import { trackName } from "@/server/domain/tracks";
@@ -61,13 +62,15 @@ export const outTrackId = sql<string | null>`case when ${isOutForListeners} then
 
 /**
  * A notice that a track is out is there only while that is true. After "Not out
- * yet" it waits, unseen and uncounted, and nobody needs a second one later.
+ * yet" it waits, unseen and uncounted, and nobody needs a second one later. One
+ * about a place waits in the same way while nobody sees the Top 10.
  */
-export const noticeStands = sql`(${poolNotification.kind} <> 'out_now' or exists (
+export const noticeStands = sql`((${CHART_IS_SHOWN} or ${poolNotification.kind} <> 'top_ten')
+  and (${poolNotification.kind} <> 'out_now' or exists (
   select 1 from ${poolEntry}
   join ${track} on ${track.id} = ${poolEntry.trackId}
   join ${poolOutNow} on ${poolOutNow.trackId} = ${track.id}
-  where ${poolEntry.id} = ${poolNotification.entryId} and ${isOutForListeners}))`;
+  where ${poolEntry.id} = ${poolNotification.entryId} and ${isOutForListeners})))`;
 
 export interface StoreButton {
   /** The button's place, from 1. */

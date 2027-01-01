@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  POOL_ORDERS,
   STATEMENT_VERSION,
   clipStartSchema,
   closestGenre,
@@ -8,6 +9,10 @@ import {
   putInPoolSchema,
   timeLeft,
 } from "./pool";
+
+it("offers no Top 10 while nobody sees it", () => {
+  expect(POOL_ORDERS).toEqual(["forYou", "new", "ending"]);
+});
 
 describe("closestGenre", () => {
   it.each([
