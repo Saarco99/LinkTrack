@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useServerAction } from "@/components/use-server-action";
 import { useTranslations } from "next-intl";
 import { useId } from "react";
 import { useDeviceTimeZone } from "@/components/device-time";
@@ -33,7 +33,7 @@ export function FollowUpScheduleForm({
   timeZone: string;
 }) {
   const t = useTranslations("campaigns.review.followUp");
-  const [state, formAction, pending] = useActionState(action, initialState);
+  const [state, formAction, pending, notReached] = useServerAction(action, initialState);
   const form = useFirstError(state);
   const id = useId();
   const timeZone = useDeviceTimeZone() ?? savedZone;
@@ -88,7 +88,7 @@ export function FollowUpScheduleForm({
       <p className="text-xs text-muted-foreground">
         {t("hint", { days: FOLLOW_UP_DELAY_DAYS, maxDays: FOLLOW_UP_MAX_AGE_DAYS })}
       </p>
-      {state.status === "saved" ? (
+      {state.status === "saved" && !notReached ? (
         <p role="status" className="text-sm text-success">
           {t("saved")}
         </p>

@@ -1,3 +1,4 @@
+import { ActionForm } from "@/components/action-form";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
@@ -106,11 +107,11 @@ async function PairCard({
           ]}
           pairId={pairId}
         />
-        <form action={dismissDuplicateAction.bind(null, a.id, b.id)}>
+        <ActionForm action={dismissDuplicateAction.bind(null, a.id, b.id)}>
           <Button type="submit" variant="ghost">
             {t("dismiss")}
           </Button>
-        </form>
+        </ActionForm>
       </div>
     </section>
   );

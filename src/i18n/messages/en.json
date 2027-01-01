@@ -4,6 +4,13 @@
     "description": "Send unreleased tracks privately and follow every response.",
     "shareAlt": "The LinkTrack logo above a waveform, with the words: Send unreleased tracks. See who really listened."
   },
+  "errorPage": {
+    "title": "Something went wrong",
+    "body": "This page did not load. Check your connection, then try again.",
+    "again": "Try again",
+    "dashboard": "Open your dashboard",
+    "noAnswer": "LinkTrack still does not answer. Wait a moment, then try again."
+  },
   "notFound": {
     "title": "Page not found",
     "body": "The address may be mistyped, or what was here is gone.",
@@ -2174,6 +2181,7 @@
       "hideHint": "You won't see this track again. The artist is not told.",
       "hidden": "You won't see {track} again.",
       "hideFailed": "That did not work. Try again.",
+      "pressFailed": "That did not work. Try again.",
       "undo": "Undo",
       "share": {
         "button": "Share",
@@ -2294,6 +2302,7 @@
     "signOut": "Sign out"
   },
   "forms": {
+    "noAnswer": "LinkTrack did not answer. Check your connection and try again. If it still does not work, reload the page.",
     "saved": "Saved.",
     "errors": {
       "required": "This field is required.",
@@ -4126,6 +4135,10 @@
       "writeMessage": "Next: write the message",
       "intro": "Open a message to see it exactly as it will be delivered; the dots stand in for each person's private link. Nothing is sent until you approve it.",
       "waitsForRelease": "This thank-you waits until the track is out again. On the track, press Release day and then Set release day, then approve it here. Your changes are kept.",
+      "approvalUnknown": {
+        "asked": "LinkTrack could not be reached, so this page does not know what was approved. Check your connection, then reload the page to see it. LinkTrack does not approve anything again by itself.",
+        "shown": "LinkTrack answers again. This page now shows what was approved."
+      },
       "approveAll": {
         "sending": {
           "button": "{count, plural, one {Approve and send # message} other {Approve and send # messages}}",

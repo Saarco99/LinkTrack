@@ -1,7 +1,8 @@
 "use client";
 
+import { useServerAction } from "@/components/use-server-action";
 import { useTranslations } from "next-intl";
-import { useActionState, useId, useState } from "react";
+import { useId, useState } from "react";
 import { FormError } from "@/components/form-error";
 import { FormField, SelectField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
@@ -30,7 +31,7 @@ export function ReportLinkForm({
 }) {
   const t = useTranslations("tracks.reports");
   const errorText = useErrorText();
-  const [state, formAction, pending] = useActionState(action, { status: "idle" });
+  const [state, formAction, pending] = useServerAction(action, { status: "idle" });
   const form = useFirstError(state);
   const [copy, setCopy] = useState<{ url: string; worked: boolean } | null>(null);
   const linkId = useId();

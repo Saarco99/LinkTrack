@@ -1,7 +1,7 @@
 "use client";
 
+import { useServerAction } from "@/components/use-server-action";
 import { useTranslations } from "next-intl";
-import { useActionState } from "react";
 import { FormError } from "@/components/form-error";
 import { FormField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
@@ -19,7 +19,7 @@ export function CreatePasswordForm({
   action: FormAction<CreatePasswordState>;
 }) {
   const t = useTranslations();
-  const [state, action, pending] = useActionState(create, { problem: null });
+  const [state, action, pending] = useServerAction(create, { problem: null });
   return (
     <Card className="max-w-xl">
       <CardHeader>

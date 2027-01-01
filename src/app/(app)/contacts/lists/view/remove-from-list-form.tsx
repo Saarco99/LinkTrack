@@ -1,5 +1,6 @@
 "use client";
 
+import { ActionForm } from "@/components/action-form";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
@@ -19,7 +20,7 @@ export function RemoveFromListForm({
   const t = useTranslations("contacts.lists");
   const { ref, picked, allPicked, recount, setAll } = useSelection(people);
   return (
-    <form ref={ref} action={action} onChange={recount} className="flex flex-col gap-3">
+    <ActionForm ref={ref} action={action} onChange={recount} className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
         <label className="flex min-h-11 items-center gap-2">
           <input
@@ -44,6 +45,6 @@ export function RemoveFromListForm({
           </Button>
         </div>
       ) : null}
-    </form>
+    </ActionForm>
   );
 }

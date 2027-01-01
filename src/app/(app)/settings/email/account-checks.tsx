@@ -1,7 +1,7 @@
 "use client";
 
+import { useServerAction } from "@/components/use-server-action";
 import { useTranslations } from "next-intl";
-import { useActionState } from "react";
 import { Button } from "@/components/ui/button";
 import type { ConnectionCheck } from "@/server/channels/mail-failures";
 import {
@@ -26,8 +26,14 @@ export function AccountChecks({
   connectionTest?: boolean;
 }) {
   const t = useTranslations("emailAccount.checks");
-  const [check, checkAction, checking] = useActionState(testConnectionAction, idleCheck);
-  const [testEmail, testEmailAction, sending] = useActionState(sendTestEmailAction, idleTestEmail);
+  const [check, checkAction, checking, checkNotReached] = useServerAction(
+    testConnectionAction,
+    idleCheck,
+  );
+  const [testEmail, testEmailAction, sending, sendNotReached] = useServerAction(
+    sendTestEmailAction,
+    idleTestEmail,
+  );
 
   return (
     <div className="flex flex-col gap-4">
@@ -37,7 +43,7 @@ export function AccountChecks({
             {checking ? t("testing") : t("test")}
           </Button>
           <div role="status" className="text-sm">
-            {check.status === "done" ? (
+            {check.status === "done" && !checkNotReached ? (
               <ul className="flex flex-col gap-1">
                 <CheckLine server="smtp" result={check.smtp} />
                 {check.imap === null ? (
@@ -62,7 +68,7 @@ export function AccountChecks({
           {t("testEmailHint", { address: ownAddress })}
         </p>
         <div role="status" className="text-sm">
-          <TestEmailResult state={testEmail} address={ownAddress} />
+          {sendNotReached ? null : <TestEmailResult state={testEmail} address={ownAddress} />}
         </div>
       </form>
     </div>

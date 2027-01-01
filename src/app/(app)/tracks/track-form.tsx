@@ -1,7 +1,8 @@
 "use client";
 
+import { useServerAction } from "@/components/use-server-action";
 import { useTranslations } from "next-intl";
-import { useActionState, useState, type RefObject } from "react";
+import { useState, type RefObject } from "react";
 import { useImageFailure } from "@/components/use-image-failure";
 import { FormError } from "@/components/form-error";
 import { FormField, SelectField, TextareaField } from "@/components/form-field";
@@ -65,7 +66,7 @@ export function TrackForm({
 }) {
   const t = useTranslations();
   const errorText = useErrorText();
-  const [state, formAction, pending] = useActionState(action, idleFormState);
+  const [state, formAction, pending, notReached] = useServerAction(action, idleFormState);
   const form = useFirstError(state, formRef);
 
   // React resets a form after its action. Feeding the typed values back as
@@ -163,7 +164,7 @@ export function TrackForm({
             : t(pending ? "tracks.form.saving" : "tracks.form.save")}
         </Button>
         <p role="status" className="text-sm text-muted-foreground">
-          {state.status === "saved" ? t("forms.saved") : null}
+          {state.status === "saved" && !notReached ? t("forms.saved") : null}
         </p>
       </div>
     </form>

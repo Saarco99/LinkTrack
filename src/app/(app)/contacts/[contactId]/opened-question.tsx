@@ -1,3 +1,4 @@
+import { ActionForm } from "@/components/action-form";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -39,9 +40,9 @@ export async function OpenedQuestion({
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <form action={markOpenedSentAction.bind(null, contactId, item.messageId)}>
+            <ActionForm action={markOpenedSentAction.bind(null, contactId, item.messageId)}>
               <Button type="submit">{t("opened.yes")}</Button>
-            </form>
+            </ActionForm>
             <Link
               href={`/sent/queue?campaign=${item.campaignId}`}
               className={buttonVariants({ variant: "outline" })}

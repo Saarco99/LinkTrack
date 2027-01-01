@@ -1,7 +1,8 @@
 "use client";
 
+import { useServerAction } from "@/components/use-server-action";
 import { useTranslations } from "next-intl";
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FormError } from "@/components/form-error";
 import { FormField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
@@ -36,10 +37,7 @@ export function ReleaseDayForm({
 }) {
   const t = useTranslations("tracks.releaseDay.form");
   const errorText = useErrorText();
-  const [state, formAction, pending] = useActionState<ReleaseDayFormState, FormData>(
-    action,
-    idleFormState,
-  );
+  const [state, formAction, pending] = useServerAction<ReleaseDayFormState>(action, idleFormState);
   const form = useFirstError(state);
   const value = (name: string) =>
     state.status === "error" || state.status === "confirm"

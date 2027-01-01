@@ -1,7 +1,8 @@
 "use client";
 
+import { useServerAction } from "@/components/use-server-action";
 import { useTranslations } from "next-intl";
-import { useActionState, useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { FormError } from "@/components/form-error";
 import { SelectField, TextareaField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
@@ -48,7 +49,11 @@ export function ReportForm({
   const errorText = useErrorText();
   const id = useId();
   const [open, setOpen] = useState(onCancel !== undefined);
-  const [state, send, pending] = useActionState<ReportState, FormData>(action, { status: "idle" });
+  const [state, send, pending, notReached] = useServerAction<ReportState>(
+    action,
+    { status: "idle" },
+    { quiet: true },
+  );
   const form = useFirstError(state);
   const button = useRef<HTMLButtonElement>(null);
   const answer = useRef<HTMLParagraphElement>(null);
@@ -66,7 +71,7 @@ export function ReportForm({
   const failed = state.status === "error" ? state : null;
   const waits = reported || state.status === "sent" || failed?.problem === "already";
   const values = failed?.values ?? {};
-  const problem = failed?.problem ?? null;
+  const problem = notReached ? "failed" : (failed?.problem ?? null);
   const problemText =
     problem === null
       ? null

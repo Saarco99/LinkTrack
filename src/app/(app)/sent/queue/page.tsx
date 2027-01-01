@@ -1,3 +1,4 @@
+import { ActionForm } from "@/components/action-form";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
@@ -172,7 +173,7 @@ async function TakenOff({
     ];
   });
   return (
-    <form
+    <ActionForm
       action={clearTakenOffAction.bind(null, campaignId, channel)}
       className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground"
     >
@@ -184,6 +185,6 @@ async function TakenOff({
       <Button type="submit" variant="outline" size="sm">
         {t("takenOff.clear")}
       </Button>
-    </form>
+    </ActionForm>
   );
 }

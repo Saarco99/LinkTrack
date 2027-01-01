@@ -70,7 +70,7 @@ export function Slide({
   const [picture, setPicture] = usePicture();
   const [hearts, setHearts] = useState(0);
   const tap = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [state, press] = useDoing(
+  const [state, press, , notReached] = useDoing(
     "reaction",
     track.entryId,
     reactAction.bind(null, track.entryId),
@@ -238,7 +238,15 @@ export function Slide({
         </ul>
         {/* There from the start, so that a screen reader hears it change. */}
         <p role="status" className="text-sm empty:hidden">
-          {over ? tTrack("over") : state.gone ? t("gone") : failed ? t("noSound") : null}
+          {over
+            ? tTrack("over")
+            : notReached
+              ? t("pressFailed")
+              : state.gone
+                ? t("gone")
+                : failed
+                  ? t("noSound")
+                  : null}
         </p>
       </div>
       <Rail

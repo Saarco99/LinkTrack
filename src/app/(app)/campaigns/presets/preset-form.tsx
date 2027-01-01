@@ -1,8 +1,9 @@
 "use client";
 
+import { useServerAction } from "@/components/use-server-action";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { startTransition, useActionState, useState } from "react";
+import { startTransition, useState } from "react";
 import { FormError } from "@/components/form-error";
 import { CheckboxField, FormField, SelectField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
@@ -46,7 +47,7 @@ export function PresetForm({
 }) {
   const t = useTranslations("campaigns.presets.form");
   const errorText = useErrorText();
-  const [state, formAction, pending] = useActionState(action, idleFormState);
+  const [state, formAction, pending] = useServerAction(action, idleFormState);
   const form = useFirstError(state);
   const failed = state.status === "error" ? state : null;
   // A box that is missing in a refused form was not ticked.

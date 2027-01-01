@@ -2,7 +2,8 @@ import type { Metadata, Viewport } from "next";
 import { GeistPixelSquare } from "geist/font/pixel/square";
 import { GeistSans } from "geist/font/sans";
 import { NextIntlClientProvider } from "next-intl";
-import { getLocale, getTranslations } from "next-intl/server";
+import { getLocale, getMessages, getTranslations } from "next-intl/server";
+import { pickMessages, ROOT_MESSAGES } from "@/i18n/client-messages";
 import { getDirection } from "@/i18n/config";
 import { cn } from "@/lib/utils";
 import { APP_THEME_STYLESHEET } from "@/server/domain/site-theme";
@@ -41,8 +42,10 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
          * holds the first paint until it has loaded: no flash of Studio, no script needed.
          */}
         <link rel="stylesheet" href={APP_THEME_STYLESHEET} precedence="app-theme" />
-        {/* No messages here, or every page would carry them all: each area adds its own (ClientMessages, AppTexts). */}
-        <NextIntlClientProvider messages={{}}>{children}</NextIntlClientProvider>
+        {/* Only the error page's, or every page would carry them all: each area adds its own (ClientMessages, AppTexts). */}
+        <NextIntlClientProvider messages={pickMessages(await getMessages(), ROOT_MESSAGES)}>
+          {children}
+        </NextIntlClientProvider>
       </body>
     </html>
   );

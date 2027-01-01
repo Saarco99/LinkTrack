@@ -49,7 +49,7 @@ describe("FormAction", () => {
       rest = rest.slice(at + end.length).trimStart();
     }
   };
-  const usesActionState = (source: string) => /\buseActionState\b/.test(source);
+  const usesActionState = (source: string) => /\buseServerAction\b/.test(source);
 
   it("reads the real source files", () => {
     expect(sources.length).toBeGreaterThan(50);
@@ -61,6 +61,16 @@ describe("FormAction", () => {
     expect(isClient("// Notes\n/* more */\n'use client';")).toBe(true);
     expect(isClient("/* never closed 'use client'")).toBe(false);
     expect(isClient('import x from "y";\n"use client";')).toBe(false);
+  });
+
+  it("never runs bare, or a phone without a connection loses the page", () => {
+    // useServerAction and ActionForm catch a request that gets no answer.
+    const bare = sources.filter(
+      ({ source }) =>
+        /\buseActionState\b/.test(source) ||
+        (!isClient(source) && /<form\b[^>]*\baction=\{/.test(source)),
+    );
+    expect(bare.map(({ file }) => file)).toEqual([]);
   });
 
   it("is never bound inside a Client Component, where a form sent without JavaScript hangs", () => {

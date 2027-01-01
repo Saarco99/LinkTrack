@@ -1,7 +1,8 @@
 "use client";
 
+import { useServerAction } from "@/components/use-server-action";
 import { useTranslations } from "next-intl";
-import { useActionState, useId } from "react";
+import { useId } from "react";
 import { FormError } from "@/components/form-error";
 import { TextareaField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
@@ -25,7 +26,7 @@ export function ReasonForm({
   const t = useTranslations("admin.pool");
   const errorText = useErrorText();
   const id = useId();
-  const [state, send, pending] = useActionState(action, idleFormState);
+  const [state, send, pending] = useServerAction(action, idleFormState);
   const form = useFirstError(state);
   const failed = state.status === "error" ? state : null;
   return (

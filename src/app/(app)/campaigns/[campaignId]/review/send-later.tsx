@@ -1,5 +1,6 @@
 "use client";
 
+import { askServer } from "@/components/press-notice";
 import { Dialog } from "@base-ui/react/dialog";
 import { Clock } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
@@ -85,10 +86,14 @@ export function SendLater({
 
   function save(minutes: number | null) {
     startTransition(async () => {
-      const saved = await action(
-        chosen.map((person) => person.messageId),
-        minutes,
+      const asked = await askServer(() =>
+        action(
+          chosen.map((person) => person.messageId),
+          minutes,
+        ),
       );
+      if (!asked.reached) return setResult("idle");
+      const saved = asked.answer;
       if (!saved.ok) return setResult("error");
       setResult(saved.changed === 0 ? "none" : saved.changed < chosen.length ? "partly" : "saved");
       setOpenedAt(null);

@@ -1,7 +1,8 @@
 "use client";
 
+import { ActionForm } from "@/components/action-form";
+import { useServerAction } from "@/components/use-server-action";
 import { useTranslations } from "next-intl";
-import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
 import { FormError } from "@/components/form-error";
 import { Button } from "@/components/ui/button";
@@ -12,7 +13,10 @@ const ERRORS = ["no_mailer", "not_confirmed", "too_many", "not_sent"] as const;
 
 export function AlertButtons({ wanted, email }: { wanted: boolean; email: string }) {
   const t = useTranslations("admin.health.alerts");
-  const [state, sendTest, sending] = useActionState(sendTestAlertAction, idleFormState);
+  const [state, sendTest, sending, notReached] = useServerAction(
+    sendTestAlertAction,
+    idleFormState,
+  );
   const code = state.status === "error" ? ERRORS.find((known) => known === state.formError) : null;
 
   return (
@@ -23,14 +27,14 @@ export function AlertButtons({ wanted, email }: { wanted: boolean; email: string
             {t("test")}
           </Button>
         </form>
-        <form action={saveAlertsWantedAction}>
+        <ActionForm action={saveAlertsWantedAction}>
           <input type="hidden" name="alerts" value={wanted ? "off" : "on"} />
           <SwitchButton wanted={wanted} />
-        </form>
+        </ActionForm>
       </div>
       <FormError message={code ? t(`errors.${code}`) : null} />
       <p role="status" className="break-words empty:hidden">
-        {state.status === "saved" ? t("testSent", { email }) : null}
+        {state.status === "saved" && !notReached ? t("testSent", { email }) : null}
       </p>
     </div>
   );

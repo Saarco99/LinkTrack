@@ -1,8 +1,8 @@
 "use client";
 
+import { useServerAction } from "@/components/use-server-action";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useActionState } from "react";
 import { FormError } from "@/components/form-error";
 import { CheckboxField, FormField, SelectField, TextareaField } from "@/components/form-field";
 import { PhoneField } from "@/components/phone/phone-field";
@@ -89,7 +89,7 @@ export function ContactForm({
   const t = useTranslations("contacts");
   const tTags = useTranslations("campaigns.tags");
   const errorText = useContactErrorText();
-  const [state, formAction, pending] = useActionState<ContactFormState, FormData>(action, {
+  const [state, formAction, pending, notReached] = useServerAction<ContactFormState>(action, {
     status: "idle",
   });
   const formRef = useFirstError(state);
@@ -248,7 +248,7 @@ export function ContactForm({
         />
       </fieldset>
 
-      {state.status === "saved" ? (
+      {state.status === "saved" && !notReached ? (
         <p role="status" className="text-sm text-muted-foreground">
           {state.heldEmails === 0
             ? t("form.saved")

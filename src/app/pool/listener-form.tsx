@@ -1,7 +1,7 @@
 "use client";
 
+import { useServerAction } from "@/components/use-server-action";
 import { useTranslations } from "next-intl";
-import { useActionState } from "react";
 import { FormField, SelectField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
 import { useErrorText } from "@/components/use-error-text";
@@ -23,9 +23,12 @@ export function ListenerForm({ initial, submit }: { initial: ListenerFormValues;
   const tGenres = useTranslations("genres");
   const tForms = useTranslations("forms");
   const errorText = useErrorText();
-  const [state, action, pending] = useActionState<ListenerFormState, FormData>(saveListenerAction, {
-    status: "idle",
-  });
+  const [state, action, pending, notReached] = useServerAction<ListenerFormState>(
+    saveListenerAction,
+    {
+      status: "idle",
+    },
+  );
   const form = useFirstError(state);
   const values = state.status === "error" ? state.values : initial;
   const error = (name: "publicName" | "role") =>
@@ -81,7 +84,7 @@ export function ListenerForm({ initial, submit }: { initial: ListenerFormValues;
           {submit}
         </Button>
         <p role="status" className="text-sm text-success">
-          {state.status === "saved" ? tForms("saved") : null}
+          {state.status === "saved" && !notReached ? tForms("saved") : null}
         </p>
       </div>
     </form>

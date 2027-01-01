@@ -1,8 +1,11 @@
 "use client";
 
+import { ActionForm } from "@/components/action-form";
+import { askServer } from "@/components/press-notice";
+import { useServerAction } from "@/components/use-server-action";
 import { AlertDialog } from "@base-ui/react/alert-dialog";
 import { useTranslations } from "next-intl";
-import { useActionState, useEffect, useId, useRef, useState, useTransition } from "react";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { TaggedText } from "@/components/message-editor/tagged-text";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,7 +35,7 @@ export function TemplateRow({
   const errorText = useErrorText();
   const inputId = useId();
   const [renaming, setRenaming] = useState(false);
-  const [state, formAction, pending] = useActionState(
+  const [state, formAction, pending, notReached] = useServerAction(
     async (previous: RenameTemplateState, formData: FormData) => {
       const result = await renameTemplateAction(id, previous, formData);
       if (result.status === "saved") setRenaming(false);
@@ -103,7 +106,7 @@ export function TemplateRow({
               {t("subject")} <TaggedText text={subject} />
             </span>
           </div>
-          {state.status === "saved" ? (
+          {state.status === "saved" && !notReached ? (
             <span role="status" className="text-sm text-success">
               {t("renamed")}
             </span>
@@ -156,8 +159,9 @@ function DefaultSwitch({ id, name, isDefault }: { id: string; name: string; isDe
         aria-label={t(isDefault ? "clearDefaultFor" : "makeDefaultFor", { name })}
         onClick={() =>
           startSwitching(async () => {
-            const done = await setDefaultTemplateAction(isDefault ? null : id);
-            setSaid(done ? (isDefault ? "cleared" : "set") : "missing");
+            const result = await askServer(() => setDefaultTemplateAction(isDefault ? null : id));
+            if (!result.reached) return setSaid(null);
+            setSaid(result.answer ? (isDefault ? "cleared" : "set") : "missing");
           })
         }
       >
@@ -204,14 +208,14 @@ function DeleteTemplate({
           <AlertDialog.Description className="text-sm text-muted-foreground">
             {t(isDefault ? "deleteTextDefault" : "deleteText")}
           </AlertDialog.Description>
-          <form action={action} className="flex justify-end gap-2">
+          <ActionForm action={action} className="flex justify-end gap-2">
             <AlertDialog.Close render={<Button variant="outline" />}>
               {t("cancel")}
             </AlertDialog.Close>
             <Button type="submit" variant="destructive">
               {t("deleteConfirm")}
             </Button>
-          </form>
+          </ActionForm>
         </AlertDialog.Popup>
       </AlertDialog.Portal>
     </AlertDialog.Root>

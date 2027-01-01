@@ -1,8 +1,9 @@
 "use client";
 
+import { useServerAction } from "@/components/use-server-action";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useActionState, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { FormError } from "@/components/form-error";
 import { FormField } from "@/components/form-field";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -18,7 +19,7 @@ type FileError = Extract<ImportState, { status: "error" }>["error"];
 
 export function ImportForm({ maxBytes, maxRows }: { maxBytes: number; maxRows: number }) {
   const t = useTranslations("contacts.import");
-  const [state, dispatch, pending] = useActionState(contactImportAction, idleImportState);
+  const [state, dispatch, pending] = useServerAction(contactImportAction, idleImportState);
   // The file the preview was made from. The import sends this one, so picking
   // another file without checking it can never import unseen rows.
   const [checkedFile, setCheckedFile] = useState<File | null>(null);

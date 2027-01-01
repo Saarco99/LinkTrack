@@ -1,8 +1,9 @@
 "use client";
 
+import { useServerAction } from "@/components/use-server-action";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import { FormError } from "@/components/form-error";
 import { FormField } from "@/components/form-field";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -41,7 +42,7 @@ export function GuidedEmailForm({
   const t = useTranslations("emailAccount.guided");
   const tErrors = useTranslations("emailAccount.errors");
   const errorText = useErrorText();
-  const [state, formAction, pending] = useActionState(saveGuidedEmailAccountAction, idleFormState);
+  const [state, formAction, pending] = useServerAction(saveGuidedEmailAccountAction, idleFormState);
   const form = useFirstError(state);
   const failed = state.status === "error" ? state : null;
   const [email, setEmail] = useState(failed?.values.fromEmail ?? initial.fromEmail);

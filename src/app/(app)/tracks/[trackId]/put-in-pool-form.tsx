@@ -1,7 +1,7 @@
 "use client";
 
+import { useServerAction } from "@/components/use-server-action";
 import { useTranslations } from "next-intl";
-import { useActionState } from "react";
 import { FormError } from "@/components/form-error";
 import { CheckboxField, SelectField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
@@ -32,7 +32,7 @@ export function PutInPoolForm({
   const t = useTranslations("tracks.pool");
   const tGenres = useTranslations("genres");
   const errorText = useErrorText();
-  const [state, send, pending] = useActionState<PutInPoolState, FormData>(action, {
+  const [state, send, pending] = useServerAction<PutInPoolState>(action, {
     status: "idle",
   });
   const form = useFirstError(state);

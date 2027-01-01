@@ -1,7 +1,7 @@
 "use client";
 
+import { useServerAction } from "@/components/use-server-action";
 import { useTranslations } from "next-intl";
-import { useActionState } from "react";
 import { FormField, SelectField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
 import { useErrorText } from "@/components/use-error-text";
@@ -18,7 +18,7 @@ export function AddAssetForm({
 }) {
   const t = useTranslations("tracks.assets");
   const errorText = useErrorText();
-  const [state, formAction, pending] = useActionState(action, idleFormState);
+  const [state, formAction, pending, notReached] = useServerAction(action, idleFormState);
   const form = useFirstError(state);
 
   const urlCode = state.status === "error" ? state.fieldErrors.url : undefined;
@@ -61,7 +61,7 @@ export function AddAssetForm({
           {pending ? t("add.pending") : t("add.submit")}
         </Button>
         <p role="status" className="text-sm text-muted-foreground">
-          {state.status === "saved" ? t("add.added") : null}
+          {state.status === "saved" && !notReached ? t("add.added") : null}
         </p>
       </div>
     </form>

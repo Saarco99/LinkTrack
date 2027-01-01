@@ -1,5 +1,6 @@
 "use client";
 
+import { askServer } from "@/components/press-notice";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import {
@@ -90,8 +91,8 @@ export function PictureEditor({ name, pictureId }: { name: string; pictureId: st
                   setError(null);
                   setNotice(null);
                   startRemoving(async () => {
-                    await removePictureAction();
-                    setNotice("removed");
+                    const result = await askServer(removePictureAction);
+                    if (result.reached) setNotice("removed");
                   });
                 }}
               >

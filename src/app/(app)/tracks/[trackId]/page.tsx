@@ -1,3 +1,4 @@
+import { ActionForm } from "@/components/action-form";
 import { PageTitle } from "@/components/page-title";
 import { Disclosure } from "@/components/disclosure";
 import { PageLoading } from "@/components/pixel/page-loading";
@@ -134,11 +135,11 @@ async function TrackDetail({
               <span className="text-muted-foreground"> · {track.version}</span>
             ) : null}
           </PageTitle>
-          <form action={setTrackArchivedAction.bind(null, track.id, !archived)}>
+          <ActionForm action={setTrackArchivedAction.bind(null, track.id, !archived)}>
             <Button type="submit" variant="outline">
               {archived ? t("unarchive") : t("archive")}
             </Button>
-          </form>
+          </ActionForm>
         </div>
       </div>
       {archived ? (
@@ -184,7 +185,7 @@ async function TrackDetail({
             <ul className="flex flex-wrap gap-2">
               {presets.map((preset) => (
                 <li key={preset.id}>
-                  <form action={draftFromPresetAction}>
+                  <ActionForm action={draftFromPresetAction}>
                     <input type="hidden" name="presetId" value={preset.id} />
                     <input type="hidden" name="trackId" value={track.id} />
                     <Button type="submit" variant="outline" className="max-w-full">
@@ -192,7 +193,7 @@ async function TrackDetail({
                         {t("send.withPreset", { preset: preset.name })}
                       </span>
                     </Button>
-                  </form>
+                  </ActionForm>
                 </li>
               ))}
             </ul>
@@ -438,7 +439,7 @@ async function AssetList({
           <Badge variant="secondary">{t(`purpose.${asset.purpose}`)}</Badge>
           {asset.isPrimary ? <Badge>{t("primary")}</Badge> : null}
           {asset.purpose === "stream" && !asset.isPrimary ? (
-            <form action={makePrimaryTrackAssetAction.bind(null, asset.id)}>
+            <ActionForm action={makePrimaryTrackAssetAction.bind(null, asset.id)}>
               <Button
                 type="submit"
                 variant="ghost"
@@ -447,7 +448,7 @@ async function AssetList({
               >
                 {t("makePrimary")}
               </Button>
-            </form>
+            </ActionForm>
           ) : null}
           <RemoveLink
             action={removeTrackAssetAction.bind(null, asset.id)}

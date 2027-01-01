@@ -1,7 +1,7 @@
 "use client";
 
+import { useServerAction } from "@/components/use-server-action";
 import { useTranslations } from "next-intl";
-import { useActionState } from "react";
 import { FormError } from "@/components/form-error";
 import { FormField } from "@/components/form-field";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -26,7 +26,7 @@ const gmailError = (code: string | undefined): GmailErrorCode | undefined =>
  */
 export function GmailConnectCard({ defaultName }: { defaultName: string }) {
   const t = useTranslations("emailAccount.gmail");
-  const [state, formAction, pending] = useActionState(startGmailConnectAction, idleFormState);
+  const [state, formAction, pending] = useServerAction(startGmailConnectAction, idleFormState);
   const form = useFirstError(state);
   const failed = state.status === "error" ? state : null;
   const nameError = gmailError(failed?.fieldErrors.fromName);
@@ -75,7 +75,7 @@ export function GmailConnectCard({ defaultName }: { defaultName: string }) {
 /** "Connect Gmail again" after Google withdrew the permission. */
 export function GmailReconnectButton({ fromName }: { fromName: string }) {
   const t = useTranslations("emailAccount.gmail");
-  const [state, formAction, pending] = useActionState(startGmailConnectAction, idleFormState);
+  const [state, formAction, pending] = useServerAction(startGmailConnectAction, idleFormState);
   const formError = state.status === "error" ? gmailError(state.formError) : undefined;
   return (
     <form action={formAction} className="flex flex-col items-start gap-2">
@@ -104,7 +104,7 @@ const repliesError = (code: string | undefined): RepliesErrorCode | undefined =>
  */
 export function GmailRepliesForm({ repliesOn }: { repliesOn: boolean }) {
   const t = useTranslations("emailAccount.gmail.replies");
-  const [state, formAction, pending] = useActionState(saveGmailRepliesAction, idleFormState);
+  const [state, formAction, pending] = useServerAction(saveGmailRepliesAction, idleFormState);
   const form = useFirstError(state);
   const failed = state.status === "error" ? state : null;
   const fieldError = repliesError(failed?.fieldErrors.appPassword);
@@ -164,7 +164,7 @@ const idleDisconnect: GmailDisconnectState = { status: "idle" };
 
 export function GmailDisconnectButton() {
   const t = useTranslations("emailAccount.gmail.disconnect");
-  const [state, formAction, pending] = useActionState(disconnectGmailAction, idleDisconnect);
+  const [state, formAction, pending] = useServerAction(disconnectGmailAction, idleDisconnect);
   return (
     <form action={formAction} className="flex flex-col items-start gap-2">
       <Button type="submit" variant="outline" pending={pending}>

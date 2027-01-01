@@ -1,7 +1,8 @@
 "use client";
 
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useEffect } from "react";
+import { useRefresh } from "@/components/use-refresh";
 
 // Kept outside the component: a refresh that mounts it again must not ask again.
 let askedFor: string | null = null;
@@ -11,12 +12,12 @@ let askedFor: string | null = null;
  * may no longer open. The "not found" page asks the server for it again, once.
  */
 export function FreshMenu() {
-  const router = useRouter();
+  const refresh = useRefresh();
   const pathname = usePathname();
   useEffect(() => {
     if (askedFor === pathname) return;
     askedFor = pathname;
-    router.refresh();
-  }, [router, pathname]);
+    void refresh();
+  }, [refresh, pathname]);
   return null;
 }

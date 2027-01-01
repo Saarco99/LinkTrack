@@ -1,9 +1,11 @@
 "use client";
 
+import { reachServer } from "@/lib/reach-server";
+import { useServerAction } from "@/components/use-server-action";
 import { AlertDialog } from "@base-ui/react/alert-dialog";
 import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
-import { useActionState, useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { flushSync } from "react-dom";
 import { HoldButton } from "@/components/hold-button";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -11,6 +13,7 @@ import type { ApprovalSummary } from "@/server/domain/campaign-review";
 import type { ApproveOneState } from "../../actions";
 import { StepBar, stepButtonClass } from "../../step-bar";
 import { dialogClass } from "../../step-guard";
+import { ApprovalUnknown, useApprovalUnknown } from "./approval-unknown";
 import { mayOfferPreset, PresetOffer } from "./preset-offer";
 import { useUnsavedEdits } from "./unsaved-edits";
 
@@ -48,7 +51,12 @@ export function ApproveOne({
 }) {
   const t = useTranslations("campaigns.review");
   const { ids, save, wordsOf, saw } = useUnsavedEdits();
-  const [state, formAction] = useActionState<ApproveOneState, FormData>(action, { status: "idle" });
+  const { unknown, setUnknown } = useApprovalUnknown();
+  const [state, formAction] = useServerAction<ApproveOneState>(
+    action,
+    { status: "idle" },
+    { quiet: true, onSettled: (reached) => setUnknown(!reached) },
+  );
   const [saving, setSaving] = useState(false);
   const saved = useRef(false);
   const print = useRef<HTMLInputElement>(null);
@@ -87,7 +95,11 @@ export function ApproveOne({
         {t(byHand ? "approveByHand" : "approve")}
       </Button>
       <p role="status" className="order-last basis-full text-sm text-signal empty:hidden">
-        {state.status === "changed" ? t("changedSince") : null}
+        {unknown !== "no" ? (
+          <ApprovalUnknown unknown={unknown} />
+        ) : state.status === "changed" ? (
+          t("changedSince")
+        ) : null}
       </p>
     </form>
   );
@@ -140,6 +152,7 @@ export function ApproveBar({
   const [approved, setApproved] = useState<number | null>(null);
   /** The messages that said something else by the time they were approved. */
   const [refused, setRefused] = useState<ReadonlySet<string>>(new Set());
+  const { unknown, setUnknown } = useApprovalUnknown();
   const latest = useRef(messages);
   useEffect(() => {
     latest.current = messages;
@@ -176,9 +189,13 @@ export function ApproveBar({
     setHeld(true);
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     startApproving(async () => {
-      const [outcome] = await Promise.all([action(asked.current), wait(calm ? 0 : BURST_MS)]);
-      setApproved(outcome.approved);
-      setRefused(new Set(outcome.changed));
+      const [result] = await Promise.all([
+        reachServer(() => action(asked.current)),
+        wait(calm ? 0 : BURST_MS),
+      ]);
+      setUnknown(!result.reached);
+      setApproved(result.reached ? result.answer.approved : null);
+      setRefused(new Set(result.reached ? result.answer.changed : []));
       setOpen(false);
       setHeld(false);
     });
@@ -228,7 +245,7 @@ export function ApproveBar({
         ? t("done", { count: approved })
         : null;
   // A campaign that is done has nothing left to press.
-  if (note === null && approved === null) return null;
+  if (note === null && approved === null && unknown === "no") return null;
 
   return (
     <>
@@ -249,6 +266,11 @@ export function ApproveBar({
               role="status"
               className="flex flex-col gap-1 text-sm outline-none empty:hidden"
             >
+              {unknown !== "no" ? (
+                <p className="text-signal">
+                  <ApprovalUnknown unknown={unknown} />
+                </p>
+              ) : null}
               {resultLine ? <p className="text-success">{resultLine}</p> : null}
               {changed.length > 0 ? (
                 <p className="text-signal">

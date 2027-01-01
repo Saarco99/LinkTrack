@@ -1,3 +1,4 @@
+import { ActionForm } from "@/components/action-form";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
@@ -86,11 +87,11 @@ export async function Tester({
         {onServer ? <p className="text-xs text-muted-foreground">{t("onServer")}</p> : null}
       </div>
       {id ? (
-        <form action={removeTesterAction.bind(null, id)}>
+        <ActionForm action={removeTesterAction.bind(null, id)}>
           <PendingButton variant="outline" aria-label={t("removeWho", { email })}>
             {t("remove")}
           </PendingButton>
-        </form>
+        </ActionForm>
       ) : null}
     </div>
   );

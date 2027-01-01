@@ -1,7 +1,7 @@
 "use client";
 
+import { useServerAction } from "@/components/use-server-action";
 import { useTranslations } from "next-intl";
-import { useActionState } from "react";
 import { FormError } from "@/components/form-error";
 import { FormField, SelectField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
@@ -32,7 +32,7 @@ export function GrantForm({
   options: { value: string; label: string }[];
 }) {
   const t = useTranslations("admin.plan");
-  const [state, formAction, pending] = useActionState(action, idleFormState);
+  const [state, formAction, pending, notReached] = useServerAction(action, idleFormState);
   const form = useFirstError(state);
   const failed = state.status === "error" ? state : null;
   const errorText = (code: string | undefined) =>
@@ -71,7 +71,7 @@ export function GrantForm({
           {t("give")}
         </Button>
         <p role="status" className="text-sm text-muted-foreground">
-          {state.status === "saved" ? t("saved") : null}
+          {state.status === "saved" && !notReached ? t("saved") : null}
         </p>
       </div>
     </form>

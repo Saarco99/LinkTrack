@@ -1,3 +1,4 @@
+import { ActionForm } from "@/components/action-form";
 import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { z } from "zod";
@@ -239,13 +240,13 @@ async function Reported({ track }: { track: ReportedTrack }) {
         </ul>
       </div>
       {track.state === "removed" ? (
-        <form
+        <ActionForm
           action={putBackInPoolAction.bind(null, track.trackId)}
           className="flex flex-col items-start gap-2"
         >
           <PendingButton variant="outline">{t("putBack")}</PendingButton>
           <p className="text-xs text-muted-foreground">{t("putBackNote")}</p>
-        </form>
+        </ActionForm>
       ) : (
         <>
           <ReasonForm
@@ -255,9 +256,9 @@ async function Reported({ track }: { track: ReportedTrack }) {
             button={t("takeOut")}
           />
           {track.openReports > 0 ? (
-            <form action={keepInPoolAction.bind(null, track.trackId)}>
+            <ActionForm action={keepInPoolAction.bind(null, track.trackId)}>
               <PendingButton variant="outline">{t("keep")}</PendingButton>
-            </form>
+            </ActionForm>
           ) : null}
         </>
       )}
@@ -335,11 +336,11 @@ async function ReportedMessageCard({ report }: { report: ReportedMessage }) {
               button={t("deleteMessage")}
             />
           ) : null}
-          <form action={keepMessageAction.bind(null, report.id)}>
+          <ActionForm action={keepMessageAction.bind(null, report.id)}>
             <PendingButton variant="outline">
               {t(report.isThere ? "keepMessage" : "closeReport")}
             </PendingButton>
-          </form>
+          </ActionForm>
         </>
       ) : null}
     </article>

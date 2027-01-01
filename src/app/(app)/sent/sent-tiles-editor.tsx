@@ -1,7 +1,8 @@
 "use client";
 
+import { useServerAction } from "@/components/use-server-action";
 import { useTranslations } from "next-intl";
-import { useActionState, useId, useState } from "react";
+import { useId, useState } from "react";
 import { PixelIcon } from "@/components/pixel/icons";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,7 +23,7 @@ export function SentTilesEditor({ selected }: { selected: readonly SentTileKey[]
   const idPrefix = useId();
   const [items, setItems] = useState(() => sentTilesEditorOrder(selected));
   const [announcement, setAnnouncement] = useState("");
-  const [state, saveAction, saving] = useActionState(saveSentTilesAction, idleState);
+  const [state, saveAction, saving, notReached] = useServerAction(saveSentTilesAction, idleState);
 
   function move(index: number, delta: -1 | 1) {
     const target = index + delta;
@@ -127,7 +128,7 @@ export function SentTilesEditor({ selected }: { selected: readonly SentTileKey[]
             {t("editor.reset")}
           </Button>
           <p role="status" className="text-sm text-muted-foreground">
-            {state.status === "saved" && !saving ? t("editor.saved") : null}
+            {state.status === "saved" && !saving && !notReached ? t("editor.saved") : null}
           </p>
         </div>
         {state.status === "error" ? (

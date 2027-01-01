@@ -1,14 +1,14 @@
 "use client";
 
+import { useServerAction } from "@/components/use-server-action";
 import { useTranslations } from "next-intl";
-import { useActionState } from "react";
 import { Button } from "@/components/ui/button";
 import { addSampleDataAction, removeSampleDataAction } from "./actions";
 import { idleSampleData } from "./state";
 
 export function AddSampleDataButton() {
   const t = useTranslations("sampleData");
-  const [state, formAction, pending] = useActionState(addSampleDataAction, idleSampleData);
+  const [state, formAction, pending] = useServerAction(addSampleDataAction, idleSampleData);
   return (
     <form action={formAction} className="flex flex-col items-start gap-2">
       <Button type="submit" variant="secondary" pending={pending}>
@@ -23,7 +23,7 @@ export function AddSampleDataButton() {
 
 export function RemoveSampleDataButton() {
   const t = useTranslations("sampleData");
-  const [state, formAction, pending] = useActionState(removeSampleDataAction, idleSampleData);
+  const [state, formAction, pending] = useServerAction(removeSampleDataAction, idleSampleData);
   return (
     <form action={formAction} className="flex flex-col items-start gap-1 sm:items-end">
       <Button type="submit" variant="outline" size="sm" pending={pending}>

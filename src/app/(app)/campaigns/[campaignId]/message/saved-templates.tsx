@@ -1,5 +1,6 @@
 "use client";
 
+import { askServer } from "@/components/press-notice";
 import { AlertDialog } from "@base-ui/react/alert-dialog";
 import { Dialog } from "@base-ui/react/dialog";
 import Link from "next/link";
@@ -160,7 +161,9 @@ function SaveAsTemplate({ values, canSave }: { values: MessageValues; canSave: b
   // React's tree, and a nested form would submit the message instead.
   function save() {
     startSaving(async () => {
-      const result = await saveAsTemplateAction({ name, ...values });
+      const asked = await askServer(() => saveAsTemplateAction({ name, ...values }));
+      if (!asked.reached) return;
+      const result = asked.answer;
       setState(result);
       if (result.status === "saved") {
         setOpen(false);

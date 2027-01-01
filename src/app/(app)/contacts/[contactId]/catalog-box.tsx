@@ -1,5 +1,7 @@
 "use client";
 
+import { ActionForm } from "@/components/action-form";
+import { askServer } from "@/components/press-notice";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
@@ -56,10 +58,11 @@ export function CatalogBox({
 
   const copy = () =>
     startTransition(async () => {
-      const result = await copyLink();
-      if (!result.ok) return setCopied("failed");
+      const result = await askServer(copyLink);
+      if (!result.reached) return setCopied(null);
+      if (!result.answer.ok) return setCopied("failed");
       try {
-        await navigator.clipboard.writeText(result.url);
+        await navigator.clipboard.writeText(result.answer.url);
         setCopied("copied");
       } catch {
         setCopied("failed");
@@ -75,11 +78,11 @@ export function CatalogBox({
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <form action={status.turnedOff ? turnOn : turnOff}>
+        <ActionForm action={status.turnedOff ? turnOn : turnOff}>
           <Button type="submit" variant="outline">
             {status.turnedOff ? t("turnOn") : t("turnOff")}
           </Button>
-        </form>
+        </ActionForm>
         {status.open ? (
           <Button type="button" variant="outline" pending={pending} onClick={copy}>
             {t("copy")}
@@ -89,7 +92,7 @@ export function CatalogBox({
           {copied === "copied" ? t("copied") : copied === "failed" ? t("copyFailed") : null}
         </p>
       </div>
-      <form action={saveEnd} className="flex flex-wrap items-end gap-3">
+      <ActionForm action={saveEnd} className="flex flex-wrap items-end gap-3">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="catalog-ends-on">{t("endLabel")}</Label>
           <Input
@@ -105,13 +108,13 @@ export function CatalogBox({
         <Button type="submit" variant="secondary">
           {t("saveEnd")}
         </Button>
-      </form>
-      <form action={newLink} className="flex flex-wrap items-center gap-3">
+      </ActionForm>
+      <ActionForm action={newLink} className="flex flex-wrap items-center gap-3">
         <Button type="submit" variant="ghost">
           {t("newLink")}
         </Button>
         <p className="text-xs text-muted-foreground">{t("newLinkHint")}</p>
-      </form>
+      </ActionForm>
       <Link
         href="/tracks/catalog"
         className="tap-room self-start text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"

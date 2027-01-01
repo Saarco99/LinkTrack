@@ -1,18 +1,18 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
+import { useRefresh } from "@/components/use-refresh";
 
 /**
  * Next.js keeps this page while somebody reads a chat, and "Back" in the
  * browser shows it as it was. What was read meanwhile must not be new there.
  */
 export function RefreshOnReturn() {
-  const router = useRouter();
+  const refresh = useRefresh();
   const wasShown = useRef(false);
   useEffect(() => {
-    if (wasShown.current) router.refresh();
+    if (wasShown.current) void refresh();
     wasShown.current = true;
-  }, [router]);
+  }, [refresh]);
   return null;
 }

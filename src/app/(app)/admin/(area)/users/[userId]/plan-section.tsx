@@ -1,3 +1,4 @@
+import { ActionForm } from "@/components/action-form";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { Button } from "@/components/ui/button";
 import { byteSizeLabel } from "@/lib/byte-size";
@@ -78,11 +79,11 @@ async function CurrentGrant({
           {t("current.note", { note: grant.note })}
         </p>
       </div>
-      <form action={revokePlanAction.bind(null, userId)}>
+      <ActionForm action={revokePlanAction.bind(null, userId)}>
         <Button type="submit" variant="outline">
           {t("remove")}
         </Button>
-      </form>
+      </ActionForm>
     </div>
   );
 }

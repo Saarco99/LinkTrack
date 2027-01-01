@@ -1,7 +1,7 @@
 "use client";
 
+import { useServerAction } from "@/components/use-server-action";
 import { useTranslations } from "next-intl";
-import { useActionState } from "react";
 import { FormField, TextareaField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
 import { useErrorText } from "@/components/use-error-text";
@@ -19,7 +19,10 @@ export function ProfileForm({ initial }: { initial: ProfileFormValues }) {
   const t = useTranslations("profile");
   const tForms = useTranslations("forms");
   const errorText = useErrorText();
-  const [state, formAction, pending] = useActionState(saveProfileAction, idleFormState);
+  const [state, formAction, pending, notReached] = useServerAction(
+    saveProfileAction,
+    idleFormState,
+  );
   const form = useFirstError(state);
 
   const field = (name: keyof ProfileFormValues) => ({
@@ -52,7 +55,7 @@ export function ProfileForm({ initial }: { initial: ProfileFormValues }) {
           {pending ? t("saving") : t("save")}
         </Button>
         <p role="status" className="text-sm text-muted-foreground">
-          {state.status === "saved" ? tForms("saved") : null}
+          {state.status === "saved" && !notReached ? tForms("saved") : null}
         </p>
       </div>
     </form>

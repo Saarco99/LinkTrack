@@ -1,7 +1,8 @@
 "use client";
 
+import { useServerAction } from "@/components/use-server-action";
 import { useTranslations } from "next-intl";
-import { useActionState, useId, useState, type CSSProperties } from "react";
+import { useId, useState, type CSSProperties } from "react";
 import { PreviewPane, ShowPreview, usePhonePreview } from "@/components/phone-preview";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -32,7 +33,7 @@ const keyOf = ({ theme, accent, pixelFont }: Appearance) =>
  */
 export function AppearanceSettings({ saved }: { saved: Appearance }) {
   const t = useTranslations("appearance");
-  const [state, saveAction, saving] = useActionState(saveAppearanceAction, idleState);
+  const [state, saveAction, saving, notReached] = useServerAction(saveAppearanceAction, idleState);
   return (
     <form action={saveAction} className="flex flex-col gap-6">
       {/* A new saved choice starts the fields again from it. */}
@@ -42,7 +43,7 @@ export function AppearanceSettings({ saved }: { saved: Appearance }) {
           {saving ? t("saving") : t("save")}
         </Button>
         <p role="status" className="text-sm text-success">
-          {state.status === "saved" ? t("saved") : null}
+          {state.status === "saved" && !notReached ? t("saved") : null}
         </p>
         {state.status === "error" ? (
           <p role="alert" className="text-sm text-destructive">

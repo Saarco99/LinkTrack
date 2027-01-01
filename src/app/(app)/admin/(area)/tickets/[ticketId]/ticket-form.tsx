@@ -1,7 +1,7 @@
 "use client";
 
+import { useServerAction } from "@/components/use-server-action";
 import { useTranslations } from "next-intl";
-import { useActionState } from "react";
 import { FormError } from "@/components/form-error";
 import { SelectField, TextareaField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
@@ -32,7 +32,7 @@ export function TicketForm({
 }) {
   const t = useTranslations("admin.tickets");
   const statusLabel = useTranslations("tickets.status");
-  const [state, formAction, pending] = useActionState(action, idleFormState);
+  const [state, formAction, pending, notReached] = useServerAction(action, idleFormState);
   const form = useFirstError(state);
   const failed = state.status === "error" ? state : null;
   const errorText = (code: string | undefined) =>
@@ -64,7 +64,7 @@ export function TicketForm({
           {t("save")}
         </Button>
         <p role="status" className="text-sm text-success">
-          {state.status === "saved" ? t("saved") : null}
+          {state.status === "saved" && !notReached ? t("saved") : null}
         </p>
       </div>
       <p className="max-w-prose text-xs text-muted-foreground">{t("emailNote")}</p>

@@ -1,9 +1,10 @@
 "use client";
 
+import { useServerAction } from "@/components/use-server-action";
 import { ArrowDown, ArrowUp, GripVertical, X } from "lucide-react";
 import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
-import { useActionState, useEffect, useId, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useId, useRef, useState, type PointerEvent } from "react";
 import { FormError } from "@/components/form-error";
 import { FormField } from "@/components/form-field";
 import { TrackArtwork } from "@/components/track-artwork";
@@ -55,7 +56,7 @@ export function ReleaseEditor({
   const errorText = useErrorText();
   const pickId = useId();
   const format = useFormatter();
-  const [state, formAction, pending] = useActionState<ReleaseFormState, FormData>(
+  const [state, formAction, pending, notReached] = useServerAction<ReleaseFormState>(
     action,
     idleFormState,
   );
@@ -291,7 +292,7 @@ export function ReleaseEditor({
         >
           {pending ? t("saving") : t(mode === "create" ? "create" : "save")}
         </Button>
-        {state.status === "saved" && !pending ? (
+        {state.status === "saved" && !pending && !notReached ? (
           <span role="status" className="text-sm text-muted-foreground">
             {t("saved")}
           </span>

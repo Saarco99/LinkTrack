@@ -1,7 +1,7 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect } from "react";
+import { useRefresh } from "@/components/use-refresh";
 
 /** The pace once a wait turns out to be long: sending can take hours. */
 const SLOW_MS = 30_000;
@@ -35,7 +35,7 @@ export function AutoRefresh({
   slowAfterMs?: number;
   stopAfterMs?: number;
 }) {
-  const router = useRouter();
+  const refresh = useRefresh();
   useEffect(() => {
     if (!active) return;
     const startedAt = Date.now();
@@ -47,7 +47,7 @@ export function AutoRefresh({
       const age = { waitingMs: now - startedAt, askedMs: now - askedAt };
       if (!isRefreshDue(age, { intervalMs, slowAfterMs })) return;
       askedAt = now;
-      router.refresh();
+      void refresh();
     };
     const timer = window.setInterval(ask, intervalMs);
     document.addEventListener("visibilitychange", ask);
@@ -56,6 +56,6 @@ export function AutoRefresh({
       document.removeEventListener("visibilitychange", ask);
     };
     return stop;
-  }, [active, intervalMs, slowAfterMs, stopAfterMs, router]);
+  }, [active, intervalMs, slowAfterMs, stopAfterMs, refresh]);
   return null;
 }

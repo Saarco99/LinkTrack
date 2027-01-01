@@ -1,3 +1,4 @@
+import { ActionForm } from "@/components/action-form";
 import { PageTitle } from "@/components/page-title";
 import { PageLoading } from "@/components/pixel/page-loading";
 import Link from "next/link";
@@ -53,11 +54,11 @@ async function EditPreset({ params }: Pick<PageProps<"/campaigns/presets/[preset
     <>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <PageTitle tagline="preset">{preset.name}</PageTitle>
-        <form action={deletePresetAction.bind(null, preset.id)}>
+        <ActionForm action={deletePresetAction.bind(null, preset.id)}>
           <Button type="submit" variant="outline">
             {t("delete")}
           </Button>
-        </form>
+        </ActionForm>
       </div>
       <PresetForm
         action={savePresetAction.bind(null, preset.id)}

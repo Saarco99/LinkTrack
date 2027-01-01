@@ -221,6 +221,13 @@ test("the artist reads and answers, and the answer arrives by itself", async () 
   await expect(chatRow.getByText("Is it signed already?")).toBeVisible();
   await expect(chatRow.getByText(/new$/)).toHaveCount(0);
   await artist.goForward();
+  // Without a connection it cannot be read again, and stays as it was.
+  await artist.context().setOffline(true);
+  await artist.goBack();
+  await artist.waitForTimeout(1000);
+  await expect(chatRow.getByText("Is it signed already?")).toBeVisible();
+  await artist.goForward();
+  await artist.context().setOffline(false);
 
   await artist.getByLabel("Message to Mara Voss").fill("Not yet. Do you know a label?");
   await artist.getByRole("button", { name: "Send" }).click();

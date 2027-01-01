@@ -2,7 +2,12 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { CLIENT_MESSAGES, pickMessages, type ClientMessageArea } from "@/i18n/client-messages";
+import {
+  CLIENT_MESSAGES,
+  pickMessages,
+  ROOT_MESSAGES,
+  type ClientMessageArea,
+} from "@/i18n/client-messages";
 import { locales } from "@/i18n/config";
 import en from "@/i18n/messages/en.json";
 import appTextsLoader from "../../scripts/app-texts-loader.mjs";
@@ -156,9 +161,9 @@ describe("client messages", () => {
     expect(listed.filter((name) => listed.some((o) => o !== name && covers(o, name)))).toEqual([]);
   });
 
-  it("needs no messages in the browser outside those areas", () => {
-    // These pages get none: the root layout's provider is empty.
-    expect([...neededIn("none")]).toEqual([]);
+  it("needs only the error page's messages in the browser outside those areas", () => {
+    // These pages get what the root layout's provider has.
+    expect([...neededIn("none").keys()]).toEqual(ROOT_MESSAGES);
   });
 
   it.each(AREAS)("wraps the %s area's layout in its messages", (area) => {

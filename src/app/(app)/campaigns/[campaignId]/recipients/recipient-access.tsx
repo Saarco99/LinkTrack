@@ -1,5 +1,6 @@
 "use client";
 
+import { askServer } from "@/components/press-notice";
 import { useTranslations } from "next-intl";
 import { useOptimistic, useState, useTransition } from "react";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -39,8 +40,8 @@ export function RecipientAccess({
     data.set("playLimit", next.playLimit === null ? "" : String(next.playLimit));
     startSaving(async () => {
       setShown(next);
-      await action(data);
-      setSaved(true);
+      const result = await askServer(() => action(data));
+      setSaved(result.reached);
     });
   }
 

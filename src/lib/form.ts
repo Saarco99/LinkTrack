@@ -13,7 +13,7 @@ export type FormState =
 export const idleFormState: FormState = { status: "idle" };
 
 /**
- * A Server Action for useActionState, with any ids already bound. Bind them in
+ * A Server Action for useServerAction, with any ids already bound. Bind them in
  * the Server Component that renders the form, never in the Client Component:
  * React binds again on every render there, and after a form sent before the
  * page is ready (or without JavaScript) its server render waits for that new

@@ -1,7 +1,8 @@
 "use client";
 
+import { useServerAction } from "@/components/use-server-action";
 import { useTranslations } from "next-intl";
-import { useActionState, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { FormAction } from "@/lib/form";
 import type { RemoveAudioState } from "../actions";
@@ -20,7 +21,7 @@ export function RemoveLink({
   const t = useTranslations("tracks.assets");
   const tAsk = useTranslations("tracks.audio.ask");
   const formId = useId();
-  const [state, formAction, pending] = useActionState(action, { status: "idle" });
+  const [state, formAction, pending] = useServerAction(action, { status: "idle" });
   const [declined, setDeclined] = useState<RemoveAudioState | null>(null);
   const asked = state.status === "confirm" && state !== declined ? state : null;
   const button = useRef<HTMLButtonElement>(null);

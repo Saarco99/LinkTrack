@@ -1,3 +1,5 @@
+import { getTranslations } from "next-intl/server";
+import { PressNotice } from "@/components/press-notice";
 import { Suspense } from "react";
 import { AppNav } from "@/components/app-nav";
 import { PlayerProvider } from "@/components/audio/player-provider";
@@ -40,9 +42,11 @@ async function NavForMember() {
   );
 }
 
-export default function AppLayout({ children }: LayoutProps<"/">) {
+export default async function AppLayout({ children }: LayoutProps<"/">) {
+  const t = await getTranslations("forms");
   return (
     <AppTexts>
+      <PressNotice text={t("noAnswer")} />
       <PlayerProvider>
         <div className="flex flex-1 flex-col md:flex-row">
           {/* The placeholder reads no URL: the static shell is prerendered without one. */}

@@ -1,5 +1,6 @@
 "use client";
 
+import { askServer } from "@/components/press-notice";
 import { useTranslations } from "next-intl";
 import { useId, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
@@ -51,7 +52,9 @@ export function NewTrackForm() {
     if (url.trim() === "") return;
     setError(null);
     startTransition(async () => {
-      const result = await lookupSoundCloudAction(url);
+      const asked = await askServer(() => lookupSoundCloudAction(url));
+      if (!asked.reached) return;
+      const result = asked.answer;
       if (!result.ok) {
         const key = result.error as ImportErrorKey;
         setError(t.has(`errors.${key}`) ? t(`errors.${key}`) : t("errors.soundcloud_unreachable"));

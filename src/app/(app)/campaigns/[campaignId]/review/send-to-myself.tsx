@@ -1,7 +1,7 @@
 "use client";
 
+import { useServerAction } from "@/components/use-server-action";
 import { useTranslations } from "next-intl";
-import { useActionState } from "react";
 import { Button } from "@/components/ui/button";
 import type { FormAction } from "@/lib/form";
 import { idleSelfTest, type SelfTestState } from "../../self-test-state";
@@ -20,7 +20,7 @@ export function SendToMyself({
   ownAddress: string;
 }) {
   const t = useTranslations("campaigns.review.selfTest");
-  const [state, formAction, pending] = useActionState(action, idleSelfTest);
+  const [state, formAction, pending, notReached] = useServerAction(action, idleSelfTest);
   return (
     <form action={formAction} className="flex flex-col items-start gap-1 text-sm">
       <Button type="submit" variant="outline" size="sm" pending={pending}>
@@ -28,7 +28,7 @@ export function SendToMyself({
       </Button>
       <p className="text-xs text-muted-foreground">{t("hint", { address: ownAddress })}</p>
       <div role="status" aria-live="polite">
-        <SelfTestResult state={state} address={ownAddress} />
+        {notReached ? null : <SelfTestResult state={state} address={ownAddress} />}
       </div>
     </form>
   );

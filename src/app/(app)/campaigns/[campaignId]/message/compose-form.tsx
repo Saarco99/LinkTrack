@@ -1,10 +1,10 @@
 "use client";
 
+import { useServerAction } from "@/components/use-server-action";
 import { Check, TriangleAlert } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import {
   startTransition,
-  useActionState,
   useEffect,
   useEffectEvent,
   useMemo,
@@ -86,7 +86,7 @@ export function ComposeForm({
   const [previewed, setPreviewed] = useState(0);
   const text = useTemplateText();
   const starts = useMemo(() => startTexts(tStarts), [tStarts]);
-  const [state, formAction, pending] = useActionState(action, idleTemplateState);
+  const [state, formAction, pending, notReached] = useServerAction(action, idleTemplateState);
   const form = useFirstError(state);
   // Controlled, so React's reset after the action leaves the text in place.
   const defaultTemplate = templates.find((template) => template.isDefault) ?? null;
@@ -225,7 +225,7 @@ export function ComposeForm({
   };
   const openWanted = useEffectEvent((to: OpenStep) => {
     // A save that failed says so on this page.
-    if (state.status === "saved" && valid && !moved) saveAndOpen(to);
+    if (state.status === "saved" && !notReached && valid && !moved) saveAndOpen(to);
   });
   useEffect(() => {
     const to = wanted.current;
@@ -385,7 +385,7 @@ export function ComposeForm({
                 ? text.problem(failed.problem).map((line) => <p key={line}>{line}</p>)
                 : null}
             </div>
-          ) : state.status === "saved" && !changed ? (
+          ) : state.status === "saved" && !notReached && !changed ? (
             <SavedNotice state={state} />
           ) : null
         }
