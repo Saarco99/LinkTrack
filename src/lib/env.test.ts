@@ -113,6 +113,14 @@ describe("parseEnv", () => {
     expect(parseEnv({ ...testers, ...mailer, ...support }).POOL_MODE).toBe("testers");
   });
 
+  it("keeps the artist pages off until they are turned on, and needs nothing else for them", () => {
+    expect(parseEnv(valid).ARTIST_PAGES).toBe("off");
+    expect(parseEnv({ ...valid, ARTIST_PAGES: "" }).ARTIST_PAGES).toBe("off");
+    expect(parseEnv({ ...valid, ARTIST_PAGES: "admins" }).ARTIST_PAGES).toBe("admins");
+    expect(parseEnv({ ...valid, ARTIST_PAGES: "open" }).ARTIST_PAGES).toBe("open");
+    expect(() => parseEnv({ ...valid, ARTIST_PAGES: "true" })).toThrow("ARTIST_PAGES");
+  });
+
   it("parses the instance mailer and needs a From address with a host", () => {
     const env = parseEnv({
       ...valid,
