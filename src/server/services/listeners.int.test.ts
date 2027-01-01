@@ -5,13 +5,26 @@ import { createArtist } from "@tests/integration/pool";
 import { env } from "@/lib/env";
 import type { Auth } from "@/server/auth/auth";
 import { db } from "@/server/db/client";
-import { listenerProfile, user, workspace, workspaceMember } from "@/server/db/schema";
+import {
+  adminAuditEvent,
+  listenerProfile,
+  poolBlock,
+  user,
+  workspace,
+  workspaceMember,
+} from "@/server/db/schema";
 import { SITE_THEME_COOKIE } from "@/server/domain/site-theme";
 import { getAppearance } from "@/server/repositories/appearance";
+import {
+  addPoolTester,
+  listPoolTesters,
+  removePoolTester,
+} from "@/server/repositories/pool-testers";
 import {
   getListenerProfile,
   leavePool,
   listenerData,
+  poolIsThereFor,
   saveListenerProfile,
 } from "@/server/services/listeners";
 import { getActiveMembership, startArtistSide } from "@/server/services/workspaces";
@@ -153,6 +166,61 @@ describe("listener accounts", () => {
           .where(eq(workspace.id, own?.id ?? "")),
       ).toHaveLength(1);
     }
+  });
+});
+
+describe("testers that an admin added", () => {
+  const added = async (email: string) =>
+    (await listPoolTesters()).find((tester) => tester.email === email);
+
+  it("can sign up and use the pool until they are taken off, without a restart", async () => {
+    const { userId: adminUserId } = await listenerOnly();
+    const email = `added-${randomUUID()}@example.com`;
+    await expect(signUp(email, { side: "listener" })).rejects.toThrow();
+
+    expect(await addPoolTester({ email: email.toUpperCase(), adminUserId })).toBe(true);
+    expect(await addPoolTester({ email, adminUserId })).toBe(false);
+    expect(await added(email)).toMatchObject({ userId: null, state: "none" });
+
+    const userId = await signUp(email, { side: "listener" });
+    const account = (emailVerified: boolean) => ({ email, emailVerified });
+    expect(await added(email)).toMatchObject({ userId, state: "unconfirmed" });
+    expect(await poolIsThereFor(account(false))).toBe(false);
+    expect(await poolIsThereFor(account(true))).toBe(true);
+    await db().update(user).set({ emailVerified: true }).where(eq(user.id, userId));
+    expect(await added(email)).toMatchObject({ state: "ready" });
+    await db().insert(poolBlock).values({ userId, reason: "Again and again." });
+    expect(await added(email)).toMatchObject({ state: "blocked" });
+    await db().update(user).set({ suspendedAt: new Date() }).where(eq(user.id, userId));
+    expect(await added(email)).toMatchObject({ state: "suspended", onServer: false });
+
+    const { id } = (await added(email))!;
+    await removePoolTester({ id: id!, adminUserId });
+    await removePoolTester({ id: id!, adminUserId });
+    expect(await added(email)).toBeUndefined();
+    expect(await poolIsThereFor(account(true))).toBe(false);
+
+    // The log cannot be changed later, so it must not hold the address.
+    const log = await db().select().from(adminAuditEvent).where(eq(adminAuditEvent.targetId, id!));
+    expect(log.map(({ action }) => action).sort()).toEqual([
+      "pool_tester_added",
+      "pool_tester_removed",
+    ]);
+    expect(JSON.stringify(log).toLowerCase()).not.toContain(email);
+  });
+
+  it("are listed with those from the settings, who cannot be added again", async () => {
+    const { userId: adminUserId } = await listenerOnly();
+    expect(await added(THROWAWAY)).toMatchObject({ id: null, onServer: true, state: "none" });
+    expect(await addPoolTester({ email: THROWAWAY, adminUserId })).toBe(false);
+  });
+
+  it("leave the list with their account", async () => {
+    const { userId } = await listenerOnly();
+    const email = `${userId}@example.com`;
+    await addPoolTester({ email, adminUserId: userId });
+    await leavePool({ userId, signedInAt: new Date() });
+    expect(await added(email)).toBeUndefined();
   });
 });
 

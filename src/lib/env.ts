@@ -71,7 +71,7 @@ export const envSchema = z
     // then gets its plan's storage instead of STORAGE_LIMIT_MB.
     PLANS_ENABLED: booleanFlag,
     // Listener accounts and the track pool (ADR-0007). "testers" opens them only
-    // for the addresses in POOL_TESTERS.
+    // for those an admin added (pool_tester) and the addresses in POOL_TESTERS.
     POOL_MODE: z.enum(POOL_MODES).default("off"),
     POOL_TESTERS: z
       .string()

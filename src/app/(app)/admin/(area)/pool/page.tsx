@@ -4,9 +4,11 @@ import { z } from "zod";
 import { PendingButton } from "@/components/pending-button";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
+import { env } from "@/lib/env";
 import { cn } from "@/lib/utils";
 import { requireAdmin } from "@/server/auth/admin";
 import { LOADS_KEPT_DAYS } from "@/server/domain/pool-full-track";
+import { hasPoolTesters } from "@/server/repositories/pool-testers";
 import { listReportedMessages, type ReportedMessage } from "@/server/services/pool-message-reports";
 import { listReportedTracks, type ReportedTrack } from "@/server/services/pool-reports";
 import { listHeavyLoaders } from "@/server/services/pool-sound";
@@ -18,10 +20,11 @@ import {
   removeFromPoolAction,
 } from "./actions";
 import { ReasonForm } from "./reason-form";
+import { PoolTesters } from "./testers";
 
-const FILTERS = ["waiting", "decided"] as const;
+const VIEWS = ["waiting", "decided", "testers"] as const;
 const viewSchema = z.object({
-  show: z.enum(FILTERS).catch("waiting"),
+  show: z.enum(VIEWS).catch("waiting"),
   page: z.coerce.number().int().min(1).max(10_000).catch(1),
 });
 type View = z.output<typeof viewSchema>;
@@ -38,7 +41,18 @@ export const instant = false;
 export default async function AdminPoolPage({ searchParams }: PageProps<"/admin/pool">) {
   await requireAdmin();
   const view = viewSchema.parse(await searchParams);
-  const waiting = view.show === "waiting";
+  const inUse = env().POOL_MODE === "testers";
+  // Addresses that an admin added stay within reach after the pool opened.
+  const showTesters = inUse || (await hasPoolTesters());
+  if (view.show === "testers" && showTesters) {
+    return (
+      <PoolTesters inUse={inUse}>
+        <ViewLinks current="testers" showTesters />
+      </PoolTesters>
+    );
+  }
+  const show = view.show === "decided" ? "decided" : "waiting";
+  const waiting = show === "waiting";
   const [t, { tracks, ...moreTracks }, { messages, ...moreMessages }, loaders] = await Promise.all([
     getTranslations("admin.pool"),
     listReportedTracks({ waiting, page: view.page }),
@@ -52,27 +66,7 @@ export default async function AdminPoolPage({ searchParams }: PageProps<"/admin/
         {t("heading")}
       </h2>
       <p className="max-w-prose text-sm text-muted-foreground">{t("explain")}</p>
-      <nav aria-label={t("filterLabel")}>
-        <ul className="flex flex-wrap gap-2">
-          {FILTERS.map((show) => (
-            <li key={show}>
-              <Link
-                href={href({ show, page: 1 })}
-                aria-current={show === view.show ? "page" : undefined}
-                className={cn(
-                  "inline-flex border px-3 py-1.5 text-sm",
-                  "focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
-                  show === view.show
-                    ? "border-signal bg-signal/15 text-signal"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {t(show)}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      <ViewLinks current={show} showTesters={showTesters} />
       {/* Read out again after a decision, when the card of the track goes away. */}
       <p role="status" className="text-muted-foreground">
         {tracks.length + messages.length > 0
@@ -103,7 +97,7 @@ export default async function AdminPoolPage({ searchParams }: PageProps<"/admin/
       <div className="flex gap-2">
         {view.page > 1 ? (
           <Link
-            href={href({ ...view, page: view.page - 1 })}
+            href={href({ show, page: view.page - 1 })}
             className={buttonVariants({ variant: "outline" })}
           >
             {t("previous")}
@@ -111,7 +105,7 @@ export default async function AdminPoolPage({ searchParams }: PageProps<"/admin/
         ) : null}
         {hasMore ? (
           <Link
-            href={href({ ...view, page: view.page + 1 })}
+            href={href({ show, page: view.page + 1 })}
             className={buttonVariants({ variant: "outline" })}
           >
             {t("next")}
@@ -140,6 +134,39 @@ export default async function AdminPoolPage({ searchParams }: PageProps<"/admin/
         </>
       )}
     </section>
+  );
+}
+
+async function ViewLinks({
+  current,
+  showTesters,
+}: {
+  current: View["show"];
+  showTesters: boolean;
+}) {
+  const t = await getTranslations("admin.pool");
+  return (
+    <nav aria-label={t("filterLabel")}>
+      <ul className="flex flex-wrap gap-2">
+        {VIEWS.filter((show) => show !== "testers" || showTesters).map((show) => (
+          <li key={show}>
+            <Link
+              href={href({ show, page: 1 })}
+              aria-current={show === current ? "page" : undefined}
+              className={cn(
+                "inline-flex border px-3 py-1.5 text-sm",
+                "focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+                show === current
+                  ? "border-signal bg-signal/15 text-signal"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {t(show === "testers" ? "testers.heading" : show)}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
   );
 }
 

@@ -107,6 +107,7 @@ Points per **listener**, not per play, over the last 7 days (today and the six d
 ### 9. Opening step by step
 
 - One setting, `POOL_MODE`: `off` (default), `testers` or `open`. While it is off, `/pool`, the listener sign-up and "Put in the pool" do not exist, so each step can be merged without artists seeing it.
+- While it is `testers`, an admin adds and removes people in Admin → Pool → Testers (2027-01-01, #349), and the addresses in `POOL_TESTERS` count too. `pool_tester` is a platform table and holds addresses, because people are added before they have an account; an address goes when an admin takes it off or when its account is deleted. The admin log names the row, never the address. LinkTrack writes to nobody: the admin tells them.
 - `open` needs two things first: the published privacy page and terms cover listeners and the pool, and reports are being answered. From then on the home page and the sign-in and sign-up pages invite people to the pool, so every text that says there is none changes with it: the README, `docs/WHY_LINKTRACK.md`, and in `src/i18n/messages/en.json` the features page and "How to send unreleased tracks to DJs and labels".
 
 ## Decided by the maintainer (2026-12-26)

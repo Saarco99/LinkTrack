@@ -357,7 +357,7 @@ export async function sendInboxEmails(
   let sent = 0;
   for (const person of await peopleToEmail()) {
     const { userId, name, emailedAt } = person;
-    if (!poolIsThereFor(person)) continue;
+    if (!(await poolIsThereFor(person))) continue;
     const membership = await getActiveMembership(userId);
     const who: ChatReader = { userId, workspaceId: membership?.workspaceId ?? null };
     const countedFrom = await timeFor(userId);

@@ -45,6 +45,8 @@ const GLOBAL_TABLES = new Set([
   "pool_block",
   // The same, for the daily email about the inbox.
   "pool_inbox_email",
+  // Who may try the pool before it opens; an address may have no account yet.
+  "pool_tester",
 ]);
 
 async function domainTables(): Promise<string[]> {

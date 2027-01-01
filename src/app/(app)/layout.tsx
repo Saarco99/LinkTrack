@@ -3,11 +3,10 @@ import { AppNav } from "@/components/app-nav";
 import { PlayerProvider } from "@/components/audio/player-provider";
 import { AppTexts } from "@/components/app-texts";
 import { showsAdminLink } from "@/server/auth/admin";
-import { requireMember } from "@/server/auth/session";
+import { poolIsThereForSignedIn, requireMember } from "@/server/auth/session";
 import { getArtistPictureId } from "@/server/repositories/artist-picture";
 import { getArtistProfile } from "@/server/repositories/artist-profile";
 import { getWorkspaceTimeZone } from "@/server/repositories/workspace-time-zone";
-import { poolIsThereFor } from "@/server/services/listeners";
 import { marksAreOn } from "@/server/services/marked-downloads";
 import { plansEnabled } from "@/server/services/plans";
 import { DeviceClock } from "./device-clock";
@@ -15,12 +14,13 @@ import { SampleDataBanner } from "./sample-data/sample-data-banner";
 
 async function NavForMember() {
   const { user, membership } = await requireMember();
-  const [profile, pictureId, timeZone, showAdmin, showLeaks] = await Promise.all([
+  const [profile, pictureId, timeZone, showAdmin, showLeaks, showPool] = await Promise.all([
     getArtistProfile(membership.workspaceId),
     getArtistPictureId(membership.workspaceId),
     getWorkspaceTimeZone(membership.workspaceId),
     showsAdminLink(user.id),
     marksAreOn(),
+    poolIsThereForSignedIn(user),
   ]);
   return (
     <>
@@ -30,7 +30,7 @@ async function NavForMember() {
         userName={profile?.displayName ?? user.name}
         pictureId={pictureId}
         showLeaks={showLeaks}
-        showPool={poolIsThereFor(user)}
+        showPool={showPool}
         showPlan={plansEnabled()}
         showAdmin={showAdmin}
       />

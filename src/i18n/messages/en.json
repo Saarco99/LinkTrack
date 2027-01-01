@@ -5771,7 +5771,9 @@
         "pool_blocked": "Blocked from the pool",
         "pool_unblocked": "Pool block lifted",
         "pool_message_deleted": "Message in the pool deleted",
-        "pool_message_kept": "Reported message stays"
+        "pool_message_kept": "Reported message stays",
+        "pool_tester_added": "Pool tester added",
+        "pool_tester_removed": "Pool tester taken off the list"
       }
     },
     "twoFactor": {
@@ -5904,7 +5906,29 @@
       "closeReport": "Close the report",
       "loaders": "Loads a lot, plays little",
       "loadersExplain": "These accounts got many full tracks in the last {days} days and played less than half of them. That can be a program that copies tracks, or a bad connection. Nothing happens by itself: open the account to look closer or to block it from the pool.",
-      "loaded": "Got {loaded, plural, one {# full track} other {# full tracks}}, played {played}"
+      "loaded": "Got {loaded, plural, one {# full track} other {# full tracks}}, played {played}",
+      "testers": {
+        "heading": "Testers",
+        "explain": "The pool is open only to the people on this list. Add an email address, then send that person the link below yourself: LinkTrack does not write to them. An address that you added leaves the list when its account is deleted.",
+        "signUp": "No account yet: they sign up with exactly this address at <link>{address}</link>",
+        "signIn": "They have an account: they sign in and open <link>{address}</link>",
+        "email": "Email address",
+        "add": "Add tester",
+        "invalid": "Enter a full email address, such as name@example.com.",
+        "already": "This address is on the list already.",
+        "count": "{count, plural, =0 {Nobody is on the list yet.} one {1 person is on the list.} other {# people are on the list.}}",
+        "state": {
+          "ready": "Can use the pool",
+          "unconfirmed": "Has to press the link in the confirmation email",
+          "none": "No account yet",
+          "blocked": "Blocked from the pool",
+          "suspended": "Account suspended"
+        },
+        "onServer": "Set on the server (POOL_TESTERS): the pool stays open to them until it is changed there.",
+        "remove": "Take off the list",
+        "removeWho": "Take {email} off the list",
+        "notInUse": "The pool is not for testers only at the moment, so this list changes nothing. Take off the addresses you no longer need."
+      }
     }
   },
   "heatMap": {

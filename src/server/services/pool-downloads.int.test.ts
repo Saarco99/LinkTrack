@@ -58,7 +58,7 @@ import { poolResults } from "./pool-results";
 let tool: FakeMarkingTool;
 beforeEach(async () => {
   tool = createFakeMarkingTool();
-  vi.spyOn(listeners, "poolIsThereFor").mockReturnValue(true);
+  vi.spyOn(listeners, "poolIsThereFor").mockResolvedValue(true);
   await db().delete(poolEntry);
   await db().delete(poolChat);
   await db().delete(poolDownload);

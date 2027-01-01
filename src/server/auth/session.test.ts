@@ -10,6 +10,7 @@ const {
   getListenerProfile,
   poolBlockReason,
   workspaceHasChat,
+  isPoolTester,
   pool,
 } = vi.hoisted(() => ({
   io: vi.fn(),
@@ -18,6 +19,7 @@ const {
   getListenerProfile: vi.fn(),
   poolBlockReason: vi.fn(),
   workspaceHasChat: vi.fn(),
+  isPoolTester: vi.fn(),
   /** Who the pool is open to is asked for real, with these settings. */
   pool: { POOL_MODE: "off", POOL_TESTERS: [] as string[] },
 }));
@@ -35,6 +37,7 @@ vi.mock("@/server/services/listeners", async (importOriginal) => ({
   poolBlockReason,
 }));
 vi.mock("@/server/services/pool-chats", () => ({ workspaceHasChat }));
+vi.mock("@/server/repositories/pool-testers", () => ({ isPoolTester }));
 vi.mock("next/navigation", () => ({
   redirect: (path: string) => {
     throw new Error(`redirect ${path}`);
@@ -64,6 +67,7 @@ beforeEach(() => {
   open("off");
   poolBlockReason.mockResolvedValue(null);
   workspaceHasChat.mockResolvedValue(false);
+  isPoolTester.mockResolvedValue(false);
   getSession.mockResolvedValue({
     user: {
       id: "user",
@@ -119,6 +123,17 @@ describe("an account without a workspace", () => {
     open("testers", ["jo@example.com"]);
     await expect(requireListener()).rejects.toThrow("not found");
     expect(await findListener()).toBeNull();
+  });
+
+  it("gets in when an admin added the address, but never while the pool is off", async () => {
+    getListenerProfile.mockResolvedValue(null);
+    isPoolTester.mockResolvedValue(true);
+    open("testers");
+    expect(await requireListener()).toMatchObject({ open: true });
+    isPoolTester.mockClear();
+    open("off");
+    await expect(requireListener()).rejects.toThrow("not found");
+    expect(isPoolTester).not.toHaveBeenCalled();
   });
 
   it("does not get in with an address that is not confirmed", async () => {

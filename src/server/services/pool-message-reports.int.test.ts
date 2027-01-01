@@ -19,7 +19,7 @@ import {
 import { listReportedTracks, openReportsOf, reportTrack, streamForAdmin } from "./pool-reports";
 
 beforeEach(async () => {
-  vi.spyOn(listeners, "poolIsThereFor").mockReturnValue(true);
+  vi.spyOn(listeners, "poolIsThereFor").mockResolvedValue(true);
   await db().delete(poolReport);
   await db().delete(poolEntry);
   await db().delete(poolChat);

@@ -13,7 +13,8 @@ export type AdminAuditTarget =
   | "plan_catalog"
   | "ticket"
   | "billing"
-  | "track";
+  | "track"
+  | "pool_tester";
 
 export interface AdminAuditInput {
   /** Null when the action came from the server command line. */
