@@ -216,6 +216,22 @@ test("“Saved” goes when the next save gets no answer", async ({ page, contex
   await context.setOffline(false);
 });
 
+test("signing out without a connection stays signed in and keeps the page", async ({
+  page,
+  context,
+}) => {
+  await signInAsNewMember(page, { ownWorkspace: true });
+  await page.goto("/contacts");
+  const signOut = page.getByRole("button", { name: "Sign out" }).filter({ visible: true });
+  await context.setOffline(true);
+  await signOut.click();
+  await expect(notice(page)).toBeVisible();
+  await expect(page).toHaveURL(/\/contacts$/);
+  await context.setOffline(false);
+  await signOut.click();
+  await expect(page).toHaveURL(/\/sign-in/);
+});
+
 test("signing in without a connection says so and can be tried again", async ({
   page,
   context,

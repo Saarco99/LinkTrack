@@ -15,9 +15,8 @@ import { PixelIcon, type PixelIconName } from "@/components/pixel/icons";
 import { InboxBadge } from "@/components/pool/inbox-badge";
 import { UploadWidget } from "@/components/uploads/upload-widget";
 import { uploads } from "@/components/uploads/uploads";
-import { authClient } from "@/lib/auth-client";
+import { endSession } from "@/components/auth/end-session";
 import { loadPage } from "@/lib/full-page-load";
-import { stopNotifications } from "@/lib/phone-notifications";
 import {
   askAboutUnsavedWork,
   forgetEverythingUnsaved,
@@ -113,9 +112,9 @@ function useSignOut() {
   const signOutNow = async () => {
     setAsking(null);
     setPending(true);
+    if (!(await endSession())) return setPending(false);
     uploads.stopAll();
     forgetEverythingUnsaved();
-    await Promise.all([authClient.signOut(), stopNotifications()]);
     tellTabsSignedOut();
     loadPage("/sign-in");
   };
