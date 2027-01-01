@@ -1,11 +1,12 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useEffect, useState, useTransition, type FormEvent } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { askServer } from "@/components/press-notice";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { sendByHand } from "@/lib/form";
 import { cn } from "@/lib/utils";
 import { ADDRESS_MAX, readAddress, type AddressProblem } from "@/server/domain/artist-page/address";
 import { changeAddressAction } from "./actions";
@@ -53,8 +54,7 @@ export function AddressTab({ address, host }: { address: string; host: string })
   const said = answer?.about === typed ? answer.standing : null;
   const standing: Standing | null = !read.ok ? read.error : isYours ? (said ?? "yours") : said;
 
-  const change = (event: FormEvent) => {
-    event.preventDefault();
+  const change = () => {
     if (!read.ok || isYours) return;
     startChanging(async () => {
       const result = await askServer(() => changeAddressAction(typed));
@@ -71,7 +71,12 @@ export function AddressTab({ address, host }: { address: string; host: string })
   const isWrong = standing !== null && !GOOD.includes(standing);
 
   return (
-    <form onSubmit={change} noValidate className="flex max-w-md flex-col gap-4">
+    <form
+      action={change}
+      onSubmit={(event) => sendByHand(event, change)}
+      noValidate
+      className="flex max-w-md flex-col gap-4"
+    >
       <div className="flex flex-col gap-2">
         <Label htmlFor="address">{t("label")}</Label>
         {/* A web address runs from left to right in every language. */}
