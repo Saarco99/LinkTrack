@@ -1,13 +1,19 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createArtist, createListener, createUploaded, inTheFeed } from "@tests/integration/pool";
+import { createListener, createUploaded, inTheFeed } from "@tests/integration/pool";
+import {
+  block,
+  createMusician,
+  createPrivatePool,
+  suspend,
+  tries,
+  type PrivatePoolMade,
+} from "@tests/integration/private-pools";
 import { db } from "@/server/db/client";
 import {
   listenerProfile,
-  poolBlock,
   poolEntry,
-  poolTester,
   privatePool,
   privatePoolMember,
   privatePoolTrack,
@@ -18,9 +24,7 @@ import {
   workspaceMember,
 } from "@/server/db/schema";
 import type { PrivatePoolsMode } from "@/server/domain/private-pool";
-import type { TestedFeature } from "@/server/domain/testing";
 import { openEntry } from "@/server/services/pool";
-import { saveListenerProfile } from "@/server/services/listeners";
 import {
   findPrivatePool,
   findPrivateTrack,
@@ -39,47 +43,8 @@ beforeEach(() => {
   setting.mode = "open";
 });
 
-/** An artist who listens as well, which everybody in a private pool does. */
-async function createMusician() {
-  const artist = await createArtist();
-  await saveListenerProfile(artist.userId, { publicName: "Nova", role: "producer", genres: [] });
-  return artist;
-}
-
-const join = (pool: { id: string; workspaceId: string }, userId: string, isManager = false) =>
-  db()
-    .insert(privatePoolMember)
-    .values({ poolId: pool.id, workspaceId: pool.workspaceId, userId, isManager });
-
-/** A pool of its maker, with a friend in it who added one track and a person who only listens. */
-async function createPool() {
-  const [maker, friend, listenerId] = await Promise.all([
-    createMusician(),
-    createMusician(),
-    createListener(),
-  ]);
-  const [pool] = await db()
-    .insert(privatePool)
-    .values({ workspaceId: maker.workspaceId, makerId: maker.userId, name: "Night Crew" })
-    .returning();
-  for (const userId of [maker.userId, friend.userId, listenerId]) await join(pool!, userId);
-  const trackId = await createUploaded(friend.workspaceId, "Not out yet");
-  const [added] = await db()
-    .insert(privatePoolTrack)
-    .values({
-      workspaceId: friend.workspaceId,
-      trackId,
-      poolId: pool!.id,
-      addedBy: friend.userId,
-      statementVersion: 2,
-    })
-    .returning({ id: privatePoolTrack.id });
-  return { pool: pool!, maker, friend, listenerId, trackId, id: added!.id };
-}
-type Made = Awaited<ReturnType<typeof createPool>>;
-
 /** Everything the one rule hands out about a pool and its track. */
-async function whatIsSeenBy(userId: string, { pool, id }: Made) {
+async function whatIsSeenBy(userId: string, { pool, id }: PrivatePoolMade) {
   const [found, pools, one, tracks] = await Promise.all([
     findPrivatePool(userId, pool.id),
     listPrivatePools(userId),
@@ -98,26 +63,14 @@ const ALL = { pool: true, listed: true, track: true, tracks: 1 };
 /** The pool is there for them, and the track is not. */
 const NO_TRACK = { pool: true, listed: true, track: false, tracks: 0 };
 
-const takeOut = (made: Made, userId: string) =>
+const takeOut = (made: PrivatePoolMade, userId: string) =>
   db()
     .delete(privatePoolMember)
     .where(eq(privatePoolMember.userId, userId))
     .then(() => made);
-/** Puts the account on the list of testers, for this and nothing else. */
-async function tries(userId: string, feature: TestedFeature) {
-  const [account] = await db().select({ email: user.email }).from(user).where(eq(user.id, userId));
-  await db()
-    .insert(poolTester)
-    .values({ email: account!.email, features: [feature] })
-    .onConflictDoUpdate({ target: poolTester.email, set: { features: [feature] } });
-}
-const suspend = (userId: string) =>
-  db().update(user).set({ suspendedAt: new Date() }).where(eq(user.id, userId));
-const block = (userId: string) => db().insert(poolBlock).values({ userId, reason: "Not theirs" });
-
 describe("somebody who is not in a private pool", () => {
   it("gets nothing of it, whoever they are", async () => {
-    const made = await createPool();
+    const made = await createPrivatePool();
     const stranger = await createListener();
     const artist = await createMusician();
     const admin = await createListener();
@@ -128,13 +81,13 @@ describe("somebody who is not in a private pool", () => {
   });
 
   it("gets nothing of it with a place in another one", async () => {
-    const [made, other] = await Promise.all([createPool(), createPool()]);
+    const [made, other] = await Promise.all([createPrivatePool(), createPrivatePool()]);
     expect(await whatIsSeenBy(other.listenerId, made)).toEqual(NOTHING);
     expect(await whatIsSeenBy(other.maker.userId, made)).toEqual(NOTHING);
   });
 
   it("gets nothing of it any more once they are out", async () => {
-    const made = await createPool();
+    const made = await createPrivatePool();
     expect(await whatIsSeenBy(made.listenerId, made)).toEqual(ALL);
     await takeOut(made, made.listenerId);
     expect(await whatIsSeenBy(made.listenerId, made)).toEqual(NOTHING);
@@ -144,7 +97,7 @@ describe("somebody who is not in a private pool", () => {
 
 describe("somebody in a private pool", () => {
   it("hears it with the file that listening pages have, and not the WAV", async () => {
-    const made = await createPool();
+    const made = await createPrivatePool();
     for (const userId of [made.maker.userId, made.friend.userId, made.listenerId]) {
       expect(await whatIsSeenBy(userId, made)).toEqual(ALL);
     }
@@ -158,7 +111,7 @@ describe("somebody in a private pool", () => {
   });
 
   it("reads which part they have in it", async () => {
-    const made = await createPool();
+    const made = await createPrivatePool();
     await db()
       .update(privatePoolMember)
       .set({ isManager: true })
@@ -172,7 +125,7 @@ describe("somebody in a private pool", () => {
 
 describe("the setting", () => {
   it("closes every private pool at once, and deletes nothing", async () => {
-    const made = await createPool();
+    const made = await createPrivatePool();
     setting.mode = "off";
     expect(await whatIsSeenBy(made.listenerId, made)).toEqual(NOTHING);
     expect(await whatIsSeenBy(made.maker.userId, made)).toEqual(NOTHING);
@@ -181,7 +134,7 @@ describe("the setting", () => {
   });
 
   it("has them for testers alone, and only with a confirmed address", async () => {
-    const made = await createPool();
+    const made = await createPrivatePool();
     setting.mode = "testers";
     await tries(made.maker.userId, "privatePools");
     await tries(made.friend.userId, "privatePools");
@@ -195,7 +148,7 @@ describe("the setting", () => {
   });
 
   it("silences the music of somebody who is a tester no more, who could not take it out", async () => {
-    const made = await createPool();
+    const made = await createPrivatePool();
     setting.mode = "testers";
     for (const userId of [made.maker.userId, made.friend.userId, made.listenerId]) {
       await tries(userId, "privatePools");
@@ -209,7 +162,7 @@ describe("the setting", () => {
   });
 
   it("has them for a platform admin who is on no list, with a confirmed address", async () => {
-    const made = await createPool();
+    const made = await createPrivatePool();
     setting.mode = "testers";
     for (const userId of [made.maker.userId, made.friend.userId, made.listenerId]) {
       await db().update(user).set({ platformRole: "admin" }).where(eq(user.id, userId));
@@ -220,7 +173,7 @@ describe("the setting", () => {
   });
 
   it("asks for a confirmed address when everybody has them, too", async () => {
-    const made = await createPool();
+    const made = await createPrivatePool();
     await db().update(user).set({ emailVerified: false }).where(eq(user.id, made.listenerId));
     expect(await whatIsSeenBy(made.listenerId, made)).toEqual(NOTHING);
   });
@@ -232,19 +185,19 @@ describe("an account that an admin shut out", () => {
     ["blocked", block],
   ] as const) {
     it(`hears nothing when it is ${how}`, async () => {
-      const made = await createPool();
+      const made = await createPrivatePool();
       await shutOut(made.listenerId);
       expect(await whatIsSeenBy(made.listenerId, made)).toEqual(NOTHING);
     });
 
     it(`closes the pools it made for everybody when it is ${how}`, async () => {
-      const made = await createPool();
+      const made = await createPrivatePool();
       await shutOut(made.maker.userId);
       expect(await whatIsSeenBy(made.listenerId, made)).toEqual(NOTHING);
     });
 
     it(`takes the tracks it added out of reach when it is ${how}`, async () => {
-      const made = await createPool();
+      const made = await createPrivatePool();
       await shutOut(made.friend.userId);
       expect(await whatIsSeenBy(made.listenerId, made)).toEqual(NO_TRACK);
     });
@@ -253,7 +206,7 @@ describe("an account that an admin shut out", () => {
 
 describe("a track", () => {
   it("goes out with the person who added it", async () => {
-    const made = await createPool();
+    const made = await createPrivatePool();
     await takeOut(made, made.friend.userId);
     expect(await whatIsSeenBy(made.listenerId, made)).toEqual(NO_TRACK);
     expect(
@@ -264,13 +217,13 @@ describe("a track", () => {
   });
 
   it("is silent once whoever added it does not belong to its artist any more", async () => {
-    const made = await createPool();
+    const made = await createPrivatePool();
     await db().delete(workspaceMember).where(eq(workspaceMember.userId, made.friend.userId));
     expect(await whatIsSeenBy(made.listenerId, made)).toEqual(NO_TRACK);
   });
 
   it("is silent when its artist's account is shut out and somebody else of them added it", async () => {
-    const made = await createPool();
+    const made = await createPrivatePool();
     const { workspaceId, userId } = made.friend;
     await db()
       .update(workspaceMember)
@@ -284,7 +237,7 @@ describe("a track", () => {
   });
 
   it("is silent while it is archived or has nothing that may be played", async () => {
-    const made = await createPool();
+    const made = await createPrivatePool();
     await db().update(track).set({ archivedAt: new Date() }).where(eq(track.id, made.trackId));
     expect(await whatIsSeenBy(made.listenerId, made)).toEqual(NO_TRACK);
     await db().update(track).set({ archivedAt: null }).where(eq(track.id, made.trackId));
@@ -299,7 +252,7 @@ describe("a track", () => {
   });
 
   it("is silent when an admin took it out of the pool for everybody", async () => {
-    const made = await createPool();
+    const made = await createPrivatePool();
     const [stay] = await db()
       .insert(poolEntry)
       .values({
@@ -319,14 +272,14 @@ describe("a track", () => {
   });
 
   it("is never in the pool for everybody", async () => {
-    const made = await createPool();
+    const made = await createPrivatePool();
     expect(await openEntry(made.id)).toBeNull();
     const feed = await inTheFeed();
     expect(feed.map((entry) => entry.title)).not.toContain("Not out yet");
   });
 
   it("can be only one of its workspace, added by somebody in the pool", async () => {
-    const made = await createPool();
+    const made = await createPrivatePool();
     const stranger = await createMusician();
     const theirs = await createUploaded(stranger.workspaceId, "Not theirs");
     const add = (values: { workspaceId: string; trackId: string; addedBy: string }) =>
@@ -357,14 +310,14 @@ describe("a track", () => {
 
 describe("a pool", () => {
   it("is gone for everybody when it closes, and the music stays with its artists", async () => {
-    const made = await createPool();
+    const made = await createPrivatePool();
     await db().delete(privatePool).where(eq(privatePool.id, made.pool.id));
     expect(await whatIsSeenBy(made.listenerId, made)).toEqual(NOTHING);
     expect(await db().select().from(track).where(eq(track.id, made.trackId))).toHaveLength(1);
   });
 
   it("goes with the workspace it came with, and only the places in it go", async () => {
-    const made = await createPool();
+    const made = await createPrivatePool();
     await db().delete(workspace).where(eq(workspace.id, made.pool.workspaceId));
     expect(
       await db().select().from(privatePoolTrack).where(eq(privatePoolTrack.id, made.id)),
@@ -373,7 +326,7 @@ describe("a pool", () => {
   });
 
   it("closes when whoever made it has no listener side any more", async () => {
-    const made = await createPool();
+    const made = await createPrivatePool();
     await db().delete(listenerProfile).where(eq(listenerProfile.userId, made.maker.userId));
     expect(await db().select().from(privatePool).where(eq(privatePool.id, made.pool.id))).toEqual(
       [],

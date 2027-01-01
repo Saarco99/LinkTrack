@@ -39,14 +39,14 @@ import { effectivePlan } from "./plans";
  * touches people or links.
  */
 
-type Transaction = Parameters<Parameters<ReturnType<typeof db>["transaction"]>[0]>[0];
+export type Transaction = Parameters<Parameters<ReturnType<typeof db>["transaction"]>[0]>[0];
 type Reader = Pick<Transaction, "select">;
 
-const limitsOf = async (workspaceId: string): Promise<PrivatePoolLimits> =>
+export const limitsOf = async (workspaceId: string): Promise<PrivatePoolLimits> =>
   privatePoolLimits(await effectivePlan(workspaceId));
 
 /** False when the pool closed in the meantime. */
-async function lockPool(tx: Transaction, poolId: string): Promise<boolean> {
+export async function lockPool(tx: Transaction, poolId: string): Promise<boolean> {
   const rows = await tx
     .select({ id: privatePool.id })
     .from(privatePool)
@@ -78,7 +78,7 @@ export async function lockPoolsOf(tx: Transaction, userId: string): Promise<void
  * A pool rests when its workspace has more of them than its plan: the oldest
  * go on. It can be heard as before, and takes no new people and no new tracks.
  */
-async function poolRests(
+export async function poolRests(
   reader: Reader,
   pool: { id: string; workspaceId: string },
   limits: PrivatePoolLimits,

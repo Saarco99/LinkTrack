@@ -150,7 +150,7 @@ export const couldGoInAgain = sql<boolean>`coalesce(${
 }, false)`;
 
 /** What keeps listeners from hearing a track, whether it is in or not. */
-type FileProblem = "no_file" | "preparing" | "failed" | "archived";
+export type FileProblem = "no_file" | "preparing" | "failed" | "archived";
 export type PoolProblem = "blocked" | "removed" | FileProblem | "resting" | "full";
 
 /** A track that may go in again at once, and how it was in last time. */
@@ -317,7 +317,7 @@ const refused = (problem: PoolProblem | null, more: Partial<Out> = {}): Out => (
   ...more,
 });
 
-function fileProblem(found: {
+export function fileProblem(found: {
   archivedAt: Date | null;
   contentType: string | null;
   playable: boolean;

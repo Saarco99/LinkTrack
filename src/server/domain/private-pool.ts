@@ -32,6 +32,9 @@ export const joinPageUrl = (appUrl: string, token: string): string =>
 /** An invitation works for this long. */
 export const INVITE_DAYS = 14;
 
+/** In one pool, on every plan. */
+export const PRIVATE_POOL_TRACKS = 200;
+
 export interface PrivatePoolLimits {
   pools: number;
   /** In one pool, with the one who made it. */
