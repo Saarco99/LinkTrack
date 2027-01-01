@@ -1,8 +1,9 @@
 import "server-only";
-import { and, eq, gt, gte, isNotNull, lt, lte, notExists, sql, type SQL } from "drizzle-orm";
+import { and, eq, gt, gte, isNotNull, lt, lte, max, notExists, sql, type SQL } from "drizzle-orm";
 import { alias, type AnyPgColumn } from "drizzle-orm/pg-core";
 import { db } from "@/server/db/client";
 import {
+  campaign,
   campaignRecipient,
   catalogEvent,
   catalogLink,
@@ -14,9 +15,17 @@ import {
   listenLink,
   listenSession,
   message,
+  release,
   reply,
+  track,
 } from "@/server/db/schema";
-import type { ARTIST_KINDS, PeopleCount } from "@/server/domain/phone-news";
+import {
+  countDeeds,
+  type ARTIST_KINDS,
+  type Deed,
+  type PeopleCount,
+} from "@/server/domain/phone-news";
+import { releaseOfCampaign, subjectTitle, trackOfCampaign } from "./campaign-subject";
 import { isFirstPlayOfVisit } from "./first-play";
 import { notSampleMessage } from "./sample-data";
 
@@ -25,8 +34,6 @@ export interface NewsWindow {
   after: Date;
   until: Date;
 }
-
-type Person = { person: string };
 
 /** Of a catalog's `play_start`: the visit had not played anything before. */
 function isFirstCatalogPlay(): SQL {
@@ -46,6 +53,10 @@ function isFirstCatalogPlay(): SQL {
   );
 }
 
+/** A moment of a grouped row, which always has one. */
+const newest = (moment: AnyPgColumn<{ data: Date }>) =>
+  sql`${max(moment)}`.mapWith((value: string) => moment.mapFromDriverValue(value) as Date);
+
 /**
  * How many people played, answered or downloaded something in private: by a
  * campaign's listening links and in the catalog. Counted by the rules of every
@@ -60,10 +71,23 @@ export async function peopleSince(
   const within = (moment: AnyPgColumn) => and(gt(moment, after), lte(moment, until));
   // Somebody who was deleted from the contacts is still one person.
   const recipient = sql<string>`coalesce(${campaignRecipient.contactId}, ${campaignRecipient.id})`;
+  const sent = sql<string>`coalesce(${campaign.releaseId}, ${campaign.trackId})`;
+  const onLink = { person: recipient, name: contact.name, subject: sent, title: subjectTitle };
+  const ofLink = [recipient, contact.name, sent, subjectTitle];
+  const ofCatalog = [catalogLink.contactId, contact.name, track.id, track.title];
+  const campaignOfRecipient = and(
+    eq(campaign.workspaceId, campaignRecipient.workspaceId),
+    eq(campaign.id, campaignRecipient.campaignId),
+  );
+  const contactOfRecipient = and(
+    eq(contact.workspaceId, campaignRecipient.workspaceId),
+    eq(contact.id, campaignRecipient.contactId),
+  );
+  const inCatalogOf = { person: catalogLink.contactId, name: contact.name, subject: track.id };
 
-  const onLinks = (type: "play_start" | "download"): Promise<Person[]> =>
+  const onLinks = (type: "play_start" | "download"): Promise<Deed[]> =>
     db()
-      .selectDistinct({ person: recipient })
+      .select({ ...onLink, at: newest(listenEvent.createdAt) })
       .from(listenEvent)
       .innerJoin(
         listenSession,
@@ -86,6 +110,10 @@ export async function peopleSince(
           eq(campaignRecipient.id, listenLink.campaignRecipientId),
         ),
       )
+      .innerJoin(campaign, campaignOfRecipient)
+      .leftJoin(track, trackOfCampaign)
+      .leftJoin(release, releaseOfCampaign)
+      .leftJoin(contact, contactOfRecipient)
       .where(
         and(
           eq(listenEvent.workspaceId, workspaceId),
@@ -94,11 +122,12 @@ export async function peopleSince(
           type === "play_start" ? isFirstPlayOfVisit() : undefined,
           notSampleMessage(campaignRecipient.id),
         ),
-      );
+      )
+      .groupBy(...ofLink);
 
-  const inCatalog = (type: "play_start" | "download"): Promise<Person[]> =>
+  const inCatalog = (type: "play_start" | "download"): Promise<Deed[]> =>
     db()
-      .selectDistinct({ person: catalogLink.contactId })
+      .select({ ...inCatalogOf, title: track.title, at: newest(catalogEvent.createdAt) })
       .from(catalogSession)
       .innerJoin(
         catalogEvent,
@@ -115,6 +144,7 @@ export async function peopleSince(
         ),
       )
       .innerJoin(contact, eq(contact.id, catalogLink.contactId))
+      .innerJoin(track, eq(track.id, catalogEvent.trackId))
       .where(
         and(
           eq(catalogSession.workspaceId, workspaceId),
@@ -124,12 +154,13 @@ export async function peopleSince(
           type === "play_start" ? isFirstCatalogPlay() : undefined,
           eq(contact.isSample, false),
         ),
-      );
+      )
+      .groupBy(...ofCatalog);
 
   // One row has the tap on "Will you play it?" and the comment after it, so what
   // counts is when it last changed, as on Home. Deleting a contact changes it too.
-  const commented: Promise<Person[]> = db()
-    .selectDistinct({ person: recipient })
+  const commented: Promise<Deed[]> = db()
+    .select({ ...onLink, at: newest(feedback.updatedAt) })
     .from(feedback)
     .innerJoin(
       listenLink,
@@ -145,6 +176,10 @@ export async function peopleSince(
         eq(campaignRecipient.id, listenLink.campaignRecipientId),
       ),
     )
+    .innerJoin(campaign, campaignOfRecipient)
+    .leftJoin(track, trackOfCampaign)
+    .leftJoin(release, releaseOfCampaign)
+    .leftJoin(contact, contactOfRecipient)
     .where(
       and(
         eq(feedback.workspaceId, workspaceId),
@@ -152,10 +187,11 @@ export async function peopleSince(
         isNotNull(campaignRecipient.contactId),
         notSampleMessage(campaignRecipient.id),
       ),
-    );
+    )
+    .groupBy(...ofLink);
 
-  const replied: Promise<Person[]> = db()
-    .selectDistinct({ person: recipient })
+  const replied: Promise<Deed[]> = db()
+    .select({ ...onLink, at: newest(reply.createdAt) })
     .from(reply)
     .innerJoin(
       message,
@@ -168,6 +204,10 @@ export async function peopleSince(
         eq(campaignRecipient.id, message.campaignRecipientId),
       ),
     )
+    .innerJoin(campaign, campaignOfRecipient)
+    .leftJoin(track, trackOfCampaign)
+    .leftJoin(release, releaseOfCampaign)
+    .leftJoin(contact, contactOfRecipient)
     .where(
       and(
         eq(reply.workspaceId, workspaceId),
@@ -177,11 +217,12 @@ export async function peopleSince(
         within(reply.createdAt),
         notSampleMessage(campaignRecipient.id),
       ),
-    );
+    )
+    .groupBy(...ofLink);
 
   // The catalog keeps only the time of the last answer, so a changed one counts.
-  const answeredInCatalog: Promise<Person[]> = db()
-    .selectDistinct({ person: catalogLink.contactId })
+  const answeredInCatalog: Promise<Deed[]> = db()
+    .select({ ...inCatalogOf, title: track.title, at: newest(catalogLinkTrack.answeredAt) })
     .from(catalogLinkTrack)
     .innerJoin(
       catalogLink,
@@ -191,22 +232,19 @@ export async function peopleSince(
       ),
     )
     .innerJoin(contact, eq(contact.id, catalogLink.contactId))
+    .innerJoin(track, eq(track.id, catalogLinkTrack.trackId))
     .where(
       and(
         eq(catalogLinkTrack.workspaceId, workspaceId),
         within(catalogLinkTrack.answeredAt),
         eq(contact.isSample, false),
       ),
-    );
+    )
+    .groupBy(...ofCatalog);
 
-  const count = async (
-    onLink: Promise<Person[]>[],
-    catalogRows: Promise<Person[]>,
-  ): Promise<PeopleCount> => {
-    const [links, catalog] = await Promise.all([Promise.all(onLink), catalogRows]);
-    const byLink = links.flat();
-    const people = new Set([...byLink, ...catalog].map(({ person }) => person)).size;
-    return { people, onlyInCatalog: people > 0 && byLink.length === 0 };
+  const count = async (onLinks: Promise<Deed[]>[], inCatalog: Promise<Deed[]>) => {
+    const [links, catalog] = await Promise.all([Promise.all(onLinks), inCatalog]);
+    return countDeeds({ byLink: links.flat(), inCatalog: catalog });
   };
   const [plays, answers, downloads] = await Promise.all([
     count([onLinks("play_start")], inCatalog("play_start")),

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { rm } from "node:fs/promises";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createListenFixture } from "@tests/integration/listening-fixtures";
+import { createListenFixture, createReleaseFixture } from "@tests/integration/listening-fixtures";
 import { createArtist, createListener, createUploaded } from "@tests/integration/pool";
 import { createPushDevice } from "@tests/support/push-device";
 import { db } from "@/server/db/client";
@@ -17,15 +17,17 @@ import {
   poolNotification,
   pushDevice,
   pushPreference,
+  release,
   reply,
   session,
+  track,
   user,
 } from "@/server/db/schema";
 import { recordCatalogBeacon } from "@/server/repositories/catalog-activity";
 import { recordBeacon, recordDownload } from "@/server/repositories/listen-activity";
 import { addSampleData } from "@/server/repositories/sample-data";
 import * as listeners from "./listeners";
-import { setNewsSwitch, turnOnDevice } from "./phone-devices";
+import { setNewsSwitch, setShowNames, turnOnDevice } from "./phone-devices";
 import { sendPhoneNews, testMessage } from "./phone-news";
 import type { PhoneMessage, PhoneSender } from "./phone-sender";
 import { putInPool } from "./pool";
@@ -52,6 +54,7 @@ async function phoneOf(userId: string, openedAt = ago(3600), host = "web.push.ap
   const device = { endpoint, ...createPushDevice().keys };
   await turnOnDevice({ userId, sessionId: row!.id }, device);
   await opened(userId, openedAt);
+  return { userId, sessionId: row!.id, endpoint };
 }
 const setTimes = (userId: string, times: { openedAt?: Date; toldUntil?: Date | null }) =>
   db().update(pushPreference).set(times).where(eq(pushPreference.userId, userId));
@@ -562,11 +565,111 @@ describe("the pool", () => {
   });
 });
 
-it("has a text for a test", () => {
-  expect(testMessage("/settings/profile")).toEqual({
+it("has a text for a test, with a made-up name where names are shown", () => {
+  expect(testMessage("/settings/profile", { showNames: false })).toEqual({
     kind: "test",
     title: "Notifications work",
     body: "This is how LinkTrack tells you that something is new.",
     path: "/settings/profile",
+  });
+  expect(testMessage("/settings/profile", { showNames: true })).toEqual({
+    kind: "test",
+    title: "Mara Example played your music",
+    body: "Night Drive. This is a test: the name and the title are made up.",
+    path: "/settings/profile",
+  });
+});
+
+describe("names and track titles", () => {
+  /** One phone that shows them, and one that does not. */
+  async function twoPhones(userId: string) {
+    const [studio, pocket] = [await phoneOf(userId), await phoneOf(userId)];
+    expect(await setShowNames(studio, true)).toBe(true);
+    return async () => {
+      const sent = await run();
+      const on = ({ endpoint }: { endpoint: string }) =>
+        sent.filter(({ to }) => to === endpoint).map(({ title, body }) => [title, body]);
+      return { studio: on(studio), pocket: on(pocket) };
+    };
+  }
+
+  it("are only on the device that asked for them", async () => {
+    const { workspaceId, userId } = await createArtist();
+    const news = await twoPhones(userId);
+    await listens(await createListenFixture({ workspaceId, contactName: "Mara Example" }));
+    expect(await news()).toEqual({
+      studio: [["Mara Example played your music", "Night Drive"]],
+      pocket: [["1 person played your music", "Press to see who."]],
+    });
+  });
+
+  it("name the newest person and title, and count the others", async () => {
+    const { workspaceId, userId } = await createArtist();
+    const news = await twoPhones(userId);
+    const first = await createListenFixture({ workspaceId, contactName: "Mara Example" });
+    const campaign = { trackId: first.trackId, campaignId: first.campaignId };
+    const second = await createListenFixture({
+      workspaceId,
+      contactName: "Jonas Example",
+      reuse: campaign,
+    });
+    // A play on a release stands under the name of the release, as on Home.
+    const third = await createReleaseFixture({ workspaceId, contactName: "Ines Example" });
+    await listens(first, { at: ago(900) });
+    await listens(second, { at: ago(800) });
+    expect((await news()).studio).toEqual([
+      ["Jonas Example and 1 other played your music", "Night Drive"],
+    ]);
+
+    await opened(userId, ago(3600));
+    const claim = { sessionId: randomUUID(), issuedAt: ago(700) };
+    await recordBeacon(workspaceId, third.linkId, {
+      claim,
+      beacon: {
+        visible: true,
+        events: ["page_view", "play_start"],
+        listenedMs: 9000,
+        track: third.trackId,
+      },
+      uaClass: "mobile",
+      ipHash: null,
+      now: ago(600),
+    });
+    const [sentRelease] = await db().select().from(release).where(eq(release.id, third.releaseId));
+    await db()
+      .insert(feedback)
+      .values({ workspaceId, listenLinkId: first.linkId, rating: 4, updatedAt: ago(100) });
+    await recordDownload(workspaceId, second.linkId, randomUUID(), ago(100));
+    expect((await news()).studio).toEqual([
+      ["Ines Example and 2 others played your music", `${sentRelease!.title} and 1 more`],
+      ["Mara Example answered you", "Night Drive"],
+    ]);
+  });
+
+  it("are cut, so that every message still has the one length", async () => {
+    const { workspaceId, userId } = await createArtist();
+    const news = await twoPhones(userId);
+    const long = "🎧".repeat(200);
+    const link = await createListenFixture({ workspaceId, contactName: long });
+    await db().update(track).set({ title: long }).where(eq(track.id, link.trackId));
+    await listens(link);
+    const [[title, body] = []] = (await news()).studio;
+    expect(title).toBe(`${"🎧".repeat(29)}… played your music`);
+    expect(body).toBe(`${"🎧".repeat(59)}…`);
+    const message = { kind: "downloads", title, body, path: "/tracks/catalog/results" };
+    // PADDED_BYTES in crypto/web-push.ts, which must not be the one to show the length.
+    expect(Buffer.byteLength(JSON.stringify(message))).toBeLessThan(1024);
+  });
+
+  it("leave out somebody who was deleted from the contacts", async () => {
+    const { workspaceId, userId } = await createArtist();
+    const news = await twoPhones(userId);
+    const link = await createListenFixture({ workspaceId, contactName: "Mara Example" });
+    await listens(link);
+    await db()
+      .update(campaignRecipient)
+      .set({ contactId: null })
+      .where(eq(campaignRecipient.id, link.recipientId));
+    expect((await news()).studio).toEqual([["1 person played your music", "Night Drive"]]);
   });
 });

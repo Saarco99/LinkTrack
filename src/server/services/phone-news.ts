@@ -9,6 +9,8 @@ import { createRunLimit } from "@/lib/run-limit";
 import { db } from "@/server/db/client";
 import { poolNotification, pushDevice, pushPreference, user } from "@/server/db/schema";
 import {
+  forNotice,
+  NOBODY,
   phoneNewsFor,
   QUIET_MS,
   type PhoneNews,
@@ -38,16 +40,33 @@ const STARTS_WITHIN_MS = 45_000;
 const translate = () =>
   createTranslator({ locale: defaultLocale, messages, namespace: "phoneNews" });
 
-function wordsOf(news: PhoneNotification): PhoneMessage {
+/** Together they stay well under the one length that every message is filled up to (crypto/web-push.ts). */
+const LONGEST_NAME = 30;
+const LONGEST_TITLE = 60;
+
+/** With names and track titles only for a device whose owner asked for them. */
+function wordsOf(news: PhoneNotification, { showNames }: { showNames: boolean }): PhoneMessage {
   const t = translate();
-  const { kind, path, text, ...numbers } = news;
-  return { kind, path, title: t(`${text}.title`, numbers), body: t(`${text}.body`) };
+  const { kind, path, text, named, ...numbers } = news;
+  const title = t(`${text}.title`, numbers);
+  if (!showNames || !named || kind === "pool") {
+    return { kind, path, title, body: t(`${text}.body`) };
+  }
+  const { name, others, moreTitles } = named;
+  return {
+    kind,
+    path,
+    title:
+      name === null ? title : t(`${kind}.named`, { name: forNotice(name, LONGEST_NAME), others }),
+    body: t("tracks", { title: forNotice(named.title, LONGEST_TITLE), more: moreTitles }),
+  };
 }
 
-/** "Send a test". It says nothing about anybody. */
-export function testMessage(path: NoticePath): PhoneMessage {
+/** "Send a test". It says nothing about anybody: with names on, they are made up. */
+export function testMessage(path: NoticePath, { showNames }: { showNames: boolean }): PhoneMessage {
   const t = translate();
-  return { kind: "test", path, title: t("test.title"), body: t("test.body") };
+  const text = showNames ? "testNamed" : "test";
+  return { kind: "test", path, title: t(`${text}.title`), body: t(`${text}.body`) };
 }
 
 interface Listening {
@@ -94,8 +113,6 @@ async function whoListens(until: Date): Promise<Listening[]> {
     )
     .orderBy(sql`${pushPreference.toldUntil} asc nulls first`, asc(user.id));
 }
-
-const NOBODY = { people: 0, onlyInCatalog: false };
 
 async function newsFor(person: Listening, { after, until }: NewsWindow): Promise<PhoneNews> {
   const { userId, switches } = person;
@@ -167,7 +184,7 @@ async function tell(person: Listening, until: Date, send: PhoneSender): Promise<
   if (!devices.some((device) => send.reaches(device))) return 0;
   if (!(await claim(person, until))) return 0;
   const outcomes = await Promise.all(
-    devices.flatMap((device) => news.map((one) => send(device, wordsOf(one)))),
+    devices.flatMap((device) => news.map((one) => send(device, wordsOf(one, device)))),
   );
   return outcomes.filter((outcome) => outcome === "sent").length;
 }

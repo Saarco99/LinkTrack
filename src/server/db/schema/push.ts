@@ -36,6 +36,8 @@ export const pushDevice = pgTable(
     auth: text().notNull(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     lastSentAt: timestamp({ withTimezone: true }),
+    /** Chosen on this device: other people may see its screen, and not that of another one. */
+    showNames: boolean().notNull().default(false),
     /** When this person last had LinkTrack open in this browser, signed in. */
     seenAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },

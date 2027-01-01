@@ -123,21 +123,23 @@ it("asks no address that is not allowed, also when it is stored", async () => {
   expect(await stored(device.id)).toBeUndefined();
 });
 
-it("logs which service and why, and never an address or a key", async () => {
+it("logs which service and why, and never an address, a key, a name or a title", async () => {
+  const named = { ...message, title: "Mara Example played your music", body: "Night Drive" };
   const send = await createPhoneSender();
   const { device } = await phone();
   const endpoint = "http://127.0.0.1:1/push/secret-address";
   lines.length = 0;
-  await expect(send({ ...device, endpoint }, message)).resolves.toBe("failed");
+  await expect(send({ ...device, endpoint }, named)).resolves.toBe("failed");
   const refused = await phone();
   service.answer(refused.browser.path, 503);
-  await send(refused.device, message);
+  await send(refused.device, named);
   const written = lines.map((line) => JSON.parse(line) as Record<string, unknown>);
   expect(written).toMatchObject([
     { msg: "a notification could not be sent", service: "test" },
     { msg: "a notification was refused", service: "test", status: 503 },
   ]);
   expect(written[0]!.error).toEqual(expect.any(String));
-  const secrets = ["secret-address", refused.browser.path, device.auth, device.p256dh, "played"];
-  for (const secret of secrets) expect(lines.join("")).not.toContain(secret);
+  const secrets = ["secret-address", refused.browser.path, device.auth, device.p256dh];
+  for (const secret of [...secrets, "Mara", "played", "Night Drive"])
+    expect(lines.join("")).not.toContain(secret);
 });

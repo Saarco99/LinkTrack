@@ -1,0 +1,1 @@
+ALTER TABLE "push_device" ADD COLUMN "show_names" boolean DEFAULT false NOT NULL;

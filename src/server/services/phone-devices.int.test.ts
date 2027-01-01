@@ -18,6 +18,7 @@ import {
   pushSigningKeys,
   readNotificationSettings,
   setNewsSwitch,
+  setShowNames,
   turnOffAllDevices,
   turnOffDevice,
   turnOnDevice,
@@ -81,6 +82,7 @@ describe("a device", () => {
     expect(await readNotificationSettings(phone)).toEqual({
       isOn: false,
       others: 0,
+      showNames: false,
       switches: { plays: true, answers: true, downloads: true, pool: true },
     });
     expect(await turnOnDevice(phone, browser())).toBe(true);
@@ -337,6 +339,7 @@ describe("the switches and the data", () => {
           turnedOnAt: expect.any(Date),
           lastSentAt: null,
           lastSeenAt: expect.any(Date),
+          showsNamesAndTitles: false,
         },
       ],
       tellsAbout: { plays: true, answers: true, downloads: true, pool: false },
@@ -345,6 +348,25 @@ describe("the switches and the data", () => {
     });
     const file = JSON.stringify(data);
     for (const secret of Object.values(device)) expect(file).not.toContain(secret);
+  });
+
+  it("has names and titles for one device, until it is turned on again", async () => {
+    const { userId } = await createArtist();
+    const [phone, studio] = [await signIn(userId), await signIn(userId)];
+    expect(await setShowNames(studio, true)).toBe(false);
+    const address = browser();
+    await turnOnDevice(phone, browser());
+    await turnOnDevice(studio, address);
+    expect(await setShowNames(studio, true)).toBe(true);
+    expect(await readNotificationSettings(studio)).toMatchObject({ isOn: true, showNames: true });
+    expect(await readNotificationSettings(phone)).toMatchObject({ isOn: true, showNames: false });
+    // The same person, in the same browser: the choice stays.
+    const again = await signIn(userId);
+    expect(await browserVisited(address.endpoint, again)).toBe("signedInAgain");
+    expect(await readNotificationSettings(again)).toMatchObject({ isOn: true, showNames: true });
+    await turnOffDevice(again.sessionId);
+    await turnOnDevice(again, address);
+    expect(await readNotificationSettings(again)).toMatchObject({ isOn: true, showNames: false });
   });
 
   it("go with the account", async () => {

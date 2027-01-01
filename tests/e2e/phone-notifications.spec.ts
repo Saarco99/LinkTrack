@@ -219,9 +219,26 @@ test("an artist turns them on, sees a test, chooses, and turns them off", async 
     .poll(() => shown(page))
     .toEqual([{ title: message!.title, body: message!.body, tag: message!.kind }]);
 
+  // Names are off until somebody asks for them, on this device. A test shows how it looks.
+  const names = card(page).getByRole("checkbox", { name: "Show names and track titles" });
+  await expect(names).not.toBeChecked();
+  await expect(card(page).getByText(/^Anyone who sees your screen can read this\./)).toBeVisible();
+  await names.focus();
+  await page.keyboard.press("Space");
+  await expect(card(page).getByRole("status")).toHaveText("Saved.");
+  await expect(card(page).getByText(/On this device it also says who it was/)).toBeVisible();
+  await button(page, "Send a test").click();
+  await expect(card(page).getByRole("status")).toHaveText(/^Sent\./);
+  expect(device.messages().at(-1)).toMatchObject({
+    title: "Mara Example played your music",
+    body: "Night Drive. This is a test: the name and the title are made up.",
+  });
+  await shot(page, "2-names");
+  await fitsPhone(page);
+
   // What they are about counts for the account, and lasts.
   const plays = card(page).getByRole("checkbox", { name: "Plays" });
-  await expect(card(page).getByRole("checkbox")).toHaveCount(4);
+  await expect(card(page).getByRole("checkbox")).toHaveCount(5);
   await plays.uncheck();
   await expect(card(page).getByRole("status")).toHaveText("Saved.");
   await page.reload();
@@ -229,6 +246,7 @@ test("an artist turns them on, sees a test, chooses, and turns them off", async 
   // Whoever opens LinkTrack sees what is new, so the screen is empty again.
   await expect.poll(() => shown(page)).toEqual([]);
   await expect(plays).not.toBeChecked();
+  await expect(names).toBeChecked();
   await expect(card(page).getByRole("checkbox", { name: "Downloads" })).toBeChecked();
 
   await button(page, "Turn off").click();

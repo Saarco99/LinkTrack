@@ -2,8 +2,8 @@ import type { NoticePath } from "@/lib/notice-paths";
 
 /*
  * What a notification on somebody's phone says (ADR-0009). Other people see
- * phones, and the music is unreleased: a text has numbers, and never a name,
- * an address or a title.
+ * phones, and the music is unreleased: a text has numbers. Names and titles are
+ * only for a device whose owner asked for them, and never from the track pool.
  */
 
 /** What somebody can switch on and off. */
@@ -21,11 +21,76 @@ export const kindsOf = (account: { isArtist: boolean; hasPool: boolean }): Phone
   ...(account.hasPool ? (["pool"] as const) : []),
 ];
 
+/** That somebody played, answered or downloaded one track or release. */
+export interface Deed {
+  person: string;
+  /** Null when they were deleted from the contacts. */
+  name: string | null;
+  subject: string;
+  title: string;
+  at: Date;
+}
+
+/** For the devices that show names: one person, and one title of theirs. */
+export interface Named {
+  name: string | null;
+  others: number;
+  title: string;
+  moreTitles: number;
+}
+
 /** How many people did something in some time. */
 export interface PeopleCount {
   people: number;
   /** All of it was in the catalog, which has a page of its own. */
   onlyInCatalog: boolean;
+  named: Named | null;
+}
+
+export const NOBODY: PeopleCount = { people: 0, onlyInCatalog: false, named: null };
+
+const countOf = (values: string[]) => new Set(values).size;
+
+/**
+ * The newest person has the name in it: a newer notification takes the place of
+ * the older one, and would otherwise say again what is known.
+ */
+export function countDeeds({
+  byLink,
+  inCatalog,
+}: Record<"byLink" | "inCatalog", Deed[]>): PeopleCount {
+  const deeds = [...byLink, ...inCatalog].sort((a, b) => b.at.getTime() - a.at.getTime());
+  const shown = deeds.find(({ name }) => name !== null) ?? deeds[0];
+  if (!shown) return NOBODY;
+  const people = countOf(deeds.map(({ person }) => person));
+  return {
+    people,
+    onlyInCatalog: byLink.length === 0,
+    named: {
+      name: shown.name,
+      others: people - 1,
+      title: shown.title,
+      moreTitles: countOf(deeds.map(({ subject }) => subject)) - 1,
+    },
+  };
+}
+
+/** Line breaks, and signs that turn the text after them around. */
+const UNSEEN = /[\p{Cc}\u200E\u200F\u202A-\u202E\u2066-\u2069]/gu;
+const RIGHT_TO_LEFT = /[\p{Script=Hebrew}\p{Script=Arabic}\p{Script=Syriac}\p{Script=Thaana}]/u;
+
+/** A name or title as it stands in a notification, which has little room. */
+export function forNotice(text: string, longest: number): string {
+  const clean = text.replace(/\s+/g, " ").replace(UNSEEN, "").trim();
+  const signs = Array.from(clean);
+  const short =
+    signs.length > longest
+      ? `${signs
+          .slice(0, longest - 1)
+          .join("")
+          .trimEnd()}…`
+      : clean;
+  return RIGHT_TO_LEFT.test(short) ? `\u2068${short}\u2069` : short;
 }
 
 export interface PhoneNews extends Record<ArtistKind, PeopleCount> {
@@ -44,6 +109,8 @@ export type PhoneNotification = PhoneText & {
   kind: PhoneNewsKind;
   /** The page that a press opens. */
   path: NoticePath;
+  /** Never for the track pool, which promises numbers. */
+  named?: Named | null;
 };
 
 const CATALOG_PATH = "/tracks/catalog/results";
@@ -73,9 +140,10 @@ export function composePhoneNews(
   switches: Readonly<PhoneNewsSwitches>,
 ): PhoneNotification[] {
   const artist = ARTIST_KINDS.flatMap((kind): PhoneNotification[] => {
-    const { people, onlyInCatalog } = news[kind];
+    const { people, onlyInCatalog, named } = news[kind];
     if (people === 0) return [];
-    return [{ kind, text: kind, people, path: onlyInCatalog ? CATALOG_PATH : ARTIST_PATHS[kind] }];
+    const path = onlyInCatalog ? CATALOG_PATH : ARTIST_PATHS[kind];
+    return [{ kind, text: kind, people, named, path }];
   });
   return [...artist, ...ofPool(news.pool)].filter(({ kind }) => switches[kind]);
 }
