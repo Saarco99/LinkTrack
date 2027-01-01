@@ -27,13 +27,18 @@ import {
 } from "@/lib/unsaved-work";
 import { cn } from "@/lib/utils";
 import type { OpenStep } from "@/server/domain/campaign-steps";
-import { RECIPIENT_CHANNELS, type RecipientChannel } from "@/server/domain/campaigns";
+import {
+  RECIPIENT_CHANNELS,
+  type ChannelTexts,
+  type RecipientChannel,
+} from "@/server/domain/campaigns";
 import {
   bodyFor,
   messageParts,
   sameText,
   withBody,
   type MessageValues,
+  type StartTexts,
 } from "@/server/domain/message-compose";
 import { openingText } from "@/server/domain/message-templates";
 import type { PreviewSettings } from "@/server/domain/message-preview";
@@ -90,7 +95,6 @@ export function ComposeForm({
   // the texts to start from.
   const { cameToSaved: foldsStarts, saving } = useMessageVisit();
   const [startsOpen, setStartsOpen] = useState(false);
-  const [previewed, setPreviewed] = useState(0);
   const text = useTemplateText();
   const starts = useMemo(() => startTexts(tStarts), [tStarts]);
   const [state, formAction, pending, notReached] = useServerAction(action, idleTemplateState);
@@ -160,6 +164,15 @@ export function ComposeForm({
       : inboxCheckSettings.sender.fromEmail !== "";
   const isRelease = preview.track.isRelease === true;
   const failed = state.status === "error" ? state : null;
+  /** Somebody who gets this text, and the first person when nobody does. */
+  const firstWith = (of: RecipientChannel | null) =>
+    Math.max(
+      0,
+      preview.recipients.findIndex((recipient) =>
+        of === null ? values.channels?.[recipient.channel] === undefined : recipient.channel === of,
+      ),
+    );
+  const [previewed, setPreviewed] = useState(() => firstWith(null));
   const fieldError = (part: "subject" | "body" | RecipientChannel) =>
     errorText(failed?.fieldErrors[part]);
   const options = { soundcloudLink, release: isRelease };
@@ -172,29 +185,22 @@ export function ComposeForm({
   const [picked, setPicked] = useState<RecipientChannel | null>(null);
   const channel = picked !== null && inUse.includes(picked) ? picked : null;
   const isOwn = channel !== null && values.channels?.[channel] !== undefined;
+  const hasOwnTexts = inUse.some((each) => values.channels?.[each] !== undefined);
+  /** Texts of platforms that were dropped on this page, to take back. */
+  const [dropped, setDropped] = useState<ChannelTexts>({});
+  const focusText = () =>
+    form.current?.querySelector<HTMLElement>("[role=textbox][aria-multiline=true]")?.focus();
   /** The text on screen. */
   const shown: MessageValues = {
     subject: values.subject,
     body: channel === null ? values.body : bodyFor(values, channel),
   };
-  const broken: (RecipientChannel | null)[] = [
-    ...(messageIsValid({ subject: values.subject, body: values.body }, options) ? [] : [null]),
-    ...inUse.filter((each) => {
-      const own = values.channels?.[each];
-      return own !== undefined && (own.trim() === "" || !partIsValid("body", own, options));
-    }),
-  ];
-  const valid = broken.length === 0;
   const tChannels = useTranslations("sent.channels");
   const nameOf = (of: RecipientChannel | null) =>
     of === null ? t("platforms.everyone") : tChannels(of);
   const pickChannel = (next: RecipientChannel | null) => {
     setPicked(next);
-    // The preview shows somebody who gets this text.
-    const first = preview.recipients.findIndex(
-      (recipient) => next === null || recipient.channel === next,
-    );
-    if (first >= 0) setPreviewed(first);
+    setPreviewed(firstWith(next));
   };
   // It is saved with the message, so one with a problem has to be in sight,
   // and stays there while it is being fixed.
@@ -204,6 +210,32 @@ export function ComposeForm({
   }
   const withSubject =
     channel === null ? showsSubject || fieldError("subject") !== undefined : channel === "email";
+  /**
+   * The texts that cannot be saved. An empty one on screen says so itself when
+   * it is saved; one that is not in sight has to be named before.
+   */
+  const sharedIsEmptyElsewhere =
+    (channel !== null && values.body.trim() === "") ||
+    (!withSubject && values.subject.trim() === "");
+  /** A platform has only a message, so a subject tells nothing about its text. */
+  const withShownSubject = <Text extends MessageValues>(text: Text): Text =>
+    channel === null ? text : { ...text, subject: values.subject };
+  const comparable = (texts: StartTexts): StartTexts => ({
+    friend: withShownSubject(texts.friend),
+    dj: withShownSubject(texts.dj),
+    label: withShownSubject(texts.label),
+  });
+  const broken: (RecipientChannel | null)[] = [
+    ...(!sharedIsEmptyElsewhere &&
+    messageIsValid({ subject: values.subject, body: values.body }, options)
+      ? []
+      : [null]),
+    ...inUse.filter((each) => {
+      const own = values.channels?.[each];
+      return own !== undefined && (own.trim() === "" || !partIsValid("body", own, options));
+    }),
+  ];
+  const valid = broken.length === 0;
   // The text offered at first is not a change.
   const changed = !sameText(values, opening);
   // Sent and no longer stored: another page showed that it was saved.
@@ -355,7 +387,7 @@ export function ComposeForm({
               </Button>
             </div>
           ) : null}
-          {inUse.length > 1 ? (
+          {inUse.length > 1 || hasOwnTexts ? (
             <ChannelTabs
               channels={inUse}
               picked={channel}
@@ -368,8 +400,12 @@ export function ComposeForm({
             <SharedText
               key={`choice-${channel}`}
               channel={channel}
+              hasPeople={preview.recipients.some((recipient) => recipient.channel === channel)}
               values={values}
+              dropped={dropped[channel]}
+              onDrop={(body) => setDropped({ ...dropped, [channel]: body })}
               onChange={setValues}
+              focusText={focusText}
             />
           )}
           {foldsStarts && (channel === null || isOwn) ? (
@@ -392,12 +428,17 @@ export function ComposeForm({
               channel !== null && !isOwn && "hidden",
             )}
           >
-            <StartFrom values={shown} starts={starts} templates={templates} onPick={pickText} />
+            <StartFrom
+              values={shown}
+              starts={comparable(starts)}
+              templates={templates.map(withShownSubject)}
+              onPick={pickText}
+            />
             <SavedTemplates
               values={shown}
-              starts={starts}
-              templates={templates}
-              canSave={valid}
+              starts={comparable(starts)}
+              templates={templates.map(withShownSubject)}
+              canSave={messageIsValid(shown, options)}
               onPick={pickText}
             />
           </div>
@@ -441,7 +482,8 @@ export function ComposeForm({
         </div>
       </div>
 
-      {usesEmail && (channel === null || channel === "email") ? (
+      {/* Beside the text that emails get, because its fixes change that one. */}
+      {usesEmail && channel === (values.channels?.email === undefined ? null : "email") ? (
         <InboxCheckPanel
           subject={values.subject}
           body={bodyFor(values, "email")}

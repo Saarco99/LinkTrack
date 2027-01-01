@@ -499,6 +499,11 @@ describe("readChannelTexts", () => {
     expect(readChannelTexts(null)).toEqual({ ok: true, texts: {} });
   });
 
+  it("passes on nothing beside the channels", () => {
+    const answer = readChannelTexts('{"email":"Hi","__proto__":"x"}');
+    expect(answer.ok && Object.keys(answer.texts)).toEqual(["email"]);
+  });
+
   it("names the channel whose text cannot be saved", () => {
     expect(readChannelTexts(JSON.stringify({ whatsapp: "  ", instagram: "Hi" }))).toEqual({
       ok: false,

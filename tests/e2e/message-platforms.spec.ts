@@ -119,6 +119,86 @@ test("with people on one platform there is nothing to choose", async ({ page }) 
   await expect(page.getByRole("group", { name: "Who gets this text" })).toHaveCount(0);
 });
 
+test("a text stays in sight when its platform is the only one left", async ({ page }) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  const campaignId = await seedCampaign(workspaceId, [
+    { name: "Theo Sample", channel: "whatsapp" },
+  ]);
+  await query(
+    `update campaign set subject_template = 'Hi', body_template = 'For everyone {{listen_link}}',
+       channel_texts = $2 where id = $1`,
+    [
+      campaignId,
+      JSON.stringify({ whatsapp: "Only for Theo {{listen_link}}", instagram: "{{listen_link}}" }),
+    ],
+  );
+  await page.goto(`/campaigns/${campaignId}/message`);
+  const choices = page.getByRole("group", { name: "Who gets this text" });
+  await expect(choices.getByRole("button")).toHaveText([/Everyone/, /Instagram/, /WhatsApp/]);
+  await expect(page.getByText(/^Every platform has a text of its own/)).toBeVisible();
+  await choices.getByRole("button", { name: /^WhatsApp/ }).click();
+  await expect(page.getByRole("textbox", { name: "Message" })).toContainText("Only for Theo");
+  await choices.getByRole("button", { name: /^Instagram/ }).click();
+  await expect(
+    page.getByText("Nobody in this campaign is on Instagram at the moment."),
+  ).toBeVisible();
+});
+
+test("the preview shows somebody who gets the text on screen", async ({ page }) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  const campaignId = await seedCampaign(workspaceId, [
+    { name: "Ada Example", channel: "whatsapp" },
+    { name: "Maya Stone" },
+  ]);
+  await query(
+    `update campaign set subject_template = 'Hi', body_template = 'For everyone {{listen_link}}',
+       channel_texts = '{"whatsapp":"Only for Ada {{listen_link}}"}' where id = $1`,
+    [campaignId],
+  );
+  await page.goto(`/campaigns/${campaignId}/message`);
+  const preview = page.getByRole("region", { name: /What .+ gets/ });
+  await expect(preview).toContainText("For everyone");
+  const choices = page.getByRole("group", { name: "Who gets this text" });
+  await choices.getByRole("button", { name: /^WhatsApp/ }).click();
+  await expect(preview).toContainText("Only for Ada");
+  await choices.getByRole("button", { name: "Everyone" }).click();
+  await expect(preview).toContainText("For everyone");
+});
+
+test("an empty text that is not on screen is named, and the keyboard keeps its place", async ({
+  page,
+}) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  const campaignId = await seedCampaign(workspaceId, [
+    { name: "Maya Stone" },
+    { name: "Theo Sample", channel: "whatsapp" },
+  ]);
+  await page.goto(`/campaigns/${campaignId}/message`);
+  const choices = page.getByRole("group", { name: "Who gets this text" });
+  const body = page.getByRole("textbox", { name: "Message" });
+  await choices.getByRole("button", { name: "WhatsApp" }).click();
+  const writeOwn = page.getByRole("button", { name: "Write another text for WhatsApp" });
+  await writeOwn.press("Enter");
+  await expect(body).toBeFocused();
+  await write(body, "Yo {{first_name}} {{listen_link}}");
+  await page.getByRole("button", { name: "Use the text for everyone" }).press("Enter");
+  await expect(writeOwn).toBeFocused();
+  // Another choice in between loses nothing.
+  await choices.getByRole("button", { name: "Email" }).click();
+  await choices.getByRole("button", { name: "WhatsApp" }).click();
+  await page.getByRole("button", { name: "Take my text back" }).press("Enter");
+  await expect(body).toBeFocused();
+  await expect(body).toContainText("Yo");
+
+  await choices.getByRole("button", { name: "Everyone" }).click();
+  await body.click();
+  await body.press("ControlOrMeta+a");
+  await body.press("Delete");
+  await choices.getByRole("button", { name: /^WhatsApp/ }).click();
+  await expect(page.getByText("Fix the text for Everyone first.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+});
+
 test("the choices fit a small phone", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });

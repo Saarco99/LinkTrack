@@ -136,7 +136,14 @@ export function readChannelTexts(
     sent = undefined;
   }
   const parsed = channelTextsSchema.safeParse(sent);
-  if (parsed.success) return { ok: true, texts: sent as ChannelTexts };
+  if (parsed.success) {
+    const typed = sent as ChannelTexts;
+    const channels = RECIPIENT_CHANNELS.filter((channel) => parsed.data[channel] !== undefined);
+    return {
+      ok: true,
+      texts: Object.fromEntries(channels.map((channel) => [channel, typed[channel]])),
+    };
+  }
   const errors: Record<string, string> = {};
   for (const issue of parsed.error.issues) {
     const [channel] = issue.path;
