@@ -130,7 +130,7 @@ test("a report keeps its words until it is sent", async () => {
 
 test("the listener settings keep what was changed", async () => {
   await page.goto("/pool/settings");
-  const name = page.getByLabel("Your name in the pool").or(page.locator("#publicName")).first();
+  const name = page.getByLabel("Name artists see");
   await name.fill("Mara V.");
   const role = page.getByLabel("I am a");
   await role.selectOption({ label: "DJ" });

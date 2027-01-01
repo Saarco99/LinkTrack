@@ -141,12 +141,18 @@ test("approving one message without a connection says the same next to it", asyn
 }) => {
   const { states } = await review(page);
   const maya = await openMessage(page, "Maya Stone");
-  await context.setOffline(true);
   await maya.getByRole("button", { name: "Approve and send the message to Maya Stone" }).click();
-  await expect(maya.getByText(UNKNOWN)).toBeVisible();
+  await expect.poll(states).toEqual(["draft", "queued"]);
+  // Her email waits, so the page reads itself again every few seconds. Not now, or it would be gone.
+  const theo = await openMessage(page, "Theo Sample");
+  await context.setOffline(true);
+  await theo.getByRole("button", { name: "Approve and send the message to Theo Sample" }).click();
+  await expect(theo.getByText(UNKNOWN)).toBeVisible();
+  await page.waitForTimeout(6000);
+  await expect(theo.getByText(UNKNOWN)).toBeVisible();
   await context.setOffline(false);
-  await expect(maya.getByText(SHOWN)).toBeVisible({ timeout: 15_000 });
-  expect(await states()).toEqual(["draft", "draft"]);
+  await expect(theo.getByText(SHOWN)).toBeVisible({ timeout: 15_000 });
+  expect(await states()).toEqual(["draft", "queued"]);
 });
 
 test("a form keeps what was typed and chosen, and still opens the next page", async ({
@@ -159,7 +165,7 @@ test("a form keeps what was typed and chosen, and still opens the next page", as
   await page.getByLabel("Email", { exact: true }).fill("maya@example.com");
   const role = page.getByLabel("Role", { exact: true });
   await role.selectOption("label");
-  const save = page.getByRole("button", { name: /^(?:Save|Add)/ }).first();
+  const save = page.getByRole("button", { name: "Create contact" }).first();
 
   await context.setOffline(true);
   await save.click();
@@ -198,7 +204,7 @@ test("“Saved” goes when the next save gets no answer", async ({ page, contex
   await page.goto("/settings/profile");
   const name = page.getByLabel("Artist name");
   await name.fill("Nova Lights");
-  const save = page.getByRole("button", { name: "Save", exact: true });
+  const save = page.getByRole("button", { name: "Save profile" });
   await save.click();
   await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
   await context.setOffline(true);
@@ -260,10 +266,7 @@ test("a page that fails has LinkTrack's own error page, with the menu and a way 
   await page.goto("/contacts/new");
   await expect(page.getByLabel("Name", { exact: true })).toBeVisible();
   await breakLists(page);
-  await page
-    .getByRole("button", { name: /^(?:Save|Add)/ })
-    .first()
-    .click();
+  await page.getByRole("button", { name: "Create contact" }).first().click();
   const menu = page.getByRole("navigation", { name: "Main" });
   await expect(menu.getByRole("link", { name: "Contacts" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Open your dashboard" })).toBeVisible();
@@ -276,11 +279,6 @@ test("a recipient's page that fails has no link into the app", async ({ page, co
   await page.goto(`/l/${token}`);
   await expect(page.getByRole("button", { name: "Send feedback" })).toBeEnabled();
   await breakLists(page);
-  await page
-    .getByLabel(/^Your name/)
-    .or(page.getByRole("textbox").last())
-    .first()
-    .fill("Hello");
   await page.getByRole("button", { name: "Send feedback" }).click();
   await expect(page.getByRole("heading", { name: "Something went wrong" })).toBeVisible();
   await expect(page.getByRole("link")).toHaveCount(0);
