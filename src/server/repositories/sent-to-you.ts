@@ -17,10 +17,9 @@ import { releaseOfCampaign, trackOfCampaign } from "./campaign-subject";
 import { testerCondition } from "./testers";
 
 /*
- * What artists sent to the address of an account (ADR-0011). This is the only
- * query that looks for messages across workspaces, and `linksSentTo` is the
- * one place that says whose a promo is: the list and every page and sound
- * behind it ask it.
+ * What artists sent to the address of an account (ADR-0011), whichever
+ * workspace it came from. `linksSentTo` is the one place that says whose a
+ * promo is: the list and every page and sound behind it ask it.
  */
 
 /** Before the list is open to everybody: an admin, or somebody on the list of testers for it. */

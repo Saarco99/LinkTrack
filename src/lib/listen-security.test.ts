@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { sentKeyOf } from "@/server/domain/sent-to-you";
 import {
   listeningPageCsp,
   listenResponseHeaders,
@@ -47,6 +48,10 @@ describe("listenResponseHeaders", () => {
       }
     }
     expect(policy(`/r/${TOKEN}/opt-out`)).toBe("no-referrer");
+    // Opened from "Sent to you", where the id of the link stands for the token (ADR-0011).
+    const sent = `/l/${sentKeyOf("3f0c9a52-7d1e-4b86-9a40-5c2b8e6f1d73")}`;
+    expect(policy(`${sent}/opt-out`)).toBe("same-origin");
+    expect(policy(sent)).toBe("no-referrer");
     expect(listenResponseHeaders(`/l/${TOKEN}/opt-out`)["X-Robots-Tag"]).toContain("noindex");
   });
 });

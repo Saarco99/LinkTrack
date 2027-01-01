@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { PageLoading } from "@/components/pixel/page-loading";
+import { linkIdOfSentKey } from "@/server/domain/sent-to-you";
 import { optOutSenderName } from "@/server/services/opt-out";
 import { confirmOptOutAction } from "./actions";
 import { OptOutForm } from "./opt-out-form";
@@ -46,8 +47,15 @@ async function OptOutContent({ params }: Pick<PageProps<"/l/[token]/opt-out">, "
     <OptOutForm
       artistName={artistName}
       action={confirmOptOutAction.bind(null, token)}
-      // Only while the page is open, which the name tells as well.
-      backHref={artistName === null ? null : `/l/${token}`}
+      // Only while the page is open, which the name tells as well. What they
+      // opened from "Sent to you" leaves that list with the opt-out.
+      backHref={
+        artistName === null
+          ? null
+          : linkIdOfSentKey(token)
+            ? "/pool/inbox?show=sent"
+            : `/l/${token}`
+      }
     />
   );
 }

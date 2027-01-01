@@ -20,6 +20,9 @@ import { getActiveMembership } from "./workspaces";
 /** `plan`: this server has the list, and the person's plan does not. */
 export type SentToYouStanding = "on" | "plan" | "off";
 
+/** Nobody on this server has the list. */
+export const sentToYouIsOff = (): boolean => env().SENT_TO_YOU === "off";
+
 export async function sentToYouStanding(
   userId: string,
   workspaceId: string | null,
@@ -33,7 +36,7 @@ export async function sentToYouStanding(
 
 /** Who asks, when they may use the list. Says nothing about any link. */
 async function findReader(): Promise<string | null> {
-  if (env().SENT_TO_YOU === "off") return null;
+  if (sentToYouIsOff()) return null;
   const requestHeaders = await headers();
   if (!getSessionCookie(requestHeaders, { cookiePrefix: AUTH_COOKIE_PREFIX })) return null;
   const session = await getAuth().api.getSession({ headers: requestHeaders });

@@ -2,26 +2,33 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { logger } from "@/lib/logger";
 import { MESSAGE_MAX } from "@/server/domain/pool-chat";
 
-const { findInbox, chats, news, reportMessage, sendPoolEmails } = vi.hoisted(() => ({
-  findInbox: vi.fn(),
-  chats: {
-    answerDownload: vi.fn(),
-    blockChat: vi.fn(),
-    markChatRead: vi.fn(),
-    readChat: vi.fn(),
-    saveAsContact: vi.fn(),
-    sendMessage: vi.fn(),
-    shareEmail: vi.fn(),
-  },
-  news: { countNew: vi.fn(), markNewsRead: vi.fn(), setInboxEmail: vi.fn() },
-  reportMessage: vi.fn(),
-  sendPoolEmails: vi.fn(),
-}));
+const { findInbox, chats, news, reportMessage, sendPoolEmails, submitRating, refresh } = vi.hoisted(
+  () => ({
+    findInbox: vi.fn(),
+    chats: {
+      answerDownload: vi.fn(),
+      blockChat: vi.fn(),
+      markChatRead: vi.fn(),
+      readChat: vi.fn(),
+      saveAsContact: vi.fn(),
+      sendMessage: vi.fn(),
+      shareEmail: vi.fn(),
+    },
+    news: { countNew: vi.fn(), markNewsRead: vi.fn(), setInboxEmail: vi.fn() },
+    reportMessage: vi.fn(),
+    sendPoolEmails: vi.fn(),
+    submitRating: vi.fn(),
+    refresh: vi.fn(),
+  }),
+);
 vi.mock("next/server", () => ({ after: (task: () => unknown) => task() }));
 vi.mock("@/server/auth/session", () => ({ findInbox }));
 vi.mock("@/server/services/pool-chats", () => chats);
 vi.mock("@/server/services/pool-news", () => news);
 vi.mock("@/server/services/pool-message-reports", () => ({ reportMessage }));
+vi.mock("next/cache", () => ({ refresh }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
+vi.mock("@/server/services/listening", () => ({ submitRating }));
 vi.mock("@/server/services/pool-emails", () => ({ sendPoolEmails }));
 
 const actions = await import("./actions");
@@ -33,6 +40,16 @@ const who = { userId: "mara", workspaceId: "ws-1" };
 const chat = { id: ID, side: "listener" };
 const count = { messages: 2, notifications: 1, at: 1 };
 const idle = { status: "idle" } as const;
+const KEY = `~${ID}`;
+const unrated = { status: "idle", rating: null } as const;
+
+function rating(value: string): FormData {
+  const formData = new FormData();
+  formData.set("key", KEY);
+  formData.set("rating", value);
+  formData.set("sid", "visit");
+  return formData;
+}
 
 function report(reason: string, words = ""): FormData {
   const formData = new FormData();
@@ -46,6 +63,7 @@ const services = [
   ...Object.values(news),
   reportMessage,
   sendPoolEmails,
+  submitRating,
 ] as const;
 const expectNothing = () => {
   for (const service of services) expect(service).not.toHaveBeenCalled();
@@ -80,7 +98,41 @@ it("does nothing for a signed-out visitor, or an account without an inbox", asyn
     problem: "gone",
   });
   expect(await actions.setInboxEmailAction(true)).toBeNull();
+  expect(await actions.rateSentPromoAction(unrated, rating("4"))).toEqual({
+    status: "error",
+    rating: null,
+  });
   expectNothing();
+});
+
+describe("1 to 5 for a promo", () => {
+  it("saves it with the visit, and shows it in the list", async () => {
+    submitRating.mockResolvedValue({ ok: true, created: true });
+    expect(await actions.rateSentPromoAction(unrated, rating("4"))).toEqual({
+      status: "saved",
+      rating: 4,
+    });
+    expect(submitRating).toHaveBeenCalledWith({
+      token: KEY,
+      rating: 4,
+      signedSessionId: "visit",
+      headers: expect.any(Headers),
+    });
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the answer from before when nothing was saved", async () => {
+    const before = { status: "saved", rating: 2 } as const;
+    submitRating.mockResolvedValue({ ok: false, error: "unavailable" });
+    const refused = { status: "error", rating: 2 };
+    expect(await actions.rateSentPromoAction(before, rating("4"))).toEqual(refused);
+    expect(refresh).not.toHaveBeenCalled();
+    submitRating.mockClear();
+    for (const bad of ["0", "6", "4.5", "", "4 or 1=1"]) {
+      expect(await actions.rateSentPromoAction(before, rating(bad))).toEqual(refused);
+    }
+    expect(submitRating).not.toHaveBeenCalled();
+  });
 });
 
 it("does nothing with an id that is none, and never asks the database for it", async () => {

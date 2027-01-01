@@ -14,17 +14,20 @@ import { requireInbox, type InboxOwner } from "@/server/auth/session";
 import { listChats, type ChatReader, type ChatSummary } from "@/server/services/pool-chats";
 import { poolIsThereFor } from "@/server/services/listeners";
 import { countNew, inboxEmailIsOn, listNews } from "@/server/services/pool-news";
+import { listSentPromos } from "@/server/services/sent-to-you-list";
 import { systemMailEnabled } from "@/server/services/system-mail";
 import { EmailSwitch } from "./email-switch";
 import { FollowNews } from "./follow-news";
 import { NewsList } from "./news-list";
 import { RefreshOnReturn } from "./refresh-on-return";
+import { SentList } from "./sent-list";
 
-const PARTS = ["messages", "notifications"] as const;
+const PARTS = ["sent", "messages", "notifications"] as const;
 type Part = (typeof PARTS)[number];
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 const viewSchema = z.object({
-  show: z.enum(PARTS).catch("messages"),
+  show: z.enum(PARTS).optional().catch(undefined),
   page: z.coerce.number().int().min(1).max(500).catch(1),
 });
 
@@ -37,14 +40,14 @@ function addressOf(show: Part, page = 1): string {
 
 export default async function InboxPage({ searchParams }: PageProps<"/pool/inbox">) {
   // Before the title: it would tell of a pool that is off.
-  await requireInbox();
+  const { hasChats } = await requireInbox();
   const [t, tCommon] = await Promise.all([
     getTranslations("pool.inbox"),
     getTranslations("common"),
   ]);
   return (
     <>
-      <PageTitle tagline="poolInbox">{t("title")}</PageTitle>
+      <PageTitle tagline={hasChats ? "poolInbox" : "sentToYou"}>{t("title")}</PageTitle>
       <Suspense fallback={<PageLoading>{tCommon("loading")}</PageLoading>}>
         <Inbox searchParams={searchParams} />
       </Suspense>
@@ -53,11 +56,14 @@ export default async function InboxPage({ searchParams }: PageProps<"/pool/inbox
 }
 
 async function Inbox({ searchParams }: Pick<PageProps<"/pool/inbox">, "searchParams">) {
-  const [{ user, workspaceId, listener }, query] = await Promise.all([
+  const [{ user, workspaceId, listener, hasChats, sentToYou }, query] = await Promise.all([
     requireInbox(),
     searchParams,
   ]);
-  const { show, page } = viewSchema.parse(query);
+  const { show: asked, page } = viewSchema.parse(query);
+  const parts = PARTS.filter((part) => (part === "sent" ? sentToYou === "on" : hasChats));
+  // The address alone means the messages, as in every notification about one.
+  const show = parts.find((part) => part === asked) ?? (hasChats ? "messages" : "sent");
   const who: ChatReader = { userId: user.id, workspaceId };
   const [t, tSettings, count, emailIsOn] = await Promise.all([
     getTranslations("pool.inbox"),
@@ -68,28 +74,32 @@ async function Inbox({ searchParams }: Pick<PageProps<"/pool/inbox">, "searchPar
   return (
     <>
       <RefreshOnReturn />
-      <nav aria-label={t("parts")}>
-        <ul className="flex gap-2">
-          {PARTS.map((part) => (
-            <li key={part} className="min-w-0 flex-1">
-              <Link
-                href={addressOf(part)}
-                aria-current={show === part ? "page" : undefined}
-                className={cn(
-                  "flex min-h-11 flex-wrap items-center justify-center gap-2 border-b-2 py-2 font-pixel focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
-                  show === part
-                    ? "border-primary-ink"
-                    : "border-border text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {t(part)}
-                <InboxBadge count={count} part={part} />
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
-      {show === "messages" ? (
+      {parts.length > 1 ? (
+        <nav aria-label={t("parts")}>
+          <ul className="flex gap-2">
+            {parts.map((part) => (
+              <li key={part} className="min-w-0 flex-1">
+                <Link
+                  href={addressOf(part)}
+                  aria-current={show === part ? "page" : undefined}
+                  className={cn(
+                    "flex min-h-11 flex-wrap items-center justify-center gap-2 border-b-2 py-2 font-pixel focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+                    show === part
+                      ? "border-primary-ink"
+                      : "border-border text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {t(part)}
+                  {part === "sent" ? null : <InboxBadge count={count} part={part} />}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      ) : null}
+      {show === "sent" && workspaceId !== null ? (
+        <Sent user={user} workspaceId={workspaceId} page={page} />
+      ) : show === "messages" ? (
         <Messages who={who} page={page} />
       ) : (
         <>
@@ -97,7 +107,8 @@ async function Inbox({ searchParams }: Pick<PageProps<"/pool/inbox">, "searchPar
           <Notifications user={user} page={page} />
         </>
       )}
-      {systemMailEnabled() ? <EmailSwitch isOn={emailIsOn} /> : null}
+      {sentToYou === "plan" ? <PlanLine /> : null}
+      {hasChats && systemMailEnabled() ? <EmailSwitch isOn={emailIsOn} /> : null}
       {/* Listeners have it in their settings, which an artist without a listener side cannot open. */}
       {listener?.profile ? null : (
         <a
@@ -109,6 +120,59 @@ async function Inbox({ searchParams }: Pick<PageProps<"/pool/inbox">, "searchPar
         </a>
       )}
     </>
+  );
+}
+
+/** The promos that artists sent to this account's address (ADR-0011). */
+async function Sent({
+  user,
+  workspaceId,
+  page,
+}: {
+  user: InboxOwner["user"];
+  workspaceId: string;
+  page: number;
+}) {
+  const now = new Date();
+  const [t, { promos, hasMore }] = await Promise.all([
+    getTranslations("pool.sent"),
+    listSentPromos({ userId: user.id, workspaceId }, page, now),
+  ]);
+  const email = () => <bdi className="text-foreground">{user.email}</bdi>;
+  if (!user.emailVerified) return <p className="max-w-xl">{t("unconfirmed")}</p>;
+  if (promos.length === 0) {
+    return (
+      <>
+        <p className="max-w-xl wrap-anywhere text-muted-foreground">{t.rich("none", { email })}</p>
+        <Pages show="sent" page={page} hasMore={hasMore} />
+      </>
+    );
+  }
+  return (
+    <>
+      <p className="max-w-xl wrap-anywhere text-muted-foreground">{t.rich("intro", { email })}</p>
+      <SentList
+        promos={promos.map((promo) => ({
+          ...promo,
+          daysLeft: Math.ceil((promo.expiresAt.getTime() - now.getTime()) / DAY_MS),
+        }))}
+      />
+      <Pages show="sent" page={page} hasMore={hasMore} />
+      <p className="max-w-xl text-sm text-muted-foreground">{t("closing")}</p>
+    </>
+  );
+}
+
+/** Says nothing about promos that wait for them. */
+async function PlanLine() {
+  const t = await getTranslations("pool.sent");
+  return (
+    <p className="max-w-xl text-sm text-muted-foreground">
+      {t("plan")}{" "}
+      <Link href="/settings/plan" className="tap-room underline underline-offset-4">
+        {t("plans")}
+      </Link>
+    </p>
   );
 }
 

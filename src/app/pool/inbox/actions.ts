@@ -1,5 +1,7 @@
 "use server";
 
+import { refresh } from "next/cache";
+import { headers } from "next/headers";
 import { after } from "next/server";
 import { z } from "zod";
 import type { ReportState } from "@/components/pool/report-form";
@@ -22,6 +24,7 @@ import {
   type ChatView,
   type SendResult,
 } from "@/server/services/pool-chats";
+import { submitRating } from "@/server/services/listening";
 import { sendPoolEmails } from "@/server/services/pool-emails";
 import { reportMessage } from "@/server/services/pool-message-reports";
 import {
@@ -34,7 +37,8 @@ import {
 /*
  * What somebody does in their inbox, and in a chat over a track. The chat
  * calls these by itself and shows the answer, so none of them renders the page
- * again: that would touch the track that plays behind it.
+ * again: that would touch the track that plays behind it. Only an answer to a
+ * promo does, whose player keeps what it was opened with.
  */
 
 const readerOf = ({ user, workspaceId }: InboxOwner): ChatReader => ({
@@ -214,4 +218,46 @@ export async function setInboxEmailAction(on: boolean): Promise<boolean | null> 
   if (!who || !wanted.success) return null;
   await setInboxEmail(who.userId, wanted.data);
   return wanted.data;
+}
+
+export interface RatingState {
+  status: "idle" | "saved" | "error";
+  rating: number | null;
+}
+
+const ratingSchema = z.object({
+  key: z.string().max(100),
+  rating: z
+    .string()
+    .regex(/^[1-5]$/)
+    .transform(Number),
+  sid: z.string().max(200),
+});
+
+/**
+ * 1 to 5 for a promo in "Sent to you". Whose promo it is, `submitRating` asks
+ * itself, in the one place that knows (ADR-0011).
+ */
+export async function rateSentPromoAction(
+  previous: RatingState,
+  formData: FormData,
+): Promise<RatingState> {
+  const who = await whoMayChange();
+  const input = ratingSchema.safeParse({
+    key: formData.get("key"),
+    rating: formData.get("rating"),
+    sid: formData.get("sid"),
+  });
+  const refused: RatingState = { status: "error", rating: previous.rating };
+  if (!who || !input.success) return refused;
+  const { rating, sid } = input.data;
+  const result = await submitRating({
+    token: input.data.key,
+    rating,
+    signedSessionId: sid,
+    headers: await headers(),
+  });
+  if (!result.ok) return refused;
+  refresh();
+  return { status: "saved", rating };
 }

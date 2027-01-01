@@ -11,6 +11,7 @@ const {
   poolBlockReason,
   workspaceHasChat,
   isTester,
+  sentToYouStanding,
   pool,
 } = vi.hoisted(() => ({
   io: vi.fn(),
@@ -20,8 +21,9 @@ const {
   poolBlockReason: vi.fn(),
   workspaceHasChat: vi.fn(),
   isTester: vi.fn(),
+  sentToYouStanding: vi.fn(),
   /** Who the pool is open to is asked for real, with these settings. */
-  pool: { POOL_MODE: "off", POOL_TESTERS: [] as string[] },
+  pool: { POOL_MODE: "off", POOL_TESTERS: [] as string[], SENT_TO_YOU: "off" },
 }));
 vi.mock("@/lib/env", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/env")>()),
@@ -38,6 +40,10 @@ vi.mock("@/server/services/listeners", async (importOriginal) => ({
 }));
 vi.mock("@/server/services/pool-chats", () => ({ workspaceHasChat }));
 vi.mock("@/server/repositories/testers", () => ({ isTester }));
+vi.mock("@/server/services/sent-to-you", () => ({
+  sentToYouStanding,
+  sentToYouIsOff: () => pool.SENT_TO_YOU === "off",
+}));
 vi.mock("next/navigation", () => ({
   redirect: (path: string) => {
     throw new Error(`redirect ${path}`);
@@ -68,6 +74,7 @@ beforeEach(() => {
   poolBlockReason.mockResolvedValue(null);
   workspaceHasChat.mockResolvedValue(false);
   isTester.mockResolvedValue(false);
+  sentToYouStanding.mockResolvedValue("off");
   getSession.mockResolvedValue({
     user: {
       id: "user",
@@ -212,6 +219,30 @@ describe("the inbox", () => {
     expect(workspaceHasChat).toHaveBeenLastCalledWith("workspace");
     await expect(requireListener()).rejects.toThrow("not found");
     expect(await findPoolListener()).toBeNull();
+  });
+
+  it("is there for the promos sent to an artist, without anything of the pool", async () => {
+    sentToYouStanding.mockResolvedValue("plan");
+    await expect(requireInbox()).rejects.toThrow("not found");
+    sentToYouStanding.mockResolvedValue("on");
+    expect(await requireInbox()).toMatchObject({
+      workspaceId: "workspace",
+      listener: null,
+      hasChats: false,
+      sentToYou: "on",
+    });
+    expect(sentToYouStanding).toHaveBeenLastCalledWith("user", "workspace");
+    await expect(requireListener()).rejects.toThrow("not found");
+    expect(await findPoolListener()).toBeNull();
+  });
+
+  it("asks a signed-out visitor to sign in when this server has the list", async () => {
+    getSession.mockResolvedValue(null);
+    pool.SENT_TO_YOU = "open";
+    await expect(requireInbox()).rejects.toThrow("redirect /sign-in");
+    expect(await findInbox()).toBeNull();
+    pool.SENT_TO_YOU = "off";
+    await expect(requireInbox()).rejects.toThrow("not found");
   });
 
   it("is there for a listener without a workspace, also after a block", async () => {

@@ -123,11 +123,10 @@ describe("parseEnv", () => {
     expect(() => parseEnv({ ...valid, ARTIST_PAGES: "true" })).toThrow("ARTIST_PAGES");
   });
 
-  it('has no "Sent to you" unless SENT_TO_YOU says so', () => {
-    expect(parseEnv(valid).SENT_TO_YOU).toBe("off");
-    expect(parseEnv({ ...valid, SENT_TO_YOU: "" }).SENT_TO_YOU).toBe("off");
-    expect(parseEnv({ ...valid, SENT_TO_YOU: "admins" }).SENT_TO_YOU).toBe("testers");
-    expect(parseEnv({ ...valid, SENT_TO_YOU: "testers" }).SENT_TO_YOU).toBe("testers");
+  it('has "Sent to you" for testers until it is opened', () => {
+    expect(parseEnv(valid).SENT_TO_YOU).toBe("testers");
+    expect(parseEnv({ ...valid, SENT_TO_YOU: "" }).SENT_TO_YOU).toBe("testers");
+    expect(parseEnv({ ...valid, SENT_TO_YOU: "off" }).SENT_TO_YOU).toBe("off");
     expect(parseEnv({ ...valid, SENT_TO_YOU: "open" }).SENT_TO_YOU).toBe("open");
     expect(() => parseEnv({ ...valid, SENT_TO_YOU: "on" })).toThrow("SENT_TO_YOU");
   });

@@ -11,7 +11,7 @@ import {
   type ListenFixture,
   type ListenFixtureOptions,
 } from "@tests/integration/listening-fixtures";
-import { signListenSession } from "@/server/crypto/listening";
+import { signDownload, signListenSession } from "@/server/crypto/listening";
 import { generateListenToken } from "@/server/crypto/tokens";
 import { db, getPool } from "@/server/db/client";
 import {
@@ -24,9 +24,10 @@ import {
   workspaceMember,
 } from "@/server/db/schema";
 import { feedbackInputSchema } from "@/server/domain/listening/feedback-input";
-import { sentKeyOf, type SentToYouMode } from "@/server/domain/sent-to-you";
+import { linkIdOfSentKey, sentKeyOf, type SentToYouMode } from "@/server/domain/sent-to-you";
 import { eraseContact } from "@/server/repositories/contacts";
 import { getFeedback } from "@/server/repositories/listen-links";
+import { catalogOfListenToken, catalogUrlOfListenToken } from "./catalog-page";
 import {
   addTester,
   listTesters,
@@ -36,16 +37,23 @@ import {
 import {
   acceptBeacon,
   loadListeningPage,
+  loadOutNowPage,
+  loadPrivacyNotice,
+  loadSoundCloudHandoff,
   openListenLink,
+  openSoundCloud,
+  recordReleaseClick,
   startDownload,
   submitFeedback,
+  submitOwnAnswer,
   submitRating,
   submitWillPlay,
 } from "./listening";
 import { streamArtwork, streamAudio, streamDownloadFile, type Fetch } from "./listening-media";
-import { optOutByListenToken, optOutSenderName } from "./opt-out";
+import { lookOfListenToken } from "./listening-look";
+import { hasOptedOut, optOutByListenToken, optOutSenderName } from "./opt-out";
 import { sentToYouStanding } from "./sent-to-you";
-import { listSentPromos } from "./sent-to-you-list";
+import { listSentPromos, sentPromosData } from "./sent-to-you-list";
 
 // Fictional people and example.com addresses only (CLAUDE.md §9).
 
@@ -136,11 +144,18 @@ const described = async (response: Response) => ({
   body: await response.text(),
 });
 
-/** What every way to the promo answers to the person who asks now. */
-async function answersTo(key: string) {
+/**
+ * What every way to the promo answers to the person who asks now. They bring a
+ * session and a download grant that were signed for the link, as somebody
+ * would who copied whole addresses out of another person's browser.
+ */
+async function answersTo(key: string, linkId: string) {
   const headers = setting.request;
   const fetched = dropbox();
-  const started = await startDownload({ token: key, signedSessionId: null, headers });
+  const sid = signListenSession(linkId);
+  const grant = signDownload({ linkId, trackId: null });
+  const started = await startDownload({ token: key, signedSessionId: sid, headers });
+  const beacon = { sid, visible: true, events: ["page_view"], listenedMs: 0 };
   return {
     link: await openListenLink(key),
     page: await loadListeningPage(key, headers),
@@ -148,8 +163,29 @@ async function answersTo(key: string) {
     range: await described(await streamAudio({ token: key, range: "bytes=0-1", headers }, fetched)),
     artwork: await described(await streamArtwork({ token: key }, fetched)),
     file: await described(
-      await streamDownloadFile({ token: key, expires: "1", signature: "x", range: null, headers }),
+      await streamDownloadFile({
+        token: key,
+        expires: String(grant.expires),
+        signature: grant.signature,
+        range: null,
+        headers,
+      }),
     ),
+    outNow: await loadOutNowPage(key, headers),
+    privacy: await loadPrivacyNotice(key),
+    look: await lookOfListenToken(key),
+    handoff: await loadSoundCloudHandoff(key, sid),
+    soundcloud: await openSoundCloud({ token: key, request: null, headers }),
+    store: await recordReleaseClick({ token: key, body: {}, headers }),
+    beacon: await acceptBeacon({ token: key, body: beacon, headers }),
+    catalog: [await catalogOfListenToken(key), await catalogUrlOfListenToken(key)],
+    rating: await submitRating({ token: key, rating: 1, signedSessionId: sid, headers }),
+    ownAnswer: await submitOwnAnswer({
+      token: key,
+      sent: { question: "Which one?", answer: "This one" },
+      signedSessionId: sid,
+      headers,
+    }),
     started,
     feedback: await submitFeedback({
       token: key,
@@ -170,10 +206,12 @@ async function answersTo(key: string) {
 
 /** Closed in the very same words as a listening link that never was. */
 async function expectClosed(key: string) {
-  const unknown = await answersTo(generateListenToken().token);
+  const linkId = linkIdOfSentKey(key)!;
+  const unknown = await answersTo(generateListenToken().token, linkId);
   expect(unknown.link).toBeNull();
   expect(unknown.audio.status).toBe(404);
-  expect(await answersTo(key)).toEqual(unknown);
+  expect(await answersTo(key, linkId)).toEqual(unknown);
+  expect(await answersTo(sentKeyOf(randomUUID()), linkId)).toEqual(unknown);
 }
 
 describe("whoever it was not sent to", () => {
@@ -440,8 +478,20 @@ describe("the person it was sent to", () => {
     );
     await optOutByListenToken(promo.key, "listening_page");
     expect(await keysOf(account)).toEqual([other.key]);
-    expect(await openListenLink(promo.key)).toBeNull();
-    expect(await openListenLink(second.key)).toBeNull();
+    await expectClosed(promo.key);
+    await expectClosed(second.key);
+    // The email's own page stays as it was, and says that they opted out.
+    expect(await openListenLink(promo.token)).not.toBeNull();
+    expect(await hasOptedOut(promo.token)).toBe(true);
+  });
+
+  it("can opt out of a link whose time is over, and reads no name there", async () => {
+    const account = await createAccount();
+    signIn(account);
+    const promo = await sendPromo(account.email, {}, { state: "expired" });
+    await expectClosed(promo.key);
+    await optOutByListenToken(promo.key, "listening_page");
+    expect(await hasOptedOut(promo.token)).toBe(true);
   });
 
   it("sees one row for a promo and its follow-up, with the day of the later email", async () => {
@@ -647,6 +697,26 @@ describe("what counts", () => {
   });
 });
 
+it("Download my data has the list, and nothing that opens a promo", async () => {
+  const account = await createAccount();
+  const promo = await sendPromo(account.email);
+  const data = await sentPromosData(account.userId);
+  expect(data).toEqual([
+    expect.objectContaining({
+      title: "Night Drive",
+      artist: "Nova Lights",
+      opened: false,
+      plays: 0,
+      rating: null,
+    }),
+  ]);
+  const text = JSON.stringify(data);
+  for (const secret of [promo.linkId, promo.token, promo.workspaceId, promo.contactId]) {
+    expect(text).not.toContain(secret);
+  }
+  expect(await sentPromosData((await createAccount()).userId)).toEqual([]);
+});
+
 it("nothing that it sends may be kept for the next person at the computer", async () => {
   const account = await createAccount();
   signIn(account);
@@ -659,10 +729,21 @@ it("nothing that it sends may be kept for the next person at the computer", asyn
     async () => new Response(Uint8Array.of(1), { headers: { "content-type": "image/jpeg" } }),
   );
   const headers = account.headers;
+  const grant = signDownload({ linkId: promo.linkId, trackId: null });
   const answers = [
     await streamAudio({ token: promo.key, range: null, headers }, dropbox()),
     await streamAudio({ token: promo.key, range: "bytes=0-1", headers }, dropbox()),
     await streamArtwork({ token: promo.key }, image),
+    await streamDownloadFile(
+      {
+        token: promo.key,
+        expires: String(grant.expires),
+        signature: grant.signature,
+        range: null,
+        headers,
+      },
+      { fetchImpl: dropbox() },
+    ),
   ];
   for (const answer of answers) {
     expect(answer.ok).toBe(true);

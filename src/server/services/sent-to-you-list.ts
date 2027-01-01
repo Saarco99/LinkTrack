@@ -90,6 +90,21 @@ function playOf(row: SentRow, isOwn: boolean, files: Files, now: Date): SentPlay
   return player.kind === "audio" ? { player, sessionId } : null;
 }
 
+/** What the list knows about each promo, for "Download my data". */
+export async function sentPromosData(userId: string, now: Date = new Date()) {
+  const rows = await withoutOptOuts(await listSentTo(userId, now, MOST_ROWS));
+  return rows.map((row) => ({
+    title: row.title,
+    version: row.version,
+    artist: row.artist,
+    sentAt: row.sentAt,
+    endsAt: row.expiresAt,
+    opened: row.opened,
+    plays: row.plays,
+    rating: row.rating,
+  }));
+}
+
 /** One page of the list, the newest first. The caller checked `sentToYouStanding`. */
 export async function listSentPromos(
   who: { userId: string; workspaceId: string },

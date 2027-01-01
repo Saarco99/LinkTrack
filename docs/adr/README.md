@@ -14,6 +14,7 @@ An ADR records a decision that is hard to reverse: the stack, the data model, th
 | [0008](0008-pool-feed-messages-and-downloads.md) | The pool as a feed, with messages and downloads | Accepted |
 | [0009](0009-notifications-on-the-phone.md) | Notifications on the phone go through the browser's company | Accepted |
 | [0010](0010-artist-page.md) | A public page for each artist at /@name | Proposed |
+| [0011](0011-sent-to-you.md) | "Sent to you": promos are found by the confirmed email address | Proposed |
 
 ## Writing a new ADR
 

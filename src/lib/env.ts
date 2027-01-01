@@ -93,12 +93,8 @@ export const envSchema = z
       .default("testers")
       .transform((mode) => (mode === "admins" ? "testers" : mode)),
     // The list "Sent to you" in the inbox (ADR-0011). "testers" has it only for
-    // platform admins and the people on the list in Admin, Testers; "admins" is
-    // another word for that, as above.
-    SENT_TO_YOU: z
-      .enum([...SENT_TO_YOU_MODES, "admins"])
-      .default("off")
-      .transform((mode) => (mode === "admins" ? "testers" : mode)),
+    // platform admins and the people on the list in Admin, Testers.
+    SENT_TO_YOU: z.enum(SENT_TO_YOU_MODES).default("testers"),
     // Sells Pro and Max through Polar (polar.sh), the legal seller. Optional:
     // without the key nothing can be bought (docs/DEPLOY.md, "Selling plans").
     POLAR_ACCESS_TOKEN: oneLine.pipe(z.string().min(10).max(300)).optional(),

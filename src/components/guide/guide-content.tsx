@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { connection } from "next/server";
 import { PixelIcon, type PixelIconName } from "@/components/pixel/icons";
+import { env } from "@/lib/env";
 import { messageList } from "@/lib/message-list";
 import { cn } from "@/lib/utils";
 import { marksAreOn } from "@/server/services/marked-downloads";
@@ -34,6 +35,7 @@ const SECTIONS = [
   "support",
   "releaseDay",
   "replies",
+  "sentToYou",
   "soundcloud",
   "leaks",
   "optOuts",
@@ -69,7 +71,8 @@ function anchor(section: (typeof SECTIONS)[number]): string {
  * The user manual. One copy, shown signed out at /guide and inside the app at
  * /help, so the two never drift apart. The last part reuses the inbox
  * placement help that the email settings link to. The parts about the
- * leak finder, Connect SoundCloud and the Plan page are there only on servers that have them.
+ * leak finder, Connect SoundCloud, "Sent to you" and the Plan page are there only on servers
+ * that have them.
  */
 export async function GuideContent({
   emailHelpHref,
@@ -83,11 +86,13 @@ export async function GuideContent({
   const marks = await marksAreOn();
   const plans = plansEnabled();
   const soundcloud = soundCloudEnabled();
+  const sentToYou = env().SENT_TO_YOU === "open";
   const sections = SECTIONS.filter(
     (section) =>
       (section !== "leaks" || marks) &&
       (section !== "plan" || plans) &&
-      (section !== "soundcloud" || soundcloud),
+      (section !== "soundcloud" || soundcloud) &&
+      (section !== "sentToYou" || sentToYou),
   );
   const contents = [
     ...sections.map((section) => ({ id: anchor(section), title: t(`sections.${section}.title`) })),
