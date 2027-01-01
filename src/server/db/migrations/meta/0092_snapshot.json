@@ -1,5 +1,5 @@
 {
-  "id": "fd24d58e-5759-4b43-9a04-c127c223f48c",
+  "id": "4249a8e6-b2d2-4c13-bd7d-a176d213c265",
   "prevId": "3b48395d-3bda-4b54-bc56-4cf7b7863780",
   "version": "7",
   "dialect": "postgresql",
@@ -12481,6 +12481,13 @@
           "notNull": true,
           "default": false
         },
+        "was_on": {
+          "name": "was_on",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "look": {
           "name": "look",
           "type": "artist_page_look",
@@ -12533,6 +12540,10 @@
         "artist_page_accent_check": {
           "name": "artist_page_accent_check",
           "value": "\"artist_page\".\"accent\" ~ '^#[0-9a-f]{6}$'"
+        },
+        "artist_page_was_on_check": {
+          "name": "artist_page_was_on_check",
+          "value": "\"artist_page\".\"was_on\" or not \"artist_page\".\"is_on\""
         }
       },
       "isRLSEnabled": false

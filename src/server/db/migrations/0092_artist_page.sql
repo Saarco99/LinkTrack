@@ -3,11 +3,13 @@ CREATE TYPE "public"."artist_page_part_kind" AS ENUM('link', 'release', 'shows',
 CREATE TABLE "artist_page" (
 	"workspace_id" uuid PRIMARY KEY NOT NULL,
 	"is_on" boolean DEFAULT false NOT NULL,
+	"was_on" boolean DEFAULT false NOT NULL,
 	"look" "artist_page_look" DEFAULT 'classic' NOT NULL,
 	"accent" text NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "artist_page_accent_check" CHECK ("artist_page"."accent" ~ '^#[0-9a-f]{6}$')
+	CONSTRAINT "artist_page_accent_check" CHECK ("artist_page"."accent" ~ '^#[0-9a-f]{6}$'),
+	CONSTRAINT "artist_page_was_on_check" CHECK ("artist_page"."was_on" or not "artist_page"."is_on")
 );
 --> statement-breakpoint
 CREATE TABLE "artist_page_address" (

@@ -39,6 +39,8 @@ export const artistPage = pgTable(
       .references(() => workspace.id, { onDelete: "cascade" }),
     /** Whether the artist turned it on. */
     isOn: boolean().notNull().default(false),
+    /** Whether it was ever on. Until then nobody knows its addresses, and one that is changed is free at once. */
+    wasOn: boolean().notNull().default(false),
     look: artistPageLook().notNull().default("classic"),
     accent: text().$type<HexColor>().notNull(),
     ...timestamps,
@@ -46,6 +48,7 @@ export const artistPage = pgTable(
   (table) => [
     // The accent ends up in the page's CSS, so nothing but a colour is ever stored.
     check("artist_page_accent_check", sql`${table.accent} ~ '^#[0-9a-f]{6}$'`),
+    check("artist_page_was_on_check", sql`${table.wasOn} or not ${table.isOn}`),
   ],
 );
 
