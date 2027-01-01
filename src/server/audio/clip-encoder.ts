@@ -25,8 +25,8 @@ export const CLIP_KBITS = POOL_KBITS;
 
 /** The end of a long file is read all the same, on a slow, shared core. */
 const TIMEOUT_MS = 5 * 60_000;
-/** 45 seconds at 192 kHz with 32 bits in stereo, and some room. LAME takes no more channels. */
-const MAX_BYTES = 80 * 1024 ** 2;
+/** 45 seconds at 384 kHz with 32 bits in stereo, and some room. LAME takes no more channels. */
+const MAX_BYTES = 140 * 1024 ** 2;
 
 export interface ClipEncoder {
   /** Writes `seconds` of any uploaded file, from `startSeconds` on, to `output`. */
