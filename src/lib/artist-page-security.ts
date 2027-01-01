@@ -11,11 +11,12 @@ export const ARTIST_PAGE_FOLDER = "/artist-page";
 /** Some browsers and apps write the at sign as %40. */
 const ARTIST_PAGE_PATH = /^\/(?:@|%40)(?=.)/i;
 /**
- * A name, its picture for chats, the form of a report, and the picture or the
- * booking form of one of its parts. There is nothing else.
+ * A name, its picture for chats, the form of a report, where visits are
+ * counted, and the picture or the booking form of one of its parts. There is
+ * nothing else.
  */
 const KNOWN =
-  /^[A-Za-z0-9][A-Za-z0-9._-]*(?:\/(?:card|report|(?:picture|booking)\/[A-Za-z0-9-]+))?$/;
+  /^[A-Za-z0-9][A-Za-z0-9._-]*(?:\/(?:card|report|visit|(?:picture|booking)\/[A-Za-z0-9-]+))?$/;
 /** No artist can have this name, so its route says what it says for every unknown one. */
 const NOBODY = "-";
 
@@ -30,17 +31,21 @@ export function artistPageRoute(pathname: string): string | null {
   return `${ARTIST_PAGE_FOLDER}/${KNOWN.test(rest) ? rest : NOBODY}`;
 }
 
-export type ArtistPageRouteKind = Exclude<ListenRouteKind, "beacon">;
+export type ArtistPageRouteKind = ListenRouteKind;
 
 /** For each address on the internet and minute, as on listening pages but counted apart. */
 export const ARTIST_PAGE_RATE_LIMITS: Record<ArtistPageRouteKind, RateLimitRule> = {
   page: LISTEN_RATE_LIMITS.page,
   action: LISTEN_RATE_LIMITS.action,
+  beacon: LISTEN_RATE_LIMITS.beacon,
   media: LISTEN_RATE_LIMITS.media,
 };
 
 export function artistPageRouteKind(method: string, pathname: string): ArtistPageRouteKind {
-  if (method !== "GET" && method !== "HEAD") return "action";
+  if (method !== "GET" && method !== "HEAD") {
+    // Apart from the rest: a visit must not use up what a booking or a report may ask.
+    return /^\/[^/]+\/visit$/.test(pathname) ? "beacon" : "action";
+  }
   // The picture for chats is work for the server, and nobody needs many.
   if (/^\/[^/]+\/card$/.test(pathname)) return "action";
   return /^\/[^/]+\/picture\//.test(pathname) ? "media" : "page";

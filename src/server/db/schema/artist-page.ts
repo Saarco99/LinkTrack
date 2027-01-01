@@ -9,6 +9,7 @@ import {
   jsonb,
   pgEnum,
   pgTable,
+  primaryKey,
   smallint,
   text,
   timestamp,
@@ -199,5 +200,26 @@ export const artistPageReport = pgTable(
       "artist_page_report_decided_check",
       sql`(${table.decision} is null) = (${table.decidedAt} is null)`,
     ),
+  ],
+);
+
+/**
+ * How many people were on a page on one day of the artist's clock. Nothing
+ * says who: that is known in memory for the day, and nowhere else
+ * (domain/artist-page/visitors.ts). Deleted after a time.
+ */
+export const artistPageDay = pgTable(
+  "artist_page_day",
+  {
+    workspaceId: uuid()
+      .notNull()
+      .references(() => artistPage.workspaceId, { onDelete: "cascade" }),
+    day: date({ mode: "string" }).notNull(),
+    visitors: integer().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.workspaceId, table.day] }),
+    index("artist_page_day_day_idx").on(table.day),
+    check("artist_page_day_visitors_check", sql`${table.visitors} > 0`),
   ],
 );

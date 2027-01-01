@@ -16,6 +16,8 @@ export interface PageTexts {
   made: string;
   privacy: string;
   report: string;
+  /** That visits are counted, and how. */
+  counted: string;
   share: string;
   /** After the address was copied, where a browser has no window to share. */
   copied: string;
@@ -58,6 +60,7 @@ export function pageTextsOf(t: Translate, locale: string): PageTexts {
     made: t("made"),
     privacy: t("privacy"),
     report: t("report"),
+    counted: t("counted"),
     share: t("share"),
     copied: t("copied"),
   };

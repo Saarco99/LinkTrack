@@ -133,5 +133,6 @@ body{margin:0;min-height:100svh}
 .pg .shows em{font-style:normal;font-size:15px;opacity:.8;overflow-wrap:anywhere}
 .pg .shows u{text-decoration:none;font-weight:600;font-size:15px;padding:9px 14px}
 .pg .made{margin:auto auto 0;display:flex;flex-wrap:wrap;justify-content:center;font-size:14px}
+.pg .made p{width:100%;text-align:center;padding:2px 0 6px}
 .pg .made a{text-decoration:underline;text-underline-offset:3px;padding-block:10px}
 `;

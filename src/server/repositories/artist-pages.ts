@@ -7,6 +7,7 @@ import {
   inArray,
   isNotNull,
   isNull,
+  lt,
   lte,
   ne,
   or,
@@ -18,6 +19,7 @@ import { db } from "@/server/db/client";
 import {
   artistPage,
   artistPageAddress,
+  artistPageDay,
   artistPagePart,
   artistPicture,
   artistProfile,
@@ -304,4 +306,44 @@ export async function deleteExpiredAddresses(now: Date): Promise<void> {
   await db()
     .delete(artistPageAddress)
     .where(lte(artistPageAddress.replacedAt, heldSince(now)));
+}
+
+/** One more on this day of the artist's clock. */
+export async function addPageVisitor(workspaceId: string, day: string): Promise<void> {
+  await db()
+    .insert(artistPageDay)
+    .values({ workspaceId, day, visitors: 1 })
+    .onConflictDoUpdate({
+      target: [artistPageDay.workspaceId, artistPageDay.day],
+      set: { visitors: sql`${artistPageDay.visitors} + 1` },
+    });
+}
+
+export interface PageVisitors {
+  today: number;
+  /** Today and the 27 days before it. */
+  month: number;
+}
+
+/** How many came. `today` is the day on the artist's clock. */
+export async function readPageVisitors(workspaceId: string, today: string): Promise<PageVisitors> {
+  const sum = (since: SQL) =>
+    sql<number>`coalesce(sum(${artistPageDay.visitors}) filter (where ${artistPageDay.day} > ${since}), 0)`.mapWith(
+      Number,
+    );
+  const [row] = await db()
+    .select({ today: sum(sql`${today}::date - 1`), month: sum(sql`${today}::date - 28`) })
+    .from(artistPageDay)
+    .where(and(eq(artistPageDay.workspaceId, workspaceId), lte(artistPageDay.day, today)));
+  return row ?? { today: 0, month: 0 };
+}
+
+/** A year to compare with, and a month more. */
+const PAGE_DAYS_KEPT = 400;
+
+export async function deleteOldPageDays(now: Date): Promise<void> {
+  const last = new Date(now.getTime() - PAGE_DAYS_KEPT * 24 * 60 * 60 * 1000);
+  await db()
+    .delete(artistPageDay)
+    .where(lt(artistPageDay.day, last.toISOString().slice(0, 10)));
 }

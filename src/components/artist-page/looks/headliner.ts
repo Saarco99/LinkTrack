@@ -86,6 +86,7 @@ export const headliner: LookDesign = {
     html`<footer class="made">
       <a href="/">${texts.made}</a><a href="/privacy">${texts.privacy}</a
       ><a href="${reportPath(view.address)}" rel="nofollow">${texts.report}</a>
+      <p>${texts.counted}</p>
     </footer>`,
   variables: ({ name }) => nameSize(name),
   css: `

@@ -21,6 +21,9 @@ export const pagePath = (address: string): string => `/@${address}`;
 /** Where a visitor says that something is wrong with the page. */
 export const reportPath = (address: string): string => `${pagePath(address)}/report`;
 
+/** Where the page says that somebody looked at it. */
+export const visitPath = (address: string): string => `${pagePath(address)}/visit`;
+
 /** The profile links that may be on a public page, as on listening pages. */
 export const publicProfiles = (
   links: Partial<Record<ProfileLinkName, string>>,

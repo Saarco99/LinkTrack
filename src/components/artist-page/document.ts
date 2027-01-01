@@ -1,5 +1,10 @@
 import { CARD_SIZE } from "@/server/domain/artist-page/card";
-import { directionOf, pagePath, type ArtistPageView } from "@/server/domain/artist-page/view";
+import {
+  directionOf,
+  pagePath,
+  visitPath,
+  type ArtistPageView,
+} from "@/server/domain/artist-page/view";
 import { html, raw, type Html } from "./html";
 import { SHARE } from "./icons";
 import { LOOK_DESIGNS } from "./looks";
@@ -55,6 +60,23 @@ button.addEventListener("click", async () => {
   }
 });
 share.hidden = false;`;
+
+/**
+ * Says once that somebody looked at the page for a second. Programs that only
+ * read it, such as the preview in a chat, run no script or never show it.
+ */
+const VISIT_SCRIPT = `
+let second;
+const look = () => {
+  clearTimeout(second);
+  if (document.visibilityState === "visible") second = setTimeout(seen, 1000);
+};
+const seen = () => {
+  document.removeEventListener("visibilitychange", look);
+  fetch(share.dataset.visit, { method: "POST", keepalive: true }).catch(() => {});
+};
+document.addEventListener("visibilitychange", look);
+look();`;
 
 /**
  * Puts the address for bookings in the place of its button. Without it, or
@@ -153,13 +175,18 @@ export function artistPageDocument(view: ArtistPageView, options: DocumentOption
           hidden
           data-address="${address}"
           data-title="${view.name}"
+          data-visit="${visitPath(view.address)}"
           data-copied="${texts.copied}"
         >
           <button type="button">${SHARE}${texts.share}</button><span role="status"></span>
         </div>
         ${pageBody({ view, texts, now, booking })}
         <script nonce="${visit.nonce}">
-          ${raw(view.parts.some((part) => part.kind === "booking") ? SHARE_SCRIPT + BOOKING_SCRIPT : SHARE_SCRIPT)};
+          ${raw(
+            SHARE_SCRIPT +
+              VISIT_SCRIPT +
+              (view.parts.some((part) => part.kind === "booking") ? BOOKING_SCRIPT : ""),
+          )};
         </script>
       </body>
     </html>`.toString();

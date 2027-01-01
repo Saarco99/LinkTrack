@@ -8,6 +8,7 @@ describe("artistPageRoute", () => {
     ["/@nova/picture/1", "/artist-page/nova/picture/1"],
     ["/@nova/card", "/artist-page/nova/card"],
     ["/@nova/report", "/artist-page/nova/report"],
+    ["/@nova/visit", "/artist-page/nova/visit"],
   ])("leads %s to %s", (path, route) => {
     expect(artistPageRoute(path)).toBe(route);
   });
@@ -42,6 +43,8 @@ describe("artistPageRouteKind", () => {
     ["HEAD", "/@nova", "page"],
     ["GET", "/@nova/picture/1", "media"],
     ["POST", "/@nova/booking/1", "action"],
+    ["POST", "/@nova/visit", "beacon"],
+    ["GET", "/@nova/visit", "page"],
     ["GET", "/@nova/card", "action"],
     ["GET", "/@card", "page"],
     ["GET", "/@nova/booking/1", "page"],

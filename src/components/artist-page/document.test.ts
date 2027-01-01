@@ -193,6 +193,13 @@ describe("artistPageDocument", () => {
     expect(page()).toContain('property="og:description" content="Late night music');
   });
 
+  it("tells visitors that it counts them, and the preview counts nobody", () => {
+    const preview = pageBody({ view, texts, now, booking: null }).toString();
+    for (const shown of [page(), preview]) expect(shown).toContain("Visits are counted");
+    expect(page()).toContain('data-visit="/@nova.lights/visit"');
+    expect(preview).not.toContain("/visit");
+  });
+
   it("has its only script outside the part that the preview in the editor shows", () => {
     expect(page()).toContain("<script");
     expect(pageBody({ view, texts, now, booking: null }).toString()).not.toContain("<script");

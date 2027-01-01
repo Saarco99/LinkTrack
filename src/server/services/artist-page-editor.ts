@@ -34,6 +34,8 @@ import {
   isAddressFree,
   listPageParts,
   mayHaveArtistPage,
+  readPageVisitors,
+  type PageVisitors,
 } from "@/server/repositories/artist-pages";
 import { getArtistPictureId } from "@/server/repositories/artist-picture";
 import { getArtistProfile } from "@/server/repositories/artist-profile";
@@ -61,6 +63,7 @@ export interface PageEditorData {
   };
   /** The day on the artist's clock. */
   today: string;
+  visitors: PageVisitors;
 }
 
 export async function loadPageEditor(
@@ -70,10 +73,12 @@ export async function loadPageEditor(
   const page = await getEditablePage(workspaceId);
   if (!page) return null;
   const { timeZone } = page;
-  const [parts, profile, pictureId] = await Promise.all([
+  const today = localDateIn(now, timeZone);
+  const [parts, profile, pictureId, visitors] = await Promise.all([
     listPageParts(workspaceId, { timeZone, now }),
     getArtistProfile(workspaceId),
     getArtistPictureId(workspaceId),
+    readPageVisitors(workspaceId, today),
   ]);
   const tracks = await listEditorTracks(workspaceId, {
     onPage: parts.flatMap((part) => part.trackId ?? []),
@@ -94,7 +99,8 @@ export async function loadPageEditor(
       picture: pictureId && artistPicturePath(pictureId),
       profiles: publicProfiles(profile?.links ?? {}),
     },
-    today: localDateIn(now, timeZone),
+    today,
+    visitors,
   };
 }
 

@@ -83,7 +83,17 @@ The same function makes the preview in the editor, so the artist sees exactly wh
 - **Share** is a button in the corner of the page. It opens the phone's own window; where there is none it copies the address, and where that is not allowed it shows it. It is hidden until its script runs, so nobody without JavaScript sees a button that does nothing. The preview in the editor runs no script and does not have it.
 - **The QR code** is in the editor under Address, as a PNG of 2,000 pixels and as SVG for print, made with `uqr`, which two-step sign-in uses already. It holds the address and nothing else, no count and no detour, so it works for as long as the address does: for 90 days after a change, which the editor says beside it. A test reads the code with a reader of its own.
 
-### 10. The setting
+### 10. How many people came
+
+- **One number a day for each page**, in `artist_page_day`: how many visitors it had, on the artist's clock. Nothing in the database says who, when or from where. A row goes after 400 days, and with the workspace.
+- **A visitor is a browser that had the page in sight for a second, once a day.** The page says so itself, with a request to `/@name/visit`, so a preview in a chat is none, and neither is a page that opened in the background. Programs that give their name are left out with the list that listening pages use. Without JavaScript nobody is counted.
+- **To count somebody once, the server remembers them for the day, in memory and nowhere else**: a code made of the address on the internet, the browser's name and a random key that each page has for one day (`src/server/domain/artist-page/visitors.ts`). When the day is over, key and codes are dropped, at the latest an hour later. After a restart somebody can be counted twice that day; a stored code would prevent that, and would be something about a person.
+- **It is not exactly people, and the editor says so.** Two people with the same browser behind one Wi-Fi are one visitor, a phone that changes the network is two, and somebody who comes on three days is three over a month.
+- The artist is not counted in a browser where they are signed in. That is the only cookie anybody looks at, and the page sets none.
+- **Made-up visitors fill nothing.** One address on the internet can be 50 browsers on a page and day, a page 20,000, all pages together 200,000. Past that nobody new is counted that day. Another site cannot send visits, and every request gets the same empty answer, whether the page exists, is off or was taken down.
+- Every page has one line that says that visits are counted.
+
+### 11. The setting
 
 `ARTIST_PAGES`: `testers` (default), `off`, `open`. `testers` is for trying it on the live server: only workspaces with a platform admin or somebody from Admin → Testers among the members can have a page, and search engines are told not to list it. Nobody is on that list at first, and an address counts only once its account confirmed it. While it is off, `/@name` is an address like any other that does not exist, and no menu speaks of it. Until #426 the default was `off`, and `testers` was called `admins` and had no list; the old name still works.
 
@@ -92,7 +102,7 @@ The same function makes the preview in the editor, so the artist sees exactly wh
 - LinkTrack is now a place where strangers can read what somebody typed. Before `open`, the published privacy page and terms have to cover that, and somebody has to look at the reports, because LinkTrack sends no email about a new one.
 - HTML of our own has no React and no components of the app. The looks do not follow the themes of the app, which is right for a page that belongs to the artist.
 - The photo is the artist's picture of 512 pixels. It is sharp in "Classic" and on a phone, and soft in "Headliner" on a large screen. A larger original needs a change of the picture upload.
-- Later, each in an issue of its own: a player, numbers, more looks, sitemap entries.
+- Later, each in an issue of its own: a player, more numbers, more looks, sitemap entries.
 
 ## Alternatives considered
 

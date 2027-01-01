@@ -93,6 +93,7 @@ export const classic: LookDesign = {
       <span><a href="/">${texts.made}</a></span
       ><a href="/privacy">${texts.privacy}</a
       ><a href="${reportPath(view.address)}" rel="nofollow">${texts.report}</a>
+      <p>${texts.counted}</p>
     </footer>`,
   css: `
 .pg::before{content:"";position:absolute;inset:-120px -120px auto;height:900px;z-index:-1;background:var(--art) center/cover;filter:blur(90px) saturate(1.15);opacity:.42;-webkit-mask:linear-gradient(#000 30%,transparent);mask:linear-gradient(#000 30%,transparent)}

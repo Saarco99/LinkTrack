@@ -317,6 +317,7 @@ export function PageEditor({
           isOn={page.isOn}
           takenDownReason={page.takenDownReason}
           url={site.pageUrl}
+          visitors={data.visitors}
           mustConfirm={mustConfirm}
           pending={turning}
           disabled={busy}
