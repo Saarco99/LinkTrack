@@ -35,7 +35,7 @@ import { FeedTop, type FeedAddress } from "./feed-top";
 import { FullTrackSheet } from "./full-track-sheet";
 import { LockScreen } from "./lock-screen";
 import { MoreSheet } from "./more-sheet";
-import { useDownloads } from "./use-downloads";
+import { hasStarted, useDownloads } from "./use-downloads";
 import { ChartRules, ForYouRules, OwnNumbers } from "./own-numbers";
 import { Slide } from "./slide";
 import { theSound, useSoundEvents, useSoundState } from "./the-sound";
@@ -44,9 +44,12 @@ import { useIsOver } from "./use-is-over";
 
 /** The feed stands still when no scrolling came for this long. */
 const STILL_MS = 60;
+/** And when a press asked for scrolling, it may take this long to begin. */
+const BEGIN_MS = 250;
 /** So many slides on each side are drawn, so that a swipe never meets an empty one. */
 const DRAWN = 2;
-const UNDO_MS = 8000;
+/** How long a line over the feed stays. */
+const SAID_MS = 8000;
 
 const load = async (entryIds: string[]): Promise<FeedTrack[]> => {
   const tracks = await feedTracksAction(entryIds);
@@ -186,15 +189,21 @@ export function Feed({
     return () => window.removeEventListener("online", back);
   }, []);
 
+  /** The place that a press is scrolling to. Until it is there, the next press counts from it. */
+  const goal = useRef<number | null>(null);
   const still = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(
-    () => () => {
-      // Next.js keeps the page as it is, and it must not come back in the middle of a swipe.
-      clearTimeout(still.current ?? undefined);
-      setMoving(false);
-    },
-    [],
-  );
+  const standStill = () => {
+    clearTimeout(still.current ?? undefined);
+    goal.current = null;
+    setMoving(false);
+  };
+  const standStillIn = (ms: number) => {
+    clearTimeout(still.current ?? undefined);
+    still.current = setTimeout(standStill, ms);
+  };
+  // Next.js keeps the page as it is, and it must not come back in the middle of a swipe.
+  const leave = useEffectEvent(standStill);
+  useEffect(() => () => leave(), []);
   const onScroll = () => {
     const box = scroller.current;
     if (!box || box.clientHeight === 0) return;
@@ -206,8 +215,7 @@ export function Feed({
       setLapped(null);
       theSound().quiet();
     }
-    clearTimeout(still.current ?? undefined);
-    still.current = setTimeout(() => setMoving(false), STILL_MS);
+    standStillIn(STILL_MS);
   };
   const go = (to: number) => {
     const box = scroller.current;
@@ -216,13 +224,16 @@ export function Feed({
       // A locked phone draws nothing, so no scrolling would say that the feed stands elsewhere.
       box.scrollTop = to * box.clientHeight;
       setPlace(to);
-      setMoving(false);
+      standStill();
       setLapped(null);
       return;
     }
+    goal.current = to;
+    standStillIn(BEGIN_MS);
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
     box.scrollTo({ top: to * box.clientHeight, behavior: calm ? "auto" : "smooth" });
   };
+  const move = (by: 1 | -1) => go((goal.current ?? at) + by);
 
   const hear = (full: boolean) => {
     if (heard === null) return;
@@ -287,7 +298,7 @@ export function Feed({
   }, [items]);
   useEffect(() => {
     if (taken === null) return;
-    const timer = setTimeout(() => setTaken(null), UNDO_MS);
+    const timer = setTimeout(() => setTaken(null), SAID_MS);
     return () => clearTimeout(timer);
   }, [taken]);
 
@@ -296,11 +307,13 @@ export function Feed({
     // React also brings here what somebody types in a sheet over the feed.
     if (!(event.target instanceof Node && event.currentTarget.contains(event.target))) return;
     const onButton = event.target instanceof Element && event.target.closest("button, a, summary");
+    // A key that is held down goes on from the track on the screen, or it would run through the feed.
+    const step = (by: 1 | -1) => (event.repeat ? go(at + by) : move(by));
     const keys: Record<string, () => void> = {
-      ArrowDown: () => go(at + 1),
-      PageDown: () => go(at + 1),
-      ArrowUp: () => go(at - 1),
-      PageUp: () => go(at - 1),
+      ArrowDown: () => step(1),
+      PageDown: () => step(1),
+      ArrowUp: () => step(-1),
+      PageUp: () => step(-1),
       Home: () => go(0),
       ...(onButton ? {} : { " ": () => theSound().toggle() }),
       f: () => hear(!sound.full),
@@ -316,6 +329,8 @@ export function Feed({
   const openDownload = (entryId: string) => {
     // The first day may be over since the page was made. The server looks again anyway.
     if (access.state === "new_account" && access.until <= new Date()) setAccess({ state: "open" });
+    // What started before is over, and the window begins anew. What failed says why there.
+    if (hasStarted(downloads.steps.get(entryId))) downloads.forget(entryId);
     setSheet({ what: "download", entryId });
   };
   const answerAsk = (entryId: string, state: "asked" | "open", waited: boolean) => {
@@ -328,19 +343,29 @@ export function Feed({
       shown?.what === "more" && shown.entryId === entryId ? { what: "download", entryId } : shown,
     );
   };
-  // A download that failed after its window was closed would end without a word.
-  const lost = items.find(({ entryId, track }) => {
+  // A download that ended after its window was closed would do so without a word.
+  const unseen = items.flatMap(({ entryId, track }) => {
     const step = downloads.steps.get(entryId);
     const isSeen = sheet?.what === "download" && sheet.entryId === entryId;
-    if (track === null || isSeen || step === undefined || step === "preparing") return false;
-    return typeof step === "string" || "refused" in step;
-  })?.track;
-  const step = (to: number, name: "previous" | "next", icon: "up" | "down"): ReactNode => (
+    const isOver = step !== undefined && step !== "preparing";
+    return track !== null && !isSeen && isOver ? [{ track, started: hasStarted(step) }] : [];
+  });
+  const lost = unseen.find(({ started }) => !started)?.track;
+  // It waits while something else is said there.
+  const came = taken || lost ? undefined : unseen.find(({ started }) => started)?.track;
+  const forgetDownload = useEffectEvent(downloads.forget);
+  const cameId = came?.entryId;
+  useEffect(() => {
+    if (cameId === undefined) return;
+    const timer = setTimeout(() => forgetDownload(cameId), SAID_MS);
+    return () => clearTimeout(timer);
+  }, [cameId]);
+  const stepButton = (by: 1 | -1, name: "previous" | "next", icon: "up" | "down"): ReactNode => (
     <button
       type="button"
       aria-label={t(name)}
-      disabled={to < 0 || to > items.length}
-      onClick={() => go(to)}
+      disabled={at + by < 0 || at + by > items.length}
+      onClick={() => move(by)}
       className="grid size-13 place-items-center border border-foreground/20 bg-background/80 hover:text-primary-ink focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:opacity-40"
     >
       <PixelIcon name={icon} className="size-5" />
@@ -427,8 +452,8 @@ export function Feed({
           "sr-only end-7 top-1/2 z-10 grid gap-3 focus-within:not-sr-only focus-within:absolute md:not-sr-only md:absolute md:-translate-y-1/2",
         )}
       >
-        {step(at - 1, "previous", "up")}
-        {step(at + 1, "next", "down")}
+        {stepButton(-1, "previous", "up")}
+        {stepButton(1, "next", "down")}
       </div>
       <div
         role="status"
@@ -467,6 +492,8 @@ export function Feed({
               {t("download.dismiss")}
             </button>
           </>
+        ) : came ? (
+          <span className="py-3 wrap-anywhere">{t("download.came", { track: came.title })}</span>
         ) : notice && !swiped ? (
           <span className="py-3">{notice}</span>
         ) : null}
@@ -476,8 +503,8 @@ export function Feed({
           track={heard}
           full={sound.full}
           playing={sound.playing}
-          previous={at > 0 ? () => go(at - 1) : null}
-          next={at < items.length - 1 ? () => go(at + 1) : null}
+          previous={at > 0 ? () => move(-1) : null}
+          next={at < items.length - 1 ? () => move(1) : null}
         />
       ) : null}
       {inSheet ? (
@@ -487,7 +514,8 @@ export function Feed({
             track={inSheet}
             open={sheet?.what === "more"}
             onClose={closeSheet}
-            onHide={() => void hide(inSheet)}
+            // The Top 10 is the same for everybody (ADR-0008), so nothing can leave it for one listener.
+            onHide={view.order === "top" ? null : () => void hide(inSheet)}
             listenerName={listenerName}
             onAnswer={(state, waited) => answerAsk(inSheet.entryId, state, waited)}
             onDownload={() => openDownload(inSheet.entryId)}

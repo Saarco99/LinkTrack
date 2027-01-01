@@ -288,6 +288,13 @@ test("the Top 10 shows places, and says how they are worked out", async () => {
   await listener.reload();
   const card = inFeed(listener, "Night Drive");
   await expect(card.getByText("Place 1", { exact: true })).toBeVisible();
+  // The same ten for everybody, so nobody takes one out.
+  await card.getByRole("button", { name: "More for Night Drive" }).click();
+  const more = listener.getByRole("dialog");
+  await expect(more.getByRole("button", { name: "Share" })).toBeVisible();
+  await expect(more.getByRole("button", { name: /^Not for me/ })).toHaveCount(0);
+  await shot(listener, "top-more");
+  await listener.keyboard.press("Escape");
   await listener.getByRole("feed").press("ArrowDown");
   await expect(listener.getByRole("heading", { name: "That was the Top 10" })).toBeInViewport();
   await expect(listener.getByText(/^Worked out every hour, the last time/)).toBeVisible();

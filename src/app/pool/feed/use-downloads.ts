@@ -13,6 +13,9 @@ export type DownloadStep =
   | "failed"
   | "gone";
 
+export const hasStarted = (step: DownloadStep | undefined): boolean =>
+  typeof step === "object" && "file" in step;
+
 /** The browser keeps the page: the answer is a file, and one that fails is no new page. */
 function save(file: string) {
   const link = document.createElement("a");

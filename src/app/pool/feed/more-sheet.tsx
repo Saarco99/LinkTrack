@@ -14,25 +14,29 @@ import { FeedSheet } from "./feed-sheet";
 
 function Share({ track }: { track: FeedTrack }) {
   const t = useTranslations("pool.feed.share");
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<boolean | null>(null);
   const copy = useRef<HTMLButtonElement>(null);
+  const link = useRef<HTMLParagraphElement>(null);
   useEffect(() => copy.current?.focus(), []);
   // Neither the title nor the artist: whoever gets the link has no account yet.
   const url = `${window.location.origin}/pool?track=${track.entryId}`;
+  const onCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+    } catch {
+      // Refused, or a browser without it: the link is marked, ready to be copied by hand.
+      if (link.current) window.getSelection()?.selectAllChildren(link.current);
+      setCopied(false);
+    }
+  };
   return (
     <section className="flex flex-col items-start gap-3">
-      <p className="w-full border bg-background p-3 text-sm wrap-anywhere">{url}</p>
+      <p ref={link} className="w-full border bg-background p-3 text-sm wrap-anywhere">
+        {url}
+      </p>
       <div className="flex flex-wrap gap-3">
-        <Button
-          ref={copy}
-          type="button"
-          onClick={() =>
-            void navigator.clipboard.writeText(url).then(
-              () => setCopied(true),
-              () => undefined,
-            )
-          }
-        >
+        <Button ref={copy} type="button" onClick={() => void onCopy()}>
           {t("copy")}
         </Button>
         {"share" in navigator ? (
@@ -45,8 +49,8 @@ function Share({ track }: { track: FeedTrack }) {
           </Button>
         ) : null}
       </div>
-      <p role="status" className="text-sm text-success empty:hidden">
-        {copied ? t("copied") : null}
+      <p role="status" className={cn("text-sm empty:hidden", copied && "text-success")}>
+        {copied === null ? null : t(copied ? "copied" : "copyFailed")}
       </p>
       <p className="text-sm text-muted-foreground">{t("text")}</p>
     </section>
@@ -87,7 +91,8 @@ export function MoreSheet({
   track: FeedTrack;
   open: boolean;
   onClose: () => void;
-  onHide: () => void;
+  /** Null where a track cannot be taken out. */
+  onHide: (() => void) | null;
   listenerName: string;
   onAnswer: (state: "asked" | "open", waited: boolean) => void;
   onDownload: () => void;
@@ -158,6 +163,13 @@ export function MoreSheet({
           onCancel={back}
         />
       ) : null}
+      {place === null && (track.version || track.artist) ? (
+        // In the feed, a long one is cut after two lines.
+        <p className="-mt-3 wrap-anywhere text-muted-foreground">
+          {track.version ? <span className="block">{track.version}</span> : null}
+          {track.artist ? <span className="block">{track.artist}</span> : null}
+        </p>
+      ) : null}
       {place === null ? (
         <ul ref={rows} className="flex flex-col divide-y border-t">
           {track.own ? (
@@ -194,7 +206,7 @@ export function MoreSheet({
             </li>
           ) : null}
           {row("share", "share", t("share.button"))}
-          {track.own ? null : (
+          {track.own || onHide === null ? null : (
             <li>
               <button type="button" onClick={onHide} className={cn(ROW, PRESS)}>
                 <Words icon="hide" hint={t("hideHint")}>

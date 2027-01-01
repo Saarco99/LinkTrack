@@ -151,7 +151,8 @@ export function Slide({
               </span>
               {silent ? (
                 <span className={cn(styles.tap, "bg-background px-3 py-2 font-pixel text-sm")}>
-                  {t("tap")}
+                  <span className="pointer-coarse:hidden">{t("click")}</span>
+                  <span className="hidden pointer-coarse:inline">{t("tap")}</span>
                 </span>
               ) : null}
             </span>

@@ -289,6 +289,42 @@ test("a copy that fails behind a closed window is still told, and starts only on
   await listener.unroute("**/download");
 });
 
+test("a copy that is ready behind a closed window says so, and the window begins anew", async () => {
+  await openFeed(listener);
+  const sheet = downloadSheet();
+  const start = sheet.getByRole("button", { name: "Download", exact: true });
+  const came = listener.getByText(`The download of ${TRACK} has started.`);
+  for (const then of ["open the window again", "wait"]) {
+    let finish = () => {};
+    const wait = new Promise<void>((resolve) => (finish = resolve));
+    await listener.route("**/download", async (route) => {
+      await wait;
+      await route.continue();
+    });
+    await downloadButton().click();
+    await expect(start).toBeVisible();
+    await start.click();
+    await expect(sheet.getByText(/^Your copy is being made/)).toBeVisible();
+    await listener.keyboard.press("Escape");
+    await expect(sheet).toHaveCount(0);
+    await expect(came).toHaveCount(0);
+    const file = listener.waitForEvent("download");
+    finish();
+    await file;
+    await expect(came).toBeVisible();
+    await shot(listener, "came");
+    if (then === "wait") await expect(came).toHaveCount(0, { timeout: 12_000 });
+    else {
+      await downloadButton().click();
+      await expect(start).toBeVisible();
+      await expect(sheet.getByText("Your download has started.")).toHaveCount(0);
+      await listener.keyboard.press("Escape");
+      await expect(came).toHaveCount(0);
+    }
+    await listener.unroute("**/download");
+  }
+});
+
 test("nobody means nobody from that moment, also for an address that was given out", async () => {
   await openFeed(listener);
   await downloadButton().click();

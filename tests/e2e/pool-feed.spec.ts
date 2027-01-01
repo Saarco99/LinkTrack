@@ -254,6 +254,12 @@ test("the first press plays, and a swipe brings the next track or the one before
   await expect(phone.getByRole("feed")).toBeFocused();
   await expectOnScreen(phone, "Night Drive Extended mix");
   await shot(phone, "first-phone");
+  // The title stands right under the cover, also on a tall phone.
+  const coverBox = (await first.locator("[class*=cover]").first().boundingBox())!;
+  const titleBox = (await first.getByRole("heading").boundingBox())!;
+  const gap = titleBox.y - (coverBox.y + coverBox.height);
+  expect(gap).toBeGreaterThan(0);
+  expect(gap).toBeLessThan(24);
 
   await first.getByText("Tap to listen").click();
   await expectSound(phone, nightDrive);
@@ -300,6 +306,8 @@ test("the first press plays, and a swipe brings the next track or the one before
 test("the keyboard, the wheel and the buttons move the feed as well", async () => {
   await openFeed(computer);
   await expectOnScreen(computer, "Night Drive Extended mix");
+  await expect(inFeed(computer, "Night Drive").getByText("Click to listen")).toBeVisible();
+  await expect(inFeed(computer, "Night Drive").getByText("Tap to listen")).toBeHidden();
   await computer.keyboard.press("Space");
   await expectSound(computer, nightDrive);
   await computer.keyboard.press("ArrowDown");
@@ -336,6 +344,113 @@ test("the keyboard, the wheel and the buttons move the feed as well", async () =
   await computer.keyboard.press("Space");
   await expectSilence(computer);
   await expectOneAtATime(computer);
+});
+
+test("each quick press of an arrow moves one track, and a held one does not run away", async () => {
+  /** Presses this far apart, in the page itself: a test's own way there takes longer. */
+  const press = (key: string, apart: number, repeat = false) =>
+    computer.evaluate(
+      async (how) => {
+        const feed = document.querySelector('[role="feed"]')!;
+        const options = { key: how.key, bubbles: true, cancelable: true, repeat: how.repeat };
+        feed.dispatchEvent(new KeyboardEvent("keydown", options));
+        if (how.apart > 0) await new Promise((done) => setTimeout(done, how.apart));
+        feed.dispatchEvent(new KeyboardEvent("keydown", options));
+      },
+      { key, apart, repeat },
+    );
+  await openFeed(computer);
+  for (const apart of [0, 40, 80]) {
+    await expectOnScreen(computer, "Night Drive Extended mix");
+    await press("ArrowDown", apart);
+    await expectOnScreen(computer, "Low Tide");
+    await computer.waitForTimeout(400);
+    await press("ArrowUp", apart);
+    await expectOnScreen(computer, "Night Drive Extended mix");
+    await computer.waitForTimeout(400);
+  }
+  await press("ArrowDown", 0, true);
+  await expectOnScreen(computer, "Glasshouse");
+  await computer.waitForTimeout(400);
+  await expectOnScreen(computer, "Glasshouse");
+});
+
+test("the next short waits until the first one is heard", async () => {
+  const asked: string[] = [];
+  let send = () => {};
+  const held = new Promise<void>((resolve) => (send = resolve));
+  await phone.route("**/pool/tracks/*/audio?*", async (route) => {
+    const entryId = route.request().url().includes(nightDrive) ? "first" : "next";
+    asked.push(entryId);
+    if (entryId === "first") await held;
+    await route.continue();
+  });
+  await openFeed(phone);
+  await inFeed(phone, "Night Drive").getByRole("button", { name: "Play Night Drive" }).click();
+  await expect.poll(() => asked).toContain("first");
+  await phone.waitForTimeout(500);
+  expect(asked).not.toContain("next");
+  send();
+  await expectSound(phone, nightDrive);
+  // And then it is ready before somebody swipes.
+  await expect.poll(() => asked).toContain("next");
+  await phone.unroute("**/pool/tracks/*/audio?*");
+});
+
+test("a track that was paused stays silent after a look at the inbox", async () => {
+  await openFeed(phone);
+  const track = inFeed(phone, "Night Drive");
+  await track.getByRole("button", { name: "Play Night Drive" }).click();
+  await expectSound(phone, nightDrive);
+  const inbox = phone.getByRole("banner").getByRole("link", { name: /^Inbox/ });
+  const look = async () => {
+    await inbox.click();
+    await expect(phone.getByRole("heading", { name: "Inbox" })).toBeVisible();
+    await expectSilence(phone);
+    await phone.goBack();
+    await expectOnScreen(phone, "Night Drive Extended mix");
+  };
+  // One that plays goes on, and a paused one waits for a press.
+  await look();
+  await expectSound(phone, nightDrive);
+  await track.getByRole("button", { name: "Pause Night Drive" }).click();
+  await expectSilence(phone);
+  await look();
+  await phone.waitForTimeout(700);
+  await expectSilence(phone);
+  await expect(track.getByRole("button", { name: "Play Night Drive" })).toBeVisible();
+  await swipe(phone);
+  await expectOnScreen(phone, "Glasshouse");
+  await expectSound(phone, glasshouse);
+});
+
+test("the sound comes back with the connection, unless somebody paused", async () => {
+  await openFeed(computer);
+  await computer.keyboard.press("Space");
+  await expectSound(computer, nightDrive);
+  const swipeAway = async () => {
+    await computer.context().setOffline(true);
+    for (const title of ["Glasshouse", "Low Tide"]) {
+      await computer.keyboard.press("ArrowDown");
+      await expectOnScreen(computer, title);
+      await computer.waitForTimeout(300);
+    }
+    await expect(
+      inFeed(computer, "Low Tide").getByText("This track did not load. Press Play to try again."),
+    ).toBeVisible();
+    await expectSilence(computer);
+  };
+  await swipeAway();
+  await computer.context().setOffline(false);
+  await expectSound(computer, lowTide);
+  await expect(inFeed(computer, "Low Tide").getByText("This track did not load.")).toHaveCount(0);
+
+  // Somebody who never pressed Play hears nothing.
+  await openFeed(computer);
+  await swipeAway();
+  await computer.context().setOffline(false);
+  await computer.waitForTimeout(700);
+  await expectSilence(computer);
 });
 
 test("the short begins again at its end, with a file of its own and without", async () => {
@@ -536,6 +651,7 @@ test("sharing gives the address of the track, and nothing else", async () => {
     /^Not for me/,
     /^Report/,
   ]);
+  await expect(more.getByText("Mira Sol")).toBeVisible();
   await shot(phone, "more-phone");
   const share = more.getByRole("button", { name: "Share" });
   await share.press("Enter");
@@ -554,6 +670,14 @@ test("sharing gives the address of the track, and nothing else", async () => {
   expect(await phone.evaluate(() => (window as unknown as { shared: unknown[] }).shared)).toEqual([
     { url: address },
   ]);
+  // A browser that does not let the page copy: it says so, and marks the link.
+  await phone.evaluate(() => {
+    navigator.clipboard.writeText = () => Promise.reject(new DOMException("no", "NotAllowedError"));
+  });
+  await more.getByRole("button", { name: "Copy the link" }).click();
+  await expect(more.getByText(/^That did not work\. The link above is marked/)).toBeVisible();
+  expect(await phone.evaluate(() => String(getSelection()))).toBe(address);
+  await shot(phone, "copy-failed-phone");
   await phone.setViewportSize(SMALL_PHONE);
   await expect
     .poll(() => phone.evaluate(() => document.documentElement.scrollWidth - window.innerWidth))
@@ -675,6 +799,7 @@ test("a listener reads three numbers, and the artist all of them, without a name
   await expectOnScreen(artist, "Night Drive Extended mix");
   const own = inFeed(artist, "Night Drive");
   await expect(own.getByText("8 listeners")).toBeVisible();
+  await expect(own.getByText("Would play", { exact: true })).toBeVisible();
   // Nothing to press on their own track.
   await expect(own.getByRole("button", { name: /Like|I'd play it|Message/ })).toHaveCount(0);
   await own.getByRole("button", { name: "See all numbers" }).click();
