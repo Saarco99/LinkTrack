@@ -17,7 +17,8 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: t("metaTitle"),
     robots: { index: false, follow: false },
-    referrer: "no-referrer",
+    // Not "no-referrer": listenResponseHeaders says why.
+    referrer: "same-origin",
   };
 }
 

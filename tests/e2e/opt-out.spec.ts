@@ -154,6 +154,23 @@ test("a recipient opts out from the confirmation page linked in the email", asyn
   for (const row of rows) expect(row.value).not.toContain("avery");
 });
 
+test("a press before the page's scripts are there opts out as well", async ({ page }) => {
+  const { workspaceId, token } = await seedRecipient({ expired: false });
+  // As on a slow phone: the page is there, and its scripts are still on the way.
+  await page.route(/\/_next\/static\/.*\.js/, () => {});
+  await page.goto(`/l/${token}/opt-out`, { waitUntil: "commit" });
+  const answer = page.waitForResponse((response) => response.request().method() === "POST");
+  await page.getByRole("button", { name: "Stop messages" }).click();
+  expect((await answer).status()).toBe(200);
+  await expect(
+    page.getByRole("heading", { name: "You will not receive more messages" }),
+  ).toBeVisible();
+  expect((await suppressionRows(workspaceId)).map(({ channel }) => channel)).toEqual([
+    "email",
+    "soundcloud",
+  ]);
+});
+
 test("an opt-out shows to the artist and to the person", async ({ page, browser, baseURL }) => {
   const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
   const { token } = await seedRecipient({ expired: false, workspaceId });

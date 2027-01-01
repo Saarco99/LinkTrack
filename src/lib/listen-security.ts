@@ -59,13 +59,25 @@ export function listeningPageCsp(nonce: string, { dev }: { dev: boolean }): stri
   ].join("; ");
 }
 
-/** Sent with every listening response, pages and media alike. */
+/** Sent with every listening response, pages and media alike, except what an opt-out page changes. */
 export const LISTEN_RESPONSE_HEADERS: Readonly<Record<string, string>> = {
   // The URL holds the token: never hand it to another site.
   "Referrer-Policy": "no-referrer",
   "X-Robots-Tag": "noindex, nofollow, noarchive",
   "X-Content-Type-Options": "nosniff",
 };
+
+const OPT_OUT_PAGE = /^\/[lc]\/[^/]+\/opt-out\/?$/;
+
+/**
+ * An opt-out page names its origin to this server. Until its scripts are there
+ * the browser sends the form by itself, and under "no-referrer" it does so with
+ * `Origin: null`, which Next.js refuses. Other sites still get nothing.
+ */
+export const listenResponseHeaders = (pathname: string): Readonly<Record<string, string>> =>
+  OPT_OUT_PAGE.test(pathname)
+    ? { ...LISTEN_RESPONSE_HEADERS, "Referrer-Policy": "same-origin" }
+    : LISTEN_RESPONSE_HEADERS;
 
 /** Shared track reports (`/r/[token]`): read-only, so stricter still. */
 export const REPORT_PATH_PREFIX = "/r/";

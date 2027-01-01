@@ -14,8 +14,8 @@ import {
   CATALOG_PATH_PREFIX,
   LISTEN_PATH_PREFIX,
   LISTEN_RATE_LIMITS,
-  LISTEN_RESPONSE_HEADERS,
   listeningPageCsp,
+  listenResponseHeaders,
   listenRouteKind,
   NONCE_HEADER,
   REPORT_PATH_PREFIX,
@@ -79,7 +79,8 @@ function recipientRequest(
   kind: ListenRouteKind,
   cspFor: (nonce: string, options: { dev: boolean }) => string,
 ): NextResponse {
-  const refused = tooManyRequests(listenLimiters[kind], request, LISTEN_RESPONSE_HEADERS);
+  const headers = listenResponseHeaders(request.nextUrl.pathname);
+  const refused = tooManyRequests(listenLimiters[kind], request, headers);
   if (refused) return refused;
 
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
@@ -89,7 +90,7 @@ function recipientRequest(
   requestHeaders.set(NONCE_HEADER, nonce);
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set("Content-Security-Policy", csp);
-  for (const [name, value] of Object.entries(LISTEN_RESPONSE_HEADERS)) {
+  for (const [name, value] of Object.entries(headers)) {
     response.headers.set(name, value);
   }
   return response;
