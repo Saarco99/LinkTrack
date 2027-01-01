@@ -18,6 +18,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import { REPORT_REASONS } from "../../domain/pool-reports";
 import { POOL_DOWNLOAD_FILES, POOL_DOWNLOADS } from "../../domain/pool-download";
 import type { StoredFeedTotals } from "../../domain/pool-for-you";
 import { POOL_NEWS_KINDS } from "../../domain/pool-news";
@@ -89,8 +90,10 @@ export const poolEntry = pgTable(
     /** Taken out by an admin, with the reason the artist reads. Only an admin puts it back. */
     removedAt: timestamp({ withTimezone: true }),
     removedReason: text(),
-    /** Who said "I made this or have the right to share it", at `starts_at`. */
+    /** Who agreed to the statement about the rights and AI, at `starts_at`. */
     rightsConfirmedBy: uuid().references(() => user.id, { onDelete: "set null" }),
+    /** Which text it was (domain/pool.ts). 1 is about the rights alone. */
+    statementVersion: smallint().notNull().default(1),
     // What listeners who left had added, as plain totals: the artist's numbers
     // stay, and nothing about the person does.
     goneListeners: integer().notNull().default(0),
@@ -451,12 +454,7 @@ export const poolInboxEmail = pgTable(
   (table) => [unique("pool_inbox_email_off_key_key").on(table.offKey)],
 );
 
-export const poolReportReason = pgEnum("pool_report_reason", [
-  "not_theirs",
-  "illegal",
-  "misleading",
-  "other",
-]);
+export const poolReportReason = pgEnum("pool_report_reason", REPORT_REASONS);
 export const poolReportDecision = pgEnum("pool_report_decision", ["taken_out", "kept"]);
 
 /** A message in a report, without a name. */

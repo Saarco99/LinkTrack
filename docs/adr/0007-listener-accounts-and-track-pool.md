@@ -41,7 +41,7 @@ This is the written exception to "every domain table has a `workspaceId`" (CLAUD
 | Table | Belongs to | Notes |
 |---|---|---|
 | `listener_profile` | the user | deleted with the account |
-| `pool_entry` | the workspace | track, genres, title at that time, starts, ends, taken out (when, by the artist or by an admin with the reason), who confirmed the rights and when, and the totals of deleted listeners |
+| `pool_entry` | the workspace | track, genres, title at that time, starts, ends, taken out (when, by the artist or by an admin with the reason), who agreed to the statement about the rights and AI, when, and which text it was, and the totals of deleted listeners |
 | `pool_listen` | the user, for an entry | one row per listener, entry and day (UTC): bytes sent, for the daily limits, and the longest listen of one visit that day, whether it was a play, how far it went, and whether the totals have it already |
 | `pool_reaction` | the user, for an entry | like, "I'd play it" and "Let this artist contact me", with the moment, the comment to the artist, and whether an admin deleted one; no row without any of them |
 | `pool_report` | the user, for an entry | about the track or about a comment (with its words at that time): reason, the reporter's words, decision, dates. A report about a track stays without a name when the reporter leaves |
@@ -58,6 +58,7 @@ This is the written exception to "every domain table has a `workspaceId`" (CLAUD
 ### 4. Getting in and out of the pool
 
 - A track gets in only when the artist presses "Put in the pool" and confirms that they made it or have the right to share it. No campaign, release date or plan does it for them.
+- **People made the music** (2027-01-01, #365). Music made wholly or for the most part by AI is not allowed in the pool; AI as a small helper, like for mixing or splitting stems, is fine. The artist agrees to it in the same statement as the rights. `pool_entry.statement_version` says which text it was; another meaning is another number. A track that went in before the rule stays until its time is over, and its artist is asked at the next stay.
 - **Only uploaded files.** A SoundCloud player would show the track's private address. A file on Dropbox can be replaced or removed after the artist confirmed the rights, and LinkTrack would not notice.
 - **An upload may be replaced while the track is in the pool**, for example with a corrected master, and listeners get the new file. The artist confirmed the rights to the track, not to one file.
 - The pool only ever sends the lighter MP3 copy, or the upload itself when that is an MP3, with whatever the artist wrote in the file's tags. A WAV, FLAC or AIFF can go in once its copy is made.
@@ -95,6 +96,7 @@ Points per **listener**, not per play, over the last 7 days (today and the six d
 
 - Every track and comment has a **Report** button from the day the first track is in the pool. Listeners report tracks. Only the artist reads a comment, so only the artist reports one. The admin area can take out, put back, and block an account from the pool.
 - The person who reported gets a confirmation and the decision by email. The artist gets the reason and how to object, by email and on the track's page. The artist never learns who reported. A new report sends the admins an email.
+- **"This sounds made by AI"** is a reason of its own (#365). No number of reports takes a track out: an admin listens, and the admin page says that the sound proves nothing and that the artist can be asked first. There is no program that detects AI music: it is never certain, and it would send unreleased music to another company.
 - One open report per listener and track, and at most 10 a day for one listener (`src/server/domain/pool-reports.ts`).
 - **A decision is about the track, not about one stay.** A report may be read after the stay it was about, when the track is in the pool again. A track an admin took out cannot go in until an admin puts it back; its old end stays.
 - An admin can play a track only when somebody reported it, and nothing else of an artist's music.
@@ -124,6 +126,8 @@ On 2026-12-29 the maintainer added:
 3. Listeners are at least 16.
 4. The genre list above, with Minimal house added to the first proposal.
 5. The pool starts with `testers`, before it opens to everybody.
+
+On 2027-01-01 the maintainer added the rule about AI music (#365): not allowed when AI made all or most of it, fine as a small helper.
 
 ## Consequences
 

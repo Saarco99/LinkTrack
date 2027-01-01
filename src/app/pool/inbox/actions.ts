@@ -9,7 +9,7 @@ import { processState } from "@/lib/process-state";
 import { createRateLimiter } from "@/lib/rate-limit";
 import { findInbox, type InboxOwner } from "@/server/auth/session";
 import { messageSchema } from "@/server/domain/pool-message";
-import { REPORT_FIELDS, reportSchema } from "@/server/domain/pool-reports";
+import { REPORT_FIELDS, messageReportSchema } from "@/server/domain/pool-reports";
 import {
   answerDownload,
   blockChat,
@@ -189,7 +189,7 @@ export async function reportMessageAction(
   });
   const message = id.safeParse(messageId);
   if (!who || !message.success) return problem("gone");
-  const parsed = reportSchema.safeParse(input);
+  const parsed = messageReportSchema.safeParse(input);
   if (!parsed.success) {
     return { status: "error", values, fieldErrors: fieldErrorsOf(parsed.error), problem: null };
   }

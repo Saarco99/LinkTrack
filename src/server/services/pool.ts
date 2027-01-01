@@ -19,7 +19,12 @@ import { processState } from "@/lib/process-state";
 import { createRateLimiter } from "@/lib/rate-limit";
 import { AUDIO_CONTENT_TYPES } from "@/server/domain/audio";
 import { GENRES, knownGenres, type Genre } from "@/server/domain/genres";
-import { POOL_REST_DAYS, poolTracksAllowed, type PutInPoolInput } from "@/server/domain/pool";
+import {
+  POOL_REST_DAYS,
+  STATEMENT_VERSION,
+  poolTracksAllowed,
+  type PutInPoolInput,
+} from "@/server/domain/pool";
 import {
   POOL_DOWNLOAD_FILES,
   POOL_DOWNLOADS,
@@ -308,8 +313,8 @@ async function soundOf(reader: Reader, workspaceId: string, trackId: string) {
 export type PutInPoolResult = { ok: true } | { ok: false; code: PoolProblem | "not_found" };
 
 /**
- * Puts a track in the pool. The artist pressed the button and confirmed the
- * rights; nothing else ever calls this. The rows of every workspace that
+ * Puts a track in the pool. The artist pressed the button and agreed to the
+ * statement (`putInPoolSchema`); nothing else ever calls this. The rows of every workspace that
  * shares the allowance are locked, so that two presses at once cannot pass the
  * plan's number or make two entries.
  */
@@ -360,6 +365,7 @@ export async function putInPool(
       downloads: input.downloads ?? POOL_DOWNLOADS[0],
       downloadFile: input.downloadFile ?? POOL_DOWNLOAD_FILES[0],
       rightsConfirmedBy: input.userId,
+      statementVersion: STATEMENT_VERSION,
     });
     return { ok: true };
   });

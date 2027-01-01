@@ -18,6 +18,10 @@ You must be at least [[minimum age]] years old. Give a real email address, keep 
 
 You keep every right to the tracks, pictures and texts you add. You allow us to store them and to play or deliver them to the people you send them to, only so that LinkTrack can work. Add only music you are allowed to share.
 
+## Music in the track pool
+
+[[Keep this part only if the track pool is open on your site.]] The pool is for music that people made. Music made wholly or for the most part by AI is not allowed there. AI as a small helper, like for mixing or splitting stems, is fine. You confirm this when you put a track in. Listeners can report a track, and a person decides, never a program. If we take your track out, we tell you why and how to answer.
+
 ## Sending fairly
 
 Send only to people who are likely to want your music. Do not:

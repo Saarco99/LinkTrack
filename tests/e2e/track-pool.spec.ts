@@ -46,6 +46,23 @@ async function shot(page: Page, name: string) {
   await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
 }
 
+/** The whole page on a phone, a small phone, a computer, and from right to left. */
+async function shotEverywhere(page: Page, name: string) {
+  if (!SHOTS) return;
+  // So tall that the bars at the top and the bottom cover nothing.
+  const height = 3600;
+  await page.setViewportSize({ width: PHONE.width, height });
+  await shot(page, `${name}-phone`);
+  await page.evaluate(() => (document.documentElement.dir = "rtl"));
+  await shot(page, `${name}-rtl`);
+  await page.evaluate(() => (document.documentElement.dir = "ltr"));
+  await page.setViewportSize({ width: 320, height });
+  await shot(page, `${name}-small`);
+  await page.setViewportSize({ width: 1280, height });
+  await shot(page, `${name}-computer`);
+  await page.setViewportSize(PHONE);
+}
+
 /** Presses "More" on the track, and gives the window. Its name changes with the place in it. */
 async function openMore(page: Page, title: string) {
   await inFeed(page, title)
@@ -89,7 +106,7 @@ test("an empty pool says so, and a track without a file cannot go in", async () 
   await expect(row.getByRole("button", { name: "Put in the pool" })).toHaveCount(0);
 });
 
-test("the artist puts a track in, after confirming the rights", async () => {
+test("the artist puts a track in, after confirming the rights and the rule about AI", async () => {
   await artist.setViewportSize(PHONE);
   await artist.locator('input[type="file"]').setInputFiles({
     name: "night-drive.wav",
@@ -110,11 +127,12 @@ test("the artist puts a track in, after confirming the rights", async () => {
   await row.getByRole("radio", { name: /Everybody in the pool/ }).check();
   await fitsPhone(artist);
   await artist.setViewportSize(PHONE);
-  await shot(artist, "artist-form");
+  await shotEverywhere(artist, "artist-form");
   await row.getByRole("button", { name: "Put in the pool" }).click();
 
-  // Error state: the rights are missing, and what was chosen stays.
-  const rights = row.getByRole("checkbox", { name: /I own the rights/ });
+  // Error state: the statement is missing, and what was chosen stays.
+  const rights = row.getByRole("checkbox", { name: /I own the rights.*not AI/ });
+  await expect(rights).toHaveAccessibleDescription(/AI as a small helper.*is fine/);
   await expect(rights).toBeFocused();
   await expect(row.getByText("This field is required.")).toBeVisible();
   await expect(row.getByLabel("Second genre (optional)")).toHaveValue("techno");
@@ -391,7 +409,8 @@ test("a listener reports it, an admin takes it out and puts it back", async ({ b
   await fitsPhone(listener);
   await listener.setViewportSize(PHONE);
   await shot(listener, "report-form");
-  await more.getByLabel("Tell us more").fill("This is by Lena Hart.");
+  await more.getByLabel("What is wrong?").selectOption({ label: "This sounds made by AI" });
+  await more.getByLabel("Tell us more").fill("The voice never takes a breath.");
   await more.getByRole("button", { name: "Send report" }).click();
   const answer = more.getByText("Thank you, your report arrived.");
   await expect(answer).toBeVisible();
@@ -406,14 +425,19 @@ test("a listener reports it, an admin takes it out and puts it back", async ({ b
 
   const admin = await openPoolReports(browser);
   const reported = admin.getByRole("article").filter({ hasText: "Night Drive" });
-  await expect(reported.getByText("This is by Lena Hart.")).toBeVisible();
+  await expect(reported.getByText("This sounds made by AI")).toBeVisible();
+  await expect(reported.getByText("The voice never takes a breath.")).toBeVisible();
+  await expect(reported.getByText("How a track sounds proves nothing.")).toBeVisible();
+  // It went in after the artist agreed to the rule.
+  await expect(reported.getByText("This track went in before the rule")).toHaveCount(0);
+  // The report alone took nothing out.
   await expect(reported.getByText("In the pool now")).toBeVisible();
   await fitsPhone(admin);
-  await admin.setViewportSize({ width: 1280, height: 900 });
-  await shot(admin, "admin-pool");
+  await admin.setViewportSize(PHONE);
+  await shotEverywhere(admin, "admin-pool");
   await reported.getByRole("button", { name: "Take out of the pool" }).click();
   await expect(reported.getByLabel("Reason for the artist")).toBeFocused();
-  await reported.getByLabel("Reason for the artist").fill("Lena Hart made this track.");
+  await reported.getByLabel("Reason for the artist").fill("AI made most of this track.");
   await reported.getByRole("button", { name: "Take out of the pool" }).click();
   await expect(admin.getByText("No report is waiting.")).toBeVisible();
 
@@ -421,12 +445,15 @@ test("a listener reports it, an admin takes it out and puts it back", async ({ b
   await expect(listener.getByText("There are no tracks yet.")).toBeVisible();
   await artist.reload();
   const row = await openDisclosure(artist, "Track pool");
-  await expect(row.getByText("Why: Lena Hart made this track.")).toBeVisible();
+  await expect(row.getByText("Why: AI made most of this track.")).toBeVisible();
+  await expect(
+    row.getByRole("link", { name: "Do you think this is wrong? Tell us" }),
+  ).toBeVisible();
   await expect(row.getByRole("button", { name: "Keep it out" })).toBeVisible();
   await fitsPhone(artist);
   await artist.setViewportSize(PHONE);
   await shot(artist, "artist-removed");
-  await expect(row.getByText("This is by Lena Hart.")).toHaveCount(0);
+  await expect(row.getByText("The voice never takes a breath.")).toHaveCount(0);
 
   await admin.getByRole("link", { name: "Decided" }).click();
   await reported.getByRole("button", { name: "Put back" }).click();
@@ -564,7 +591,7 @@ test("the artist chooses the short before and after the track goes in", async ({
   await expect(row.getByRole("button", { name: "Hear the short" })).toBeVisible();
   await short.press("ArrowLeft");
 
-  // Error state: what was chosen stays when the rights are missing.
+  // Error state: what was chosen stays when the statement is missing.
   await row.getByRole("button", { name: "Put in the pool" }).click();
   await expect(row.getByText("This field is required.")).toBeVisible();
   await expect(short).toHaveValue(String(chosen));

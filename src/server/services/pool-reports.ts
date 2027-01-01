@@ -13,6 +13,7 @@ import {
   workspaceMember,
 } from "@/server/db/schema";
 import { AUDIO_CONTENT_TYPES } from "@/server/domain/audio";
+import { agreedToAiRule } from "@/server/domain/pool";
 import { REPORTS_A_DAY, type ReportInput, type ReportReason } from "@/server/domain/pool-reports";
 import { recordAdminAudit } from "@/server/repositories/admin-audit";
 import { listAlertAdmins } from "@/server/repositories/server-alerts";
@@ -131,6 +132,8 @@ export interface ReportedTrack {
   /** "in": listeners can hear it now. */
   state: "in" | "removed" | "gone";
   removedReason: string | null;
+  /** False for a track that went in before the rule: it may stay until its time is over. */
+  agreedToAiRule: boolean;
   hasAudio: boolean;
   openReports: number;
   reports: {
@@ -185,6 +188,7 @@ export async function listReportedTracks(input: {
         ownerEmail: user.email,
         isIn: sql<boolean>`coalesce(${canBeHeard}, false)`,
         removedReason: poolEntry.removedReason,
+        statementVersion: poolEntry.statementVersion,
         hasAudio: sql<boolean>`coalesce(${hasPlayableFile}, false)`,
       })
       .from(poolEntry)
@@ -243,6 +247,7 @@ export async function listReportedTracks(input: {
           row.ownerId && row.ownerEmail ? { userId: row.ownerId, email: row.ownerEmail } : null,
         state: row.removedReason !== null ? "removed" : row.isIn ? "in" : "gone",
         removedReason: row.removedReason,
+        agreedToAiRule: agreedToAiRule(row.statementVersion),
         hasAudio: row.hasAudio,
         openReports: waiting,
         reports: reports.filter((one) => one.trackId === trackId),

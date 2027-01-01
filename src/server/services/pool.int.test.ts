@@ -14,7 +14,12 @@ import {
 } from "@tests/integration/pool";
 import { db } from "@/server/db/client";
 import { poolEntry, poolListen, track, trackAudio, user } from "@/server/db/schema";
-import { ENTRY_BYTES_A_DAY, LISTENER_BYTES_A_DAY, type PutInPoolInput } from "@/server/domain/pool";
+import {
+  ENTRY_BYTES_A_DAY,
+  LISTENER_BYTES_A_DAY,
+  STATEMENT_VERSION,
+  type PutInPoolInput,
+} from "@/server/domain/pool";
 import { leavePool, listenerData, saveListenerProfile } from "./listeners";
 import {
   getPoolStanding,
@@ -109,6 +114,18 @@ describe("putting a track in the pool", () => {
     await daysPass(trackId, 30);
     expect(await put(artist, trackId)).toEqual({ ok: true });
     expect(await inPool(trackId)).toBe(true);
+  });
+
+  it("keeps which statement the artist agreed to, when and who", async () => {
+    const artist = await createArtist();
+    const trackId = await createUploaded(artist.workspaceId);
+    await put(artist, trackId);
+    const [stay] = await db().select().from(poolEntry);
+    expect(stay).toMatchObject({
+      statementVersion: STATEMENT_VERSION,
+      rightsConfirmedBy: artist.userId,
+    });
+    expect(Date.now() - stay!.startsAt.getTime()).toBeLessThan(60_000);
   });
 
   it("counts the rest from the moment it was taken out", async () => {

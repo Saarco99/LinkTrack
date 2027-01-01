@@ -38,7 +38,7 @@ export type PutInPoolState =
       problem: PoolProblem | "not_found" | null;
     };
 
-/** "Put in the pool": the artist chose the genres and the time, and confirmed the rights. */
+/** "Put in the pool": the artist chose the genres and the time, and agreed to the statement. */
 export async function putInPoolAction(
   trackId: string,
   _previous: PutInPoolState,

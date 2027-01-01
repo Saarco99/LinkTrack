@@ -8,12 +8,12 @@ import { Button } from "@/components/ui/button";
 import { useErrorText } from "@/components/use-error-text";
 import { useFirstError } from "@/components/use-first-error";
 import { GENRES, type Genre } from "@/server/domain/genres";
-import { DEFAULT_POOL_DAYS, POOL_DAYS } from "@/server/domain/pool";
+import { DEFAULT_POOL_DAYS, POOL_DAYS, STATEMENT_VERSION } from "@/server/domain/pool";
 import { DownloadFields } from "./download-fields";
 import type { PutInPoolState } from "./pool-actions";
 import { ShortPicker, type ShortTrack } from "./short-picker";
 
-/** Genres, time and rights. `suggested` comes from the genre typed for the track. */
+/** Genres, time and the statement about the rights and AI. `suggested` comes from the genre typed for the track. */
 export function PutInPoolForm({
   action,
   suggested,
@@ -98,9 +98,10 @@ export function PutInPoolForm({
       <p className="border-s-2 border-signal ps-3 text-sm">{t("warning")}</p>
       <CheckboxField
         id="rights"
-        value="yes"
+        value={STATEMENT_VERSION}
         label={t("rights")}
-        defaultChecked={values.rights === "yes"}
+        hint={t("rightsHint")}
+        defaultChecked={values.rights === String(STATEMENT_VERSION)}
         error={error("rights")}
       />
       <FormError
