@@ -14,10 +14,14 @@ export async function runPoolChart(deps: {
   workOutFeed: () => Promise<number | null>;
   logger: Logger;
 }): Promise<{ tracks: number | null }> {
-  await deps.tidy();
-  const tracks = await deps.workOut();
-  if (tracks !== null) deps.logger.info("pool chart worked out", { tracks });
-  const inFeed = await deps.workOutFeed();
-  if (inFeed !== null) deps.logger.info("pool feed totals worked out", { tracks: inFeed });
-  return { tracks };
+  try {
+    await deps.tidy();
+    const tracks = await deps.workOut();
+    if (tracks !== null) deps.logger.info("pool chart worked out", { tracks });
+    return { tracks };
+  } finally {
+    // The feed does not wait for what went wrong before.
+    const inFeed = await deps.workOutFeed();
+    if (inFeed !== null) deps.logger.info("pool feed totals worked out", { tracks: inFeed });
+  }
 }

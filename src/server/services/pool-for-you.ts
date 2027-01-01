@@ -134,19 +134,23 @@ export async function workOutFeedTotals(): Promise<number | null> {
     await db().delete(poolFeedTotals);
     return null;
   }
+  // Asked once: past midnight the sum may miss the last day, and then it has to
+  // stay under the old one, so that the next run adds up again.
+  const { rows } = await db().execute<{ day: string }>(sql`select ${today}::text as day`);
+  const day = rows[0]!.day;
   const [done] = await db()
     .select({ day: poolFeedTotals.day })
     .from(poolFeedTotals)
-    .where(eq(poolFeedTotals.day, today));
+    .where(eq(poolFeedTotals.day, day));
   if (done) return null;
   const totals = await readFeedTotals();
   await db().transaction(async (tx) => {
     // A second worker did the same a moment ago.
     await tx
       .insert(poolFeedTotals)
-      .values({ day: sql`${today}`, totals: storedTotals(totals) })
+      .values({ day, totals: storedTotals(totals) })
       .onConflictDoNothing();
-    await tx.delete(poolFeedTotals).where(lt(poolFeedTotals.day, today));
+    await tx.delete(poolFeedTotals).where(lt(poolFeedTotals.day, day));
   });
   return totals.tracks.size;
 }
