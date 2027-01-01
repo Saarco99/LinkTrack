@@ -91,14 +91,14 @@ jobs:
       - run: pnpm test:integration
 
   e2e-parts:
-    name: Browser tests (${{ matrix.part }} of 3)
+    name: Browser tests (${{ matrix.part }} of 6)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       # One failure does not hide what the other parts find.
       fail-fast: false
       matrix:
-        part: [1, 2, 3]
+        part: [1, 2, 3, 4, 5, 6]
     services:
       postgres:
         image: postgres:17-alpine
@@ -135,7 +135,7 @@ jobs:
       - run: pnpm build
         env:
           LINKTRACK_TEST_BUILD: "1"
-      - run: pnpm test:e2e --shard=${{ matrix.part }}/3
+      - run: pnpm test:e2e --shard=${{ matrix.part }}/6
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
