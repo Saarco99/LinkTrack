@@ -666,6 +666,7 @@ test("sharing gives the address of the track, and nothing else", async () => {
   const more = phone.getByRole("dialog");
   await expect(more.getByRole("listitem")).toHaveText([
     /^Ask for a download/,
+    /^Keep/,
     "Share",
     /^Not for me/,
     /^Report/,
