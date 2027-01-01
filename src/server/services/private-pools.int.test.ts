@@ -333,6 +333,29 @@ describe("an invitation", () => {
     }
     expect(await readInvitation(token)).not.toBeNull();
   });
+
+  it("gives somebody a listener side only when it lets them in", async () => {
+    const maker = await createMaker();
+    const poolId = await makePool(maker);
+    const old = await linkFrom(maker.userId, poolId);
+    const { userId } = await createArtist();
+    const newListener = { publicName: "Benno", role: "dj" as const, genres: [] };
+    const sideOf = () =>
+      db().select().from(listenerProfile).where(eq(listenerProfile.userId, userId));
+
+    await db().insert(privatePoolTakenOut).values({
+      poolId,
+      workspaceId: maker.workspaceId,
+      userId,
+    });
+    expect(await joinPrivatePool({ userId, token: old, newListener })).toEqual(INVALID);
+    expect(await sideOf()).toEqual([]);
+
+    const token = await linkFrom(maker.userId, poolId);
+    expect(await joinPrivatePool({ userId, token, newListener })).toEqual({ ok: true, poolId });
+    expect(await sideOf()).toMatchObject([{ publicName: "Benno", role: "dj" }]);
+    expect(await isIn(userId, poolId)).toBe(true);
+  });
 });
 
 describe("the room in a pool", () => {

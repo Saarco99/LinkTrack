@@ -123,12 +123,9 @@ describe("reportPageCsp", () => {
 });
 
 describe("joinPageCsp", () => {
-  it("is the one of reports with its own form and sound, and still no third party", () => {
+  it("is the one of reports with its own form, and still no third party", () => {
     const report = reportPageCsp("bm9uY2U=", { dev: false }).split("; ");
     const join = joinPageCsp("bm9uY2U=", { dev: false }).split("; ");
-    expect(join.filter((directive) => !report.includes(directive))).toEqual([
-      "media-src 'self' blob:",
-      "form-action 'self'",
-    ]);
+    expect(join.filter((directive) => !report.includes(directive))).toEqual(["form-action 'self'"]);
   });
 });

@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
-import { ActionForm } from "@/components/action-form";
+import { SignOutButton } from "@/components/auth/sign-out-button";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { env } from "@/lib/env";
 import { findInvited } from "@/server/auth/session";
@@ -12,7 +11,7 @@ import { INVITE_DAYS } from "@/server/domain/private-pool";
 import { findPrivatePool, privatePoolsAreOff } from "@/server/repositories/private-pool-access";
 import { readInvitation } from "@/server/services/private-pools";
 import { joinAction, keepInvitationAction } from "./actions";
-import { JoinForm } from "./join-form";
+import { AccountForm, JoinForm } from "./join-form";
 
 /** Waits for the token, like its layout: a layout's `instant` does not cover its pages. */
 export const instant = false;
@@ -60,15 +59,13 @@ export default async function JoinPage({ params }: PageProps<"/join/[token]">) {
       {isIn ? (
         <>
           <p>{t("isIn")}</p>
-          <Link href={`/pool/private/${poolId}`} className={buttonVariants({ size: "lg" })}>
+          {/* Every link of this page is a whole new document: its strict CSP must not stay for the app. */}
+          <a href={`/pool/private/${poolId}`} className={buttonVariants({ size: "lg" })}>
             {t("open")}
-          </Link>
+          </a>
         </>
       ) : visitor && !visitor.inPrivatePools ? (
-        <div className="flex flex-col gap-2 border-t pt-5">
-          <h2 className="font-pixel text-xl">{t("notThere.title")}</h2>
-          <p className="text-sm">{t("notThere.text", { email: visitor.user.email })}</p>
-        </div>
+        <NotThere token={token} {...visitor.user} />
       ) : (
         <>
           <section aria-labelledby="before" className="flex flex-col gap-2 border-t pt-5">
@@ -88,10 +85,7 @@ export default async function JoinPage({ params }: PageProps<"/join/[token]">) {
               suggested={visitor.user.name}
             />
           ) : (
-            <ActionForm
-              action={keepInvitationAction.bind(null, token)}
-              className="flex flex-col gap-3"
-            >
+            <AccountForm action={keepInvitationAction.bind(null, token)}>
               <p className="text-sm">{t("account")}</p>
               {/* A refused address gets the same answer as an accepted one, so it is said up front. */}
               {env().PRIVATE_POOLS === "testers" ? (
@@ -103,7 +97,7 @@ export default async function JoinPage({ params }: PageProps<"/join/[token]">) {
               <Button type="submit" size="lg" name="way" value="sign-in" variant="outline">
                 {t("signIn")}
               </Button>
-            </ActionForm>
+            </AccountForm>
           )}
         </>
       )}
@@ -115,6 +109,33 @@ const Box = ({ children }: { children: ReactNode }) => (
   <div className="flex flex-col gap-5 pixel-box border bg-card p-6 wrap-anywhere">{children}</div>
 );
 
+/** For an account that cannot join: why, as far as they can change it. */
+async function NotThere({
+  token,
+  email,
+  emailVerified,
+}: {
+  token: string;
+  email: string;
+  emailVerified: boolean;
+}) {
+  const t = await getTranslations("join.notThere");
+  const { PRIVATE_POOLS: mode, SUPPORT_EMAIL: support } = env();
+  // Once private pools are open to everybody, only an admin keeps somebody out.
+  const why = !emailVerified ? "unconfirmed" : mode === "testers" ? "notOnList" : "blocked";
+  return (
+    <div className="flex flex-col items-start gap-2 border-t pt-5">
+      <h2 className="font-pixel text-xl">{t("title")}</h2>
+      <p className="text-sm">{t(why, { email })}</p>
+      {why !== "blocked" ? (
+        <SignOutButton to={`/join/${token}`}>{t("signOut")}</SignOutButton>
+      ) : support ? (
+        <p className="text-sm">{t("contact", { email: support })}</p>
+      ) : null}
+    </div>
+  );
+}
+
 /** The one answer for a link that lets nobody in, whatever the reason. */
 async function Over() {
   const t = await getTranslations("join.over");
@@ -124,13 +145,10 @@ async function Over() {
       <p className="text-muted-foreground">{t("text", { days: INVITE_DAYS })}</p>
       <p className="text-sm">
         {t("isIn")}{" "}
-        <Link
-          href="/pool/private"
-          prefetch={false}
-          className="inline-block py-3 underline underline-offset-4"
-        >
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- a whole new document, as above */}
+        <a href="/pool/private" className="inline-block py-3 underline underline-offset-4">
           {t("open")}
-        </Link>
+        </a>
       </p>
     </Box>
   );

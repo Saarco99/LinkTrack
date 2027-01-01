@@ -83,17 +83,14 @@ export const listenResponseHeaders = (pathname: string): Readonly<Record<string,
 /** Shared track reports (`/r/[token]`): read-only, so stricter still. */
 export const REPORT_PATH_PREFIX = "/r/";
 
-/** Nothing third-party at all, and no frames. */
-const ownPageCsp = (
-  nonce: string,
-  { dev, media, forms }: { dev: boolean; media: string; forms: string },
-): string =>
+/** Nothing third-party at all, no media and no frames. Images only from this origin. */
+const ownPageCsp = (nonce: string, { dev, forms }: { dev: boolean; forms: string }): string =>
   [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`,
     `style-src 'self' ${dev ? "'unsafe-inline'" : `'nonce-${nonce}'`}`,
     "img-src 'self' data:",
-    `media-src ${media}`,
+    "media-src 'none'",
     "connect-src 'self'",
     "frame-src 'none'",
     "font-src 'self'",
@@ -103,13 +100,13 @@ const ownPageCsp = (
     "frame-ancestors 'none'",
   ].join("; ");
 
-/** Shared reports have no media and no form. Images only from this origin (the artist's picture). */
+/** Shared reports have no form. Their only image is the artist's picture. */
 export const reportPageCsp = (nonce: string, { dev }: { dev: boolean }): string =>
-  ownPageCsp(nonce, { dev, media: "'none'", forms: "'none'" });
+  ownPageCsp(nonce, { dev, forms: "'none'" });
 
 /**
- * An invitation to a private pool. Its form leads into the pool without a new
- * document, so this also holds there, and lets LinkTrack's own sound through.
+ * An invitation to a private pool. It holds until the browser opens a new
+ * document, so every way out of that page is one (see its `leaveTo`).
  */
 export const joinPageCsp = (nonce: string, { dev }: { dev: boolean }): string =>
-  ownPageCsp(nonce, { dev, media: "'self' blob:", forms: "'self'" });
+  ownPageCsp(nonce, { dev, forms: "'self'" });

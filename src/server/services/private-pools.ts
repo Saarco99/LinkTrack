@@ -11,7 +11,7 @@ import {
   privatePoolTakenOut,
   workspace,
 } from "@/server/db/schema";
-import type { ListenerRole } from "@/server/domain/listener-profile";
+import type { ListenerProfileInput, ListenerRole } from "@/server/domain/listener-profile";
 import {
   INVITE_DAYS,
   mayTakeOut,
@@ -270,8 +270,10 @@ const INVALID: JoinResult = { ok: false, code: "invalid" };
 export async function joinPrivatePool(input: {
   userId: string;
   token: string;
+  /** Who they are, from somebody without a listener side. They get one together with their place. */
+  newListener?: ListenerProfileInput | null;
 }): Promise<JoinResult> {
-  const { userId, token } = input;
+  const { userId, token, newListener = null } = input;
   if (!isListenTokenFormat(token)) return INVALID;
   const hash = hashListenToken(token);
   const seen = await findOpenInvitation(hash);
@@ -287,7 +289,7 @@ export async function joinPrivatePool(input: {
       .from(listenerProfile)
       .where(eq(listenerProfile.userId, userId))
       .for("key share");
-    if (!listener || !(await takesPartNow(userId, tx))) {
+    if (!(listener || newListener) || !(await takesPartNow(userId, tx))) {
       return { ok: false, code: "not_there" };
     }
     const [takenOut] = await tx
@@ -305,6 +307,13 @@ export async function joinPrivatePool(input: {
     if (takenOut) return INVALID;
     if (await poolRests(tx, { id: poolId, workspaceId }, limits)) return INVALID;
     if ((await countPeople(tx, poolId)) >= limits.people) return INVALID;
+    if (!listener && newListener) {
+      // One that was made in another window in the meantime stays as it is.
+      await tx
+        .insert(listenerProfile)
+        .values({ userId, ...newListener })
+        .onConflictDoNothing();
+    }
     await tx.delete(privatePoolInvite).where(eq(privatePoolInvite.id, invitation.id));
     await tx.insert(privatePoolMember).values({
       poolId,

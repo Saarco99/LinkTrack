@@ -46,12 +46,19 @@ test("an artist who tries private pools has them without the pool for everybody"
   await expect(stranger.getByRole("button", { name: /^Menu for/ })).toBeVisible();
   await expect(stranger.getByRole("link", { name: "Private pools" })).toHaveCount(0);
   await stranger.goto(url);
-  await expect(stranger.getByRole("heading", { name: "You cannot join yet" })).toBeVisible();
-  await expect(stranger.getByText(email)).toBeVisible();
+  await expect(
+    stranger.getByRole("heading", { name: "You cannot join with this account" }),
+  ).toBeVisible();
+  await expect(stranger.getByText(`${email}, is not on the list`)).toBeVisible();
   await expect(stranger.getByRole("button", { name: "Join the pool" })).toHaveCount(0);
   for (const path of ["/pool/private", "/pool/private/new"]) {
     await stranger.goto(path);
     await expect(stranger.getByText("Page not found").first(), path).toBeVisible();
   }
+  // Signed out, they are back at the invitation, for another account.
+  await stranger.goto(url);
+  await stranger.getByRole("button", { name: "Sign out" }).click();
+  await expect(stranger.getByRole("button", { name: "I have an account" })).toBeVisible();
+  await expect(stranger).toHaveURL(url);
   await context.close();
 });

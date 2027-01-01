@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { connection } from "next/server";
 import { getTranslations } from "next-intl/server";
 import { Logo } from "@/components/brand/logo";
@@ -26,9 +25,10 @@ export default async function JoinLayout({ children }: LayoutProps<"/join/[token
       <PressNotice text={tForms("noAnswer")} />
       <ClientMessages area="join">{children}</ClientMessages>
       <div className="flex flex-wrap justify-center gap-x-4 gap-y-2 pointer-coarse:gap-y-0">
-        <Link href="/privacy" prefetch={false} className={LINK}>
+        {/* A whole new document: this page's strict CSP must not stay for the app. */}
+        <a href="/privacy" className={LINK}>
           {t("title")}
-        </Link>
+        </a>
         <PublishedLegalLinks className={LINK} />
       </div>
     </main>

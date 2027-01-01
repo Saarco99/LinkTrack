@@ -6793,7 +6793,7 @@
   "join": {
     "metaTitle": "An invitation on LinkTrack",
     "metaDescription": "Somebody invites you to hear music that is not out yet. Joining is free.",
-    "invites": "{name} invites you to",
+    "invites": "<b>{name}</b> invites you to",
     "inside": "{people, plural, one {# person} other {# people}} · {tracks, plural, =0 {no tracks yet} one {# track} other {# tracks}}",
     "what": "A private pool: music that is not out yet, only for the people in it.",
     "learn": {
@@ -6809,11 +6809,16 @@
     "as": "You join as {name}.",
     "who": "Who are you?",
     "submit": "Join the pool",
+    "refused": "This invitation does not work any more. Ask whoever sent it for a new one.",
     "isIn": "You are in this pool already.",
     "open": "Open the pool",
     "notThere": {
-      "title": "You cannot join yet",
-      "text": "Your account, {email}, is not on the list. Ask whoever invited you, or sign in with another address."
+      "title": "You cannot join with this account",
+      "unconfirmed": "Your email address, {email}, is not confirmed yet. Sign out and in again, and press the link in the email that comes. Then open this invitation again.",
+      "notOnList": "Your account, {email}, is not on the list. Ask whoever invited you, or sign out and join with another address.",
+      "blocked": "Your account, {email}, cannot use private pools.",
+      "contact": "Do you think this is wrong? Write to {email}.",
+      "signOut": "Sign out"
     },
     "over": {
       "title": "This invitation does not work",
