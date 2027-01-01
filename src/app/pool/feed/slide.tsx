@@ -177,24 +177,24 @@ export function Slide({
           ) : null}
         </div>
       </div>
-      <div className={cn(styles.info, "flex flex-col items-start gap-0.5 md:gap-2")}>
+      <div className={cn(styles.info, "flex flex-col items-start gap-0.5 @3xl/feed:gap-2")}>
         {place === null ? null : <p className="sr-only">{tChart("place", { place })}</p>}
         <h2
           id={headingId}
           className={cn(
             styles.title,
-            "font-pixel text-2xl leading-tight wrap-anywhere md:text-4xl lg:text-5xl",
+            "font-pixel text-2xl leading-tight wrap-anywhere @3xl/feed:text-4xl @5xl/feed:text-5xl",
           )}
         >
           {track.title}
           {track.version ? <span className="text-muted-foreground"> {track.version}</span> : null}
         </h2>
         {track.artist ? (
-          <p className={cn(styles.artist, "font-medium wrap-anywhere md:text-xl")}>
+          <p className={cn(styles.artist, "font-medium wrap-anywhere @3xl/feed:text-xl")}>
             {track.artist}
           </p>
         ) : null}
-        <p className="flex flex-wrap gap-x-3 text-sm text-muted-foreground md:text-base">
+        <p className="flex flex-wrap gap-x-3 text-sm text-muted-foreground @3xl/feed:text-base">
           {track.bpm === null ? null : (
             <span className="text-foreground">{t("bpm", { bpm: track.bpm })}</span>
           )}

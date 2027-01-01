@@ -8,7 +8,7 @@ import { openDisclosure } from "./support/disclosure";
 import { becomeListener } from "./support/listener";
 import { queryMail } from "./support/mail-database";
 import { signInAsNewMember } from "./support/member";
-import { inFeed, soundOf, watchSound } from "./support/pool-feed";
+import { inFeed, openFeed, soundOf, watchSound } from "./support/pool-feed";
 import { storeStreamCopy } from "./support/stream-copy";
 
 // Runs against the second instance (playwright.config.ts), where the pool is
@@ -103,7 +103,9 @@ async function fitsPhone(page: Page) {
   await page.setViewportSize(PHONE);
 }
 
-const inboxLink = (page: Page) => page.getByRole("banner").getByRole("link", { name: /^Inbox/ });
+/** In the tab bar on a phone, and in the sidebar on a computer. */
+const inboxLink = (page: Page) =>
+  page.getByRole("navigation", { name: "Pool", exact: true }).getByRole("link", { name: /^Inbox/ });
 const countMessages = async () => {
   const [row] = await queryMail<{ count: number }>(
     "select count(*)::int as count from pool_message where workspace_id = $1",
@@ -453,7 +455,7 @@ test("works by keyboard alone on a small phone, and without motion for who wants
 
   await listener.emulateMedia({ reducedMotion: "reduce" });
   await listener.setViewportSize({ width: 320, height: 700 });
-  await listener.goto("/pool");
+  await openFeed(listener, "/pool");
   const card = inFeed(listener, "Glass Harbour");
   const open = card.getByRole("button", { name: "Message about Glass Harbour" });
   await open.focus();

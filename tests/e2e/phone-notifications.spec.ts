@@ -697,7 +697,7 @@ test("a listener has the switch in the pool, for the pool only", async ({ browse
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.screenshot({ path: `${SHOTS}/9-pool-settings-computer.png`, fullPage: true });
   }
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("button", { name: "Sign out" }).first().click();
   await expect(page).toHaveURL(/\/sign-in$/);
   expect(await devicesOf(userId)).toBe(0);
   expect(await registrations(page)).toBe(0);
