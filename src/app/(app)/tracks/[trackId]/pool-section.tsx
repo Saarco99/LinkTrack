@@ -7,7 +7,7 @@ import { Disclosure } from "@/components/disclosure";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { PendingButton } from "@/components/pending-button";
 import { buttonVariants } from "@/components/ui/button";
-import { compactPeaks } from "@/server/domain/audio";
+import { compactPeaks, formatPlayTime } from "@/server/domain/audio";
 import type { ListenerRole } from "@/server/domain/listener-profile";
 import { closestGenre } from "@/server/domain/pool";
 import type { ChartPlace } from "@/server/domain/pool-chart";
@@ -81,7 +81,17 @@ export async function PoolSection({
     standing.state === "out" && (standing.problem === "removed" || standing.problem === "blocked")
       ? standing.problem
       : null;
-  const note = standing.state === "in" && standing.silent ? "silent" : (decided ?? standing.state);
+  const again = standing.state === "out" ? standing.secondChance : null;
+  const mayGoInAgain = again !== null && standing.state === "out" && standing.problem === null;
+  const note =
+    standing.state === "in" && standing.silent
+      ? "silent"
+      : mayGoInAgain
+        ? "again"
+        : (decided ?? standing.state);
+  // Where people began last time, for an artist who could choose another place.
+  const lastStart =
+    again && shortTrack ? Math.min(again.clipStart, lastClipStart(shortTrack.durationMs)) : null;
   return (
     <section aria-labelledby="pool-heading">
       <Disclosure
@@ -149,23 +159,34 @@ export async function PoolSection({
             </>
           ) : (
             <>
-              {decided ? null : (
+              {decided || mayGoInAgain ? null : (
                 <p className="max-w-xl text-sm text-muted-foreground">{t("intro")}</p>
               )}
+              {mayGoInAgain ? (
+                <div className="flex max-w-xl flex-col gap-2">
+                  <p>{t("again.why", { count: again.listeners })}</p>
+                  {lastStart === null ? null : (
+                    <p>{t("again.short", { start: formatPlayTime(lastStart * 1000) })}</p>
+                  )}
+                </div>
+              ) : null}
               {standing.problem === null ? (
                 <PutInPoolForm
                   action={putInPoolAction.bind(null, trackId)}
                   suggested={closestGenre(track.genre)}
+                  again={again}
                   allowed={standing.allowed ?? 1}
                   marksOn={marksOn}
                   short={
                     shortTrack && {
                       track: shortTrack,
-                      first: firstClipStart({
-                        durationMs: shortTrack.durationMs,
-                        highlightSeconds: track.highlightSeconds,
-                        peaks: audio?.peaks ?? null,
-                      }),
+                      first:
+                        lastStart ??
+                        firstClipStart({
+                          durationMs: shortTrack.durationMs,
+                          highlightSeconds: track.highlightSeconds,
+                          peaks: audio?.peaks ?? null,
+                        }),
                     }
                   }
                 />
@@ -182,6 +203,7 @@ export async function PoolSection({
                       </>
                     ) : null}
                   </p>
+                  {again ? <p className="max-w-xl">{t("again.full")}</p> : null}
                   {standing.reason === null ? null : (
                     <>
                       <p className="max-w-xl wrap-anywhere">

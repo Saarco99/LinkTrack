@@ -82,6 +82,8 @@ export const poolEntry = pgTable(
     endsAt: timestamp({ withTimezone: true }).notNull(),
     /** Taken out, or tidied up after its end so that the track may come back. */
     closedAt: timestamp({ withTimezone: true }),
+    /** It came at once after a stay that few people heard (domain/pool.ts). Only one in a row. */
+    secondChance: boolean().notNull().default(false),
     /** Whether a listener may start a chat from it. */
     takesMessages: boolean().notNull().default(true),
     /** Who may download it, and which file. A question gives nobody a file, so it is the start. */

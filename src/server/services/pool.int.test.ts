@@ -7,6 +7,7 @@ import {
   POOL_FILE,
   askForTrack,
   createArtist,
+  createListener,
   createRegular,
   openFullTracks,
   createUploaded,
@@ -21,6 +22,7 @@ import {
   type PutInPoolInput,
 } from "@/server/domain/pool";
 import { leavePool, listenerData, saveListenerProfile } from "./listeners";
+import { putBackInPool, removeFromPool } from "./pool-reports";
 import {
   getPoolStanding,
   isInPool,
@@ -59,6 +61,28 @@ const daysPass = (trackId: string, days: number) =>
     })
     .where(eq(poolEntry.trackId, trackId));
 
+/** So many new people play the newest stay of a track. */
+async function playedBy(trackId: string, people: number): Promise<string[]> {
+  const entryId = await entryOf(trackId);
+  const [entry] = await db().select().from(poolEntry).where(eq(poolEntry.id, entryId));
+  const userIds: string[] = [];
+  for (let index = 0; index < people; index += 1) userIds.push(await createListener());
+  if (people > 0) {
+    await db()
+      .insert(poolListen)
+      .values(
+        userIds.map((userId) => ({
+          entryId,
+          workspaceId: entry!.workspaceId,
+          userId,
+          day: "2026-12-30",
+          played: true,
+        })),
+      );
+  }
+  return userIds;
+}
+
 const inPool = async (trackId: string) => {
   const id = await entryOf(trackId);
   return (await inTheFeed()).some((row) => row.entryId === id);
@@ -80,6 +104,7 @@ describe("putting a track in the pool", () => {
       returnsUntil: null,
       restsUntil: null,
       allowed: 1,
+      secondChance: null,
     });
 
     expect(await put(artist, trackId)).toEqual({ ok: true });
@@ -104,6 +129,7 @@ describe("putting a track in the pool", () => {
       new RegExp(`${artist.workspaceId}|Account name|${artist.userId}|${trackId}|master|\\.mp3`),
     );
 
+    await playedBy(trackId, 5);
     await daysPass(trackId, 14);
     expect(await inPool(trackId)).toBe(false);
     expect(await getPoolStanding(artist.workspaceId, trackId)).toMatchObject({
@@ -223,6 +249,116 @@ describe("putting a track in the pool", () => {
     await put(artist, trackId);
     await takeOutOfPool(stranger.workspaceId, trackId);
     expect(await inPool(trackId)).toBe(true);
+  });
+});
+
+describe("a second chance", () => {
+  /** In for its whole time, with so many listeners. */
+  async function ended(people: number, change: Partial<PutInPoolInput> = {}) {
+    const artist = await createArtist();
+    const trackId = await createUploaded(artist.workspaceId);
+    await put(artist, trackId, change);
+    const listeners = await playedBy(trackId, people);
+    await daysPass(trackId, 14);
+    const standing = () => getPoolStanding(artist.workspaceId, trackId);
+    return { ...artist, artist, trackId, listeners, standing };
+  }
+
+  it("lets a track that few people heard in again at once, one time", async () => {
+    const { artist, trackId, standing } = await ended(4, {
+      genres: ["house"],
+      clipStart: 0,
+      takesMessages: false,
+      downloads: "nobody",
+      downloadFile: "upload",
+    });
+    expect(await standing()).toMatchObject({
+      state: "out",
+      problem: null,
+      restsUntil: null,
+      // What the form starts with: as it was last time.
+      secondChance: {
+        listeners: 4,
+        genres: ["house"],
+        clipStart: 0,
+        takesMessages: false,
+        downloads: "nobody",
+        downloadFile: "upload",
+      },
+    });
+    // Two open tabs: one more stay, and not two.
+    expect(await Promise.all([put(artist, trackId), put(artist, trackId)])).toEqual([
+      { ok: true },
+      { ok: true },
+    ]);
+    const stays = await db().select().from(poolEntry).where(eq(poolEntry.trackId, trackId));
+    expect(stays.map((stay) => stay.secondChance).toSorted()).toEqual([false, true]);
+    expect(await inPool(trackId)).toBe(true);
+
+    // Nobody heard the second one at all, and it rests all the same.
+    await daysPass(trackId, 14);
+    expect(await standing()).toMatchObject({ problem: "resting", secondChance: null });
+    expect(await put(artist, trackId)).toEqual({ ok: false, code: "resting" });
+    await daysPass(trackId, 30);
+    expect(await put(artist, trackId)).toEqual({ ok: true });
+    const again = await db().select().from(poolEntry).where(eq(poolEntry.trackId, trackId));
+    expect(again.filter((stay) => stay.secondChance)).toHaveLength(1);
+  });
+
+  it("is gone when a tab presses late, after the second chance was taken and given up", async () => {
+    const { artist, workspaceId, trackId } = await ended(0);
+    expect(await put(artist, trackId)).toEqual({ ok: true });
+    await takeOutOfPool(workspaceId, trackId);
+    expect(await put(artist, trackId)).toEqual({ ok: false, code: "resting" });
+  });
+
+  it("is not there from 5 listeners on, also when some of them deleted their account", async () => {
+    const { listeners, standing } = await ended(5);
+    expect(await standing()).toMatchObject({ problem: "resting", secondChance: null });
+    for (const userId of listeners.slice(0, 3)) {
+      await leavePool({ userId, signedInAt: new Date() });
+    }
+    expect(await standing()).toMatchObject({ problem: "resting", secondChance: null });
+  });
+
+  it("is not there when the artist took it out early", async () => {
+    const artist = await createArtist();
+    const trackId = await createUploaded(artist.workspaceId);
+    await put(artist, trackId);
+    await takeOutOfPool(artist.workspaceId, trackId);
+    const standing = () => getPoolStanding(artist.workspaceId, trackId);
+    expect(await standing()).toMatchObject({ problem: "resting", secondChance: null });
+    // Not later either, when the time it would have had is over.
+    await daysPass(trackId, 14);
+    expect(await standing()).toMatchObject({ problem: "resting", secondChance: null });
+  });
+
+  it("is not there while an admin keeps it out, and is once they take that back", async () => {
+    const artist = await createArtist();
+    const trackId = await createUploaded(artist.workspaceId);
+    await put(artist, trackId);
+    const adminUserId = (await createArtist()).userId;
+    await removeFromPool({ trackId, adminUserId, reason: "AI made this." });
+    await daysPass(trackId, 14);
+    const standing = () => getPoolStanding(artist.workspaceId, trackId);
+    expect(await standing()).toMatchObject({ problem: "removed", secondChance: null });
+    expect(await put(artist, trackId)).toEqual({ ok: false, code: "removed" });
+    await putBackInPool({ trackId, adminUserId });
+    expect(await standing()).toMatchObject({ problem: null, secondChance: { listeners: 0 } });
+  });
+
+  it("keeps to the plan's number of tracks", async () => {
+    const { artist, workspaceId, trackId, standing } = await ended(1);
+    const other = await createUploaded(workspaceId, "Slow Tide");
+    expect(await put(artist, other)).toEqual({ ok: true });
+    expect(await standing()).toMatchObject({
+      problem: "full",
+      allowed: 1,
+      secondChance: { listeners: 1 },
+    });
+    expect(await put(artist, trackId)).toEqual({ ok: false, code: "full" });
+    await takeOutOfPool(workspaceId, other);
+    expect(await put(artist, trackId)).toEqual({ ok: true });
   });
 });
 

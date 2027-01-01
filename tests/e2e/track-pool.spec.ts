@@ -515,7 +515,8 @@ const heardAt = (page: Page) =>
     return playing ? playing.currentTime : null;
   });
 
-test("the artist chooses the short before and after the track goes in", async ({ page }) => {
+/** An artist of its own on a phone, at a new track of two minutes: long enough to choose the short. */
+async function uploadLong(page: Page, title: string) {
   const { workspaceId } = await signInAsNewMember(page, {
     ownWorkspace: true,
     secondInstance: true,
@@ -527,7 +528,7 @@ test("the artist chooses the short before and after the track goes in", async ({
   );
   await page.setViewportSize(PHONE);
   await page.goto("/tracks/new");
-  await page.getByLabel("Title", { exact: true }).fill("Low Tide");
+  await page.getByLabel("Title", { exact: true }).fill(title);
   await page.getByLabel("Genre").fill("Techno");
   await page.getByRole("button", { name: "Create track" }).click();
   await expect(page).toHaveURL(/\/tracks\/[0-9a-f-]{36}$/);
@@ -537,7 +538,12 @@ test("the artist chooses the short before and after the track goes in", async ({
     mimeType: "audio/wav",
     buffer: pulseWav(120),
   });
-  await expect(page.getByRole("slider", { name: "Position in Low Tide" })).toBeVisible();
+  await expect(page.getByRole("slider", { name: `Position in ${title}` })).toBeVisible();
+  return { workspaceId, trackId };
+}
+
+test("the artist chooses the short before and after the track goes in", async ({ page }) => {
+  const { workspaceId, trackId } = await uploadLong(page, "Low Tide");
   // Played before its copy is there: the player goes on with the upload.
   await page.getByRole("button", { name: "Play Low Tide" }).first().click();
   await expect.poll(() => heardAt(page)).toBeGreaterThan(0);
@@ -613,4 +619,80 @@ test("the artist chooses the short before and after the track goes in", async ({
   await expect(short).toHaveValue("0");
 
   await fitsPhone(page);
+});
+
+test("a track that few people heard goes in again at once, one time", async ({ page }) => {
+  const { workspaceId, trackId } = await uploadLong(page, "Slow Tide");
+  // The suite runs no worker. A browser plays a WAV under any name.
+  await storeStreamCopy(workspaceId, trackId, quietMp3(120), queryMail);
+  await page.reload();
+  const row = await openDisclosure(page, "Track pool");
+  const short = row.getByRole("slider", { name: /^The short/ });
+  const rights = row.getByRole("checkbox", { name: /I own the rights/ });
+  await row.getByLabel("Main genre").selectOption({ label: "House" });
+  await row.getByRole("checkbox", { name: /Listeners may write to me/ }).uncheck();
+  await row.getByRole("radio", { name: /^Nobody/ }).check();
+  await short.press("Home");
+  for (let second = 1; second <= 3; second += 1) await short.press("ArrowRight");
+  await rights.check();
+  await row.getByRole("button", { name: "Put in the pool" }).click();
+  await expect(row.getByText(/Everybody in the pool can hear this track until/)).toBeVisible();
+
+  /** The time of the stay that runs is over by itself, and the hourly job said so. */
+  const timeIsOver = async () => {
+    await queryMail(
+      `update pool_entry set starts_at = now() - interval '14 days', ends_at = now() - interval '1 minute'
+       where track_id = $1 and ends_at > now()`,
+      [trackId],
+    );
+    await queryMail(
+      `insert into pool_notification (user_id, kind, entry_id, workspace_id)
+       select member.user_id, 'time_over', entry.id, entry.workspace_id
+       from pool_entry entry
+       join workspace_member member on member.workspace_id = entry.workspace_id
+       where entry.track_id = $1
+       order by entry.starts_at desc limit 1
+       on conflict do nothing`,
+      [trackId],
+    );
+  };
+  await timeIsOver();
+  await page.goto("/pool/inbox?show=notifications");
+  await expect(page.getByText("The time of Slow Tide in the pool is over.")).toBeVisible();
+  await expect(page.getByText(/^Fewer than 5 people played it/)).toBeVisible();
+  await fitsPhone(page);
+  await shotEverywhere(page, "notice");
+  await page.getByRole("link", { name: "Put it in again" }).click();
+
+  // The part about the pool is open, and the form is as it was filled in last time.
+  await expect(row.getByText(/^Nobody played it this time/)).toBeVisible();
+  await expect(row.getByText(/Try another 45 seconds.*Last time they began at 0:03/)).toBeVisible();
+  await expect(row.getByLabel("Main genre")).toHaveValue("house");
+  await expect(row.getByRole("checkbox", { name: /Listeners may write to me/ })).not.toBeChecked();
+  await expect(row.getByRole("radio", { name: /^Nobody/ })).toBeChecked();
+  await expect(short).toHaveValue("3");
+  await expect(rights).not.toBeChecked();
+  await fitsPhone(page);
+  await shotEverywhere(page, "again-form");
+
+  // Error state: the statement is asked again, and the new place of the short stays.
+  await short.press("End");
+  await row.getByRole("button", { name: "Put it in again" }).click();
+  await expect(row.getByText("This field is required.")).toBeVisible();
+  await expect(short).toHaveValue("75");
+  await rights.check();
+  await row.getByRole("button", { name: "Put it in again" }).click();
+  await expect(row.getByText(/Everybody in the pool can hear this track until/)).toBeVisible();
+  await expect(short).toHaveValue("75");
+
+  // One time: after the second chance it rests, and no notice offers it.
+  await timeIsOver();
+  await page.goto("/pool/inbox?show=notifications");
+  await expect(page.getByText("The time of Slow Tide in the pool is over.")).toHaveCount(2);
+  await expect(page.getByRole("link", { name: "Put it in again" })).toHaveCount(0);
+  await page.goto(`/tracks/${trackId}`);
+  await openDisclosure(page, "Track pool");
+  await expect(row.getByText(/rests for 30 days/)).toBeVisible();
+  await expect(row.getByRole("button", { name: "Put it in again" })).toHaveCount(0);
+  await shot(page, "again-rests");
 });
