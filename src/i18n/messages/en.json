@@ -2191,7 +2191,8 @@
       "clear": {
         "title": "Your history",
         "button": "Clear my history",
-        "text": "This deletes what you played and how far, the tracks you swiped past, and the points your plays gave to the Top 10. Artists keep their numbers, without anything about you. Your likes, the tracks you keep, messages and downloads stay: an artist still sees what you downloaded. How much sound you got today is kept for up to two days, for the daily limit.",
+        "none": "Nothing to delete. What you play and swipe past is part of your history.",
+        "text": "\"Clear my history\" deletes what you played and how far, the tracks you swiped past, and the points your plays gave to the Top 10. Artists keep their numbers, without anything about you. Your likes, the tracks you keep, messages and downloads stay: an artist still sees what you downloaded. How much sound you got today is kept for up to two days, for the daily limit.",
         "question": "Delete what you played, how far, and what you swiped past? This cannot be undone.",
         "done": "Your history is deleted."
       }
