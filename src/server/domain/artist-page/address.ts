@@ -147,6 +147,8 @@ export function addressProblem(address: string): AddressProblem | null {
   if (address.length < ADDRESS_MIN || address.length > ADDRESS_MAX) return "length";
   // A dot or a dash at the end gets lost when a chat app makes a link of it.
   if (!/^[a-z0-9].*[a-z0-9]$/.test(address)) return "edges";
+  // Next.js reads this ending as its own and leaves it out, which names another page.
+  if (address.endsWith(".rsc")) return "refused";
   const seen = atAGlance(address);
   if (REFUSED.has(seen) || BRAND.some((brand) => seen.includes(brand))) return "refused";
   if (address.split(/[._-]/).some((word) => STAFF_WORDS.has(atAGlance(word)))) return "refused";
