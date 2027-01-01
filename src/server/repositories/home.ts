@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import {
   and,
   asc,
@@ -12,6 +13,7 @@ import {
   isNotNull,
   isNull,
   lt,
+  max,
   ne,
   or,
   type SQL,
@@ -43,6 +45,7 @@ import { findThanksCampaign } from "./release-day";
 import { messageInSample, notSampleMessage } from "./sample-data";
 import { releaseOfCampaign, subjectTitle, trackOfCampaign } from "./campaign-subject";
 import { trackIsReady } from "./releases";
+import { latestAt } from "./sent";
 
 export interface HomeSummary {
   /**
@@ -318,6 +321,49 @@ export async function getHomeSummary(workspaceId: string): Promise<HomeSummary> 
     latestCampaignId: latestCampaign[0]?.id ?? null,
     hasEmailAccount: accounts > 0,
   };
+}
+
+/** Everything but how far somebody is in a track, which Home does not show. */
+const SHOWN_EVENTS: (typeof listenEvent.$inferSelect)["type"][] = [
+  ...OPEN_EVENTS,
+  "play_start",
+  "feedback",
+  "download",
+];
+
+/**
+ * Changes when something on Home does: somebody listened or answered, a
+ * message was written or went out, or the next day began. For the question
+ * that an open page asks again and again, so it reads the newest row of each
+ * and counts nothing.
+ */
+export async function getHomeState(
+  workspaceId: string,
+  timeZone: string,
+  now: Date,
+): Promise<string> {
+  const database = db();
+  const [[event], [answer], [written]] = await Promise.all([
+    database
+      .select({ id: listenEvent.id })
+      .from(listenEvent)
+      .where(and(eq(listenEvent.workspaceId, workspaceId), inArray(listenEvent.type, SHOWN_EVENTS)))
+      .orderBy(desc(listenEvent.createdAt), desc(listenEvent.id))
+      .limit(1),
+    database
+      .select({ at: max(reply.createdAt) })
+      .from(reply)
+      .where(eq(reply.workspaceId, workspaceId)),
+    database
+      .select({ id: message.id, at: latestAt })
+      .from(message)
+      .where(eq(message.workspaceId, workspaceId))
+      .orderBy(desc(latestAt), desc(message.id))
+      .limit(1),
+  ]);
+  const newest = [event?.id, answer?.at, written?.id, written?.at, localDateIn(now, timeZone)];
+  // The page only compares it. The numbers of events would tell how many there are in all.
+  return createHash("sha256").update(JSON.stringify(newest)).digest("base64url").slice(0, 16);
 }
 
 /** The track of a release a listening event happened on. */

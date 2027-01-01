@@ -16,6 +16,7 @@ import { setupStepStates } from "@/server/domain/setup-steps";
 import { getArtistPictureId } from "@/server/repositories/artist-picture";
 import { getArtistProfile } from "@/server/repositories/artist-profile";
 import {
+  getHomeState,
   getHomeSummary,
   listLatestActivity,
   listReleaseDayReminders,
@@ -28,6 +29,7 @@ import { getHomeSquares } from "@/server/services/home-squares";
 import { marksAreOn } from "@/server/services/marked-downloads";
 import { SampleBadge } from "../sample-data/sample-badge";
 import { SampleDataCard } from "../sample-data/sample-data-card";
+import { FollowHome } from "./follow-home";
 import { SquareControls } from "./square-controls";
 
 export default async function HomePage() {
@@ -44,29 +46,21 @@ async function Home() {
   // Release day reminders depend on today's date in the artist's zone.
   await io();
   const now = new Date();
-  const [
-    summary,
-    profile,
-    pictureId,
-    activity,
-    sampleData,
-    marks,
-    t,
-    format,
-    releaseDay,
-    timeZone,
-  ] = await Promise.all([
-    getHomeSummary(membership.workspaceId),
-    getArtistProfile(membership.workspaceId),
-    getArtistPictureId(membership.workspaceId),
-    listLatestActivity(membership.workspaceId),
-    getSampleDataStatus(membership.workspaceId),
-    marksAreOn(),
-    getTranslations("dashboard"),
-    getFormatter(),
-    listReleaseDayReminders(membership.workspaceId, now),
-    getWorkspaceTimeZone(membership.workspaceId),
-  ]);
+  const timeZone = await getWorkspaceTimeZone(membership.workspaceId);
+  // Before the rest: what happens meanwhile is then seen with the next question.
+  const state = await getHomeState(membership.workspaceId, timeZone, now);
+  const [summary, profile, pictureId, activity, sampleData, marks, t, format, releaseDay] =
+    await Promise.all([
+      getHomeSummary(membership.workspaceId),
+      getArtistProfile(membership.workspaceId),
+      getArtistPictureId(membership.workspaceId),
+      listLatestActivity(membership.workspaceId),
+      getSampleDataStatus(membership.workspaceId),
+      marksAreOn(),
+      getTranslations("dashboard"),
+      getFormatter(),
+      listReleaseDayReminders(membership.workspaceId, now),
+    ]);
   // The artist name from the profile is the one the artist chose to be called.
   const name = profile?.displayName ?? user.name;
 
@@ -103,6 +97,7 @@ async function Home() {
 
   return (
     <>
+      <FollowHome page={{ state, at: now.getTime() }} />
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex min-w-0 items-center gap-4">
           <ArtistAvatar name={name} pictureId={pictureId} size="lg" className="max-sm:size-12" />

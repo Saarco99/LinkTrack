@@ -16,6 +16,7 @@ import { poolIsThereFor } from "@/server/services/listeners";
 import { countNew, inboxEmailIsOn, listNews } from "@/server/services/pool-news";
 import { systemMailEnabled } from "@/server/services/system-mail";
 import { EmailSwitch } from "./email-switch";
+import { FollowNews } from "./follow-news";
 import { NewsList } from "./news-list";
 import { RefreshOnReturn } from "./refresh-on-return";
 
@@ -91,7 +92,10 @@ async function Inbox({ searchParams }: Pick<PageProps<"/pool/inbox">, "searchPar
       {show === "messages" ? (
         <Messages who={who} page={page} />
       ) : (
-        <Notifications user={user} page={page} />
+        <>
+          {page === 1 ? <FollowNews page={count} /> : null}
+          <Notifications user={user} page={page} />
+        </>
       )}
       {systemMailEnabled() ? <EmailSwitch isOn={emailIsOn} /> : null}
       {/* Listeners have it in their settings, which an artist without a listener side cannot open. */}

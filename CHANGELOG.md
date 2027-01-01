@@ -17,6 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 
 - **Help stands at the end of the menu.** On a computer, it is now always right above your name, on every page.
+- **Home follows while it is open.** When somebody opens your link, plays a track or answers you, the numbers and the latest activity show it within about 15 seconds, and at once when you come back to the page. You no longer load it again.
 - **Today on Home.** Under Showing you can pick Today, with the full date. It counts from midnight on your own clock, so this morning is in it, and the next day it starts again at zero. It takes the place of the button “Start from today”. If you had pressed that button, your start stays in the list as “Since” with its date, and counts from the beginning of that day.
 - **Sample data that sounds like real promos.** The sample track, people and comments, the previews and the pictures in the guide have new made-up names.
 - **A new launch video.** The home page and the README show LinkTrack as it is today: emails that go out by themselves after you approve them, one button that copies each WhatsApp, Instagram and SoundCloud message and opens the chat for you to send it, the heat map and the leak finder.
