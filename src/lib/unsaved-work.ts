@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { MessageValues } from "@/server/domain/message-compose";
+import { messageValuesSchema, sameText, type MessageValues } from "@/server/domain/message-compose";
 
 /*
  * What a page of this tab holds that is not saved yet. A link, closing the tab
@@ -45,11 +45,10 @@ export function discardUnsavedWork(): void {
 const PREFIX = "linktrack:message:";
 /** Whose text this tab keeps. */
 const OWNER = "linktrack:typed-by";
-const messageText = z.object({ subject: z.string(), body: z.string() });
 const typedMessage = z.object({
-  text: messageText,
-  base: messageText.nullable(),
-  sent: messageText.nullable(),
+  text: messageValuesSchema,
+  base: messageValuesSchema.nullable(),
+  sent: messageValuesSchema.nullable(),
 });
 
 /** Text typed on the message step, kept until the server is known to have it. */
@@ -62,11 +61,6 @@ export interface TypedMessage {
    * out) or reach another page, so sending alone does not drop the text.
    */
   sent: MessageValues | null;
-}
-
-export function sameText(a: MessageValues | null, b: MessageValues | null): boolean {
-  if (a === null || b === null) return a === b;
-  return a.subject === b.subject && a.body === b.body;
 }
 
 /**

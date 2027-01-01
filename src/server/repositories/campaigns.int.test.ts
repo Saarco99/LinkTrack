@@ -735,6 +735,76 @@ describe("campaigns", () => {
     expect(await subject()).toBe("Mine");
   });
 
+  it("writes each channel its own text, also for people who join later", async () => {
+    const { workspaceId, userId, campaignId } = await setup();
+    const person = (name: string, number: string) =>
+      contactIn(workspaceId, {
+        name,
+        email: `${name.slice(0, 4).toLowerCase()}@example.com`,
+        whatsappNumber: number,
+      });
+    const mara = await person("Mara Example", "+447700900101");
+    const ines = await person("Ines Example", "+447700900102");
+    const both = (contactId: string) =>
+      (["email", "whatsapp"] as const).map((channel) => ({ contactId, channel }));
+    await addRecipientChannels(workspaceId, campaignId, both(mara), userId);
+    const texts = {
+      subject: "{{track}}",
+      body: "Long, {{first_name}}: {{listen_link}}",
+      channels: { whatsapp: "Short, {{first_name}}: {{listen_link}}" },
+    };
+    const said = async () =>
+      (await listCampaignRecipients(workspaceId, campaignId))
+        .map(
+          (row) =>
+            `${row.name} ${row.channel}: ${row.subject === null ? "-" : "subject"} ${row.body}`,
+        )
+        .sort();
+
+    expect(await saveCampaignTemplate(workspaceId, campaignId, texts)).toMatchObject({
+      ok: true,
+      rendered: 2,
+      personal: 0,
+    });
+    await addRecipientChannels(workspaceId, campaignId, both(ines), userId);
+    const expected = [
+      "Ines Example email: subject Long, Ines: {{listen_link}}",
+      "Ines Example whatsapp: - Short, Ines: {{listen_link}}",
+      "Mara Example email: subject Long, Mara: {{listen_link}}",
+      "Mara Example whatsapp: - Short, Mara: {{listen_link}}",
+    ];
+    expect(await said()).toEqual(expected);
+    expect((await getCampaign(workspaceId, campaignId))?.channelTexts).toEqual(texts.channels);
+
+    // Nobody changed a text by hand, so each follows its own channel's.
+    const changed = { ...texts, channels: { whatsapp: "Hey {{first_name}} {{listen_link}}" } };
+    expect(await saveCampaignTemplate(workspaceId, campaignId, changed, [texts])).toMatchObject({
+      rendered: 4,
+      personal: 0,
+    });
+    expect(await said()).toEqual(expected.map((line) => line.replace(/Short, (\w+):/, "Hey $1")));
+    // Another tab that knows only the first texts replaces nothing.
+    expect(await saveCampaignTemplate(workspaceId, campaignId, texts, [texts])).toEqual({
+      ok: false,
+      error: "changed_elsewhere",
+    });
+    // Without a text of its own, a channel gets the one for everyone.
+    await saveCampaignTemplate(workspaceId, campaignId, { ...texts, channels: {} });
+    expect((await said())[3]).toBe("Mara Example whatsapp: - Long, Mara: {{listen_link}}");
+  });
+
+  it("says which channel's text has a mistake, and saves nothing then", async () => {
+    const { workspaceId, campaignId } = await setup();
+    const broken = { ...TEMPLATE, channels: { instagram: "Hi {{nope}}" } };
+    expect(await saveCampaignTemplate(workspaceId, campaignId, broken)).toMatchObject({
+      ok: false,
+      error: "render",
+      channel: "instagram",
+      problem: { error: "invalid_template" },
+    });
+    expect((await getCampaign(workspaceId, campaignId))?.subjectTemplate).toBeNull();
+  });
+
   it("renders drafts from the template and keeps personal texts", async () => {
     const { workspaceId, userId, campaignId } = await setup();
     const mara = await contactIn(workspaceId, { name: "Mara Example", email: "mara@example.com" });

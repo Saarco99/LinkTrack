@@ -89,7 +89,9 @@ export const campaignTemplateSchema = z.object({
   subject: requiredText(campaignLimits.subject),
   body: requiredText(campaignLimits.body),
 });
-export type CampaignTemplate = z.infer<typeof campaignTemplateSchema>;
+export interface CampaignTemplate extends z.infer<typeof campaignTemplateSchema> {
+  channels?: ChannelTexts;
+}
 
 /** A personal message may omit a subject on assisted channels. */
 export const messageTextSchema = z.object({
@@ -110,6 +112,38 @@ export const RECIPIENT_CHANNELS = [
   "whatsapp",
 ] as const;
 export type RecipientChannel = (typeof RECIPIENT_CHANNELS)[number];
+
+/** The bodies of the channels that have one of their own. The others get the shared body. */
+export type ChannelTexts = Partial<Record<RecipientChannel, string>>;
+/** As the message step sends them; each follows the rules of the shared body. */
+export const channelTextsSchema = z.partialRecord(
+  z.enum(RECIPIENT_CHANNELS),
+  requiredText(campaignLimits.body),
+);
+
+/**
+ * The texts of single channels from the message form, as they were typed. None
+ * were sent: no channel has one. An error is named after its channel.
+ */
+export function readChannelTexts(
+  raw: unknown,
+): { ok: true; texts: ChannelTexts } | { ok: false; errors: Record<string, string> } {
+  if (raw === null || raw === undefined) return { ok: true, texts: {} };
+  let sent: unknown;
+  try {
+    sent = typeof raw === "string" ? JSON.parse(raw) : undefined;
+  } catch {
+    sent = undefined;
+  }
+  const parsed = channelTextsSchema.safeParse(sent);
+  if (parsed.success) return { ok: true, texts: sent as ChannelTexts };
+  const errors: Record<string, string> = {};
+  for (const issue of parsed.error.issues) {
+    const [channel] = issue.path;
+    if (typeof channel === "string") errors[channel] ??= issue.message;
+  }
+  return { ok: false, errors: Object.keys(errors).length > 0 ? errors : { body: "invalid" } };
+}
 
 /** Why a contact cannot be added to a campaign on any channel. */
 export type RecipientBlock =

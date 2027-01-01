@@ -728,6 +728,7 @@
           "The preview shows the message as each person gets it. Use the arrows to go from person to person.",
           "If something is missing for someone, such as the BPM, the preview says so.",
           "If the track has a SoundCloud link, More… also has SoundCloud link, which opens your track on SoundCloud. LinkTrack sees that it was pressed, but not the plays on SoundCloud.",
+          "Are your people on more than one platform? Press one under Who gets this text, such as WhatsApp, to write another text for it. The others keep the text for everyone.",
           "Press Next to save the message and go on. Nothing is sent: you read and approve the messages on the next step."
         ]
       },
@@ -4410,6 +4411,20 @@
         "useSaved": "Use the saved message",
         "nowSaved": "The message was changed somewhere else. This is the saved one.",
         "startOver": "Start over"
+      },
+      "platforms": {
+        "legend": "Who gets this text",
+        "everyone": "Everyone",
+        "hasOwn": "(has a text of its own)",
+        "hasProblem": "(has a problem)",
+        "sharedBy": "This text goes to people on {platforms}. The others get a text of their own.",
+        "nobodyShared": "Every platform has a text of its own, so nobody gets this one.",
+        "getsShared": "{platform} gets the text for everyone.",
+        "getsOwn": "{platform} gets this text.",
+        "writeOwn": "Write another text for {platform}",
+        "useShared": "Use the text for everyone",
+        "takeBack": "Take my text back",
+        "fixFirst": "Fix the text for {platform} first."
       }
     },
     "tags": {

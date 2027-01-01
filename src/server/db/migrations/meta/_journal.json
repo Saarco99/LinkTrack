@@ -687,6 +687,13 @@
       "when": 1798805823376,
       "tag": "0097_pool_where_people_stop",
       "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1798808191471,
+      "tag": "0098_campaign_channel_texts",
+      "breakpoints": true
     }
   ]
 }

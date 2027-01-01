@@ -376,7 +376,11 @@ describe("copy a campaign", () => {
 
   it("copies only the message and settings when the artist picks people anew", async () => {
     const { workspaceId, userId, campaignId, trackId, accountId } = await sentCampaign();
-    await db().update(campaign).set({ deliverInMorning: true }).where(eq(campaign.id, campaignId));
+    const channelTexts = { whatsapp: "Hey {{first_name}}\n{{listen_link}}" };
+    await db()
+      .update(campaign)
+      .set({ deliverInMorning: true, channelTexts })
+      .where(eq(campaign.id, campaignId));
     const result = await runCampaignAgain(workspaceId, campaignId, {
       actorUserId: userId,
       formatName: again,
@@ -391,6 +395,7 @@ describe("copy a campaign", () => {
       channelAccountId: accountId,
       subjectTemplate: TEMPLATE.subject,
       bodyTemplate: TEMPLATE.body,
+      channelTexts,
       linkExpiryDays: 14,
       allowDownload: true,
       playLimit: 3,

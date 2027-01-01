@@ -1,12 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { campaignLimits } from "./campaigns";
 import {
+  bodyFor,
   chosenStart,
+  editable,
   isOneOf,
   messageParts,
   normalizeLineBreaks,
   parseKnownMessages,
+  sameText,
   textOverLimit,
+  withBody,
+  withoutOwnBody,
 } from "./message-compose";
 
 const starts = {
@@ -95,5 +100,42 @@ describe("what a save may replace", () => {
     expect(isOneOf(stored, [starts.label, null])).toBe(false);
     expect(isOneOf(null, [null])).toBe(true);
     expect(isOneOf(null, [starts.dj])).toBe(false);
+  });
+});
+
+describe("texts of single channels", () => {
+  const text = { subject: "Hi", body: "For everyone", channels: { whatsapp: "Short" } };
+
+  it("gives each channel its own text, or the one for everyone", () => {
+    expect(bodyFor(text, "whatsapp")).toBe("Short");
+    expect(bodyFor(text, "email")).toBe("For everyone");
+    expect(bodyFor({ body: "For everyone" }, "whatsapp")).toBe("For everyone");
+  });
+
+  it("changes one text and leaves the others", () => {
+    expect(withBody(text, null, "New").channels).toEqual({ whatsapp: "Short" });
+    expect(withBody(text, "instagram", "Hey")).toEqual({
+      ...text,
+      channels: { whatsapp: "Short", instagram: "Hey" },
+    });
+    expect(bodyFor(withoutOwnBody(text, "whatsapp"), "whatsapp")).toBe("For everyone");
+    expect(text.channels).toEqual({ whatsapp: "Short" });
+  });
+
+  it("counts them when two messages are compared", () => {
+    expect(sameText(text, { ...text, channels: { whatsapp: "Shorter" } })).toBe(false);
+    expect(sameText(text, { subject: "Hi", body: "For everyone" })).toBe(false);
+    expect(sameText({ ...text, channels: {} }, { subject: "Hi", body: "For everyone" })).toBe(true);
+    const stored = { ...text, channels: { whatsapp: "One\r\ntwo" } };
+    expect(isOneOf(stored, [{ ...text, channels: { whatsapp: "One\ntwo" } }])).toBe(true);
+    expect(isOneOf(stored, [text])).toBe(false);
+  });
+
+  it("names them only when there are any", () => {
+    expect(editable({ subject: "a", body: "b\r\nc", channels: {} })).toEqual({
+      subject: "a",
+      body: "b\nc",
+    });
+    expect(editable(text)).toEqual(text);
   });
 });

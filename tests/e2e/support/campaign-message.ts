@@ -5,7 +5,7 @@ import { E2E_DATABASE_URL } from "../config";
 
 export interface Person {
   name: string;
-  channel?: "email" | "soundcloud";
+  channel?: "email" | "soundcloud" | "whatsapp";
 }
 
 export async function query<Row>(text: string, values: unknown[]): Promise<Row[]> {

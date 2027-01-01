@@ -9,6 +9,7 @@ import {
   type MessageTemplate,
   type StorageRenderResult,
 } from "./merge-fields";
+import { bodyFor, type MessageValues } from "./message-compose";
 import type { MessageState } from "./message-state";
 import { appendOptOutFooter, optOutPageUrl } from "./unsubscribe";
 
@@ -22,9 +23,12 @@ import { appendOptOutFooter, optOutPageUrl } from "./unsubscribe";
 /** SoundCloud, Trackstack, Instagram and WhatsApp messages have no subject line. */
 export function templateForChannel(
   channel: RecipientChannel,
-  template: { subject: string; body: string },
+  template: MessageValues,
 ): MessageTemplate {
-  return channel === "email" ? template : { subject: null, body: template.body };
+  return {
+    subject: channel === "email" ? template.subject : null,
+    body: bodyFor(template, channel),
+  };
 }
 
 export interface PreviewSettings {
@@ -58,7 +62,7 @@ export type MessagePreview =
 
 /** The message saving this text would write for one recipient, or why it cannot be written. */
 export function previewMessage(
-  template: { subject: string; body: string },
+  template: MessageValues,
   channel: RecipientChannel,
   data: MergeData,
   settings: PreviewSettings,

@@ -6,7 +6,7 @@ import { PageLoading } from "@/components/pixel/page-loading";
 import { requireMember } from "@/server/auth/session";
 import { env } from "@/lib/env";
 import { detectProvider } from "@/server/domain/email-providers";
-import { normalizeLineBreaks } from "@/server/domain/message-compose";
+import { editable } from "@/server/domain/message-compose";
 import { getCampaign } from "@/server/repositories/campaigns";
 import { listMessageTemplates } from "@/server/repositories/message-templates";
 import { listSilentTracks } from "@/server/repositories/releases";
@@ -38,10 +38,11 @@ async function MessageStep({ params, searchParams }: PageProps<"/campaigns/[camp
   const saved =
     campaign.subjectTemplate === null
       ? null
-      : {
-          subject: normalizeLineBreaks(campaign.subjectTemplate),
-          body: normalizeLineBreaks(campaign.bodyTemplate),
-        };
+      : editable({
+          subject: campaign.subjectTemplate,
+          body: campaign.bodyTemplate,
+          channels: campaign.channelTexts,
+        });
   const appUrl = env().APP_URL;
   const notice = parseStepNotice(query);
 

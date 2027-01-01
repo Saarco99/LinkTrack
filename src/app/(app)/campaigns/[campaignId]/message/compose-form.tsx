@@ -21,14 +21,20 @@ import {
   keepTyped,
   parseTyped,
   readTyped,
-  sameText,
   typedStanding,
   watchTyped,
   type TypedMessage,
 } from "@/lib/unsaved-work";
 import { cn } from "@/lib/utils";
 import type { OpenStep } from "@/server/domain/campaign-steps";
-import { messageParts, type MessageValues } from "@/server/domain/message-compose";
+import { RECIPIENT_CHANNELS, type RecipientChannel } from "@/server/domain/campaigns";
+import {
+  bodyFor,
+  messageParts,
+  sameText,
+  withBody,
+  type MessageValues,
+} from "@/server/domain/message-compose";
 import { openingText } from "@/server/domain/message-templates";
 import type { PreviewSettings } from "@/server/domain/message-preview";
 import type { PreviewData } from "@/server/services/campaign-preview";
@@ -44,6 +50,7 @@ import {
 } from "@/components/deliverability/inbox-check-panel";
 import { useFirstError } from "@/components/use-first-error";
 import type { DeliverabilityFix } from "@/server/domain/deliverability";
+import { ChannelTabs, SharedText } from "./channel-tabs";
 import { MessagePreviewPanel } from "./message-preview";
 import { useMessageVisit } from "./message-visit";
 import { SavedTemplates, type TemplateChoice } from "./saved-templates";
@@ -131,7 +138,15 @@ export function ComposeForm({
     setTyped({ ...current, text, sent: editedBack ? null : current.sent });
   };
   /** A template or a start: another text, no longer the one put back. */
-  const pickText = (text: MessageValues) => setTyped({ ...current, text, putBack: false });
+  const pickText = (text: MessageValues) =>
+    setTyped({
+      ...current,
+      text:
+        channel === null
+          ? { ...values, subject: text.subject, body: text.body }
+          : withBody(values, channel, text.body),
+      putBack: false,
+    });
   // Any other saved message than these is newer than what the artist saw here.
   const known = JSON.stringify(current.sent === null ? [saved] : [saved, current.sent]);
   /** Which of the two buttons was pressed, so only that one looks busy. */
@@ -145,50 +160,90 @@ export function ComposeForm({
       : inboxCheckSettings.sender.fromEmail !== "";
   const isRelease = preview.track.isRelease === true;
   const failed = state.status === "error" ? state : null;
-  const fieldError = (part: "subject" | "body") => errorText(failed?.fieldErrors[part]);
+  const fieldError = (part: "subject" | "body" | RecipientChannel) =>
+    errorText(failed?.fieldErrors[part]);
   const options = { soundcloudLink, release: isRelease };
-  const valid = messageIsValid(values, options);
+  const inUse = RECIPIENT_CHANNELS.filter(
+    (channel) =>
+      preview.recipients.some((recipient) => recipient.channel === channel) ||
+      values.channels?.[channel] !== undefined,
+  );
+  /** Whose text is being written: one platform's, or null for everyone's. */
+  const [picked, setPicked] = useState<RecipientChannel | null>(null);
+  const channel = picked !== null && inUse.includes(picked) ? picked : null;
+  const isOwn = channel !== null && values.channels?.[channel] !== undefined;
+  /** The text on screen. */
+  const shown: MessageValues = {
+    subject: values.subject,
+    body: channel === null ? values.body : bodyFor(values, channel),
+  };
+  const broken: (RecipientChannel | null)[] = [
+    ...(messageIsValid({ subject: values.subject, body: values.body }, options) ? [] : [null]),
+    ...inUse.filter((each) => {
+      const own = values.channels?.[each];
+      return own !== undefined && (own.trim() === "" || !partIsValid("body", own, options));
+    }),
+  ];
+  const valid = broken.length === 0;
+  const tChannels = useTranslations("sent.channels");
+  const nameOf = (of: RecipientChannel | null) =>
+    of === null ? t("platforms.everyone") : tChannels(of);
+  const pickChannel = (next: RecipientChannel | null) => {
+    setPicked(next);
+    // The preview shows somebody who gets this text.
+    const first = preview.recipients.findIndex(
+      (recipient) => next === null || recipient.channel === next,
+    );
+    if (first >= 0) setPreviewed(first);
+  };
   // It is saved with the message, so one with a problem has to be in sight,
   // and stays there while it is being fixed.
   const [showsSubject, setShowsSubject] = useState(usesEmail);
   if (!showsSubject && (usesEmail || !partIsValid("subject", values.subject, options))) {
     setShowsSubject(true);
   }
-  const withSubject = showsSubject || fieldError("subject") !== undefined;
+  const withSubject =
+    channel === null ? showsSubject || fieldError("subject") !== undefined : channel === "email";
   // The text offered at first is not a change.
   const changed = !sameText(values, opening);
   // Sent and no longer stored: another page showed that it was saved.
   const confirmed = typed !== null && stored === null && sameText(typed.text, typed.sent);
   const unsaved = changed && !confirmed;
+  /** The check is about the email, which may have a text of its own. */
   function applyFix(fix: DeliverabilityFix) {
-    setValues((current) => {
-      switch (fix) {
-        case "personal_subject":
-          return { ...current, subject: "{{first_name}}, a track for you" };
-        case "add_greeting":
-          return {
-            ...current,
-            body: `Hi {{first_name}},\n\n${current.body.replace(/^\s+/, "")}`,
-          };
-        case "add_personal_note":
-          return {
-            ...current,
-            body: "Hi {{first_name}},\n\nI thought you might like this track.\n\n{{listen_link}}",
-          };
-        case "rewrite_personally":
-          return {
-            ...current,
-            body: current.body.replace(
-              /\b(?:click here|limited time|don't miss|do not miss)\b/gi,
-              "I thought you might enjoy this",
-            ),
-          };
-        case "reduce_exclamations":
-          return { ...current, body: current.body.replace(/!{3,}/g, ".") };
-        default:
-          return current;
-      }
+    setValues((all) => {
+      const emailHasOwn = all.channels?.email !== undefined;
+      const fixed = fixText({ subject: all.subject, body: bodyFor(all, "email") }, fix);
+      return withBody({ ...all, subject: fixed.subject }, emailHasOwn ? "email" : null, fixed.body);
     });
+  }
+  function fixText(current: MessageValues, fix: DeliverabilityFix): MessageValues {
+    switch (fix) {
+      case "personal_subject":
+        return { ...current, subject: "{{first_name}}, a track for you" };
+      case "add_greeting":
+        return {
+          ...current,
+          body: `Hi {{first_name}},\n\n${current.body.replace(/^\s+/, "")}`,
+        };
+      case "add_personal_note":
+        return {
+          ...current,
+          body: "Hi {{first_name}},\n\nI thought you might like this track.\n\n{{listen_link}}",
+        };
+      case "rewrite_personally":
+        return {
+          ...current,
+          body: current.body.replace(
+            /\b(?:click here|limited time|don't miss|do not miss)\b/gi,
+            "I thought you might enjoy this",
+          ),
+        };
+      case "reduce_exclamations":
+        return { ...current, body: current.body.replace(/!{3,}/g, ".") };
+      default:
+        return current;
+    }
   }
 
   /** The text stays stored until its save is confirmed: the answer may never come. */
@@ -203,6 +258,7 @@ export function ComposeForm({
     const data = new FormData();
     data.set("subject", values.subject);
     data.set("body", values.body);
+    data.set("channels", JSON.stringify(values.channels ?? {}));
     data.set("known", known);
     data.set("then", to);
     markSent();
@@ -283,6 +339,9 @@ export function ComposeForm({
       noValidate
     >
       <input type="hidden" name="known" value={known} />
+      <input type="hidden" name="subject" value={values.subject} />
+      <input type="hidden" name="body" value={values.body} />
+      <input type="hidden" name="channels" value={JSON.stringify(values.channels ?? {})} />
       <div className="grid gap-8 lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-6 max-sm:gap-3">
           {unsaved && !conflict && (moved || current.putBack) ? (
@@ -296,7 +355,24 @@ export function ComposeForm({
               </Button>
             </div>
           ) : null}
-          {foldsStarts ? (
+          {inUse.length > 1 ? (
+            <ChannelTabs
+              channels={inUse}
+              picked={channel}
+              values={values}
+              broken={broken}
+              onPick={pickChannel}
+            />
+          ) : null}
+          {channel === null ? null : (
+            <SharedText
+              key={`choice-${channel}`}
+              channel={channel}
+              values={values}
+              onChange={setValues}
+            />
+          )}
+          {foldsStarts && (channel === null || isOwn) ? (
             <button
               type="button"
               aria-expanded={startsOpen}
@@ -310,25 +386,35 @@ export function ComposeForm({
           ) : null}
           <div
             id={STARTS_ID}
-            className={cn("flex flex-col gap-6", foldsStarts && !startsOpen && "max-sm:hidden")}
+            className={cn(
+              "flex flex-col gap-6",
+              foldsStarts && !startsOpen && "max-sm:hidden",
+              channel !== null && !isOwn && "hidden",
+            )}
           >
-            <StartFrom values={values} starts={starts} templates={templates} onPick={pickText} />
+            <StartFrom values={shown} starts={starts} templates={templates} onPick={pickText} />
             <SavedTemplates
-              values={values}
+              values={shown}
               starts={starts}
               templates={templates}
               canSave={valid}
               onPick={pickText}
             />
           </div>
-          <MessageFields
-            values={values}
-            onChange={setValues}
-            errors={{ subject: fieldError("subject"), body: fieldError("body") }}
-            soundcloudLink={soundcloudLink}
-            isRelease={isRelease}
-            withSubject={withSubject}
-          />
+          {channel === null || isOwn ? (
+            <MessageFields
+              key={`text-${channel ?? "everyone"}`}
+              values={shown}
+              onChange={(next) =>
+                setValues(withBody({ ...values, subject: next.subject }, channel, next.body))
+              }
+              errors={{ subject: fieldError("subject"), body: fieldError(channel ?? "body") }}
+              soundcloudLink={soundcloudLink}
+              isRelease={isRelease}
+              withSubject={withSubject}
+              submits={false}
+            />
+          ) : null}
         </div>
 
         <div className="flex min-w-0 flex-col gap-5 self-start lg:sticky lg:top-6">
@@ -344,25 +430,35 @@ export function ComposeForm({
           </PreviewPane>
           <CheckLine
             // Only what people get counts as a greeting.
-            values={usesEmail ? values : { ...values, subject: "" }}
+            values={
+              (channel === null ? usesEmail : channel === "email")
+                ? shown
+                : { ...shown, subject: "" }
+            }
             trackTitle={preview.track.title}
             nothingToPlay={nothingToPlay}
           />
         </div>
       </div>
 
-      {usesEmail ? (
+      {usesEmail && (channel === null || channel === "email") ? (
         <InboxCheckPanel
           subject={values.subject}
-          body={values.body}
-          template={values}
+          body={bodyFor(values, "email")}
+          template={{ subject: values.subject, body: bodyFor(values, "email") }}
           settings={inboxCheckSettings}
           onApplyFix={applyFix}
         />
       ) : null}
 
       <StepBar
-        note={valid ? t(recipientCount > 0 ? "nothingSent" : "nobodyYet") : t("fixFirst")}
+        note={
+          valid
+            ? t(recipientCount > 0 ? "nothingSent" : "nobodyYet")
+            : broken.includes(channel)
+              ? t("fixFirst")
+              : t("platforms.fixFirst", { platform: nameOf(broken[0] ?? null) })
+        }
         aside={<ShowPreview preview={phonePreview} />}
         message={
           conflict ? (
@@ -381,6 +477,7 @@ export function ComposeForm({
           ) : failed?.formError || failed?.problem ? (
             <div role="alert" className="flex flex-col gap-1 text-sm text-destructive">
               {failed.formError ? <p>{errorText(failed.formError)}</p> : null}
+              {failed.problem && failed.channel ? <p>{nameOf(failed.channel)}</p> : null}
               {failed.problem
                 ? text.problem(failed.problem).map((line) => <p key={line}>{line}</p>)
                 : null}

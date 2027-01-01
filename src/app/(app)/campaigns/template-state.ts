@@ -1,4 +1,5 @@
 import type { FieldErrors, FormValues } from "@/lib/form";
+import type { RecipientChannel } from "@/server/domain/campaigns";
 import type { ValueField } from "@/server/domain/merge-fields";
 import type { RenderProblem } from "@/server/repositories/campaigns";
 
@@ -23,6 +24,8 @@ export type TemplateState =
       formError?: string;
       /** Why the text cannot be rendered, with the offending fields or offsets. */
       problem?: RenderProblem;
+      /** Whose own text has the problem; null or left out for the one for everyone. */
+      channel?: RecipientChannel | null;
     };
 
 export const idleTemplateState: TemplateState = { status: "idle" };
