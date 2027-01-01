@@ -1,0 +1,239 @@
+import "server-only";
+import { randomBytes, randomInt } from "node:crypto";
+import { env } from "@/lib/env";
+import { readAddress, type AddressProblem } from "@/server/domain/artist-page/address";
+import {
+  draftOf,
+  partPictureLimits,
+  type EditorTrack,
+  type PageInput,
+  type PartDraft,
+} from "@/server/domain/artist-page/editor";
+import { shortLine } from "@/server/domain/artist-page/looks";
+import { addressFromName } from "@/server/domain/artist-page/made-address";
+import { publicProfiles, type ArtistPageView } from "@/server/domain/artist-page/view";
+import {
+  artistPicturePath,
+  isPictureId,
+  PICTURE_CONTENT_TYPES,
+  PICTURE_EXTENSIONS,
+} from "@/server/domain/artist-picture";
+import { cleanPicture } from "@/server/domain/picture-container";
+import { localDateIn } from "@/server/domain/release-day";
+import {
+  findPartPicture,
+  getEditablePage,
+  listEditorTracks,
+  setPageOn,
+  storePage,
+  type EditablePage,
+  type PartPictureFile,
+} from "@/server/repositories/artist-page-editor";
+import {
+  claimAddress,
+  isAddressFree,
+  listPageParts,
+  mayHaveArtistPage,
+} from "@/server/repositories/artist-pages";
+import { getArtistPictureId } from "@/server/repositories/artist-picture";
+import { getArtistProfile } from "@/server/repositories/artist-profile";
+import { newStorageKey, writeUpload } from "@/server/storage/uploads";
+import { publicImageResponse, removeImageFile } from "./public-image";
+import { systemMailAccount } from "./system-mail";
+
+/* The artist's side of their page (ADR-0010). Callers have checked the sign-in and the workspace. */
+
+/** Whether this workspace has artist pages at all, under `ARTIST_PAGES`. */
+export const hasArtistPages = (workspaceId: string): Promise<boolean> =>
+  mayHaveArtistPage(workspaceId, env().ARTIST_PAGES);
+
+export interface PageEditorData {
+  page: EditablePage;
+  parts: PartDraft[];
+  /** The id of the picture of each link that has one. */
+  pictures: Record<string, string>;
+  tracks: EditorTrack[];
+  /** What comes from the artist's profile. */
+  profile: Pick<ArtistPageView, "line" | "picture" | "profiles"> & {
+    name: string | null;
+    pictureId: string | null;
+  };
+  /** The day on the artist's clock. */
+  today: string;
+}
+
+export async function loadPageEditor(
+  workspaceId: string,
+  now: Date,
+): Promise<PageEditorData | null> {
+  const page = await getEditablePage(workspaceId);
+  if (!page) return null;
+  const { timeZone } = page;
+  const [parts, profile, pictureId] = await Promise.all([
+    listPageParts(workspaceId, { timeZone, now }),
+    getArtistProfile(workspaceId),
+    getArtistPictureId(workspaceId),
+  ]);
+  const tracks = await listEditorTracks(workspaceId, {
+    onPage: parts.flatMap((part) => part.trackId ?? []),
+    timeZone,
+    now,
+  });
+  return {
+    page,
+    parts: parts.map(draftOf),
+    pictures: Object.fromEntries(
+      parts.flatMap((part) => (part.file ? [[part.id, part.file.id]] : [])),
+    ),
+    tracks,
+    profile: {
+      name: profile?.displayName ?? null,
+      line: shortLine(profile?.bio ?? null),
+      pictureId,
+      picture: pictureId && artistPicturePath(pictureId),
+      profiles: publicProfiles(profile?.links ?? {}),
+    },
+    today: localDateIn(now, timeZone),
+  };
+}
+
+/** Numbers of four digits, and longer ones when a name is very common. */
+const FIRST_DIGITS = 4;
+const MOST_DIGITS = 9;
+
+/**
+ * Makes the page, off and empty, with an address of LinkTrack's own making.
+ * Every plan may have one of those; a name of the artist's choice goes
+ * through `changeAddress`, which is the place to ask for more.
+ */
+export async function startPage(
+  workspaceId: string,
+  accountName: string,
+  now = new Date(),
+  pick: (digits: number) => number = (digits) => randomInt(10 ** (digits - 1), 10 ** digits),
+): Promise<void> {
+  const name = (await getArtistProfile(workspaceId))?.displayName ?? accountName;
+  for (let digits = FIRST_DIGITS; digits <= MOST_DIGITS; digits++) {
+    // Somebody who pressed twice has a page by now.
+    if (await getEditablePage(workspaceId)) return;
+    const address = addressFromName(name, pick(digits));
+    if ((await claimAddress(workspaceId, address, now)) === "ok") return;
+  }
+  throw new Error("no free address for a new artist page");
+}
+
+export type AddressAnswer = "yours" | "free" | "taken" | AddressProblem;
+
+/** For the line under the field while somebody types. */
+export async function askAboutAddress(
+  workspaceId: string,
+  typed: string,
+  now = new Date(),
+): Promise<AddressAnswer> {
+  const read = readAddress(typed);
+  if (!read.ok) return read.error;
+  const page = await getEditablePage(workspaceId);
+  if (page?.address === read.address) return "yours";
+  return (await isAddressFree(workspaceId, read.address, now)) ? "free" : "taken";
+}
+
+export type ChangeAddressResult =
+  { ok: true; address: string } | { ok: false; error: AddressProblem | "taken" | "tooMany" };
+
+/** An address of the artist's own choice. The one before leads to it for 90 days. */
+export async function changeAddress(
+  workspaceId: string,
+  typed: string,
+  now = new Date(),
+): Promise<ChangeAddressResult> {
+  const read = readAddress(typed);
+  if (!read.ok) return read;
+  const claimed = await claimAddress(workspaceId, read.address, now);
+  return claimed === "ok" ? { ok: true, address: read.address } : { ok: false, error: claimed };
+}
+
+/**
+ * Keeps the small square the artist's browser made of a picture. The server
+ * does not trust that step: it reads the format and the size from the bytes,
+ * and drops everything but the image.
+ */
+async function keepPicture(workspaceId: string, file: Blob): Promise<PartPictureFile | null> {
+  if (file.size > partPictureLimits.maxBytes) return null;
+  const picture = cleanPicture(new Uint8Array(await file.arrayBuffer()));
+  const { sizePx, maxBytes } = partPictureLimits;
+  if (!picture || picture.width !== sizePx || picture.height !== sizePx) return null;
+  const written = await writeUpload(new Blob([new Uint8Array(picture.bytes)]).stream(), {
+    maxBytes,
+    keyFor: () => newStorageKey(workspaceId, PICTURE_EXTENSIONS[picture.format]),
+  });
+  if (!written.ok) return null;
+  return {
+    pictureId: randomBytes(16).toString("base64url"),
+    pictureStorageKey: written.key,
+    pictureContentType: PICTURE_CONTENT_TYPES[picture.format],
+    pictureSizeBytes: written.sizeBytes,
+  };
+}
+
+export type SavePageResult =
+  | { ok: true; version: string; pictures: Record<string, string> }
+  | { ok: false; error: "changed" | "trackGone" | "picture" };
+
+/** Saves the whole page. `files` has the new picture of each link that says it has one. */
+export async function savePage(
+  workspaceId: string,
+  input: PageInput,
+  files: ReadonlyMap<string, Blob>,
+): Promise<SavePageResult> {
+  const kept = new Map<string, PartPictureFile>();
+  const dropKept = () =>
+    Promise.all([...kept.values()].map((file) => removeImageFile(file.pictureStorageKey)));
+  for (const part of input.parts) {
+    if (part.kind !== "link" || part.picture !== "new") continue;
+    const file = files.get(part.id);
+    const picture = file ? await keepPicture(workspaceId, file) : null;
+    if (!picture) {
+      await dropKept();
+      return { ok: false, error: "picture" };
+    }
+    kept.set(part.id, picture);
+  }
+  let stored: Awaited<ReturnType<typeof storePage>>;
+  try {
+    stored = await storePage(workspaceId, input, kept);
+  } catch (error) {
+    await dropKept();
+    throw error;
+  }
+  if (!stored.ok) {
+    await dropKept();
+    return stored;
+  }
+  await Promise.all(stored.removedKeys.map(removeImageFile));
+  return {
+    ok: true,
+    version: stored.version,
+    pictures: Object.fromEntries([...kept].map(([id, file]) => [id, file.pictureId])),
+  };
+}
+
+/** Without a mailbox of its own, a server cannot ask anybody to confirm an address. */
+export const mustConfirmEmail = (account: { emailVerified: boolean }): boolean =>
+  !account.emailVerified && systemMailAccount(env()) !== null;
+
+/** Shows the page to everybody, or to nobody. */
+export async function turnPage(
+  workspaceId: string,
+  isOn: boolean,
+  account: { emailVerified: boolean },
+): Promise<{ ok: true } | { ok: false; error: "confirmEmail" }> {
+  if (isOn && mustConfirmEmail(account)) return { ok: false, error: "confirmEmail" };
+  await setPageOn(workspaceId, isOn);
+  return { ok: true };
+}
+
+export async function ownPartPicture(workspaceId: string, pictureId: string): Promise<Response> {
+  return publicImageResponse(
+    isPictureId(pictureId) ? await findPartPicture(workspaceId, pictureId) : null,
+  );
+}

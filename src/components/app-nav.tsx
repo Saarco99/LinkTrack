@@ -35,6 +35,7 @@ type NavKey =
   | "pool"
   | "profile"
   | "look"
+  | "artistPage"
   | "appearance"
   | "email"
   | "security"
@@ -69,6 +70,12 @@ const POOL = { key: "pool", href: "/pool", icon: "headphones" } as const satisfi
   href: string;
   icon: PixelIconName;
 };
+// Shown only to workspaces that may have a public page (ARTIST_PAGES, ADR-0010).
+const ARTIST_PAGE = {
+  key: "artistPage",
+  href: "/settings/artist-page",
+  icon: "phone",
+} as const satisfies (typeof MAIN)[number];
 // Shown only where plans are on (PLANS_ENABLED).
 const PLAN = { key: "plan", href: "/settings/plan", icon: "gem" } as const satisfies {
   key: NavKey;
@@ -211,6 +218,7 @@ export function AppNav({
   pictureId,
   showLeaks = false,
   showPool = false,
+  showArtistPage = false,
   showPlan = false,
   showAdmin = false,
 }: {
@@ -219,6 +227,7 @@ export function AppNav({
   pictureId: string | null;
   showLeaks?: boolean;
   showPool?: boolean;
+  showArtistPage?: boolean;
   showPlan?: boolean;
   showAdmin?: boolean;
 }) {
@@ -226,7 +235,12 @@ export function AppNav({
   const isActive = useIsActive();
   const inSettings = isActive("/settings") || isActive("/admin");
   const mainItems = [...MAIN, ...(showLeaks ? [LEAKS] : [])];
-  const settingsItems = [...SETTINGS, ...(showPlan ? [PLAN] : []), ...(showAdmin ? [ADMIN] : [])];
+  const settingsItems = [
+    ...SETTINGS,
+    ...(showArtistPage ? [ARTIST_PAGE] : []),
+    ...(showPlan ? [PLAN] : []),
+    ...(showAdmin ? [ADMIN] : []),
+  ];
   useOneAccount(userId);
   const { signOut, pending, asking, setAsking, leave } = useSignOut();
   const helpHref = useHelpHref();

@@ -35,7 +35,191 @@
       "bookingHint": "Opens your email app",
       "made": "Made with LinkTrack",
       "privacy": "Privacy"
-    }
+    },
+    "editor": {
+      "title": "Artist page",
+      "description": "One address for everything: your music, your shows and your links. Put it in your profile on Instagram or SoundCloud."
+    },
+    "start": {
+      "heading": "Make your page",
+      "what": "Your picture, your name and your links come from your artist profile. You add releases, shows and links, and choose how it looks.",
+      "public": "When you turn the page on, everybody with the address can open it. Until then, only you see it.",
+      "button": "Make my page"
+    },
+    "status": {
+      "on": "Your page is on",
+      "off": "Your page is off",
+      "onHint": "Everybody can open it. Changes show on it after you press Save.",
+      "offHint": "Only you see it. When you turn it on, everybody can open it, and everything on it is public.",
+      "turnOn": "Turn on my page",
+      "turnOff": "Turn off",
+      "open": "Open my page",
+      "copy": "Copy the address",
+      "copied": "Copied.",
+      "byHand": "Your browser did not allow that. Select the address above and copy it.",
+      "confirmEmail": "First confirm the email address of your account. Sign out and sign in again, and we send you a new email for it."
+    },
+    "tabs": {
+      "parts": "Page",
+      "look": "Look",
+      "address": "Address"
+    },
+    "profile": {
+      "from": "Your picture, name, text and links come from your profile.",
+      "change": "Change profile"
+    },
+    "kinds": {
+      "link": {
+        "name": "Link",
+        "hint": "Any page: a shop, a mix, a sample pack."
+      },
+      "release": {
+        "name": "Release",
+        "hint": "A track that is out, with its shops."
+      },
+      "shows": {
+        "name": "Shows",
+        "hint": "Your dates. Past ones go away by themselves.",
+        "title": "Shows"
+      },
+      "text": {
+        "name": "Text",
+        "hint": "A few words of your own."
+      },
+      "booking": {
+        "name": "Booking",
+        "hint": "Your email address for bookings, hidden from robots.",
+        "title": "Book me"
+      }
+    },
+    "parts": {
+      "heading": "On your page",
+      "empty": "Nothing yet. Start with your newest release or your most important link.",
+      "add": "Add to your page",
+      "cancel": "Cancel",
+      "full": "Your page is full: it has {max} parts.",
+      "about": "{kind} · {standing}",
+      "show": "Show {name}",
+      "drag": "Drag to change the order",
+      "moved": "{name} is now number {position} of {count}.",
+      "up": "Move up",
+      "down": "Move down",
+      "delete": "Delete",
+      "deleted": "{name} is deleted.",
+      "undo": "Undo"
+    },
+    "standing": {
+      "off": "Off",
+      "empty": "Choose a track",
+      "notOut": "Not out, so not on your page",
+      "noDates": "No dates to come, so not on your page",
+      "standsOut": "Stands out",
+      "waits": "Shows from {day}",
+      "over": "Hidden since {day}",
+      "until": "Until {day}"
+    },
+    "form": {
+      "buttonWords": "Words on the button",
+      "link": "Link",
+      "note": "Small line below, if you want one",
+      "standsOut": "Make it stand out",
+      "standsOutHint": "It gets your colour. Only one link can have it.",
+      "showFrom": "Show from",
+      "hideAfter": "Last day",
+      "track": "Track",
+      "chooseTrack": "Choose a track",
+      "trackHint": "Only tracks that are out. Title, cover and shops come from the track.",
+      "noTracksOut": "None of your tracks is out yet. Mark a track as released, and you can put it here.",
+      "toTracks": "Go to your tracks",
+      "trackNotOut": "This track is not out, so nobody sees it on your page.",
+      "stores": "{count, plural, one {# shop comes} other {# shops come}} with it.",
+      "noStores": "It has no shops yet.",
+      "toTrack": "Open the track",
+      "heading": "Heading",
+      "headingIfAny": "Heading, if you want one",
+      "text": "Text",
+      "email": "Email address for bookings",
+      "emailHint": "People see it after they press the button.",
+      "date": "Date {number}",
+      "removeDate": "Remove date {number}",
+      "addDate": "Add a date",
+      "datesHint": "A date goes away by itself when the day is over.",
+      "day": "Day",
+      "place": "Club or festival",
+      "city": "City, if you want one",
+      "tickets": "Link for tickets, if there is one"
+    },
+    "picture": {
+      "label": "Picture",
+      "add": "Add a picture",
+      "change": "Change picture",
+      "remove": "Remove",
+      "choose": "Choose a picture",
+      "errors": {
+        "not_image": "This file is not a picture. Choose a JPEG, PNG or WebP.",
+        "unreadable": "This picture could not be opened in your browser. Try a JPEG or PNG.",
+        "saveFirst": "Save your page first, then add more pictures."
+      }
+    },
+    "errors": {
+      "invalidEmail": "Enter an email address, like name@example.com.",
+      "endsBeforeStart": "The last day is before the first one."
+    },
+    "look": {
+      "heading": "Choose a look",
+      "looks": {
+        "classic": {
+          "name": "Classic",
+          "hint": "Small round photo"
+        },
+        "headliner": {
+          "name": "Headliner",
+          "hint": "Big photo with your name on it"
+        }
+      },
+      "colour": "Colour",
+      "colourHint": "For the link that stands out, and for buttons.",
+      "colours": {
+        "orange": "Orange",
+        "yellow": "Yellow",
+        "mint": "Mint",
+        "pink": "Pink",
+        "white": "White"
+      },
+      "ownColour": "Your own colour"
+    },
+    "address": {
+      "label": "The address of your page",
+      "change": "Change address",
+      "hint": "After a change, the old address still leads to your page for 90 days.",
+      "standing": {
+        "yours": "This is your address.",
+        "free": "This one is free.",
+        "changed": "Your page has its new address.",
+        "taken": "Somebody else has this one. Try another.",
+        "tooMany": "You changed it many times. Wait until an old address has ended, or go back to one of them.",
+        "required": "Type a name for your page.",
+        "length": "Use 3 to 30 characters.",
+        "characters": "Use only the letters a to z, numbers, dots, dashes and underscores.",
+        "edges": "Start and end with a letter or a number.",
+        "refused": "This name is not possible. Try another."
+      }
+    },
+    "save": {
+      "button": "Save",
+      "unsaved": "Not saved yet.",
+      "savedOn": "Saved. Your page shows it now.",
+      "savedOff": "Saved. Your page is still off.",
+      "reload": "Load the page again",
+      "errors": {
+        "check": "Something is missing or not right. Look at the red lines.",
+        "invalid": "Your page could not be saved. Check what you typed and try again.",
+        "picture": "A picture could not be saved. Remove it and add it again.",
+        "trackGone": "A track on your page was deleted. Remove that release and save again.",
+        "changed": "You saved your page in another window or on another phone. Load it again to go on. What you changed here is then lost."
+      }
+    },
+    "preview": "Preview of your page"
   },
   "home": {
     "metaTitle": "LinkTrack: private promo links for unreleased tracks",
@@ -1216,6 +1400,7 @@
     "pool": "Pool",
     "profile": "Profile",
     "look": "Listening page",
+    "artistPage": "Artist page",
     "email": "Email",
     "security": "Security",
     "appearance": "App theme",
@@ -5444,6 +5629,7 @@
     "unmute": "Unmute"
   },
   "taglines": {
+    "artistPage": "your name in lights..",
     "pool": "dive in..",
     "poolWelcome": "nice to meet you..",
     "poolSignUp": "hear it first..",
@@ -5537,7 +5723,7 @@
     },
     "artistPage": {
       "heading": "Your public artist page",
-      "body": "If you make an artist page, everybody can see it, and search engines may list it. It shows the name, picture, text and profile links of your artist profile, and the links, releases, dates and texts you put on it. Your address for bookings is shown to people who press its button. The page is gone when you turn it off, and its content is deleted with your account. When you change the page’s address, the old one stays yours for 90 days. LinkTrack sets no cookies on these pages and keeps nothing about the people who visit them."
+      "body": "If you make an artist page, everybody can see it, and search engines may list it. It shows the name, picture, text and profile links of your artist profile, and the links, pictures, releases, dates and texts you put on it. Your address for bookings is shown to people who press its button. The page is gone when you turn it off, and its content is deleted with your account. When you change the page’s address, the old one stays yours for 90 days. LinkTrack sets no cookies on these pages and keeps nothing about the people who visit them."
     },
     "recipients": {
       "heading": "People you send music to",
