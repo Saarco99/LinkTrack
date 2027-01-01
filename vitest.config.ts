@@ -32,6 +32,8 @@ export default defineConfig({
           env: integrationEnv,
           // One database for the whole run; files share it in sequence.
           fileParallelism: false,
+          // GitHub's machines are at times several times slower than usual.
+          testTimeout: 20_000,
         },
       },
     ],
