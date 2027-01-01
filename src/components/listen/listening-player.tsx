@@ -124,6 +124,7 @@ export function TrackPlayer({
   artist,
   artworkUrl,
   highlight,
+  size,
   controls,
   onPlayingChange,
   onEnded,
@@ -139,6 +140,8 @@ export function TrackPlayer({
   onPreviousTrack?: (() => void) | null;
   onNextTrack?: (() => void) | null;
   highlight: { seconds: number; label: string } | null;
+  /** Of LinkTrack's own player; SoundCloud's has one size. */
+  size?: "compact";
   controls?: Ref<PlayerControls>;
   onPlayingChange?: (playing: boolean) => void;
   /** The track played to its end, by itself. */
@@ -171,6 +174,7 @@ export function TrackPlayer({
         durationMs={player.durationMs}
         highlightSeconds={highlight?.seconds ?? null}
         highlightLabel={highlight?.label}
+        size={size}
         controls={controls}
         preload={player.preload}
         onPlay={(positionMs) => {

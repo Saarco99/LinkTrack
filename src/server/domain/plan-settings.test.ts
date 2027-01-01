@@ -56,8 +56,9 @@ const PAID_BENEFITS = [
   "catalog",
   "emailButtons",
   "ownAddress",
+  "sentToYou",
 ];
-const everything = { artistPages: true };
+const everything = { artistPages: true, sentToYou: true };
 
 describe("the defaults", () => {
   it("give 1, 10 and 50 GB, the app's own names and no price", () => {

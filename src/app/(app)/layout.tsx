@@ -14,12 +14,13 @@ import { getWorkspaceTimeZone } from "@/server/repositories/workspace-time-zone"
 import { hasArtistPages } from "@/server/services/artist-page-editor";
 import { marksAreOn } from "@/server/services/marked-downloads";
 import { plansEnabled } from "@/server/services/plans";
+import { sentToYouStanding } from "@/server/services/sent-to-you";
 import { DeviceClock } from "./device-clock";
 import { SampleDataBanner } from "./sample-data/sample-data-banner";
 
 async function NavForMember() {
   const { user, membership, sessionId } = await requireMember();
-  const [profile, pictureId, timeZone, showAdmin, showLeaks, showPool, showArtistPage] =
+  const [profile, pictureId, timeZone, showAdmin, showLeaks, showPool, showArtistPage, sentToYou] =
     await Promise.all([
       getArtistProfile(membership.workspaceId),
       getArtistPictureId(membership.workspaceId),
@@ -28,6 +29,7 @@ async function NavForMember() {
       marksAreOn(),
       poolIsThereForSignedIn(user),
       hasArtistPages(membership.workspaceId),
+      sentToYouStanding(user.id, membership.workspaceId),
     ]);
   return (
     <>
@@ -39,6 +41,7 @@ async function NavForMember() {
         pictureId={pictureId}
         showLeaks={showLeaks}
         showPool={showPool}
+        showInbox={sentToYou === "on"}
         showArtistPage={showArtistPage}
         showPlan={plansEnabled()}
         showAdmin={showAdmin}

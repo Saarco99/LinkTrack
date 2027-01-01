@@ -41,6 +41,7 @@ import { classifyUserAgent } from "@/server/domain/listening/user-agent";
 import { deriveFirstName, listenPageUrl } from "@/server/domain/merge-fields";
 import { pressedAnswer, type SentAnswer } from "@/server/domain/page-questions";
 import { releaseButtonName, releaseClickSchema } from "@/server/domain/release-day";
+import { linkIdOfSentKey } from "@/server/domain/sent-to-you";
 import type { AudioFormat } from "@/server/domain/audio";
 import { listenerPlaybackOf, withStreamCopy, withStreamLink } from "@/server/domain/stream-copy";
 import { recordMarkedDownload } from "@/server/repositories/download-marks";
@@ -56,6 +57,7 @@ import {
   listTrackAnswers,
   saveFeedback,
   saveOwnAnswer,
+  saveRating,
   saveWillPlay,
   storeListenToken,
   type Executor,
@@ -78,6 +80,7 @@ import {
   type MarkingDeps,
 } from "./marked-downloads";
 import { pageForLink } from "./shown-words";
+import { openSentLink } from "./sent-to-you";
 import { isWorkspaceMember } from "./workspaces";
 
 const log = logger.child({ component: "listening" });
@@ -134,6 +137,12 @@ export function trackParam(value: string | null | undefined): string | null | un
   return value === null || value === undefined ? null : (parseTrackId(value) ?? undefined);
 }
 
+async function findLinkByToken(token: string) {
+  if (!isListenTokenFormat(token)) return null;
+  const link = await findListenLinkByTokenHash(hashListenToken(token));
+  return link && listenTokenMatches(token, link.tokenHash) ? link : null;
+}
+
 export interface OpenListenLink {
   id: string;
   workspaceId: string;
@@ -144,18 +153,19 @@ export interface OpenListenLink {
 }
 
 /**
- * Resolves a token from a URL. Malformed, unknown, never issued, expired and
- * revoked tokens all give null, and callers answer them all the same way, so
- * nobody can tell them apart (CLAUDE.md §10).
+ * Resolves a token from a URL, or the key that stands in its place for
+ * somebody who is signed in (`openSentLink`). Malformed, unknown, never issued,
+ * expired and revoked tokens all give null, and callers answer them all the
+ * same way, so nobody can tell them apart (CLAUDE.md §10).
  */
 export async function openListenLink(
   token: string,
   now: Date = new Date(),
 ): Promise<OpenListenLink | null> {
-  if (!isListenTokenFormat(token)) return null;
-  const link = await findListenLinkByTokenHash(hashListenToken(token));
-  if (!link || !listenTokenMatches(token, link.tokenHash)) return null;
-  if (!isListenLinkOpen(link, now)) return null;
+  const link = linkIdOfSentKey(token)
+    ? await openSentLink(token, now)
+    : await findLinkByToken(token);
+  if (!link || !isListenLinkOpen(link, now)) return null;
   return {
     id: link.id,
     workspaceId: link.workspaceId,
@@ -792,6 +802,31 @@ export async function submitWillPlay(input: {
     sessionId: claim?.sessionId ?? null,
     now,
     trackId: requested ?? null,
+  });
+  return saved ? { ok: true, created: saved.created } : { ok: false, error: "unavailable" };
+}
+
+/** The 1 to 5 under the player of "Sent to you", under the same conditions as the form. */
+export async function submitRating(input: {
+  token: string;
+  rating: number;
+  signedSessionId: string | null;
+  headers: Headers;
+  now?: Date;
+}): Promise<FeedbackResult> {
+  const now = input.now ?? new Date();
+  const link = await openListenLink(input.token, now);
+  if (!link || (await outTrackOf(link))) return { ok: false, error: "unavailable" };
+  if (await isArtistVisitor(input.headers, link.workspaceId)) {
+    return { ok: false, error: "preview" };
+  }
+  const claim =
+    input.signedSessionId === null
+      ? null
+      : verifyListenSession(input.signedSessionId, link.id, now);
+  const saved = await saveRating(link.workspaceId, link.id, input.rating, {
+    sessionId: claim?.sessionId ?? null,
+    now,
   });
   return saved ? { ok: true, created: saved.created } : { ok: false, error: "unavailable" };
 }

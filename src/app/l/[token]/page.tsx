@@ -26,6 +26,7 @@ import { OwnQuestions } from "@/components/listen/own-questions";
 import { PageWordsProvider } from "@/components/listen/page-words";
 import { ReleasePlayer } from "@/components/listen/release-player";
 import { WillPlay } from "@/components/listen/will-play";
+import { PixelIcon } from "@/components/pixel/icons";
 import { PageLoading } from "@/components/pixel/page-loading";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
@@ -33,6 +34,7 @@ import type { FormValues } from "@/lib/form";
 import { askedQuestion } from "@/server/domain/listening/feedback";
 import { buttonQuestionsOf, isWritten, savedAnswer } from "@/server/domain/page-questions";
 import type { ShownPage } from "@/server/domain/page-versions";
+import { linkIdOfSentKey } from "@/server/domain/sent-to-you";
 import { formatDuration } from "@/server/domain/track-length";
 import type { FeedbackView } from "@/server/repositories/listen-links";
 import {
@@ -124,6 +126,7 @@ async function Listening({ params }: Pick<PageProps<"/l/[token]">, "params">) {
   return (
     <ListenShell>
       {backdrop ? <ListenBackdrop {...backdrop} /> : null}
+      <BackToSent token={token} />
       <ListenVisit sessionId={page.sessionId}>
         <PageWordsProvider words={words}>
           {release ? (
@@ -183,7 +186,13 @@ async function Listening({ params }: Pick<PageProps<"/l/[token]">, "params">) {
                   : null
               }
             />
-            {poolLine && page.feedback && !page.artistPreview && !optedOut ? <PoolLine /> : null}
+            {poolLine &&
+            linkIdOfSentKey(token) === null &&
+            page.feedback &&
+            !page.artistPreview &&
+            !optedOut ? (
+              <PoolLine />
+            ) : null}
           </ListenSection>
         </PageWordsProvider>
       </ListenVisit>
@@ -202,6 +211,23 @@ async function Listening({ params }: Pick<PageProps<"/l/[token]">, "params">) {
         optedOutOf={optedOut ? { artist: profileName } : null}
       />
     </ListenShell>
+  );
+}
+
+/** For the signed-in person who opened the page from their list (ADR-0011). */
+async function BackToSent({ token }: { token: string }) {
+  if (linkIdOfSentKey(token) === null) return null;
+  const t = await getTranslations("listen");
+  return (
+    // A whole new document: this page's strict CSP must not stay for the app.
+    // eslint-disable-next-line @next/next/no-html-link-for-pages
+    <a
+      href="/pool/inbox?show=sent"
+      className="tap-room inline-flex items-center gap-2 self-start text-sm text-muted-foreground hover:text-foreground"
+    >
+      <PixelIcon name="back" className="rtl:-scale-x-100" />
+      {t("backToSent")}
+    </a>
   );
 }
 
@@ -253,6 +279,7 @@ async function OutNow({
   return (
     <ListenShell>
       {backdrop ? <ListenBackdrop {...backdrop} /> : null}
+      <BackToSent token={token} />
       <ListenVisit sessionId={page.sessionId}>
         <TrackHeading
           artist={artist}

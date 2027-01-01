@@ -10,6 +10,7 @@ import { env } from "@/lib/env";
 import { publicMetadata } from "@/lib/public-metadata";
 import { getPublishedLegalPage } from "@/server/repositories/legal-pages";
 import { marksAreOn } from "@/server/services/marked-downloads";
+import { sentToYouIsOff } from "@/server/services/sent-to-you";
 import { soundCloudEnabled } from "@/server/services/soundcloud-connect";
 
 // Waits for the database, so a published page never flashes the built-in text.
@@ -26,6 +27,7 @@ const SECTIONS = [
   "content",
   "artistPage",
   "recipients",
+  "sentToYou",
   "marks",
   "email",
   "soundcloud",
@@ -51,7 +53,10 @@ async function BuiltInPrivacyPolicy() {
   const marks = await marksAreOn();
   const soundcloud = soundCloudEnabled();
   const sections = SECTIONS.filter(
-    (section) => (section !== "marks" || marks) && (section !== "soundcloud" || soundcloud),
+    (section) =>
+      (section !== "marks" || marks) &&
+      (section !== "soundcloud" || soundcloud) &&
+      (section !== "sentToYou" || !sentToYouIsOff()),
   );
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 p-6">

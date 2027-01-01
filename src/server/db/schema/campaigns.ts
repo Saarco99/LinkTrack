@@ -327,6 +327,10 @@ export const message = pgTable(
     ),
     // Rolling 24-hour daily cap per account.
     index("message_channel_account_id_sent_at_idx").on(table.channelAccountId, table.sentAt),
+    // "Sent to you" finds what was sent to one account's address (ADR-0011).
+    index("message_sent_to_address_idx")
+      .on(sql`lower(${table.toAddress})`)
+      .where(sql`${table.state} = 'sent'`),
     // Reply detection matches In-Reply-To and References against this.
     index("message_smtp_message_id_idx").on(table.smtpMessageId),
     // The Sent page lists a workspace's bounces (the "Bounced" filter).

@@ -13,6 +13,7 @@ import {
   planStanding,
   resolvePlan,
   type EffectivePlan,
+  type OpenToArtists,
   type PlanBenefit,
   type PlanGrant,
   type PlanId,
@@ -67,7 +68,10 @@ export async function planCatalog(plansOn: boolean = plansEnabled()): Promise<Pl
 }
 
 /** What artists can have on this server now. A plan's card promises nothing else. */
-export const openToArtists = () => ({ artistPages: env().ARTIST_PAGES === "open" });
+export const openToArtists = (): OpenToArtists => ({
+  artistPages: env().ARTIST_PAGES === "open",
+  sentToYou: env().SENT_TO_YOU === "open",
+});
 
 /** The plans as their cards show them. */
 export const listedPlans = (catalog: PlanCatalog): ShownPlan[] =>

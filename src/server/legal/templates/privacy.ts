@@ -27,6 +27,10 @@ Your tracks, links, contacts, messages and settings. They belong to your workspa
 
 For each private listening link, LinkTrack records first-party activity: when the page was opened, plays, how much and which parts were heard, downloads, feedback, answers to the artist's questions and replies. Each listening page shows a short notice about this and a link to stop getting messages, and emails include an opt-out link unless the artist turned it off. An artist's catalog page, a private page with more of their music for one person, records the same kind of activity for that person: visits, plays, how much was heard, downloads and answers. It has the same notice and opt-out link.
 
+## Promos that artists send to you
+
+[[Keep this part only if this server has the list "Sent to you".]] When an artist sends a promo by email with LinkTrack to the address of your account, you also find it in the list "Sent to you" in your inbox, if your plan has it. LinkTrack finds these promos by your confirmed email address, each time you open the list, and keeps no list about you. It is the same private link as in the email, so the artist sees the same things: that it was opened, what was played and what you answered. The artist does not see that you have an account or that you used the list. A promo leaves the list when its link ends, when the artist switches it off or deletes you as a contact, and when you opt out.
+
 ## Marks in downloads
 
 [[Keep this part only if this server marks downloads: the listening pages say so beside the download button.]] Each download carries an inaudible mark that is unique to the recipient's link or catalog page. LinkTrack keeps the mark, which link and track it belongs to, and when that copy was first and last downloaded, so that the artist can see whose copy a leaked file is. The mark itself is random and holds no name. It is deleted when the link, the track or the contact is deleted. A file an artist checks for a mark is deleted as soon as the check ends.

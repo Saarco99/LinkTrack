@@ -6,6 +6,7 @@ import { verifyDownload, verifyListenSession } from "@/server/crypto/listening";
 import { markedFileName } from "@/server/domain/leaks/marking";
 import { attachmentDisposition, singleByteRange } from "@/server/domain/listening/http";
 import { mayStream } from "@/server/domain/listening/access";
+import { linkIdOfSentKey } from "@/server/domain/sent-to-you";
 import { listenerFile, mayKeepStreamLink } from "@/server/domain/stream-copy";
 import { sessionHasPlayed } from "@/server/repositories/listen-activity";
 import {
@@ -463,7 +464,10 @@ export async function streamArtwork(
   const link = await openListenLink(input.token, input.now);
   if (!link) return unavailableResponse();
   const linkTrack = await requestedTrack(link, input.track);
-  return serveArtwork(linkTrack?.artworkUrl ?? null, fetchImpl);
+  const response = await serveArtwork(linkTrack?.artworkUrl ?? null, fetchImpl);
+  // This address is no secret: the next person at the same computer could ask for it.
+  if (linkIdOfSentKey(input.token)) response.headers.set("Cache-Control", "private, no-store");
+  return response;
 }
 
 /** A track's artwork from this origin, for a page that may show it. */

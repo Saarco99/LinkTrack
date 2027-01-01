@@ -49,6 +49,12 @@ it("says where to go for each feature that is being tried, and that nobody is on
   const pages = show(await TesterList({ inTesting: ["artistPages"] }));
   expect(pages).not.toContain("/sign-up/listener");
   expect(pages).not.toContain("Track pool");
+  expect(pages).not.toContain("Sent to you");
+
+  const sentToYou = show(await TesterList({ inTesting: ["sentToYou"] }));
+  expect(sentToYou).toContain('href="https://app.example.com/pool/inbox?show=sent"');
+  expect(sentToYou).toContain("they need Pro or Max too");
+  expect(sentToYou).not.toContain("Artist page");
 });
 
 it("adds nobody while nothing is being tried, and still takes addresses off", async () => {

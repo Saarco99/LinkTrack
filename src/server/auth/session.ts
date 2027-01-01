@@ -12,6 +12,11 @@ import {
   type ListenerProfile,
 } from "@/server/services/listeners";
 import { workspaceHasChat } from "@/server/services/pool-chats";
+import {
+  sentToYouIsOff,
+  sentToYouStanding,
+  type SentToYouStanding,
+} from "@/server/services/sent-to-you";
 import { getActiveMembership, type Membership } from "@/server/services/workspaces";
 
 interface SignedIn {
@@ -52,12 +57,18 @@ export interface AccountHolder extends SignedIn {
   hasPool: boolean;
 }
 
-/** Somebody with an inbox in the pool, as a listener, as an artist or as both (ADR-0008). */
+/**
+ * Somebody with an inbox: in the pool, as a listener, as an artist or as both
+ * (ADR-0008), or for the promos that came to their address (ADR-0011).
+ */
 export interface InboxOwner extends SignedIn {
   /** The workspace whose chats they read; null for somebody who only listens. */
   workspaceId: string | null;
-  /** Null for an artist to whom the pool is not open any more. */
+  /** Null for an artist to whom the pool is not open. */
   listener: CurrentListener | null;
+  /** They have messages and notifications. Without, the promos are all that is there. */
+  hasChats: boolean;
+  sentToYou: SentToYouStanding;
 }
 
 /*
@@ -98,6 +109,7 @@ const loadPoolIsThere = cache((email: string, emailVerified: boolean) =>
 const loadListenerProfile = cache(getListenerProfile);
 const loadPoolBlock = cache(poolBlockReason);
 const loadHasChat = cache(workspaceHasChat);
+const loadSentToYou = cache(sentToYouStanding);
 
 /**
  * The security boundary for authenticated pages and actions: checks the session
@@ -177,7 +189,8 @@ export async function findPoolListener(): Promise<CurrentListener | null> {
 /**
  * The inbox is there for everybody whom the pool is there for, and for an
  * artist who has a chat although it is not: what people wrote to them stays
- * readable. They get nothing else of the pool.
+ * readable. "Sent to you" needs no pool. Neither of the two gets anything else
+ * of it.
  */
 async function inboxOf(signedIn: SignedIn): Promise<InboxOwner | null> {
   const [listener, membership] = await Promise.all([
@@ -185,14 +198,20 @@ async function inboxOf(signedIn: SignedIn): Promise<InboxOwner | null> {
     loadMembership(signedIn.user.id),
   ]);
   const workspaceId = membership?.workspaceId ?? null;
-  const isThere = listener !== null || (workspaceId !== null && (await loadHasChat(workspaceId)));
-  return isThere ? { ...signedIn, workspaceId, listener } : null;
+  const [sentToYou, hasChat] = await Promise.all([
+    loadSentToYou(signedIn.user.id, workspaceId),
+    listener === null && workspaceId !== null && loadHasChat(workspaceId),
+  ]);
+  const hasChats = listener !== null || hasChat;
+  return hasChats || sentToYou === "on"
+    ? { ...signedIn, workspaceId, listener, hasChats, sentToYou }
+    : null;
 }
 
 /** The security boundary for /pool/inbox alone. Its queries take the user and the workspace. */
 export async function requireInbox(): Promise<InboxOwner> {
   const signedIn = await loadSession();
-  if (!signedIn) return poolIsOff() ? notFound() : redirect("/sign-in");
+  if (!signedIn) return poolIsOff() && sentToYouIsOff() ? notFound() : redirect("/sign-in");
   return (await inboxOf(signedIn)) ?? notFound();
 }
 

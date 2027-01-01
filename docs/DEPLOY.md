@@ -552,6 +552,31 @@ area, so that the product texts there say it too.
 Going back to `off` hides all pages at once, and going back to `testers` hides
 all but those of admins and testers. Neither deletes anything.
 
+### Sent to you
+
+Artists with Pro or Max find the promos that other artists emailed to their
+account's own address in one list in their inbox
+(`docs/adr/0011-sent-to-you.md`). It needs no track pool. At first only you and
+the people you choose have it: add them in Admin → Testers, without a command.
+To change who has it, set `SENT_TO_YOU` in `.env` and run
+`sudo ./scripts/server/update.sh`:
+
+| Value | Who has the list |
+|---|---|
+| `off` | Nobody. Nothing speaks of it, and its addresses answer like a link that never was. |
+| `testers` (default) | Platform admins and the people in Admin → Testers, to try it on the live server. They need Pro or Max as well, which you can give them under Admin → Users. |
+| `open` | Every artist with Pro or Max, or every artist while plans are off. |
+
+Publish a privacy page that names the list before the update that brings it,
+because you have the list at once (the template in the admin area has a part
+for it).
+
+With `open`, the plan cards list it too, and the guide has a part about it. If
+you sell plans, press "Send plans to Polar" again in the admin area.
+
+Going back to `off` ends it at once and deletes nothing, because nothing is
+stored for it. The links in people's emails go on working either way.
+
 ### Launch video
 
 The home page can show a short launch video. The file is not in the

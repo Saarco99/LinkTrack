@@ -12,6 +12,7 @@ import type { InboxCount } from "@/server/services/pool-news";
 type Place = { key: "feed" | "inbox" | "mine" | "you"; href: string; icon: PixelIconName };
 const FEED: Place = { key: "feed", href: "/pool", icon: "headphones" };
 const INBOX: Place = { key: "inbox", href: "/pool/inbox", icon: "chat" };
+const SENT_TO_YOU = `${INBOX.href}?show=sent`;
 const YOU: Place = { key: "you", href: "/pool/settings", icon: "user" };
 const PLACES: Place[] = [FEED, INBOX, { key: "mine", href: "/pool/mine", icon: "heart" }, YOU];
 
@@ -24,6 +25,7 @@ export function PoolNav({
   isArtist,
   isListener,
   hasArtistPage,
+  hasSentToYou,
 }: {
   userId: string;
   name: string;
@@ -33,6 +35,8 @@ export function PoolNav({
   /** Without a listener side, an artist has only the inbox here. */
   isListener: boolean;
   hasArtistPage: boolean;
+  /** The inbox then opens on the promos, its first part. */
+  hasSentToYou: boolean;
 }) {
   const t = useTranslations("pool.nav");
   const pathname = usePathname();
@@ -41,7 +45,7 @@ export function PoolNav({
   const places = (isListener ? PLACES : [INBOX]).map(({ key, href, icon }): NavPlace => {
     const isHere = key === "feed" ? pathname === href : isActive(href);
     return {
-      href,
+      href: key === "inbox" && hasSentToYou ? SENT_TO_YOU : href,
       icon,
       label: t(key),
       current: isHere ? "page" : undefined,
@@ -51,7 +55,7 @@ export function PoolNav({
   return (
     <NavBars
       userId={userId}
-      label={t("label")}
+      label={t(isListener || !hasSentToYou ? "label" : "inbox")}
       home={isListener ? FEED.href : INBOX.href}
       person={{
         name,

@@ -121,7 +121,7 @@ export async function swipe(page: Page, share = 0.6): Promise<void> {
 }
 
 /** A waveform with a quiet start, two breaks and louder parts between them. */
-const madeUpPeaks = (): number[] =>
+export const madeUpPeaks = (): number[] =>
   Array.from({ length: 2000 }, (_, index) => {
     const place = index / 2000;
     const part =

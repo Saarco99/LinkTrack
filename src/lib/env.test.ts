@@ -123,6 +123,14 @@ describe("parseEnv", () => {
     expect(() => parseEnv({ ...valid, ARTIST_PAGES: "true" })).toThrow("ARTIST_PAGES");
   });
 
+  it('has "Sent to you" for testers until it is opened', () => {
+    expect(parseEnv(valid).SENT_TO_YOU).toBe("testers");
+    expect(parseEnv({ ...valid, SENT_TO_YOU: "" }).SENT_TO_YOU).toBe("testers");
+    expect(parseEnv({ ...valid, SENT_TO_YOU: "off" }).SENT_TO_YOU).toBe("off");
+    expect(parseEnv({ ...valid, SENT_TO_YOU: "open" }).SENT_TO_YOU).toBe("open");
+    expect(() => parseEnv({ ...valid, SENT_TO_YOU: "on" })).toThrow("SENT_TO_YOU");
+  });
+
   it("parses the instance mailer and needs a From address with a host", () => {
     const env = parseEnv({
       ...valid,

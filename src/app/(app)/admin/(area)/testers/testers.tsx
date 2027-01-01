@@ -52,6 +52,12 @@ export async function TesterList({ inTesting }: { inTesting: readonly TestedFeat
                 <li>{t.rich("artistPagesSignIn", linkTo("/settings/artist-page"))}</li>
               </>
             ) : null}
+            {inTesting.includes("sentToYou") ? (
+              <>
+                <li>{t.rich("sentToYouSignUp", linkTo("/sign-up/artist"))}</li>
+                <li>{t.rich("sentToYouSignIn", linkTo("/pool/inbox?show=sent"))}</li>
+              </>
+            ) : null}
           </ul>
           <TesterForm action={addTesterAction} features={inTesting} />
         </>

@@ -22,6 +22,7 @@ type NavKey =
   | "contacts"
   | "leaks"
   | "pool"
+  | "inbox"
   | "profile"
   | "look"
   | "artistPage"
@@ -54,6 +55,12 @@ const LEAKS = { key: "leaks", href: "/leaks", icon: "search" } as const satisfie
 };
 // Shown only to accounts the track pool is there for, in one spot on every screen (ADR-0008).
 const POOL = { key: "pool", href: "/pool", icon: "headphones" } as const satisfies {
+  key: NavKey;
+  href: string;
+  icon: PixelIconName;
+};
+// "Sent to you" for whoever has no pool, which has the inbox among its places (ADR-0011).
+const INBOX = { key: "inbox", href: "/pool/inbox", icon: "chat" } as const satisfies {
   key: NavKey;
   href: string;
   icon: PixelIconName;
@@ -93,6 +100,7 @@ export function AppNav({
   pictureId,
   showLeaks = false,
   showPool = false,
+  showInbox = false,
   showArtistPage = false,
   showPlan = false,
   showAdmin = false,
@@ -102,6 +110,7 @@ export function AppNav({
   pictureId: string | null;
   showLeaks?: boolean;
   showPool?: boolean;
+  showInbox?: boolean;
   showArtistPage?: boolean;
   showPlan?: boolean;
   showAdmin?: boolean;
@@ -119,6 +128,8 @@ export function AppNav({
   const player = useOptionalAppPlayer();
   const setArtistName = player?.setArtistName;
   useEffect(() => setArtistName?.(userName), [setArtistName, userName]);
+  // The pool has the inbox among its places, so the two never stand side by side.
+  const side = showPool ? POOL : showInbox ? INBOX : undefined;
   const placeOf = ({ key, href, icon }: (typeof MAIN)[number]): NavPlace => ({
     href,
     icon,
@@ -144,7 +155,7 @@ export function AppNav({
             </div>
           </>
         }
-        way={showPool ? { ...placeOf(POOL), news: <InboxBadge /> } : undefined}
+        way={side && { ...placeOf(side), news: <InboxBadge /> }}
         tabs={TABS.map(({ key, href, icon }) => {
           const here = key === "settings" ? inSettings : isActive(href);
           return {

@@ -8,8 +8,8 @@ const SENSITIVE_KEY =
 const STRING_RULES: ReadonlyArray<readonly [RegExp, string]> = [
   // Credentials inside URLs: postgres://user:password@host, smtp://user:pass@host
   [/\b([a-z][a-z0-9+.-]*:\/\/)[^\s/@]+@/gi, `$1${REDACTED}@`],
-  // Listening-page tokens: /l/<token>[/...]
-  [/\/l\/[A-Za-z0-9_-]+/g, `/l/${REDACTED}`],
+  // Listening-page tokens, and the keys of "Sent to you" in their place: /l/<token>[/...]
+  [/\/l\/[A-Za-z0-9_~-]+/g, `/l/${REDACTED}`],
   // Catalog-page tokens: /c/<token>[/...]
   [/\/c\/[A-Za-z0-9_-]+/g, `/c/${REDACTED}`],
   // Shared report tokens: /r/<token>

@@ -83,7 +83,7 @@ docs/                     # project docs, ADRs in docs/adr/
 
 Adding a channel means adding an adapter, or its rules in the assisted queue. It never means changing campaign logic.
 
-**Multi-tenancy.** Every domain table has a `workspaceId`, and every query is scoped by it, from day one. The one exception is what a listener does in the track pool, which belongs to a user (ADR-0007, being built). An account may have no workspace: every page, action and route of the artist app that reads or changes data asks for one with `requireMember` or `findMember`. linktrack.app has one workspace per artist; a copy without a licence has one account (ADR-0005). The data model must not block multi-user workspaces (label mode) later.
+**Multi-tenancy.** Every domain table has a `workspaceId`, and every query is scoped by it, from day one. There are two exceptions. What a listener does in the track pool belongs to a user (ADR-0007, being built). "Sent to you" finds emails by the confirmed address of an account across workspaces, in `src/server/repositories/sent-to-you.ts` alone (ADR-0011). An account may have no workspace: every page, action and route of the artist app that reads or changes data asks for one with `requireMember` or `findMember`. linktrack.app has one workspace per artist; a copy without a licence has one account (ADR-0005). The data model must not block multi-user workspaces (label mode) later.
 
 **Message lifecycle** (explicit state machine in `src/server/domain/`):
 `draft → approved → queued → sent | failed` (assisted channels: `approved → awaiting_manual → sent`). Then `replied` and `opted_out` are tracked separately. Every transition is logged.

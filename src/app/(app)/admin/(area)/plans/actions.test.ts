@@ -13,7 +13,8 @@ vi.mock("@/server/auth/admin", () => ({ requireAdmin }));
 vi.mock("@/server/repositories/plan-settings", () => ({ loadPlanCatalog, savePlanCatalog }));
 vi.mock("@/server/services/plans", () => ({
   workspacesOverLimit,
-  listedPlans: (catalog: PlanCatalog) => shownPlans(catalog, { artistPages: false }),
+  listedPlans: (catalog: PlanCatalog) =>
+    shownPlans(catalog, { artistPages: false, sentToYou: false }),
 }));
 vi.mock("@/server/services/plan-names", () => ({
   ownPlanText: async () => ({

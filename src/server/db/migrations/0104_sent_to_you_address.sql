@@ -1,0 +1,1 @@
+CREATE INDEX "message_sent_to_address_idx" ON "message" USING btree (lower("to_address")) WHERE "message"."state" = 'sent';

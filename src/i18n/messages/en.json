@@ -991,6 +991,25 @@
           "Replies show on Home, in Sent and in the contact’s history, and follow-up drafts skip people who replied."
         ]
       },
+      "sentToYou": {
+        "title": "Hear what artists sent to you",
+        "do": [
+          "Press Inbox at the top, then Sent to you.",
+          "Press a cover to play the promo.",
+          "Press 1 to 5 to tell the artist what you think.",
+          "Press Comment to write something, or to download."
+        ],
+        "alt": "The list Sent to you with three promos. One is playing, with buttons from 1 to 5 under it.",
+        "intro": "Other artists send you promos too. When they use LinkTrack and write to the email address of your account, every promo is here in one list.",
+        "steps": [
+          "Open your inbox: press Inbox, or press Pool and then Inbox. Sent to you is its first part. It comes with Pro and Max, where LinkTrack has plans.",
+          "The list has what came to your account’s own email address. Promos to another address, or sent by hand on WhatsApp, Instagram, SoundCloud or Trackstack, are not in it.",
+          "A square beside the title means that you did not open it yet. Press the cover to play, and press it again to stop.",
+          "These are the same private links as in your emails. A play or an answer here counts for the artist like one from the email, and a limit on plays is the same one.",
+          "The artist does not see that you have a LinkTrack account.",
+          "A promo leaves the list when its time is over, when the artist switches it off, or when you opt out."
+        ]
+      },
       "soundcloud": {
         "title": "See your contacts on SoundCloud",
         "do": [
@@ -1245,7 +1264,8 @@
       "pageVersions": "Page versions: other words and your own questions for DJs, labels, producers and press on your listening pages",
       "catalog": "A private catalog page for each contact, with more of your music",
       "emailButtons": "Links in your emails as buttons, if you want them",
-      "ownAddress": "The name in the address of your artist page, chosen by you"
+      "ownAddress": "The name in the address of your artist page, chosen by you",
+      "sentToYou": "Every promo that comes to your own email through LinkTrack, in one list to play and answer"
     },
     "teams": {
       "heading": "Teams and groups",
@@ -1460,6 +1480,7 @@
     "contacts": "Contacts",
     "leaks": "Find the leak",
     "pool": "Pool",
+    "inbox": "Inbox",
     "profile": "Profile",
     "look": "Listening page",
     "artistPage": "Artist page",
@@ -2337,6 +2358,7 @@
     "inbox": {
       "title": "Inbox",
       "parts": "Parts of the inbox",
+      "sent": "Sent to you",
       "messages": "Messages",
       "notifications": "Notifications",
       "new": "{count, plural, one {# new} other {# new}}",
@@ -2353,6 +2375,33 @@
       "asksWith": "Asks for a download: <text></text>",
       "youAsked": "You asked for a download",
       "youAskedWith": "You asked for a download: <text></text>"
+    },
+    "sent": {
+      "intro": "Every promo that artists sent to <email></email> with LinkTrack.",
+      "none": "No promos at the moment. When an artist sends one to <email></email> with LinkTrack, it is here as well as in your email.",
+      "unconfirmed": "Your email address is not confirmed yet, so nothing can be here. Sign out and in again, and press the link in the email that comes.",
+      "closing": "The same private links as in your emails. When an artist switches one off, or its time is over, it leaves this list.",
+      "list": "Promos",
+      "play": "Play {track}",
+      "pause": "Pause {track}",
+      "new": "New",
+      "release": "Release",
+      "out": "Out now",
+      "left": "{days, plural, =1 {last day} other {# days left}}",
+      "said": "You said {rating}",
+      "heard": "Heard",
+      "playing": "Playing",
+      "ask": "What do you think? Only {artist} sees it.",
+      "askNoName": "What do you think? Only the artist sees it.",
+      "thanks": "Thank you. {artist} sees your {rating}.",
+      "thanksNoName": "Thank you. The artist sees your {rating}.",
+      "rating": "{value} out of 5",
+      "comment": "Comment",
+      "own": "You sent this to your own address, so nothing counts here.",
+      "open": "Open its page",
+      "gone": "This link is no longer available, so your answer was not saved.",
+      "plan": "With Pro or Max, every promo that artists send to your email address is here in one list.",
+      "plans": "See the plans"
     },
     "inboxEmail": {
       "title": "Email about new messages",
@@ -5838,7 +5887,8 @@
       "artistPreview": "You are looking at a recipient's Out now page. Your visits and presses are not counted.",
       "buttonsFor": "Where to find {track}"
     },
-    "poolLine": "Hear more new music. Free."
+    "poolLine": "Hear more new music. Free.",
+    "backToSent": "Back to \"Sent to you\""
   },
   "player": {
     "play": "Play {track}",
@@ -5921,7 +5971,8 @@
     "notFound": "lost the signal..",
     "pageVersions": "right words for each ear..",
     "poolMine": "the ones that stayed with you..",
-    "poolInbox": "who wrote back.."
+    "poolInbox": "who wrote back..",
+    "sentToYou": "sent with love.."
   },
   "accountEmails": {
     "verify": {
@@ -5959,6 +6010,10 @@
     "recipients": {
       "heading": "People you send music to",
       "body": "For each private listening link, LinkTrack records first-party activity: when the page was opened, plays, how much and which parts were heard, downloads, feedback, answers to the artist’s questions and replies. Each listening page shows a short notice about this and a link to stop getting messages, and emails include an opt-out link unless the artist turned it off."
+    },
+    "sentToYou": {
+      "heading": "Promos that artists send to you",
+      "body": "When an artist sends a promo by email with LinkTrack to the address of your account, you also find it in the list “Sent to you” in your inbox, if your plan has it. LinkTrack finds these promos by your confirmed email address, each time you open the list, and keeps no list about you. It is the same private link as in the email, so the artist sees the same things: that it was opened, what was played and what you answered. The artist does not see that you have an account or that you used the list. A promo leaves the list when its link ends, when the artist switches it off or deletes you as a contact, and when you opt out."
     },
     "marks": {
       "heading": "Marks in downloads",
@@ -6548,11 +6603,14 @@
       "poolSignIn": "Track pool, with an account: they sign in and open <link>{address}</link>",
       "artistPagesSignUp": "Artist page, without an account: they sign up as an artist with exactly this address at <link>{address}</link>",
       "artistPagesSignIn": "Artist page, with an artist account: they sign in and open <link>{address}</link>. Admins can do that without being on the list.",
+      "sentToYouSignUp": "Sent to you, without an account: they sign up as an artist with exactly this address at <link>{address}</link>",
+      "sentToYouSignIn": "Sent to you, with an artist account: they sign in and open <link>{address}</link>. Where LinkTrack has plans, they need Pro or Max too: open the person under Users to give it to them. Admins need no place on the list.",
       "email": "Email address",
       "tries": "What they try",
       "features": {
         "pool": "Track pool",
-        "artistPages": "Artist page"
+        "artistPages": "Artist page",
+        "sentToYou": "Sent to you"
       },
       "none": "Tick at least one.",
       "add": "Add tester",

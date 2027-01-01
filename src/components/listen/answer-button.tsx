@@ -8,6 +8,7 @@ export function AnswerButton({
   name,
   value,
   label,
+  ariaLabel,
   chosen,
   good = false,
   compact = false,
@@ -17,6 +18,8 @@ export function AnswerButton({
   name: string;
   value: string;
   label: string;
+  /** For a label that says too little alone, such as a number. */
+  ariaLabel?: string;
   chosen: boolean;
   /** The answer the artist hopes for shows in green when it is chosen. */
   good?: boolean;
@@ -30,6 +33,7 @@ export function AnswerButton({
       type="submit"
       name={name}
       value={value}
+      aria-label={ariaLabel}
       aria-pressed={chosen}
       aria-describedby={describedBy}
       disabled={disabled}

@@ -40,6 +40,9 @@ describe("help texts use the labels on the screen", () => {
   });
 
   it.each([
+    [sections.sentToYou, nav.inbox],
+    [sections.sentToYou, messages.pool.inbox.sent],
+    [sections.sentToYou, messages.pool.sent.comment],
     [sections.look, nav.look],
     [sections.look, messages.look.logo.add],
     [sections.look, messages.look.save],

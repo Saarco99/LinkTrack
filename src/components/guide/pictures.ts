@@ -21,6 +21,7 @@ import heatMap from "./pictures/heat-map.webp";
 import support from "./pictures/support.webp";
 import releaseDay from "./pictures/release-day.webp";
 import replies from "./pictures/replies.webp";
+import sentToYou from "./pictures/sent-to-you.webp";
 import soundcloud from "./pictures/soundcloud.webp";
 import leaks from "./pictures/leaks.webp";
 import optOuts from "./pictures/opt-outs.webp";
@@ -55,6 +56,7 @@ export const PICTURES = {
   support,
   releaseDay,
   replies,
+  sentToYou,
   soundcloud,
   leaks,
   optOuts,

@@ -1,6 +1,7 @@
 import path from "node:path";
 import { z } from "zod";
 import { ARTIST_PAGE_MODES } from "@/server/domain/artist-page/mode";
+import { SENT_TO_YOU_MODES } from "@/server/domain/sent-to-you";
 import { POOL_MODES } from "@/server/domain/pool-access";
 
 export const logLevels = ["debug", "info", "warn", "error"] as const;
@@ -91,6 +92,9 @@ export const envSchema = z
       .enum([...ARTIST_PAGE_MODES, "admins"])
       .default("testers")
       .transform((mode) => (mode === "admins" ? "testers" : mode)),
+    // The list "Sent to you" in the inbox (ADR-0011). "testers" has it only for
+    // platform admins and the people on the list in Admin, Testers.
+    SENT_TO_YOU: z.enum(SENT_TO_YOU_MODES).default("testers"),
     // Sells Pro and Max through Polar (polar.sh), the legal seller. Optional:
     // without the key nothing can be bought (docs/DEPLOY.md, "Selling plans").
     POLAR_ACCESS_TOKEN: oneLine.pipe(z.string().min(10).max(300)).optional(),

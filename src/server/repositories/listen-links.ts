@@ -658,6 +658,30 @@ export async function saveWillPlay(
   });
 }
 
+/** One press on 1 to 5 in the list "Sent to you": nothing else of the feedback changes. */
+export async function saveRating(
+  workspaceId: string,
+  listenLinkId: string,
+  rating: number,
+  options: { sessionId: string | null; now: Date },
+): Promise<{ created: boolean } | null> {
+  return db().transaction(async (tx) => {
+    const [link] = await tx
+      .select({ id: listenLink.id })
+      .from(listenLink)
+      .where(and(eq(listenLink.workspaceId, workspaceId), eq(listenLink.id, listenLinkId)))
+      .for("update");
+    if (!link) return null;
+    const [saved] = await tx
+      .insert(feedback)
+      .values({ workspaceId, listenLinkId, rating })
+      .onConflictDoUpdate({ target: feedback.listenLinkId, set: { rating } })
+      .returning({ created: sql<boolean>`(xmax = 0)` });
+    await recordFeedbackEvent(tx, workspaceId, listenLinkId, options);
+    return { created: saved?.created ?? false };
+  });
+}
+
 /**
  * One press on a button of an artist's own question. It is kept apart from
  * "Will you play it?": nothing else of the feedback changes.
