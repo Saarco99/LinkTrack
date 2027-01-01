@@ -67,17 +67,21 @@ describe("making a pool", () => {
   });
 
   it("keeps what was typed when something is wrong with it", async () => {
-    for (const name of ["", "x".repeat(PRIVATE_POOL_NAME_MAX + 1)]) {
+    for (const [name, error] of [
+      ["", "required"],
+      ["   ", "required"],
+      ["x".repeat(PRIVATE_POOL_NAME_MAX + 1), "tooLong"],
+    ] as const) {
       const state = await actions.makePoolAction(idle, form({ name, adders: "everybody" }));
       expect(state).toMatchObject({
         status: "error",
         refused: false,
         values: { name, adders: "everybody" },
-        fieldErrors: { name: expect.anything() },
+        fieldErrors: { name: error },
       });
     }
     const unknown = await actions.makePoolAction(idle, form({ name: "Crew", adders: "nobody" }));
-    expect(unknown).toMatchObject({ status: "error", fieldErrors: { adders: expect.anything() } });
+    expect(unknown).toMatchObject({ status: "error", fieldErrors: { adders: "required" } });
     expectNothing();
   });
 
@@ -126,7 +130,7 @@ describe("inviting", () => {
       status: "error",
       refused: false,
       forWhom,
-      fieldErrors: { forWhom: expect.anything() },
+      fieldErrors: { forWhom: "tooLong" },
     });
     expectNothing();
     pools.inviteToPrivatePool.mockResolvedValue({ ok: false, code: "full" });

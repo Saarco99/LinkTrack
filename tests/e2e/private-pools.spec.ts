@@ -70,6 +70,19 @@ async function hold(page: Page, name: string) {
   await page.keyboard.up("Enter");
 }
 
+/** The answer of a pool that never was: the same status and words, and no name. */
+async function expectNoPool(page: Page, path: string) {
+  const never = path.replace(/[0-9a-f-]{36}/, "7f1d1c4e-2f43-4a59-9d0a-0f4b8a2d6c11");
+  const answerTo = async (address: string) => {
+    const response = await page.goto(address);
+    await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+    return [response?.status(), await page.locator("body").innerText()];
+  };
+  const real = await answerTo(path);
+  expect(await page.content(), path).not.toMatch(/Night Crew|Late Crew|Nova Lights/);
+  expect(await answerTo(never), path).toEqual(real);
+}
+
 async function invite(forWhom: string): Promise<string> {
   await artist.goto(`${pool}/people`);
   await artist.getByLabel("Who is it for?").fill(forWhom);
@@ -105,7 +118,7 @@ test("an artist on Pro makes a private pool, and on Basic learns what it takes",
   await artist.reload();
   await artist.getByRole("button", { name: "Make the pool" }).click();
   await expect(artist.getByLabel("Name of the pool")).toBeFocused();
-  await expect(artist.getByLabel("Name of the pool")).toHaveAttribute("aria-invalid", "true");
+  await expect(artist.getByText("This field is required.")).toBeVisible();
   await artist.getByLabel("Name of the pool").fill("Night Crew");
   await shoot(artist, "private-new");
   await artist.getByRole("button", { name: "Make the pool" }).click();
@@ -217,7 +230,7 @@ test("the maker sees how people came, and a manager invites as well", async () =
   await expect(guest.getByRole("button", { name: /^Take out/ })).toHaveCount(0);
   await expect(guest.getByRole("link", { name: "Settings" })).toHaveCount(0);
 
-  await artist.getByRole("button", { name: "Make DJ Mara a manager" }).click();
+  await artist.getByRole("button", { name: "Make manager: DJ Mara" }).click();
   await expect(artist.getByText("DJ Mara can now invite people")).toBeVisible();
   await expect(artist.getByRole("heading", { name: "In the pool" })).toBeFocused();
   await expect(person(artist, "DJ Mara")).toContainText("manager");
@@ -242,22 +255,24 @@ test("somebody who is taken out has nothing of the pool from then on", async () 
   const out = artist.getByRole("button", { name: "Take out Ines Example" });
   // A short press only explains.
   await out.click({ delay: 50 });
-  await expect(artist.getByText("Hold the button until the bar is full.")).toBeVisible();
+  await expect(
+    person(artist, "Ines Example")
+      .getByRole("status")
+      .filter({ hasText: "Hold the button until the bar is full." }),
+  ).toBeVisible();
   await hold(artist, "Take out Ines Example");
   await expect(artist.getByText("Ines Example is out and hears nothing any more.")).toBeVisible();
   await expect(person(artist, "Ines Example")).toHaveCount(0);
 
   for (const page of [pool, `${pool}/people`, `${pool}/settings`]) {
-    const response = await friend.goto(page);
-    expect(response?.status(), page).toBe(404);
-    expect(await friend.content(), page).not.toContain("Night Crew");
+    await expectNoPool(friend, page);
   }
   await friend.goto("/pool/private");
   await expect(friend.getByText("You are not in a private pool yet.")).toBeVisible();
 });
 
 test("the maker renames the pool, and only they have its settings", async () => {
-  expect((await guest.goto(`${pool}/settings`))?.status()).toBe(404);
+  await expectNoPool(guest, `${pool}/settings`);
   await artist.goto(pool);
   await artist.getByRole("link", { name: "Settings" }).click();
   await artist.getByLabel("Name of the pool").fill("Late Crew");
@@ -291,7 +306,7 @@ test("people leave, and the maker closes the pool for everybody", async () => {
   await hold(artist, "Close the pool");
   await expect(artist).toHaveURL(/\/pool\/private$/);
   await expect(artist.getByText("You are not in a private pool yet.")).toBeVisible();
-  expect((await guest.goto(pool))?.status()).toBe(404);
+  await expectNoPool(guest, pool);
   await guest.goto("/pool/private");
   await expect(guest.getByText("You are not in a private pool yet.")).toBeVisible();
 

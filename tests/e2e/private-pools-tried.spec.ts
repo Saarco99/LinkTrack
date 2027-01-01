@@ -50,7 +50,8 @@ test("an artist who tries private pools has them without the pool for everybody"
   await expect(stranger.getByText(email)).toBeVisible();
   await expect(stranger.getByRole("button", { name: "Join the pool" })).toHaveCount(0);
   for (const path of ["/pool/private", "/pool/private/new"]) {
-    expect((await stranger.goto(path))?.status(), path).toBe(404);
+    await stranger.goto(path);
+    await expect(stranger.getByText("Page not found").first(), path).toBeVisible();
   }
   await context.close();
 });

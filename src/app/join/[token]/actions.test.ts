@@ -95,7 +95,7 @@ describe("joining", () => {
     expect(wrong).toMatchObject({
       status: "error",
       values: { publicName: " ", role: "dj" },
-      fieldErrors: { publicName: expect.anything() },
+      fieldErrors: { publicName: "required" },
     });
     expect(saveListenerProfile).not.toHaveBeenCalled();
     expect(pools.joinPrivatePool).not.toHaveBeenCalled();

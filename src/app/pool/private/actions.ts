@@ -52,8 +52,8 @@ export async function makePoolAction(
   formData: FormData,
 ): Promise<PoolFormState> {
   const { user, membership } = await requirePrivatePools();
-  const { values, input } = readForm(formData, FIELDS);
-  const parsed = privatePoolInputSchema.safeParse(input);
+  const { values } = readForm(formData, FIELDS);
+  const parsed = privatePoolInputSchema.safeParse(values);
   if (!parsed.success) return wrong(values, fieldErrorsOf(parsed.error));
   const made = membership
     ? await makePrivatePool({
@@ -77,8 +77,8 @@ export async function changePoolAction(
   formData: FormData,
 ): Promise<PoolFormState> {
   const { user } = await requirePrivatePools();
-  const { values, input } = readForm(formData, FIELDS);
-  const parsed = privatePoolInputSchema.safeParse(input);
+  const { values } = readForm(formData, FIELDS);
+  const parsed = privatePoolInputSchema.safeParse(values);
   if (!parsed.success) return wrong(values, fieldErrorsOf(parsed.error));
   const changed =
     areIds(poolId) && (await changePrivatePool({ userId: user.id, poolId, ...parsed.data }));
