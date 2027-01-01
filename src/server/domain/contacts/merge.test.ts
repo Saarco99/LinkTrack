@@ -29,6 +29,13 @@ function contact(overrides: Partial<MergeableContact> = {}): MergeableContact {
 }
 
 describe("mergeContactRecords", () => {
+  it("keeps a bell that either of them had", () => {
+    const bellSince = new Date("2027-01-01T12:00:00Z");
+    expect(mergeContactRecords(contact(), contact({ bellSince })).bellSince).toEqual(bellSince);
+    expect(mergeContactRecords(contact({ bellSince }), contact()).bellSince).toEqual(bellSince);
+    expect(mergeContactRecords(contact(), contact()).bellSince).toBeNull();
+  });
+
   it("keeps the kept contact's values and fills its blanks", () => {
     const merged = mergeContactRecords(
       contact({ name: "Nova", email: "Nova@example.com", emailNormalized: "nova@example.com" }),

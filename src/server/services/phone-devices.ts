@@ -101,6 +101,10 @@ export const devicesOf = async (userId: string): Promise<Device[]> =>
     .innerJoin(user, eq(user.id, pushDevice.userId))
     .where(and(eq(pushDevice.userId, userId), deviceIsLive));
 
+/** Whether a notification would reach them anywhere. */
+export const hasNotifications = async (userId: string): Promise<boolean> =>
+  (await devicesOf(userId)).length > 0;
+
 type Writer = Pick<Database, "delete" | "insert">;
 
 /**
@@ -363,5 +367,6 @@ export async function notificationData(userId: string) {
     tellsAbout: { plays, answers, downloads, pool },
     lastOpenedAt: preference?.openedAt ?? null,
     toldUntil: preference?.toldUntil ?? null,
+    toldOfContactsWithBellUntil: preference?.bellUntil ?? null,
   };
 }

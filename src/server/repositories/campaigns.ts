@@ -227,6 +227,8 @@ export interface CampaignRecipientView {
 export interface RecipientCandidate extends PickablePerson {
   soundcloudUrl: string | null;
   trackstackInboxUrl: string | null;
+  /** "Tell me when they listen". */
+  hasBell: boolean;
 }
 
 /** States in which a message has left, or will leave, without further approval. */
@@ -873,6 +875,7 @@ async function selectCandidates(
       genres: contact.genres,
       doNotContact: contact.doNotContact,
       emailBounced: sql<boolean>`${contact.emailBouncedAt} is not null`,
+      hasBell: sql<boolean>`${contact.bellSince} is not null`,
     })
     .from(contact)
     // Sample contacts are fictional: they are never offered as recipients.

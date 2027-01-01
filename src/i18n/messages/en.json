@@ -1527,6 +1527,7 @@
       "poolHint": "Messages, and what is new in your inbox."
     },
     "forAll": "These count for all your devices.",
+    "bells": "A contact with a bell gives a notification of its own, whatever you choose here. The bell is on the page of each contact.",
     "showNames": "Show names and track titles",
     "showNamesHint": "Anyone who sees your screen can read this. It counts for this device only.",
     "showNamesPool": "Notifications from the track pool always have numbers only.",
@@ -1590,6 +1591,12 @@
     "test": {
       "title": "Notifications work",
       "body": "This is how LinkTrack tells you that something is new."
+    },
+    "bell": {
+      "somebody": "Somebody with a bell",
+      "opened": "{name} opened the page of your {of, select, release {release} other {track}}",
+      "played": "{name} played your {of, select, release {release} other {track}}",
+      "body": "Press to see who."
     },
     "testNamed": {
       "title": "Mara Example played your music",
@@ -1739,6 +1746,7 @@
     },
     "filters": {
       "label": "Filter messages",
+      "oneMessage": "This is the message that the notification was about.",
       "lastCampaign": "Show only: {name}",
       "lastCampaignOff": "Only this campaign is shown. Press to show every campaign.",
       "toggle": "Filter",
@@ -3734,6 +3742,13 @@
   "contacts": {
     "title": "Contacts",
     "new": "New contact",
+    "bell": {
+      "label": "Tell me when they listen",
+      "labelNamed": "Tell me when {name} listens",
+      "hint": "You get a notification when they first open the page of a track, and one when they first play it.",
+      "noDevice": "Notifications are off on all your devices, so you hear nothing yet.",
+      "turnOn": "Turn them on"
+    },
     "importCsv": "Import contacts (CSV file)",
     "import": {
       "title": "Import contacts",
@@ -5962,7 +5977,7 @@
     },
     "notifications": {
       "heading": "Notifications on your devices",
-      "body": "If you turn on notifications for a device, your browser gives us an address for it, and we send short notices there. They travel through the company that makes your browser: Apple, Google, Mozilla or Microsoft. Notices are encrypted, so that company cannot read them. It can see that LinkTrack sent something to your browser, and when. A notice has numbers only, unless you turn on names and track titles for a device. Then notices there about music you sent privately show the name of a person and the title of a track or release, and anyone who sees that screen can read them. A notice never has an email address. Besides the address, LinkTrack keeps what you want to be told about, whether a device shows names and titles, when it last sent you something, when you last opened LinkTrack in a browser with notifications, and when that was in each of these browsers. Notices go on when your sign-in has run out because you were away. Until the notifications end, LinkTrack also keeps that sign-in, with its IP address and the name of the browser. The address is deleted when you turn notifications off, when you sign out there, when you reset your password, when somebody else signs in there, when you have not been signed in there for 90 days, and with your account."
+      "body": "If you turn on notifications for a device, your browser gives us an address for it, and we send short notices there. They travel through the company that makes your browser: Apple, Google, Mozilla or Microsoft. Notices are encrypted, so that company cannot read them. It can see that LinkTrack sent something to your browser, and when. A notice has numbers only, unless you turn on names and track titles for a device. Then notices there about music you sent privately show the name of a person and the title of a track or release, and anyone who sees that screen can read them. A notice never has an email address. Besides the address, LinkTrack keeps what you want to be told about, for which of your contacts you want a notice of their own, whether a device shows names and titles, when it last sent you something, when you last opened LinkTrack in a browser with notifications, and when that was in each of these browsers. Notices go on when your sign-in has run out because you were away. Until the notifications end, LinkTrack also keeps that sign-in, with its IP address and the name of the browser. The address is deleted when you turn notifications off, when you sign out there, when you reset your password, when somebody else signs in there, when you have not been signed in there for 90 days, and with your account."
     },
     "noThirdParties": {
       "heading": "No selling, no ads, no trackers",

@@ -243,7 +243,8 @@ describe("campaigns from before releases, after the migration", () => {
     }
     expect(added).toEqual({
       // From 0062: nobody had a WhatsApp number.
-      contact: ["whatsapp_number"],
+      // From 0097: nobody had a bell.
+      contact: ["whatsapp_number", "bell_since"],
       // From 0050: tracks from before release day have none set, and old
       // campaigns are not thank-you drafts.
       track: ["release_day_set_at", "released_at"],

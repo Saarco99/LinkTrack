@@ -19,6 +19,7 @@ import {
   reply,
   track,
 } from "@/server/db/schema";
+import { pairOf } from "@/server/domain/contact-bell";
 import {
   countDeeds,
   type ARTIST_KINDS,
@@ -63,10 +64,14 @@ const newest = (moment: AnyPgColumn<{ data: Date }>) =>
  * other number: a play is a visit's first `play_start`, which is there only
  * after more than 5 seconds of real sound, and sample data is not real. The
  * artist's own visits and robots never get this far (ADR-0002).
+ *
+ * `toldByBell` are the first plays of contacts with a bell (domain/contact-bell.ts).
+ * They have a notification of their own, and nobody is counted twice.
  */
 export async function peopleSince(
   workspaceId: string,
   { after, until }: NewsWindow,
+  toldByBell: ReadonlySet<string> = new Set(),
 ): Promise<Record<(typeof ARTIST_KINDS)[number], PeopleCount>> {
   const within = (moment: AnyPgColumn) => and(gt(moment, after), lte(moment, until));
   // Somebody who was deleted from the contacts is still one person.
@@ -244,12 +249,20 @@ export async function peopleSince(
 
   const count = async (onLinks: Promise<Deed[]>[], inCatalog: Promise<Deed[]>) => {
     const [links, catalog] = await Promise.all([Promise.all(onLinks), inCatalog]);
-    return countDeeds({ byLink: links.flat(), inCatalog: catalog });
+    return { byLink: links.flat(), inCatalog: catalog };
   };
+  const notTold = (deed: Deed) => !toldByBell.has(pairOf(deed));
   const [plays, answers, downloads] = await Promise.all([
     count([onLinks("play_start")], inCatalog("play_start")),
     count([commented, replied], answeredInCatalog),
     count([onLinks("download")], inCatalog("download")),
   ]);
-  return { plays, answers, downloads };
+  return {
+    plays: countDeeds({
+      byLink: plays.byLink.filter(notTold),
+      inCatalog: plays.inCatalog.filter(notTold),
+    }),
+    answers: countDeeds(answers),
+    downloads: countDeeds(downloads),
+  };
 }

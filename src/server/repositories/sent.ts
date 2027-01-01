@@ -114,6 +114,8 @@ export interface SentFilters {
   trackId?: string;
   releaseId?: string;
   result?: SentResultFilter;
+  /** One message only: where a notification about one person leads. */
+  messageId?: string;
 }
 
 export interface SentMessageRow {
@@ -173,6 +175,7 @@ function messageConditions(
   filters: Omit<SentFilters, "page">,
 ): (SQL | undefined)[] {
   const conditions: (SQL | undefined)[] = [eq(message.workspaceId, workspaceId)];
+  if (filters.messageId) conditions.push(eq(message.id, filters.messageId));
   if (filters.state) conditions.push(eq(message.state, filters.state));
   if (filters.campaignId) conditions.push(eq(campaign.id, filters.campaignId));
   if (filters.trackId) conditions.push(eq(campaign.trackId, filters.trackId));

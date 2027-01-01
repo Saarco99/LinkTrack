@@ -67,6 +67,11 @@ export const contact = pgTable(
     notes: text(),
     /** The artist's own flag. Recipient opt-outs live in `suppression`. */
     doNotContact: boolean().notNull().default(false),
+    /**
+     * The bell, "Tell me when they listen": since when it is on, null when it
+     * is off. A time, because what came before it is not told.
+     */
+    bellSince: timestamp({ withTimezone: true, precision: 3 }),
     lastContactedAt: timestamp({ withTimezone: true }),
     /**
      * When an email to this address last bounced because the address does

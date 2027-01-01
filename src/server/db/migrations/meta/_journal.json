@@ -708,6 +708,13 @@
       "when": 1798808227873,
       "tag": "0100_notification_names",
       "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "7",
+      "when": 1798808242131,
+      "tag": "0101_contact_bell",
+      "breakpoints": true
     }
   ]
 }

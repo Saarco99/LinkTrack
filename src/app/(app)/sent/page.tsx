@@ -76,6 +76,7 @@ function buildHref(filters: SentFilters, page: number): string {
   const subject = filterSubject(filters);
   if (subject) params.set("track", subjectValue(subject));
   if (filters.result) params.set("result", filters.result);
+  if (filters.messageId) params.set("message", filters.messageId);
   if (page > 1) params.set("page", String(page));
   const query = params.toString();
   return query ? `/sent?${query}` : "/sent";
@@ -139,12 +140,14 @@ async function SentContent({ searchParams }: Pick<PageProps<"/sent">, "searchPar
   const parsedState = stateSchema.safeParse(first(query.state));
   const parsedResult = resultSchema.safeParse(first(query.result));
   const campaign = first(query.campaign);
+  const messageId = z.uuid().safeParse(first(query.message));
   const subject = parseSubjectValue(first(query.track));
   const filters: SentFilters = {
     page: parsePage(first(query.page)),
     ...(parsedState.success ? { state: parsedState.data } : {}),
     ...(campaign && z.uuid().safeParse(campaign).success ? { campaignId: campaign } : {}),
     ...subject,
+    ...(messageId.success ? { messageId: messageId.data } : {}),
     ...(parsedResult.success ? { result: parsedResult.data } : {}),
   };
   const [page, counts, tileChoice, options, lastCampaign] = await Promise.all([
@@ -168,9 +171,13 @@ async function SentContent({ searchParams }: Pick<PageProps<"/sent">, "searchPar
       </EmptyState>
     );
   }
-  const activeFilters = [filters.state, filters.campaignId, subject, filters.result].filter(
-    Boolean,
-  ).length;
+  const activeFilters = [
+    filters.messageId,
+    filters.state,
+    filters.campaignId,
+    subject,
+    filters.result,
+  ].filter(Boolean).length;
   const filtered = activeFilters > 0;
   const byHand = await countAssistedByChannel(membership.workspaceId);
   const waitingByHand = [...byHand.values()].reduce((sum, count) => sum + count, 0);
@@ -182,7 +189,17 @@ async function SentContent({ searchParams }: Pick<PageProps<"/sent">, "searchPar
   return (
     <div className="flex flex-col gap-6">
       {page.hasPending ? <AutoRefresh active /> : null}
-      {lastCampaign ? <LastCampaignShortcut campaign={lastCampaign} filters={filters} /> : null}
+      {filters.messageId ? (
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+          {t("filters.oneMessage")}
+          <Link href="/sent" className={buttonVariants({ variant: "outline", size: "sm" })}>
+            {t("filters.clear")}
+          </Link>
+        </p>
+      ) : null}
+      {lastCampaign && !filters.messageId ? (
+        <LastCampaignShortcut campaign={lastCampaign} filters={filters} />
+      ) : null}
       <FilterPanel
         toggle={t("filters.toggle")}
         activeCount={activeFilters}

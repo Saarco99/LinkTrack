@@ -345,6 +345,7 @@ describe("the switches and the data", () => {
       tellsAbout: { plays: true, answers: true, downloads: true, pool: false },
       lastOpenedAt: expect.any(Date),
       toldUntil: null,
+      toldOfContactsWithBellUntil: null,
     });
     const file = JSON.stringify(data);
     for (const secret of Object.values(device)) expect(file).not.toContain(secret);

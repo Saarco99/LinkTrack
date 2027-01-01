@@ -14,7 +14,8 @@ const goesTo = (response: Response | null) =>
   response?.headers.get("location")?.replace("http://localhost:3000", "") ?? null;
 
 it("leads from Home to the page of the notification, once", () => {
-  for (const path of NOTICE_PATHS) {
+  const message = "/sent?message=1c7d5a6f-4b9a-4e5c-8b62-2a2d3e4f5a61";
+  for (const path of [...NOTICE_PATHS, message]) {
     const response = noticeLinkResponse(home(path));
     expect(goesTo(response), path).toBe(path === "/dashboard" ? null : path);
     expect(response?.headers.get("set-cookie")).toMatch(/^linktrack-notice=; Path=\/dashboard;/);
@@ -34,6 +35,9 @@ it.each([
   "/admin",
   "/api/auth/sign-out",
   "/sent/../admin",
+  "/sent?message=1",
+  "/sent?message=1c7d5a6f-4b9a-4e5c-8b62-2a2d3e4f5a61&to=/admin",
+  "/sent?message=1c7d5a6f-4b9a-4e5c-8b62-2a2d3e4f5a61\n",
   "",
 ])("knows no way to %s", (value) => {
   expect(noticePathOr(value)).toBeNull();

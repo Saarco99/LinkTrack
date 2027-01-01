@@ -4,6 +4,7 @@ import { useServerAction } from "@/components/use-server-action";
 import { useTranslations } from "next-intl";
 import { startTransition, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
+import { BellNeedsDevice } from "@/components/contact-bell";
 import { ListPager } from "@/components/list-pager";
 import { PixelIcon } from "@/components/pixel/icons";
 import { Button } from "@/components/ui/button";
@@ -57,6 +58,7 @@ export function CandidatePicker({
   warmIds,
   addedKeys,
   resetKey,
+  hasDevice,
   inCampaign,
   messageWritten,
   noContacts,
@@ -76,6 +78,8 @@ export function CandidatePicker({
   addedKeys: readonly string[];
   /** Changes when picks were just added, which clears them here. */
   resetKey: string | null;
+  /** The artist has notifications on somewhere, so a bell can ring. */
+  hasDevice: boolean;
   inCampaign: number;
   messageWritten: boolean;
   /** Shown when there is nobody to pick from at all. */
@@ -99,6 +103,7 @@ export function CandidatePicker({
   });
   const [picks, setPicks] = useState<Picks>(NOBODY);
   const [page, setPage] = useState(1);
+  const [hasRung, setHasRung] = useState(false);
   const [showPicked, setShowPicked] = useState(false);
   const [loadingList, setLoadingList] = useState<string | null>(null);
   /** Pressed while a list was loading: it goes on by itself once the list is picked. */
@@ -382,6 +387,9 @@ export function CandidatePicker({
                 {onPage.some(hasSeveralWays) ? (
                   <p className="text-sm text-muted-foreground">{t("ways.hint")}</p>
                 ) : null}
+                <p role="status" className="text-sm text-muted-foreground empty:hidden">
+                  {hasRung && !hasDevice ? <BellNeedsDevice /> : null}
+                </p>
                 <ul className="divide-y divide-border pixel-box border">
                   {onPage.map((person) => (
                     <PersonRow
@@ -390,6 +398,7 @@ export function CandidatePicker({
                       pick={picks.get(person.contactId)}
                       warm={warmIds.includes(person.contactId)}
                       showAddress={sameName.has(person.contactId)}
+                      onBell={() => setHasRung(true)}
                       onPick={(on) => setPicks(pickPerson(picks, person, on))}
                       onChannel={(channel, on) => setPicks(pickChannel(picks, person, channel, on))}
                     />

@@ -31,6 +31,7 @@ import { contactWarmth } from "@/server/repositories/contact-warmth";
 import { isSampleCampaign } from "@/server/repositories/sample-data";
 import { countPeopleByList } from "@/server/repositories/contact-lists";
 import { listContactGenres } from "@/server/repositories/contacts";
+import { hasNotifications } from "@/server/services/phone-devices";
 import {
   addRecipientsAction,
   removeRecipientAction,
@@ -59,7 +60,7 @@ async function RecipientsStep({
   params,
   searchParams,
 }: Pick<PageProps<"/campaigns/[campaignId]/recipients">, "params" | "searchParams">) {
-  const [{ campaignId }, query, { membership }, t, tCopy] = await Promise.all([
+  const [{ campaignId }, query, { user, membership }, t, tCopy] = await Promise.all([
     params,
     searchParams,
     requireMember(),
@@ -79,15 +80,17 @@ async function RecipientsStep({
   const notice = parseStepNotice(query);
   const justCopied = first(query.copy) === "1";
 
-  const [campaign, allMessages, people, lists, genres, warmth, accounts] = await Promise.all([
-    getCampaign(membership.workspaceId, campaignId),
-    listCampaignRecipients(membership.workspaceId, campaignId),
-    loadedPeople(membership.workspaceId, campaignId, NO_FILTERS),
-    countPeopleByList(membership.workspaceId),
-    listContactGenres(membership.workspaceId),
-    contactWarmth(membership.workspaceId),
-    listAccountChoices(membership.workspaceId),
-  ]);
+  const [campaign, allMessages, people, lists, genres, warmth, accounts, hasDevice] =
+    await Promise.all([
+      getCampaign(membership.workspaceId, campaignId),
+      listCampaignRecipients(membership.workspaceId, campaignId),
+      loadedPeople(membership.workspaceId, campaignId, NO_FILTERS),
+      countPeopleByList(membership.workspaceId),
+      listContactGenres(membership.workspaceId),
+      contactWarmth(membership.workspaceId),
+      listAccountChoices(membership.workspaceId),
+      hasNotifications(user.id),
+    ]);
   if (!campaign) notFound();
   // With everyone on the page, it filters by itself; otherwise the first look is asked for here.
   const opened =
@@ -147,6 +150,7 @@ async function RecipientsStep({
             recipient.contactId ? [pickKey(recipient.contactId, recipient.channel)] : [],
           )}
           resetKey={resetKey}
+          hasDevice={hasDevice}
           inCampaign={recipients.length}
           messageWritten={campaign.subjectTemplate !== null}
           noContacts={

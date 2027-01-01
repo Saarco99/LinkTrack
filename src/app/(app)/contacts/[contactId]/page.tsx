@@ -7,6 +7,7 @@ import { io } from "next/cache";
 import { Suspense } from "react";
 import { z } from "zod";
 import { ContactAvatar } from "@/components/contact-avatar";
+import { ContactBell } from "@/components/contact-bell";
 import { ContactSoundCloudSignals } from "@/components/soundcloud/soundcloud-signals";
 import { Disclosure } from "@/components/disclosure";
 import { PageLoading } from "@/components/pixel/page-loading";
@@ -24,6 +25,7 @@ import { getCatalogTimeline } from "@/server/repositories/catalog-results";
 import { lowestPlanWith } from "@/server/domain/plans";
 import { catalogStatusOf } from "@/server/services/catalog";
 import { isPersonalCopy } from "@/server/services/licence";
+import { hasNotifications } from "@/server/services/phone-devices";
 import { planNames } from "@/server/services/plan-names";
 import { contactOptedOutAt, findNotContactable } from "@/server/services/suppression";
 import { getContact, type ContactDetails } from "@/server/repositories/contacts";
@@ -87,7 +89,7 @@ async function ContactDetail({
   params,
   searchParams,
 }: Pick<PageProps<"/contacts/[contactId]">, "params" | "searchParams">) {
-  const [{ contactId }, query, { membership, sessionId }, t, format] = await Promise.all([
+  const [{ contactId }, query, { user, membership, sessionId }, t, format] = await Promise.all([
     params,
     searchParams,
     requireMember(),
@@ -151,6 +153,14 @@ async function ContactDetail({
           )}
         </div>
         <ContactWays contact={contact} />
+        {/* Made up, or they said no: nothing of theirs is told. */}
+        {contact.isSample || optedOutAt || sharedOptOut ? null : (
+          <ContactBell
+            contactId={contact.id}
+            hasBell={contact.hasBell}
+            hasDevice={await hasNotifications(user.id)}
+          />
+        )}
       </div>
       {contact.isSample ? <SampleContactNotice /> : null}
       {query.merged === "1" ? (

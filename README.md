@@ -160,7 +160,7 @@ Go to **[linktrack.app](https://linktrack.app)**, create a free account and star
 ### The app itself
 
 - **Works on your phone,** and with the keyboard on a computer.
-- **Notifications on your phone or computer,** if you turn them on: when people play your music, answer you or download from your links. Numbers only, unless you turn on names and titles for a device. On an iPhone they work from the LinkTrack icon on the Home Screen.
+- **Notifications on your phone or computer,** if you turn them on: when people play your music, answer you or download from your links. Numbers only, unless you turn on names and titles for a device. A bell on a contact tells you when that one person opens or plays your track. On an iPhone they work from the LinkTrack icon on the Home Screen.
 - **Themes on every plan:** Studio, Daylight, Midnight (smooth, no pixel art) or High contrast, with a colour that the logo follows. The home page, the guide and Plans have a light or dark button too. Your listening pages keep their own look.
 - **Sample data** to look around before you add anything.
 
