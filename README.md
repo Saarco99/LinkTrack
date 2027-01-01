@@ -111,7 +111,7 @@ Go to **[linktrack.app](https://linktrack.app)**, create a free account and star
 
 - **Campaigns:** presets, templates, a personal message per recipient, approval before anything goes out.
 - **Email from your own account:** Gmail, iCloud Mail or Yahoo Mail with an app password, or Gmail in one click where enabled; paced, capped, never sent twice.
-- **Send by hand:** a list for SoundCloud, Trackstack, Instagram and WhatsApp. Open the first chat, paste and send. After that, one press marks it as sent, copies the next person's message and opens their chat. Show one channel at a time, or work with the keyboard.
+- **Send by hand:** a list for SoundCloud, Trackstack, Instagram and WhatsApp. Open the first chat, paste and send. After that, one press marks it as sent, copies the next person's message and opens their chat. On a phone, LinkTrack asks when you come back whether you sent it. Show one channel at a time, or work with the keyboard.
 - **No email account needed:** a campaign can go out by hand only, and email can join later.
 - **One contact, several channels:** each with its own private link.
 - **Send later:** approve your emails now and pick how long LinkTrack waits, for everyone or only for some people.
@@ -160,7 +160,8 @@ Go to **[linktrack.app](https://linktrack.app)**, create a free account and star
 ### The app itself
 
 - **Works on your phone,** and with the keyboard on a computer.
-- **Themes on every plan:** Studio, Daylight, Midnight (smooth, no pixel art) or High contrast, with a colour that the logo follows. Your listening pages keep their own look.
+- **Notifications on your phone or computer,** if you turn them on: when people play your music, answer you or download from your links. Numbers only, no names or titles. On an iPhone they work from the LinkTrack icon on the Home Screen.
+- **Themes on every plan:** Studio, Daylight, Midnight (smooth, no pixel art) or High contrast, with a colour that the logo follows. The home page, the guide and Plans have a light or dark button too. Your listening pages keep their own look.
 - **Sample data** to look around before you add anything.
 
 ### Plans on linktrack.app
