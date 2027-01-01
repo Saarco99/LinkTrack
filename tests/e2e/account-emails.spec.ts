@@ -34,7 +34,7 @@ function linkIn(message: CaughtMessage): string {
 }
 
 async function signUp(page: Page, person: { name: string; email: string; password: string }) {
-  await page.goto("/sign-up");
+  await page.goto("/sign-up/artist");
   await page.getByLabel("Artist or display name").fill(person.name);
   await page.getByLabel("Email").fill(person.email);
   await page.getByLabel("Password").fill(person.password);
@@ -49,7 +49,7 @@ async function signIn(page: Page, email: string, password: string) {
 }
 
 test("sign-in and sign-up arrive in one piece, so nothing moves under a tap", async ({ page }) => {
-  for (const path of ["/sign-in", "/sign-up"]) {
+  for (const path of ["/sign-in", "/sign-up/artist", "/sign-up/listener"]) {
     // A part that comes in later leaves a placeholder with this id in the page.
     const html = await (await page.request.get(path)).text();
     expect(html).toContain("Continue with Google");

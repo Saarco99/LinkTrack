@@ -1,64 +1,34 @@
-import { PageTitle } from "@/components/page-title";
-import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import { PoolLine } from "@/components/public/pool-invite";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { CheckInboxInstead } from "../check-inbox";
-import { GoogleSignInSection } from "../google-sign-in-section";
-import { SignUpForm } from "./sign-up-form";
-import { SignUpOrClosed } from "./sign-up-or-closed";
+import Link from "next/link";
+import { PageTitle } from "@/components/page-title";
+import { Doors, signUpHasDoors } from "@/components/public/pool-invite";
+import { ArtistSignUp } from "./artist-sign-up";
 
 // Sent in one piece, so nothing moves while it loads: see ../layout.tsx.
 export const instant = false;
 
+/**
+ * Asks what brings somebody here once the pool is open to everybody. Before
+ * that, and where nobody can sign up, there is nothing to choose.
+ */
 export default async function SignUpPage() {
-  const [t, tInbox] = await Promise.all([
-    getTranslations("auth.signUp"),
-    getTranslations("auth.checkInbox"),
-  ]);
+  if (!(await signUpHasDoors())) return <ArtistSignUp />;
+  const t = await getTranslations("auth");
   return (
-    <CheckInboxInstead
-      title={
-        <PageTitle tagline="checkInbox" size="sm" focusable>
-          {tInbox("title")}
-        </PageTitle>
-      }
-    >
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            <PageTitle tagline="signUp" size="sm">
-              {t("title")}
-            </PageTitle>
-          </CardTitle>
-          <CardDescription>{t("description")}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <SignUpOrClosed>
-            <GoogleSignInSection />
-            <SignUpForm />
-          </SignUpOrClosed>
-        </CardContent>
-        <CardFooter className="flex-col items-start text-sm text-muted-foreground">
-          <p>
-            {t("haveAccount")}{" "}
-            <Link
-              href="/sign-in"
-              className="inline-block py-3 text-foreground underline underline-offset-4"
-            >
-              {t("signInLink")}
-            </Link>
-          </p>
-          <PoolLine />
-        </CardFooter>
-      </Card>
-    </CheckInboxInstead>
+    <div className="flex flex-col gap-6">
+      <PageTitle tagline="signUp" size="sm">
+        {t("doors.question")}
+      </PageTitle>
+      <Doors />
+      <p className="text-sm text-muted-foreground">
+        {t("signUp.haveAccount")}{" "}
+        <Link
+          href="/sign-in"
+          className="inline-block py-3 text-foreground underline underline-offset-4"
+        >
+          {t("signUp.signInLink")}
+        </Link>
+      </p>
+    </div>
   );
 }

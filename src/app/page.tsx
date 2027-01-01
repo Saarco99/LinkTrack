@@ -9,7 +9,7 @@ import { LeakFinderSection } from "@/components/landing/leak-finder-section";
 import { PixelIcon, type PixelIconName } from "@/components/pixel/icons";
 import { AboutThisSite } from "@/components/public/about-this-site";
 import { AnswerLinks } from "@/components/public/answer-links";
-import { PoolSection } from "@/components/public/pool-invite";
+import { DoorsOr } from "@/components/public/pool-invite";
 import { PublicShell } from "@/components/public/public-shell";
 import { HiddenOnPersonalCopy } from "@/components/public/hidden-on-personal-copy";
 import { buttonVariants } from "@/components/ui/button";
@@ -37,6 +37,19 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function HomePage() {
   const t = await getTranslations("home");
   const landing = await getTranslations("landing");
+  const oneWayIn = (
+    <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+      <Link href="/sign-up" className={buttonVariants({ size: "lg" })}>
+        {t("signUp")}
+      </Link>
+      <Link
+        href="/sign-in"
+        className="inline-flex min-h-11 items-center rounded-sm underline underline-offset-4 hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+      >
+        {t("signIn")}
+      </Link>
+    </div>
+  );
   return (
     <PublicShell current="home">
       <section className="grid gap-10 py-6 md:grid-cols-[minmax(0,1fr)_auto] md:items-center md:py-10">
@@ -46,17 +59,10 @@ export default async function HomePage() {
             {t("title")}
           </PageTitle>
           <p className="text-lg text-muted-foreground">{t("tagline")}</p>
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-            <Link href="/sign-up" className={buttonVariants({ size: "lg" })}>
-              {t("signUp")}
-            </Link>
-            <Link
-              href="/sign-in"
-              className="inline-flex min-h-11 items-center rounded-sm underline underline-offset-4 hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-            >
-              {t("signIn")}
-            </Link>
-          </div>
+          {/* In the page from its first moment: the doors take their place only once the pool is open. */}
+          <Suspense fallback={oneWayIn}>
+            <DoorsOr className="sm:grid-cols-2">{oneWayIn}</DoorsOr>
+          </Suspense>
         </div>
         <Suspense fallback={null}>
           <LaunchVideo />
@@ -93,10 +99,6 @@ export default async function HomePage() {
           {landing("allFeatures")}
         </Link>
       </section>
-
-      <Suspense fallback={null}>
-        <PoolSection />
-      </Suspense>
 
       <section aria-labelledby="learn-title" className="flex flex-col gap-5">
         <h2 id="learn-title" className="font-pixel text-3xl text-balance">

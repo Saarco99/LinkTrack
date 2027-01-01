@@ -1190,6 +1190,19 @@
       "done": "Your password is changed. Sign in with the new one.",
       "signIn": "Sign in",
       "requestNew": "Send a new link"
+    },
+    "doors": {
+      "question": "What brings you here?",
+      "send": {
+        "title": "I want to send my music",
+        "text": "Private links for DJs, producers and labels. You see who listened."
+      },
+      "hear": {
+        "title": "I want to hear new music",
+        "text": "In the track pool, artists let everybody hear a new track for a few days. It is free."
+      },
+      "both": "You can do both later with the same account.",
+      "change": "Change<hidden> what brings you here</hidden>"
     }
   },
   "nav": {
@@ -1812,7 +1825,6 @@
     },
     "invite": {
       "title": "Here to listen?",
-      "text": "In the track pool, artists let everybody hear a new track for a few days. It is free.",
       "link": "Join the track pool"
     },
     "signUp": {

@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { getTranslations } from "next-intl/server";
 import { PageTitle } from "@/components/page-title";
+import { ChosenDoor, signUpHasDoors } from "@/components/public/pool-invite";
 import {
   Card,
   CardContent,
@@ -40,12 +41,15 @@ export default async function ListenerSignUpPage(props: Props) {
   await connection();
   const mode = env().POOL_MODE;
   if (mode === "off") notFound();
-  const [shared, t, tAuth, tInbox] = await Promise.all([
+  const [shared, hasDoors, t, tAuth, tInbox] = await Promise.all([
     isShared(props),
+    signUpHasDoors(),
     getTranslations("pool.signUp"),
     getTranslations("auth.signUp"),
     getTranslations("auth.checkInbox"),
   ]);
+  // Somebody with a shared track came for that one, and is not asked what brings them.
+  const choseDoor = hasDoors && !shared;
   return (
     <CheckInboxInstead
       title={
@@ -56,6 +60,7 @@ export default async function ListenerSignUpPage(props: Props) {
     >
       <Card>
         <CardHeader>
+          {choseDoor ? <ChosenDoor door="hear" /> : null}
           <CardTitle>
             <PageTitle tagline="poolSignUp" size="sm">
               {t("title")}
@@ -82,15 +87,17 @@ export default async function ListenerSignUpPage(props: Props) {
               {tAuth("signInLink")}
             </Link>
           </p>
-          <p>
-            {t("artist")}{" "}
-            <Link
-              href="/sign-up"
-              className="inline-block py-3 text-foreground underline underline-offset-4"
-            >
-              {t("artistLink")}
-            </Link>
-          </p>
+          {choseDoor ? null : (
+            <p>
+              {t("artist")}{" "}
+              <Link
+                href="/sign-up/artist"
+                className="inline-block py-3 text-foreground underline underline-offset-4"
+              >
+                {t("artistLink")}
+              </Link>
+            </p>
+          )}
         </CardFooter>
       </Card>
     </CheckInboxInstead>
