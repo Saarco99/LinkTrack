@@ -92,7 +92,7 @@ async function Inbox({ searchParams }: Pick<PageProps<"/pool/inbox">, "searchPar
                   )}
                 >
                   {t(part)}
-                  {part === "sent" ? null : <InboxBadge count={count} part={part} />}
+                  {part === "sent" ? null : <InboxBadge count={count} parts={[part]} />}
                 </Link>
               </li>
             ))}

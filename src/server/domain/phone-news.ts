@@ -3,11 +3,11 @@ import type { NoticePath } from "@/lib/notice-paths";
 /*
  * What a notification on somebody's phone says (ADR-0009). Other people see
  * phones, and the music is unreleased: a text has numbers. Names and titles are
- * only for a device whose owner asked for them, and never from the track pool.
+ * only for a device whose owner asked for them, and never from a pool.
  */
 
 /** What somebody can switch on and off. */
-export const PHONE_NEWS_KINDS = ["plays", "answers", "downloads", "pool"] as const;
+export const PHONE_NEWS_KINDS = ["plays", "answers", "downloads", "pool", "privatePools"] as const;
 export type PhoneNewsKind = (typeof PHONE_NEWS_KINDS)[number];
 export type PhoneNewsSwitches = Record<PhoneNewsKind, boolean>;
 
@@ -16,10 +16,19 @@ export const ARTIST_KINDS = ["plays", "answers", "downloads"] as const;
 type ArtistKind = (typeof ARTIST_KINDS)[number];
 
 /** What an account is asked about: what never comes has no switch. */
-export const kindsOf = (account: { isArtist: boolean; hasPool: boolean }): PhoneNewsKind[] => [
+export const kindsOf = (account: {
+  isArtist: boolean;
+  hasPool: boolean;
+  hasPrivatePools: boolean;
+}): PhoneNewsKind[] => [
   ...(account.isArtist ? ARTIST_KINDS : []),
   ...(account.hasPool ? (["pool"] as const) : []),
+  ...(account.hasPrivatePools ? (["privatePools"] as const) : []),
 ];
+
+/** Some of it names people and tracks, on a device whose owner asked for that. */
+export const canNameSomebody = (kinds: readonly PhoneNewsKind[]): boolean =>
+  ARTIST_KINDS.some((kind) => kinds.includes(kind));
 
 /** That somebody played, answered or downloaded one track or release. */
 export interface Deed {
@@ -96,6 +105,8 @@ export function forNotice(text: string, longest: number): string {
 export interface PhoneNews extends Record<ArtistKind, PeopleCount> {
   /** Unread, and new in that time. */
   pool: { messages: number; notifications: number };
+  /** New tracks, by the time they came in. */
+  privatePools: { tracks: number };
 }
 
 /** A text of ours by its name in the messages, with its numbers. */
@@ -103,13 +114,14 @@ export type PhoneText =
   | { text: ArtistKind; people: number }
   | { text: "poolMessages"; messages: number }
   | { text: "poolNotifications"; notifications: number }
-  | { text: "poolBoth"; messages: number; notifications: number };
+  | { text: "poolBoth"; messages: number; notifications: number }
+  | { text: "privateTracks"; tracks: number };
 
 export type PhoneNotification = PhoneText & {
   kind: PhoneNewsKind;
   /** The page that a press opens. */
   path: NoticePath;
-  /** Never for the track pool, which promises numbers. */
+  /** Never for a pool, which promises numbers. */
   named?: Named | null;
 };
 
@@ -134,6 +146,11 @@ function ofPool({ messages, notifications }: PhoneNews["pool"]): PhoneNotificati
   return [{ kind, path, text: "poolNotifications", notifications }];
 }
 
+const ofPrivatePools = ({ tracks }: PhoneNews["privatePools"]): PhoneNotification[] =>
+  tracks === 0
+    ? []
+    : [{ kind: "privatePools", path: "/pool/private", text: "privateTracks", tracks }];
+
 /** One notification for each kind that is on and has something. */
 export function composePhoneNews(
   news: PhoneNews,
@@ -145,7 +162,9 @@ export function composePhoneNews(
     const path = onlyInCatalog ? CATALOG_PATH : ARTIST_PATHS[kind];
     return [{ kind, text: kind, people, named, path }];
   });
-  return [...artist, ...ofPool(news.pool)].filter(({ kind }) => switches[kind]);
+  return [...artist, ...ofPool(news.pool), ...ofPrivatePools(news.privatePools)].filter(
+    ({ kind }) => switches[kind],
+  );
 }
 
 /**

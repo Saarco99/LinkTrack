@@ -67,6 +67,8 @@ export const privatePoolMember = pgTable(
     invitedBy: uuid().references(() => listenerProfile.userId, { onDelete: "set null" }),
     invitedAs: text(),
     joinedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    /** When the newest track they have had in front of them came in. A later one is new to them. */
+    seenAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
     primaryKey({ columns: [table.poolId, table.userId] }),

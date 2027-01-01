@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { PageTitle } from "@/components/page-title";
+import { NewCount } from "@/components/pool/inbox-badge";
 import { buttonVariants } from "@/components/ui/button";
 import { requirePrivatePools } from "@/server/auth/session";
 import { myPrivatePools } from "@/server/services/private-pools";
@@ -33,7 +34,7 @@ export default async function PrivatePoolsPage({ searchParams }: PageProps<"/poo
         <p className="max-w-xl">{t(membership ? "noneArtist" : "noneListener")}</p>
       ) : (
         <ul aria-label={t("yours")} className="flex max-w-xl flex-col divide-y border-y">
-          {pools.map(({ id, name, role, people, tracks }) => (
+          {pools.map(({ id, name, role, people, tracks, newTracks }) => (
             <li key={id} className="relative flex flex-col gap-1 py-4">
               <h2 className="text-lg font-medium wrap-anywhere">
                 <Link
@@ -41,7 +42,8 @@ export default async function PrivatePoolsPage({ searchParams }: PageProps<"/poo
                   className="after:absolute after:inset-0 hover:text-primary-ink focus-visible:outline-none focus-visible:after:ring-3 focus-visible:after:ring-ring/50"
                 >
                   <bdi>{name}</bdi>
-                </Link>
+                </Link>{" "}
+                <NewCount value={newTracks} />
               </h2>
               <p className="text-sm text-muted-foreground">
                 {t("inside", { people, tracks })}

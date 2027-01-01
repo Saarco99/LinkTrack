@@ -38,6 +38,8 @@ export interface PoolRow {
   /** Only for the artist of the track: its own page, and how many people played it. */
   own: { id: string; listeners: number } | null;
   canTakeOut: boolean;
+  /** It came in since their last visit. */
+  isNew: boolean;
   likedByYou: boolean;
   likedBy: string[];
 }
@@ -153,7 +155,7 @@ function Row({
   onPress: () => void;
 }) {
   const t = useTranslations("pool.private.track");
-  const { placeId, name, artist, bpm, about, artworkSrc, own, canTakeOut } = row;
+  const { placeId, name, artist, bpm, about, artworkSrc, own, canTakeOut, isNew } = row;
   const facts = [bpm === null ? null : t("bpm", { bpm }), ...about].filter((fact) => fact !== null);
   return (
     <li aria-current={isCurrent ? "true" : undefined} className="flex flex-col gap-2 py-4">
@@ -174,6 +176,13 @@ function Row({
         </button>
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <h3 className={cn("font-medium wrap-anywhere", isCurrent && "text-primary-ink")}>
+            {isNew ? (
+              <span
+                role="img"
+                aria-label={t("new")}
+                className="me-2 inline-block size-2.5 bg-signal"
+              />
+            ) : null}
             <bdi>{name}</bdi>
           </h3>
           {artist ? (

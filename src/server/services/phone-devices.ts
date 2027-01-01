@@ -276,7 +276,13 @@ export const endBrowser = (endpoint: string): Promise<void> =>
 export const forgetUnusedDevices = (): Promise<void> =>
   endDevices(lt(pushDevice.seenAt, FORGOTTEN_AFTER));
 
-const ALL_ON: PhoneNewsSwitches = { plays: true, answers: true, downloads: true, pool: true };
+const ALL_ON: PhoneNewsSwitches = {
+  plays: true,
+  answers: true,
+  downloads: true,
+  pool: true,
+  privatePools: true,
+};
 
 export interface NotificationSettings {
   /** The browser of this sign-in has them on. */
@@ -300,6 +306,7 @@ export async function readNotificationSettings(who: {
         answers: pushPreference.answers,
         downloads: pushPreference.downloads,
         pool: pushPreference.pool,
+        privatePools: pushPreference.privatePools,
       })
       .from(pushPreference)
       .where(eq(pushPreference.userId, who.userId)),
@@ -358,13 +365,13 @@ export async function notificationData(userId: string) {
       .orderBy(pushDevice.createdAt),
     db().select().from(pushPreference).where(eq(pushPreference.userId, userId)),
   ]);
-  const { plays, answers, downloads, pool } = preference ?? ALL_ON;
+  const { plays, answers, downloads, pool, privatePools } = preference ?? ALL_ON;
   return {
     devices: devices.map(({ endpoint, ...device }) => ({
       through: placeOfDevice(endpoint)?.service ?? null,
       ...device,
     })),
-    tellsAbout: { plays, answers, downloads, pool },
+    tellsAbout: { plays, answers, downloads, pool, privatePools },
     lastOpenedAt: preference?.openedAt ?? null,
     toldUntil: preference?.toldUntil ?? null,
     toldOfContactsWithBellUntil: preference?.bellUntil ?? null,

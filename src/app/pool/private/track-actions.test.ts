@@ -1,10 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { STATEMENT_VERSION } from "@/server/domain/pool";
 
-const { findPrivatePools, requirePrivatePools, tracks, refresh } = vi.hoisted(() => ({
+const { findPrivatePools, requirePrivatePools, tracks, countNew, refresh } = vi.hoisted(() => ({
   findPrivatePools: vi.fn(),
   requirePrivatePools: vi.fn(),
-  tracks: { addTrackToPrivatePool: vi.fn(), setPrivateLike: vi.fn(), takeTrackOut: vi.fn() },
+  tracks: {
+    addTrackToPrivatePool: vi.fn(),
+    markPrivateTracksSeen: vi.fn(),
+    setPrivateLike: vi.fn(),
+    takeTrackOut: vi.fn(),
+  },
+  countNew: vi.fn(),
   refresh: vi.fn(),
 }));
 vi.mock("next/cache", () => ({ refresh }));
@@ -15,8 +21,10 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/server/auth/session", () => ({ findPrivatePools, requirePrivatePools }));
 vi.mock("@/server/services/private-pool-tracks", () => tracks);
+vi.mock("@/server/services/pool-news", () => ({ countNew }));
 
-const { addTrackAction, likeTrackAction, takeTrackOutAction } = await import("./track-actions");
+const { addTrackAction, likeTrackAction, seenTracksAction, takeTrackOutAction } =
+  await import("./track-actions");
 
 const POOL = "7f1d1c4e-2f43-4a59-9d0a-0f4b8a2d6c11";
 const TRACK = "0c7c2d5e-94ab-4f6c-8a55-3f2f0d9b7e21";
@@ -131,5 +139,31 @@ describe("taking a track out and liking one", () => {
     expect(await likeTrackAction("1", true)).toBe(false);
     expect(tracks.takeTrackOut).not.toHaveBeenCalled();
     expect(tracks.setPrivateLike).not.toHaveBeenCalled();
+  });
+});
+
+describe("seeing what is new", () => {
+  const COUNT = { messages: 1, notifications: 0, tracks: 0, at: 1 };
+  beforeEach(() => {
+    countNew.mockResolvedValue(COUNT);
+  });
+
+  it("is remembered, and answers the numbers of now without reading the page again", async () => {
+    expect(await seenTracksAction(POOL, TRACK)).toEqual(COUNT);
+    expect(tracks.markPrivateTracksSeen).toHaveBeenCalledExactlyOnceWith({
+      userId: "nova",
+      poolId: POOL,
+      newestId: TRACK,
+    });
+    expect(countNew).toHaveBeenCalledWith({ userId: "nova", workspaceId: "ws-1" });
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("is nothing for somebody without private pools, or with an address that is none", async () => {
+    expect(await seenTracksAction("night-crew", TRACK)).toBeNull();
+    expect(await seenTracksAction(POOL, "")).toBeNull();
+    findPrivatePools.mockResolvedValue(null);
+    expect(await seenTracksAction(POOL, TRACK)).toBeNull();
+    expect(tracks.markPrivateTracksSeen).not.toHaveBeenCalled();
   });
 });

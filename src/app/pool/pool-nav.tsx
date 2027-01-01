@@ -69,7 +69,12 @@ export function PoolNav({
       icon,
       label: t(key),
       current: isHere ? "page" : undefined,
-      news: key === "inbox" ? <InboxBadge count={count} /> : undefined,
+      news:
+        key === "inbox" ? (
+          <InboxBadge count={count} />
+        ) : key === "private" ? (
+          <InboxBadge count={count} parts={["tracks"]} />
+        ) : undefined,
     };
   });
   return (

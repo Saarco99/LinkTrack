@@ -158,10 +158,12 @@ describe("the list of somebody's pools", () => {
     await db().update(track).set({ archivedAt: new Date() }).where(eq(track.id, archived));
 
     expect(await myPrivatePools(maker.userId)).toMatchObject([
-      { id: crew, name: "Night Crew", role: "maker", people: 2, tracks: 1 },
-      { id: label, name: "Label", role: "maker", people: 1, tracks: 0 },
+      { id: crew, name: "Night Crew", role: "maker", people: 2, tracks: 1, newTracks: 0 },
+      { id: label, name: "Label", role: "maker", people: 1, tracks: 0, newTracks: 0 },
     ]);
-    expect(await myPrivatePools(friend)).toMatchObject([{ id: crew, role: "member", people: 2 }]);
+    expect(await myPrivatePools(friend)).toMatchObject([
+      { id: crew, role: "member", people: 2, newTracks: 1 },
+    ]);
     expect(await myPrivatePools(await createListener())).toEqual([]);
   });
 

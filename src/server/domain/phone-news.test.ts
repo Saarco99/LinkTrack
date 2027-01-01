@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import {
+  canNameSomebody,
   composePhoneNews,
   countDeeds,
   forNotice,
@@ -11,7 +12,13 @@ import {
   type PhoneNewsSwitches,
 } from "./phone-news";
 
-const ALL: PhoneNewsSwitches = { plays: true, answers: true, downloads: true, pool: true };
+const ALL: PhoneNewsSwitches = {
+  plays: true,
+  answers: true,
+  downloads: true,
+  pool: true,
+  privatePools: true,
+};
 const named = { name: "Mara Example", others: 1, title: "Night Drive", moreTitles: 0 };
 const none = { people: 0, onlyInCatalog: false, named };
 const news = (some: Partial<PhoneNews> = {}): PhoneNews => ({
@@ -19,6 +26,7 @@ const news = (some: Partial<PhoneNews> = {}): PhoneNews => ({
   answers: none,
   downloads: none,
   pool: { messages: 0, notifications: 0 },
+  privatePools: { tracks: 0 },
   ...some,
 });
 
@@ -32,12 +40,14 @@ it("makes one notification of each kind, however much happened", () => {
     answers: { people: 2, onlyInCatalog: false, named },
     downloads: { people: 1, onlyInCatalog: false, named },
     pool: { messages: 3, notifications: 1 },
+    privatePools: { tracks: 2 },
   });
   expect(composePhoneNews(busy, ALL)).toEqual([
     { kind: "plays", text: "plays", people: 412, named, path: "/dashboard" },
     { kind: "answers", text: "answers", people: 2, named, path: "/dashboard" },
     { kind: "downloads", text: "downloads", people: 1, named, path: "/sent" },
     { kind: "pool", text: "poolBoth", messages: 3, notifications: 1, path: "/pool/inbox" },
+    { kind: "privatePools", text: "privateTracks", tracks: 2, path: "/pool/private" },
   ]);
 });
 
@@ -46,12 +56,13 @@ it("leaves out what is switched off", () => {
     plays: { people: 4, onlyInCatalog: false, named },
     answers: { people: 2, onlyInCatalog: false, named },
     pool: { messages: 3, notifications: 0 },
+    privatePools: { tracks: 1 },
   });
   const kinds = (switches: Partial<PhoneNewsSwitches>) =>
     composePhoneNews(busy, { ...ALL, ...switches }).map(({ kind }) => kind);
-  expect(kinds({ plays: false })).toEqual(["answers", "pool"]);
-  expect(kinds({ pool: false, answers: false })).toEqual(["plays"]);
-  expect(kinds({ plays: false, answers: false, downloads: false, pool: false })).toEqual([]);
+  expect(kinds({ plays: false })).toEqual(["answers", "pool", "privatePools"]);
+  expect(kinds({ pool: false, answers: false })).toEqual(["plays", "privatePools"]);
+  expect(kinds({ pool: false, answers: false, privatePools: false })).toEqual(["plays"]);
 });
 
 it("opens the page that shows it", () => {
@@ -66,9 +77,17 @@ it("opens the page that shows it", () => {
 });
 
 it("asks each side only about what it gets", () => {
-  expect(kindsOf({ isArtist: true, hasPool: false })).toEqual(["plays", "answers", "downloads"]);
-  expect(kindsOf({ isArtist: true, hasPool: true })).toEqual([...PHONE_NEWS_KINDS]);
-  expect(kindsOf({ isArtist: false, hasPool: true })).toEqual(["pool"]);
+  const kinds = (isArtist: boolean, hasPool: boolean, hasPrivatePools: boolean) =>
+    kindsOf({ isArtist, hasPool, hasPrivatePools });
+  expect(kinds(true, false, false)).toEqual(["plays", "answers", "downloads"]);
+  expect(kinds(true, true, true)).toEqual([...PHONE_NEWS_KINDS]);
+  expect(kinds(false, true, false)).toEqual(["pool"]);
+  expect(kinds(false, false, true)).toEqual(["privatePools"]);
+});
+
+it("offers names only to somebody whose notifications can have one", () => {
+  expect(canNameSomebody(["pool", "privatePools"])).toBe(false);
+  expect(canNameSomebody(["plays", "pool"])).toBe(true);
 });
 
 it("has the whole number, for the kinds that have something new", () => {

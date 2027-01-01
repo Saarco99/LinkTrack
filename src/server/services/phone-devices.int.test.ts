@@ -83,7 +83,7 @@ describe("a device", () => {
       isOn: false,
       others: 0,
       showNames: false,
-      switches: { plays: true, answers: true, downloads: true, pool: true },
+      switches: { plays: true, answers: true, downloads: true, pool: true, privatePools: true },
     });
     expect(await turnOnDevice(phone, browser())).toBe(true);
     expect(await readNotificationSettings(phone)).toMatchObject({ isOn: true, others: 0 });
@@ -330,6 +330,7 @@ describe("the switches and the data", () => {
       answers: true,
       downloads: true,
       pool: false,
+      privatePools: true,
     });
     const data = await listenerData(userId);
     expect(data!.phoneNotifications).toEqual({
@@ -342,7 +343,7 @@ describe("the switches and the data", () => {
           showsNamesAndTitles: false,
         },
       ],
-      tellsAbout: { plays: true, answers: true, downloads: true, pool: false },
+      tellsAbout: { plays: true, answers: true, downloads: true, pool: false, privatePools: true },
       lastOpenedAt: expect.any(Date),
       toldUntil: null,
       toldOfContactsWithBellUntil: null,

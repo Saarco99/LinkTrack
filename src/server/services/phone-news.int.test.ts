@@ -4,6 +4,7 @@ import { eq, sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createListenFixture, createReleaseFixture } from "@tests/integration/listening-fixtures";
 import { createArtist, createListener, createUploaded } from "@tests/integration/pool";
+import { createPrivatePool, tries } from "@tests/integration/private-pools";
 import { createPushDevice } from "@tests/support/push-device";
 import { db } from "@/server/db/client";
 import {
@@ -16,6 +17,8 @@ import {
   poolBlock,
   poolEntry,
   poolNotification,
+  privatePoolMember,
+  privatePoolTrack,
   pushDevice,
   pushPreference,
   release,
@@ -35,6 +38,8 @@ import type { PhoneMessage, PhoneSender } from "./phone-sender";
 import { putInPool } from "./pool";
 import { recordOptOut } from "./suppression";
 import { markChatRead, readChat, sendMessage } from "./pool-chats";
+import { markPrivateTracksSeen } from "./private-pool-tracks";
+import { takeOutOfPrivatePool } from "./private-pools";
 
 let poolIsThere = true;
 beforeEach(async () => {
@@ -568,6 +573,64 @@ describe("the pool", () => {
         createdAt: ago(60),
         readAt: ago(30),
       });
+    expect(await run()).toEqual([]);
+  });
+});
+
+describe("private pools", () => {
+  /** A minute ago, in a pool where everybody tries private pools. */
+  async function trackComesIn() {
+    const made = await createPrivatePool();
+    for (const userId of [made.maker.userId, made.friend.userId, made.listenerId]) {
+      await tries(userId, "privatePools");
+    }
+    await db()
+      .update(privatePoolTrack)
+      .set({ addedAt: ago(60) })
+      .where(eq(privatePoolTrack.id, made.id));
+    await db()
+      .update(privatePoolMember)
+      .set({ seenAt: ago(3600) })
+      .where(eq(privatePoolMember.poolId, made.pool.id));
+    return made;
+  }
+
+  it("tells everybody but its artist of a new track, by number alone", async () => {
+    const { maker, friend, listenerId } = await trackComesIn();
+    const phones = await Promise.all([maker.userId, listenerId].map((userId) => phoneOf(userId)));
+    await phoneOf(friend.userId);
+    await setShowNames(phones[1]!, true);
+    const sent = await run();
+    expect(sent.map(({ to }) => to).sort()).toEqual(phones.map(({ endpoint }) => endpoint).sort());
+    for (const one of sent) {
+      expect(one).toMatchObject({
+        kind: "privatePools",
+        title: "1 new track in your private pools",
+        path: "/pool/private",
+      });
+      expect(JSON.stringify(one)).not.toMatch(/Night Crew|Not out yet|Ben|Nova/);
+    }
+    expect(await run()).toEqual([]);
+  });
+
+  it("is silent when it is off, was seen, or they are not in the pool any more", async () => {
+    const { pool, maker, listenerId, id } = await trackComesIn();
+    await phoneOf(listenerId);
+    const again = () => opened(listenerId, ago(3600));
+    await setNewsSwitch(listenerId, "privatePools", false);
+    await again();
+    expect(await run()).toEqual([]);
+    await setNewsSwitch(listenerId, "privatePools", true);
+    await again();
+    expect(await titles()).toEqual(["1 new track in your private pools"]);
+    await again();
+    await markPrivateTracksSeen({ userId: listenerId, poolId: pool.id, newestId: id });
+    expect(await run()).toEqual([]);
+    await db()
+      .update(privatePoolMember)
+      .set({ seenAt: ago(3600) })
+      .where(eq(privatePoolMember.poolId, pool.id));
+    await takeOutOfPrivatePool({ userId: maker.userId, poolId: pool.id, otherId: listenerId });
     expect(await run()).toEqual([]);
   });
 });

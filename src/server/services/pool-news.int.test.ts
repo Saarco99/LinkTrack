@@ -294,7 +294,7 @@ describe("what is new", () => {
     await add("top_ten");
     const who = { userId, workspaceId };
     expect(await countNew(who)).toMatchObject({ messages: 0, notifications: 1 });
-    expect(await countNew(stranger)).toMatchObject({ messages: 0, notifications: 0 });
+    expect(await countNew(stranger)).toMatchObject({ messages: 0, notifications: 0, tracks: 0 });
     const [seen] = (await listNews(userId, 1)).news;
     await add("time_over");
     await markNewsRead(stranger.userId, seen!.id);

@@ -31,6 +31,8 @@ import { setTrackArchived } from "@/server/repositories/tracks";
 import {
   addTrackToPrivatePool,
   listenersOfPrivateTrack,
+  markPrivateTracksSeen,
+  newPrivateTracks,
   placesOfTrack,
   PRIVATE_TRACKS_ON_A_PAGE,
   privatePoolTracks,
@@ -137,6 +139,8 @@ describe("the list and the likes are nothing for anybody when", () => {
       // The same as for a pool and a track that never were.
       expect(await tracksFor(userId, made.pool.id)).toEqual(await tracksFor(userId, randomUUID()));
       expect(await tracksFor(userId, made.pool.id)).toEqual([]);
+      const fresh = await newPrivateTracks(userId);
+      expect(fresh.filter(({ poolId }) => poolId === made.pool.id)).toEqual([]);
       expect(await setPrivateLike({ userId, placeId: made.id, liked: true })).toBe(false);
       expect(await setPrivateLike({ userId, placeId: randomUUID(), liked: true })).toBe(false);
       expect(await likesIn(made.pool.id)).toEqual([]);
@@ -493,13 +497,14 @@ describe("the list of a pool", () => {
       sound: uploadVersion(audio!.id),
       peaks: null,
       isYours: false,
+      isNew: true,
       likedByYou: false,
       likedBy: [],
       listeners: null,
     };
     expect(await tracksFor(listenerId, pool.id)).toEqual([seen]);
     expect(await tracksFor(friend.userId, pool.id)).toEqual([
-      { ...seen, trackId, isYours: true, listeners: 0 },
+      { ...seen, trackId, isYours: true, isNew: false, listeners: 0 },
     ]);
   });
 
@@ -541,6 +546,60 @@ describe("the list of a pool", () => {
     expect(await numberFor(friend.userId)).toBe(1);
     expect(await numberFor(maker.userId)).toBeNull();
     expect(await numberFor(listenerId)).toBeNull();
+  });
+});
+
+describe("what is new", () => {
+  const newFor = async (userId: string, poolId: string) =>
+    (await tracksFor(userId, poolId)).filter(({ isNew }) => isNew).map(({ title }) => title);
+
+  it("is every track of others that came in since somebody had the pool in front of them", async () => {
+    const { pool, maker, friend, listenerId, id } = await createPool();
+    expect(await newPrivateTracks(listenerId)).toEqual([
+      { poolId: pool.id, addedAt: expect.any(Date) },
+    ]);
+    expect(await newFor(listenerId, pool.id)).toEqual(["Not out yet"]);
+    // Nobody is told of a track of their own.
+    expect(await newPrivateTracks(friend.userId)).toEqual([]);
+
+    await markPrivateTracksSeen({ userId: listenerId, poolId: pool.id, newestId: id });
+    expect(await newPrivateTracks(listenerId)).toEqual([]);
+    expect(await newFor(listenerId, pool.id)).toEqual([]);
+    // Only for the person who looked.
+    expect(await newFor(maker.userId, pool.id)).toEqual(["Not out yet"]);
+
+    await add(maker, pool.id, await createUploaded(maker.workspaceId, "Later"));
+    expect(await newFor(listenerId, pool.id)).toEqual(["Later"]);
+  });
+
+  it("keeps a track new that came in after the list on the page", async () => {
+    const { pool, maker, listenerId, id } = await createPool();
+    const later = await createUploaded(maker.workspaceId, "Later");
+    await add(maker, pool.id, later);
+    await markPrivateTracksSeen({ userId: listenerId, poolId: pool.id, newestId: id });
+    expect(await newFor(listenerId, pool.id)).toEqual(["Later"]);
+    // An older page in another tab, and a track that is not in this pool, change nothing.
+    const [place] = await db()
+      .select({ id: privatePoolTrack.id })
+      .from(privatePoolTrack)
+      .where(eq(privatePoolTrack.trackId, later));
+    for (const newestId of [place!.id, id, randomUUID()]) {
+      await markPrivateTracksSeen({ userId: listenerId, poolId: pool.id, newestId });
+      expect(await newPrivateTracks(listenerId)).toEqual([]);
+    }
+    const other = await createPrivatePool();
+    await markPrivateTracksSeen({ userId: listenerId, poolId: pool.id, newestId: other.id });
+    expect(await newPrivateTracks(other.listenerId)).toHaveLength(1);
+  });
+
+  it("begins when somebody joins, and a track that is taken out is not news", async () => {
+    const { pool, maker, friend, id } = await createPool();
+    const late = await createListener();
+    await joinPool(pool, late);
+    expect(await newPrivateTracks(late)).toEqual([]);
+    expect(await newPrivateTracks(maker.userId)).toHaveLength(1);
+    await takeTrackOut({ userId: friend.userId, poolId: pool.id, placeId: id });
+    expect(await newPrivateTracks(maker.userId)).toEqual([]);
   });
 });
 

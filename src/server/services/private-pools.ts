@@ -25,6 +25,7 @@ import {
   countInPrivatePools,
   findOpenInvitation,
   findPrivatePool,
+  listNewPrivateTracks,
   listPrivatePools,
   roleInPool,
   takesPartNow,
@@ -146,13 +147,19 @@ export async function makePrivatePool(input: {
   });
 }
 
-/** The pools somebody is in, each with what is inside. */
-export async function myPrivatePools(userId: string): Promise<(PrivatePoolInside & PoolNumbers)[]> {
-  const pools = await listPrivatePools(userId);
+/** The pools somebody is in, each with what is inside and how many tracks are new to them. */
+export async function myPrivatePools(
+  userId: string,
+): Promise<(PrivatePoolInside & PoolNumbers & { newTracks: number })[]> {
+  const [pools, fresh] = await Promise.all([
+    listPrivatePools(userId),
+    listNewPrivateTracks(userId),
+  ]);
   const numbers = await countInPrivatePools(pools.map((pool) => pool.id));
   return pools.map((pool) => ({
     ...pool,
     ...(numbers.get(pool.id) ?? { people: 0, tracks: 0 }),
+    newTracks: fresh.filter(({ poolId }) => poolId === pool.id).length,
   }));
 }
 

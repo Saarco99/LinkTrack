@@ -1573,13 +1573,15 @@
       "downloads": "Downloads",
       "downloadsHint": "From the private links you sent.",
       "pool": "Track pool",
-      "poolHint": "Messages, and what is new in your inbox."
+      "poolHint": "Messages, and what is new in your inbox.",
+      "privatePools": "Private pools",
+      "privatePoolsHint": "New tracks in the pools you are in."
     },
     "forAll": "These count for all your devices.",
     "bells": "A contact with a bell gives a notification of its own, whatever you choose here. The bell is on the page of each contact.",
     "showNames": "Show names and track titles",
     "showNamesHint": "Anyone who sees your screen can read this. It counts for this device only.",
-    "showNamesPool": "Notifications from the track pool always have numbers only.",
+    "showNamesPool": "Notifications from a pool always have numbers only.",
     "others": "{count, plural, one {Also on for # other device.} other {Also on for # other devices.}}",
     "turnOffAll": "Turn off on all devices",
     "blocked": {
@@ -1636,6 +1638,10 @@
     "poolBoth": {
       "title": "{messages, plural, one {# new message} other {# new messages}} and {notifications, plural, one {# notification} other {# notifications}} in the track pool",
       "body": "Press to read."
+    },
+    "privateTracks": {
+      "title": "{tracks, plural, one {# new track} other {# new tracks}} in your private pools",
+      "body": "Press to hear what is new."
     },
     "test": {
       "title": "Notifications work",
@@ -2620,6 +2626,7 @@
       },
       "track": {
         "list": "Tracks in this pool",
+        "new": "New",
         "play": "Play {track}",
         "pause": "Pause {track}",
         "playing": "Playing",

@@ -37,6 +37,7 @@ import {
   findPrivatePool,
   findPrivateTrack,
   isOwnTrack,
+  listNewPrivateTracks,
   listPrivateTracks,
   wasTakenOutByAdmin,
 } from "@/server/repositories/private-pool-access";
@@ -330,6 +331,8 @@ export interface PrivatePoolTrack {
   /** For the small player. */
   peaks: readonly number[] | null;
   isYours: boolean;
+  /** It came in since they last had the pool in front of them. */
+  isNew: boolean;
   likedByYou: boolean;
   /** The listener names of everybody else who likes it, the first one at the front. */
   likedBy: string[];
@@ -404,12 +407,38 @@ export async function privatePoolTracks(
       sound: uploadVersion(one.audioId),
       peaks: compactPeaks(peaksOf.get(one.audioId) ?? null),
       isYours: one.isYours,
+      isNew: one.isNew,
       likedByYou: theirs.some((like) => like.userId === userId),
       likedBy: theirs.filter((like) => like.userId !== userId).map((like) => like.name),
       listeners: one.isYours ? (peopleOf.get(one.trackId) ?? 0) : null,
     };
   });
   return { tracks: shown, window };
+}
+
+/** When each track came in that is new to somebody, by its pool. */
+export const newPrivateTracks = async (
+  userId: string,
+): Promise<{ poolId: string; addedAt: Date }[]> =>
+  (await listNewPrivateTracks(userId)).map(({ poolId, addedAt }) => ({ poolId, addedAt }));
+
+/**
+ * They had the list with this track as the newest one in front of them. One
+ * that came in meanwhile stays new.
+ */
+export async function markPrivateTracksSeen(input: {
+  userId: string;
+  poolId: string;
+  newestId: string;
+}): Promise<void> {
+  const { userId, poolId, newestId } = input;
+  const newest = sql`(select ${privatePoolTrack.addedAt} from ${privatePoolTrack}
+    where ${privatePoolTrack.id} = ${newestId} and ${privatePoolTrack.poolId} = ${poolId})`;
+  await db()
+    .update(privatePoolMember)
+    // Without such a track, `greatest` keeps what is there.
+    .set({ seenAt: sql`greatest(${privatePoolMember.seenAt}, ${newest})` })
+    .where(and(eq(privatePoolMember.poolId, poolId), eq(privatePoolMember.userId, userId)));
 }
 
 /** Likes a track, or takes it back. False when they cannot hear it now, and for a track of their own. */

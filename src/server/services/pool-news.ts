@@ -37,6 +37,7 @@ import { topTenEntries } from "./pool-chart";
 import { unreadMessages, type ChatReader } from "./pool-chats";
 import { noticeStands, storeButtonsOf, type StoreButton } from "./pool-out-now";
 import { composeInboxEmail } from "./pool-emails";
+import { newPrivateTracks } from "./private-pool-tracks";
 import { sendSystemEmail, systemMailEnabled } from "./system-mail";
 import { getActiveMembership } from "./workspaces";
 
@@ -134,18 +135,21 @@ export async function markNewsRead(userId: string, newestId: string): Promise<vo
 export interface InboxCount {
   messages: number;
   notifications: number;
+  /** In their private pools. */
+  tracks: number;
   /** The server's time in milliseconds: of two answers the later one is right. */
   at: number;
 }
 
-/** How much is new in somebody's inbox, for the number at its link. */
+/** How much is new in somebody's inbox and private pools, for the numbers at their links. */
 export async function countNew(who: ChatReader): Promise<InboxCount> {
   const at = Date.now();
-  const [messages, notifications] = await Promise.all([
+  const [messages, notifications, tracks] = await Promise.all([
     unreadMessages(who),
     unreadNews(who.userId),
+    newPrivateTracks(who.userId),
   ]);
-  return { messages: messages.length, notifications, at };
+  return { messages: messages.length, notifications, tracks: tracks.length, at };
 }
 
 async function unreadNews(userId: string): Promise<number> {

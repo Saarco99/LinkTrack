@@ -16,6 +16,7 @@ import {
   phoneNewsFor,
   QUIET_MS,
   type PhoneNews,
+  type PhoneNewsSwitches,
   type PhoneNotification,
 } from "@/server/domain/phone-news";
 import { bellRows } from "@/server/repositories/contact-bell";
@@ -25,6 +26,7 @@ import { deviceIsLive, devicesOf, forgetUnusedDevices } from "./phone-devices";
 import { createPhoneSender, type PhoneMessage, type PhoneSender } from "./phone-sender";
 import { unreadMessages } from "./pool-chats";
 import { noticeStands } from "./pool-out-now";
+import { newPrivateTracks } from "./private-pool-tracks";
 import { findNotContactable } from "./suppression";
 import { getActiveMembership } from "./workspaces";
 
@@ -53,7 +55,7 @@ function wordsOf(news: PhoneNotification, { showNames }: { showNames: boolean })
   const t = translate();
   const { kind, path, text, named, ...numbers } = news;
   const title = t(`${text}.title`, numbers);
-  if (!showNames || !named || kind === "pool") {
+  if (!showNames || !named || kind === "pool" || kind === "privatePools") {
     return { kind, path, title, body: t(`${text}.body`) };
   }
   const { name, others, moreTitles } = named;
@@ -93,7 +95,7 @@ interface Listening {
   openedAt: Date;
   toldUntil: Date | null;
   bellUntil: Date | null;
-  switches: Pick<typeof pushPreference.$inferSelect, "plays" | "answers" | "downloads" | "pool">;
+  switches: PhoneNewsSwitches;
 }
 
 /** Everybody with a device, and first those whose last notifications are the oldest. */
@@ -115,6 +117,7 @@ async function whoListens(until: Date): Promise<Listening[]> {
         answers: pushPreference.answers,
         downloads: pushPreference.downloads,
         pool: pushPreference.pool,
+        privatePools: pushPreference.privatePools,
       },
     })
     .from(pushPreference)
@@ -146,14 +149,17 @@ async function newsFor(
   { after, until }: NewsWindow,
 ): Promise<PhoneNews> {
   const { userId, switches } = person;
+  const isInTime = (at: Date) => at > after && at <= until;
   const wantsArtists = switches.plays || switches.answers || switches.downloads;
   const people =
     workspaceId !== null && wantsArtists
       ? await peopleSince(workspaceId, { after, until }, toldByBell)
       : { plays: NOBODY, answers: NOBODY, downloads: NOBODY };
+  const added = switches.privatePools ? await newPrivateTracks(userId) : [];
+  const privatePools = { tracks: added.filter(({ addedAt }) => isInTime(addedAt)).length };
   const hasPool =
     switches.pool && (await poolIsThereFor(person)) && (await poolBlockReason(userId)) === null;
-  if (!hasPool) return { ...people, pool: { messages: 0, notifications: 0 } };
+  if (!hasPool) return { ...people, privatePools, pool: { messages: 0, notifications: 0 } };
   const [unread, notifications] = await Promise.all([
     unreadMessages({ userId, workspaceId }),
     db().$count(
@@ -167,8 +173,11 @@ async function newsFor(
       ),
     ),
   ]);
-  const messagesNow = unread.filter((at) => at > after && at <= until).length;
-  return { ...people, pool: { messages: messagesNow, notifications } };
+  return {
+    ...people,
+    privatePools,
+    pool: { messages: unread.filter(isInTime).length, notifications },
+  };
 }
 
 const later = (one: Date, other: Date | null): Date =>
