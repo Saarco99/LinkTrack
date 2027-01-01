@@ -645,6 +645,13 @@
       "when": 1798791896949,
       "tag": "0091_pool_keep",
       "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "7",
+      "when": 1798795664089,
+      "tag": "0092_pool_artist",
+      "breakpoints": true
     }
   ]
 }

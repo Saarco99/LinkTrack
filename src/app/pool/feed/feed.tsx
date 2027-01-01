@@ -30,6 +30,7 @@ import {
 } from "../actions";
 import { usePoolTrackers } from "../pool-visit";
 import styles from "./feed.module.css";
+import { ArtistSheet } from "./artist-sheet";
 import { DownloadSheet } from "./download-sheet";
 import { FeedSheet } from "./feed-sheet";
 import { FeedTop, type FeedAddress } from "./feed-top";
@@ -114,7 +115,7 @@ export function Feed({
   const [swiped, setSwiped] = useState(false);
   const [lapped, setLapped] = useState<string | null>(null);
   const [sheet, setSheet] = useState<{
-    what: "more" | "numbers" | "chat" | "full" | "download";
+    what: "artist" | "more" | "numbers" | "chat" | "full" | "download";
     entryId: string;
   } | null>(null);
   const [taken, setTaken] = useState<{ track: LoadedTrack; failed: boolean } | null>(null);
@@ -438,6 +439,7 @@ export function Feed({
                   hint={loud && sound.playing && !swiped && items.length > 1}
                   listenerName={listenerName}
                   onHear={hear}
+                  onArtist={() => setSheet({ what: "artist", entryId })}
                   onChat={() => setSheet({ what: "chat", entryId })}
                   onDownload={() => openDownload(entryId)}
                   onMore={() => setSheet({ what: "more", entryId })}
@@ -520,6 +522,14 @@ export function Feed({
       ) : null}
       {inSheet ? (
         <>
+          {sheet?.what === "artist" ? (
+            <ArtistSheet
+              key={`artist-${inSheet.entryId}`}
+              entryId={inSheet.entryId}
+              name={inSheet.artist ?? ""}
+              onClose={closeSheet}
+            />
+          ) : null}
           <MoreSheet
             key={inSheet.entryId}
             track={inSheet}
