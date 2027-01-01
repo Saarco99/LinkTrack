@@ -38,6 +38,7 @@ import type { FeedbackView } from "@/server/repositories/listen-links";
 import {
   loadListeningPage,
   loadOutNowPage,
+  openListenLinkForRender,
   type ListeningPage,
   type ListeningTrack,
   type OutNowPage,
@@ -83,6 +84,8 @@ async function Listening({ params }: Pick<PageProps<"/l/[token]">, "params">) {
   const [{ token }, requestHeaders] = await Promise.all([params, headers()]);
   // The link's open state and the session signature depend on the clock.
   await io();
+  // Asked first and alone, so that a closed link gets the same answer as one that never was.
+  if ((await openListenLinkForRender(token)) === null) return <LinkUnavailable />;
   const [page, outNow, look, shown, hearMore, optedOut, poolLine] = await Promise.all([
     loadListeningPage(token, requestHeaders),
     loadOutNowPage(token, requestHeaders),

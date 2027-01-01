@@ -69,6 +69,8 @@ describe("names nobody may have", () => {
     "moderator",
     "signin",
     "security",
+    "nova.rsc",
+    "nova.lights.rsc",
     "api",
     "www",
   ])("refuses %s", (name) => {

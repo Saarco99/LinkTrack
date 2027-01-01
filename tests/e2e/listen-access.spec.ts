@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import { pulseWav } from "./support/audio";
@@ -69,4 +70,22 @@ test("a link whose plays are used up shows a note instead of the player", async 
   await expect(page.getByRole("button", { name: "Send feedback" })).toBeVisible();
   const audio = await page.request.get(`/l/${token}/audio?copy=1`);
   expect(audio.status()).toBe(404);
+});
+
+test("nobody can tell a closed link from one that never was", async ({ request }) => {
+  const answer = async (token: string) => {
+    const response = await request.get(`/l/${token}`);
+    const nonce = /nonce="([^"]+)"/.exec(await response.text())?.[1] ?? "no nonce";
+    const html = (await response.text())
+      .replaceAll(token, "TOKEN")
+      .replaceAll(nonce, "NONCE")
+      // Next.js also writes a random name for the request into every page.
+      .replaceAll(/\\"[\w-]{21}[vm]\\"/g, "REQUEST");
+    expect(html).toContain("This link is not available");
+    // The pieces of a page arrive in no fixed order, so what is in it counts.
+    return { status: response.status(), words: [...new Set(html.match(/[\w-]{5,}/g))].sort() };
+  };
+  const never = await answer(randomBytes(16).toString("base64url"));
+  expect(await answer((await seedListenLink("revoked")).token)).toEqual(never);
+  expect(await answer((await seedListenLink("expired")).token)).toEqual(never);
 });

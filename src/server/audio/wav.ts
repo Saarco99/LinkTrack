@@ -163,21 +163,29 @@ const FADE_SECONDS = 0.01;
  */
 export function fadedInto(original: Buffer, marked: Buffer, format: PcmFormat): Buffer {
   const out = Buffer.from(marked);
+  fadeEnds(out, format, (offset) => rawSample(original, offset, format));
+  return out;
+}
+
+/** Lets a sound begin and end in silence, in its own memory: it can be a large one. */
+export const fadeFromSilence = (sound: Buffer, format: PcmFormat): void =>
+  fadeEnds(sound, format, () => 0);
+
+function fadeEnds(sound: Buffer, format: PcmFormat, around: (offset: number) => number): void {
   const bytes = format.bits / 8;
   const size = frameBytes(format);
-  const frames = original.length / size;
+  const frames = sound.length / size;
   const fade = Math.min(Math.round(FADE_SECONDS * format.sampleRate), Math.floor(frames / 2));
   for (let step = 0; step < fade; step += 1) {
     const weight = 0.5 - 0.5 * Math.cos((Math.PI * (step + 0.5)) / fade);
     for (const frame of [step, frames - 1 - step]) {
       for (let channel = 0; channel < format.channels; channel += 1) {
         const offset = frame * size + channel * bytes;
-        const from = rawSample(original, offset, format);
-        const mixed = from + (rawSample(marked, offset, format) - from) * weight;
-        if (format.float) out.writeFloatLE(mixed, offset);
-        else out.writeIntLE(Math.round(mixed), offset, bytes);
+        const from = around(offset);
+        const mixed = from + (rawSample(sound, offset, format) - from) * weight;
+        if (format.float) sound.writeFloatLE(mixed, offset);
+        else sound.writeIntLE(Math.round(mixed), offset, bytes);
       }
     }
   }
-  return out;
 }
