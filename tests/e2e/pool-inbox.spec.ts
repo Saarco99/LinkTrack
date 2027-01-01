@@ -400,6 +400,72 @@ test("words stay when the chat is closed while a message fails, and go out once"
   await listener.keyboard.press("Escape");
 });
 
+test("the newest message stays in view when the messages or the room for them change", async () => {
+  await artist.setViewportSize(PHONE);
+  const log = artist.getByRole("log");
+  const newest = log.getByText("I play on Friday.");
+  /** Like a font that arrives late: every line takes more room, and the box stays as it is. */
+  const grow = (andScrollUp = false) =>
+    log.evaluate((box, up) => {
+      if (up) box.scrollTop = 0;
+      for (const words of box.querySelectorAll("p")) words.style.lineHeight = "4rem";
+    }, andScrollUp);
+  const away = () => log.evaluate((box) => box.scrollHeight - box.clientHeight - box.scrollTop);
+
+  await artist.goto(`/pool/inbox/${chatId}`);
+  await expect(newest).toBeInViewport();
+  await grow();
+  await expect.poll(away).toBeLessThan(2);
+  await expect(newest).toBeInViewport();
+
+  // The browser tells of an earlier scroll when there is less room already.
+  await artist.goto(`/pool/inbox/${chatId}`);
+  await expect(newest).toBeInViewport();
+  await log.evaluate(async (box) => {
+    box.style.maxHeight = "200px";
+    box.dispatchEvent(new Event("scroll"));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    box.style.maxHeight = "160px";
+  });
+  await expect.poll(away).toBeLessThan(2);
+  await expect(newest).toBeInViewport();
+
+  // A phone turned to its side: less room, and the older messages are shorter.
+  await artist.goto(`/pool/inbox/${chatId}`);
+  await expect(newest).toBeInViewport();
+  await log.evaluate((box) => {
+    box.style.maxHeight = "160px";
+    for (const words of [...box.querySelectorAll("p")].slice(0, -2)) words.style.lineHeight = "0";
+  });
+  await artist.evaluate(() => new Promise((done) => setTimeout(done, 300)));
+  expect(await away()).toBeLessThan(2);
+
+  // The address of the other person takes room above the messages, in the same
+  // moment as the chat is there anew.
+  await artist.setViewportSize({ width: 390, height: 640 });
+  await artist.goto(`/pool/inbox/${chatId}`);
+  await expect(newest).toBeInViewport();
+  const room = () => log.evaluate((box) => box.clientHeight);
+  const before = await room();
+  await listener.goto(`/pool/inbox/${chatId}`);
+  const options = listener.getByRole("button", { name: "Options" });
+  await options.click();
+  await listener.getByRole("button", { name: "Share my email address" }).click();
+  await expect(artist.getByRole("link", { name: /@/ })).toBeVisible(ARRIVES);
+  expect(await room()).toBeLessThan(before);
+  await expect.poll(away).toBeLessThan(2);
+  await expect(newest).toBeInViewport();
+  await expect(options).toHaveAttribute("aria-expanded", "false");
+  await options.click();
+  await listener.getByRole("button", { name: "Stop sharing" }).click();
+  await expect(artist.getByRole("link", { name: /@/ })).toHaveCount(0, ARRIVES);
+
+  // Who scrolls up stays there, even when the messages grow in the same moment.
+  await grow(true);
+  await artist.evaluate(() => new Promise((done) => setTimeout(done, 300)));
+  expect(await log.evaluate((box) => box.scrollTop)).toBe(0);
+});
+
 test("a new message waits below for somebody who reads further up", async () => {
   await artist.goto(`/pool/inbox/${chatId}`);
   await artist.setViewportSize({ width: 320, height: 480 });
