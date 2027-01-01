@@ -12,7 +12,7 @@ import { getDirection } from "@/i18n/config";
 import { ARTIST_PAGE_HEADERS, artistPageCsp } from "@/lib/artist-page-security";
 import { env } from "@/lib/env";
 import { pagePath, reportPath } from "@/server/domain/artist-page/view";
-import type { PublicPage } from "@/server/services/artist-pages";
+import { cardPath, type PublicPage } from "@/server/services/artist-pages";
 
 const NOINDEX = { "X-Robots-Tag": "noindex, nofollow, noarchive" };
 
@@ -44,7 +44,12 @@ export async function pageResponse(
         texts: pageTextsOf(t, locale),
         now: new Date(),
         dir: getDirection(locale),
-        visit: { nonce, origin: new URL(env().APP_URL).origin, listed: page.listed },
+        visit: {
+          nonce,
+          origin: new URL(env().APP_URL).origin,
+          listed: page.listed,
+          card: cardPath(page),
+        },
         booking,
       }),
     {

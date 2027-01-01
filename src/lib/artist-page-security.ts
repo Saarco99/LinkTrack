@@ -40,6 +40,8 @@ export const ARTIST_PAGE_RATE_LIMITS: Record<ArtistPageRouteKind, RateLimitRule>
 
 export function artistPageRouteKind(method: string, pathname: string): ArtistPageRouteKind {
   if (method !== "GET" && method !== "HEAD") return "action";
+  // The picture for chats is work for the server, and nobody needs many.
+  if (/^\/[^/]+\/card$/.test(pathname)) return "action";
   return /^\/[^/]+\/picture\//.test(pathname) ? "media" : "page";
 }
 

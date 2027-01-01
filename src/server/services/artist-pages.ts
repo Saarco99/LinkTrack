@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { env } from "@/lib/env";
 import { addressProblem } from "@/server/domain/artist-page/address";
 import { shortLine } from "@/server/domain/artist-page/looks";
@@ -19,6 +20,8 @@ import { publicImageResponse } from "./public-image";
 export interface PublicPage {
   kind: "page";
   view: ArtistPageView;
+  /** The artist's own picture, which `view` has as an address. */
+  pictureId: string | null;
   /** Whether search engines may list it: not while only admins try the pages. */
   listed: boolean;
 }
@@ -46,6 +49,7 @@ async function readPage(
     page: {
       kind: "page",
       listed,
+      pictureId: found.pictureId,
       view: {
         address,
         name: found.name ?? `@${address}`,
@@ -150,3 +154,19 @@ export async function artistPagePicture(
 ): Promise<Response> {
   return pictureOf((await openPart(address, partId, now))?.part, fetchImpl);
 }
+
+/** Higher after a change of how the picture in chats looks, so that they ask for it again. */
+const CARD_DESIGN = 1;
+
+/** What the picture in chats shows, in short: another picture has another address. */
+export const cardVersion = ({ view, pictureId }: PublicPage): string => {
+  const { address, name, line, look, accent } = view;
+  return createHash("sha256")
+    .update(JSON.stringify([CARD_DESIGN, address, name, line, look, accent, pictureId]))
+    .digest("base64url")
+    .slice(0, 12);
+};
+
+/** Where the picture is that a chat shows with the page (`artist-page-card.ts`). */
+export const cardPath = (page: PublicPage): string =>
+  `${pagePath(page.view.address)}/card?v=${cardVersion(page)}`;

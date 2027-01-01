@@ -40,6 +40,8 @@ describe("artistPageRouteKind", () => {
     ["HEAD", "/@nova", "page"],
     ["GET", "/@nova/picture/1", "media"],
     ["POST", "/@nova/booking/1", "action"],
+    ["GET", "/@nova/card", "action"],
+    ["GET", "/@card", "page"],
     ["GET", "/@nova/booking/1", "page"],
   ])("%s %s: %s", (method, path, kind) => {
     expect(artistPageRouteKind(method, path)).toBe(kind);

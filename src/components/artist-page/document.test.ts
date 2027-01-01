@@ -9,7 +9,12 @@ import { pageTextsOf, type PageTexts } from "./texts";
 const t = createTranslator({ locale: "en", messages, namespace: "artistPage.page" });
 const texts: PageTexts = pageTextsOf(t, "en");
 const now = new Date("2026-06-01T12:00:00Z");
-const visit = { nonce: "abc123", origin: "https://linktrack.example.com", listed: true };
+const visit = {
+  nonce: "abc123",
+  origin: "https://linktrack.example.com",
+  listed: true,
+  card: "/@nova.lights/card?v=1a2b3c",
+};
 const EVIL = `<img src=x onerror="alert('1')">`;
 
 const view: ArtistPageView = {
@@ -151,7 +156,6 @@ describe.each(PAGE_LOOKS)("the page in the look %s", (look) => {
     expect(empty).toContain("Nova Lights");
     expect(empty).not.toContain("<img");
     expect(empty).not.toContain("<nav");
-    expect(empty).not.toContain("<script");
     expect(empty).not.toContain('class="list"');
   });
 });
@@ -172,6 +176,21 @@ describe("artistPageDocument", () => {
     const hidden = page({}, { visit: { ...visit, listed: false } });
     expect(hidden).toContain('name="robots" content="noindex"');
     expect(hidden).not.toContain("canonical");
+  });
+
+  it("has a button to share that waits for its script", () => {
+    expect(page()).toMatch(
+      /<div[^>]*class="sh"[^>]*\shidden[^>]*data-address="https:\/\/linktrack.example.com\/@nova.lights"/,
+    );
+    expect(pageBody({ view, texts, now, booking: null }).toString()).not.toContain('class="sh"');
+  });
+
+  it("gives chats a picture from this server", () => {
+    expect(page()).toContain(
+      'property="og:image" content="https://linktrack.example.com/@nova.lights/card?v=1a2b3c"',
+    );
+    expect(page()).toContain('property="og:title" content="Nova Lights"');
+    expect(page()).toContain('property="og:description" content="Late night music');
   });
 
   it("has its only script outside the part that the preview in the editor shows", () => {

@@ -29,6 +29,10 @@ export const CALENDAR = icon('<path d="M7 2h2v2h6V2h2v2h4v17H3V4h4zM5 10v9h14v-9
 export const ENVELOPE = icon(
   '<path fill-rule="evenodd" d="M2 5h20v14H2zm2.5 2 7.5 5.6L19.5 7zM4 9v8h16V9l-8 6z"/>',
 );
+/** An arrow out of a box, as phones have it on their own buttons to share. */
+export const SHARE = icon(
+  '<path d="m12 2 5 5-1.5 1.5L13 6v10h-2V6L8.5 8.5 7 7zM5 10h3v2H7v8h10v-8h-1v-2h3v12H5z"/>',
+);
 const arrow = (name: string): Html =>
   raw(`<svg class="${name}" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>`);
 /** This row leads somewhere else. */
