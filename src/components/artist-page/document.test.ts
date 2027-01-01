@@ -3,7 +3,7 @@ import { createTranslator } from "next-intl";
 import messages from "@/i18n/messages/en.json";
 import { PAGE_LOOKS } from "@/server/domain/artist-page/looks";
 import type { ArtistPageView } from "@/server/domain/artist-page/view";
-import { artistPageDocument } from "./document";
+import { artistPageDocument, pageBody } from "./document";
 import { pageTextsOf, type PageTexts } from "./texts";
 
 const t = createTranslator({ locale: "en", messages, namespace: "artistPage.page" });
@@ -174,9 +174,8 @@ describe("artistPageDocument", () => {
     expect(hidden).not.toContain("canonical");
   });
 
-  it("has no script, no form target and nothing for other sites in a preview", () => {
-    const preview = page({}, { visit: undefined });
-    expect(preview).not.toContain("<script");
-    expect(preview).not.toContain("og:");
+  it("has its only script outside the part that the preview in the editor shows", () => {
+    expect(page()).toContain("<script");
+    expect(pageBody({ view, texts, now, booking: null }).toString()).not.toContain("<script");
   });
 });

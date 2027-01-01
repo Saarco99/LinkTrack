@@ -5,8 +5,8 @@ import { pageVariables, SHARED_CSS, type PageContext } from "./looks/shared";
 import type { PageTexts } from "./texts";
 
 /*
- * The whole page as one HTML document: for visitors, and for the preview in
- * the editor, so that the artist sees what they will get (ADR-0010).
+ * The whole page as one HTML document (ADR-0010). The preview in the editor
+ * uses the same styles and the same body, so the artist sees what visitors get.
  */
 
 interface DocumentOptions {
@@ -14,8 +14,7 @@ interface DocumentOptions {
   now: Date;
   /** The direction of the language of our own words. */
   dir: "ltr" | "rtl";
-  /** What only the real page has; the preview has none of it. */
-  visit?: {
+  visit: {
     nonce: string;
     /** linktrack.app, for what other sites and chat apps read of the page. */
     origin: string;
@@ -71,24 +70,24 @@ export const pageStyles = (view: ArtistPageView): string => {
   );
 };
 
+/** The way the page runs: as the artist's name is written, or else as our own words. */
+export const pageDirection = (view: ArtistPageView, ours: "ltr" | "rtl"): "ltr" | "rtl" =>
+  directionOf(view.name) ?? directionOf(view.line ?? "") ?? ours;
+
 const INDENT = /\n\s*/g;
 
 export function artistPageDocument(view: ArtistPageView, options: DocumentOptions): string {
   const { texts, now, visit, booking = null } = options;
-  const dir = directionOf(view.name) ?? directionOf(view.line ?? "") ?? options.dir;
   const title = `${view.name} (@${view.address})`;
-  const address = visit ? visit.origin + pagePath(view.address) : "";
-  const nonce = visit ? html` nonce="${visit.nonce}"` : null;
+  const address = visit.origin + pagePath(view.address);
   const styles = raw(pageStyles(view).replace(INDENT, ""));
   return html`<!doctype html>
-<html lang="${texts.locale}" dir="${dir}">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${title}</title>
-${
-  visit
-    ? html`${view.line ? html`<meta name="description" content="${view.line}" />` : null}
+    <html lang="${texts.locale}" dir="${pageDirection(view, options.dir)}">
+      <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>${title}</title>
+        ${view.line ? html`<meta name="description" content="${view.line}" />` : null}
         ${visit.listed ? html`<link rel="canonical" href="${address}" />` : html`<meta name="robots" content="noindex" />`}
         <meta property="og:type" content="profile" />
         <meta property="og:title" content="${view.name}" />
@@ -106,18 +105,20 @@ ${
               type="font/woff2"
               crossorigin
             />`,
-        )}`
-    : null
-}
-<style${nonce}>${styles}</style>
-</head>
-<body>
-${pageBody({ view, texts, now, booking })}
-${
-  visit && view.parts.some((part) => part.kind === "booking")
-    ? html`<script${nonce}>${raw(BOOKING_SCRIPT)}</script>`
-    : null
-}
-</body>
-</html>`.toString();
+        )}
+        <style nonce="${visit.nonce}">
+          ${styles}
+        </style>
+      </head>
+      <body>
+        ${pageBody({ view, texts, now, booking })}
+        ${
+          view.parts.some((part) => part.kind === "booking")
+            ? html`<script nonce="${visit.nonce}">
+                ${raw(BOOKING_SCRIPT)};
+              </script>`
+            : null
+        }
+      </body>
+    </html>`.toString();
 }
