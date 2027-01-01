@@ -19,8 +19,12 @@ import {
   type ListenMilestone,
 } from "@/server/domain/listening/beacon";
 import { DEPTH_MILESTONES } from "@/server/domain/listening/depth";
+import { planHeard } from "@/server/domain/listening/heard";
+import { heardAnotherVersion } from "@/server/domain/listening/heat-map";
+import { countsAsPlay } from "@/server/domain/listening/play";
 import { SHOWN_FROM_MS } from "@/server/domain/pool-for-you";
 import { HEARD_MOST_PERCENT, type PoolReaction } from "@/server/domain/pool-reactions";
+import { addToCurves } from "./pool-curves";
 import { canBeHeard, listenersOfStay, listensOfStay as listens } from "./pool";
 
 /*
@@ -53,6 +57,8 @@ export async function lockForListener(tx: Transaction, userId: string, entryId: 
       takesMessages: poolEntry.takesMessages,
       downloads: poolEntry.downloads,
       durationMs: trackAudio.durationMs,
+      audioId: trackAudio.id,
+      clipStart: poolEntry.clipStartSeconds,
     })
     .from(poolEntry)
     .innerJoin(
@@ -148,6 +154,20 @@ export async function recordPoolBeacon(input: {
     }
     const added = row && addedTo(row);
     if (added) await tx.update(poolListen).set(added).where(thatDay);
+    if (!row || !report.stopped || !(added ?? row).played) return;
+    const runs = planHeard(report.heard, {
+      played: countsAsPlay(report.listenedMs),
+      reportedListenedMs: report.listenedMs,
+      wallClockMs: listeningWallClockMs(claim.issuedAt, now),
+      trackDurationMs: entry.durationMs,
+      storedWeightMs: 0,
+    });
+    if (runs === null || entry.durationMs === null) return;
+    // A page that was open since before a new upload played the old one.
+    const sound = { runs, lengthMs: report.heardLengthMs };
+    if (heardAnotherVersion(sound, entry.durationMs)) return;
+    const wentOn = report.wentOn === true;
+    await addToCurves(tx, { ...entry, entryId, userId, day, runs, wentOn });
   });
 }
 

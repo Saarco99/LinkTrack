@@ -19,6 +19,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { REPORT_REASONS } from "../../domain/pool-reports";
+import { CURVE_KINDS } from "../../domain/pool-curve";
 import { POOL_DOWNLOAD_FILES, POOL_DOWNLOADS } from "../../domain/pool-download";
 import type { StoredFeedTotals } from "../../domain/pool-for-you";
 import { POOL_NEWS_KINDS } from "../../domain/pool-news";
@@ -211,6 +212,9 @@ export const poolListen = pgTable(
     wentOn: boolean().notNull().default(false),
     /** This day's play is in the totals of `pool_entry`: the listener cleared their history since. */
     counted: boolean().notNull().default(false),
+    /** The `version` of the curves this person is in already, never what they heard. */
+    shortCurve: uuid(),
+    fullCurve: uuid(),
   },
   (table) => [
     primaryKey({ columns: [table.entryId, table.userId, table.day] }),
@@ -224,6 +228,32 @@ export const poolListen = pgTable(
     index("pool_listen_unplayed_day_idx")
       .on(table.day)
       .where(sql`not ${table.played}`),
+  ],
+);
+
+export const poolCurveKind = pgEnum("pool_curve_kind", CURVE_KINDS);
+
+/** How many people heard each part of a stay's short or full track: plain totals (services/pool-curves.ts). */
+export const poolCurve = pgTable(
+  "pool_curve",
+  {
+    entryId: uuid().notNull(),
+    workspaceId: workspaceIdColumn(),
+    kind: poolCurveKind().notNull(),
+    /** Another one for another upload or other 45 seconds, which begin at nothing. */
+    version: uuid().notNull().defaultRandom(),
+    audioId: uuid().notNull(),
+    startMs: integer().notNull(),
+    listeners: integer().notNull().default(0),
+    heard: integer().array().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.entryId, table.kind] }),
+    foreignKey({
+      name: "pool_curve_entry_fk",
+      columns: [table.workspaceId, table.entryId],
+      foreignColumns: [poolEntry.workspaceId, poolEntry.id],
+    }).onDelete("cascade"),
   ],
 );
 

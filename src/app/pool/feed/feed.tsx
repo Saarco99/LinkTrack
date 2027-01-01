@@ -153,7 +153,10 @@ export function Feed({
   });
 
   // The track you see is the one you hear: it starts when the feed stands still.
-  const choose = useEffectEvent(() => theSound().select(heard, next));
+  const choose = useEffectEvent(() => {
+    theSound().select(heard, next);
+    trackers.standAt(heard?.entryId ?? null);
+  });
   const [heardId, nextId] = [heard?.entryId, next?.entryId];
   useEffect(() => {
     if (!moving) choose();

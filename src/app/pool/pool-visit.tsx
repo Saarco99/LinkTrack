@@ -2,7 +2,7 @@
 
 import { useServerAction } from "@/components/use-server-action";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { ReleaseTracker } from "@/components/listen/listen-tracker";
+import { PoolTracker } from "@/components/listen/listen-tracker";
 import { useBeacons } from "@/components/listen/use-beacons";
 import { soundIsOn } from "./feed/the-sound";
 import type { Answered, ReactionState } from "./actions";
@@ -12,7 +12,7 @@ interface Doings {
   reaction: ReactionState;
 }
 interface Visit {
-  tracker: ReleaseTracker;
+  tracker: PoolTracker;
   /** The newest answers of this visit. "Back" shows a page as it was before them. */
   newest: { [Kind in keyof Doings]: Map<string, Answered<Doings[Kind]>> };
   /** When the server read the page. An older answer knows less: something may have been taken back in the settings. */
@@ -59,7 +59,7 @@ function OneVisit({
   asOf: number;
   children: ReactNode;
 }) {
-  const tracker = useBeacons("/pool", () => new ReleaseTracker(sessionId));
+  const tracker = useBeacons("/pool", () => new PoolTracker(sessionId));
   const [newest] = useState<Visit["newest"]>(() => ({ reaction: new Map() }));
   const visit = useMemo(() => ({ tracker, newest, asOf }), [tracker, newest, asOf]);
   return <VisitContext value={visit}>{children}</VisitContext>;
@@ -72,7 +72,7 @@ function useVisit(): Visit {
 }
 
 /** What was heard of each track in this visit. */
-export const usePoolTrackers = (): ReleaseTracker => useVisit().tracker;
+export const usePoolTrackers = (): PoolTracker => useVisit().tracker;
 
 /**
  * useServerAction that knows the newest answer of this visit, unless the page

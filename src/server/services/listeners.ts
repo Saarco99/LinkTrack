@@ -145,6 +145,7 @@ export async function listenerData(userId: string, workspaceId: string | null = 
       heardPercent: poolListen.depth,
       bytesReceived: poolListen.bytesServed,
       ofTheFullTrack: poolListen.fullBytes,
+      countedInWherePeopleStop: sql<boolean>`${poolListen.shortCurve} is not null or ${poolListen.fullCurve} is not null`,
     })
     .from(poolListen)
     .innerJoin(

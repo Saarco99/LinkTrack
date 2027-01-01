@@ -41,6 +41,8 @@ export interface BeaconBatch {
   track?: string;
   /** In the pool's feed: they heard more than its short. */
   wentOn?: true;
+  /** In the pool's feed: they went on to something else. */
+  stopped?: true;
 }
 
 // A position may run ahead of the wall clock by buffering jitter; anything
@@ -72,6 +74,9 @@ export class ListenTracker {
   #confirmedListenedMs = 0;
   /** In the pool's feed: what was heard of the full track, and not of its short. */
   #wholeMs = 0;
+  /** They went on to something else, and whether the server knows. */
+  #stopped = false;
+  #stopIsKnown = false;
   #playing = false;
   #lastPositionMs: number | null = null;
   #lastTickAt = 0;
@@ -94,6 +99,8 @@ export class ListenTracker {
   play(positionMs: number, now: number): void {
     this.#newPassFrom(positionMs);
     this.#playing = true;
+    this.#stopped = false;
+    this.#stopIsKnown = false;
     this.#lastPositionMs = positionMs;
     this.#lastTickAt = now;
   }
@@ -158,10 +165,24 @@ export class ListenTracker {
     this.pause();
   }
 
+  /** They went on to something else, for now. Says nothing about a track that was hardly heard. */
+  stop(): void {
+    this.pause();
+    this.#stopped = countsAsPlay(this.#listenedMs);
+  }
+
+  /** The page is put away. A phone that is locked goes on playing, so that stops nothing. */
+  away(): void {
+    if (!this.#playing) this.stop();
+  }
+
   /** What is new since the last confirmed batch, or null when nothing is. */
   takeBatch(visible: boolean): BeaconBatch | null {
     const listenedMs = Math.round(this.#listenedMs);
-    if (this.#pending.size === 0 && listenedMs <= this.#confirmedListenedMs) return null;
+    const saysStopped = this.#stopped && !this.#stopIsKnown;
+    if (this.#pending.size === 0 && listenedMs <= this.#confirmedListenedMs && !saysStopped) {
+      return null;
+    }
     const heard = listenedMs > 0 ? encodeHeardRuns(this.#heardSlots, this.#durationMs) : [];
     return {
       sid: this.#sid,
@@ -174,6 +195,7 @@ export class ListenTracker {
       ...(this.#track === undefined ? {} : { track: this.#track }),
       // Every later batch says it again; the server counts it once.
       ...(countsAsPlay(this.#wholeMs) ? { wentOn: true } : {}),
+      ...(saysStopped ? { stopped: true } : {}),
     };
   }
 
@@ -189,6 +211,7 @@ export class ListenTracker {
       this.#confirmed.add(event);
     }
     this.#confirmedListenedMs = Math.max(this.#confirmedListenedMs, batch.listenedMs);
+    if (batch.stopped && this.#stopped) this.#stopIsKnown = true;
   }
 
   #markHeard(fromMs: number, toMs: number, durationMs: number): void {
@@ -227,7 +250,10 @@ export class ListenTracker {
 }
 
 /** What the page's beacons are sent from: one track, or a whole release. */
-export type BeaconSource = Pick<ListenTracker, "pageVisible" | "takeBatches" | "confirm">;
+export type BeaconSource = Pick<ListenTracker, "pageVisible" | "takeBatches" | "confirm"> & {
+  /** The page is hidden, or closed for good. */
+  leave?(closed: boolean): void;
+};
 
 /**
  * One visit to a release: the page view counts once, and every track has its
@@ -252,6 +278,10 @@ export class ReleaseTracker implements BeaconSource {
     return tracker;
   }
 
+  protected tracks(): Iterable<[string, ListenTracker]> {
+    return this.#tracks;
+  }
+
   pageVisible(): void {
     this.#page.pageVisible();
   }
@@ -272,5 +302,22 @@ export class ReleaseTracker implements BeaconSource {
   confirm(batch: BeaconBatch): void {
     this.#page.confirm({ ...batch, listenedMs: 0 });
     if (batch.track !== undefined) this.#tracks.get(batch.track)?.confirm(batch);
+  }
+}
+
+/** A visit to the pool's feed, which also says when somebody goes on to something else. */
+export class PoolTracker extends ReleaseTracker {
+  /** The feed stands still at this track, or at none: they stopped with every other one. */
+  standAt(trackId: string | null): void {
+    for (const [id, tracker] of this.tracks()) {
+      if (id !== trackId) tracker.stop();
+    }
+  }
+
+  leave(closed: boolean): void {
+    for (const [, tracker] of this.tracks()) {
+      if (closed) tracker.stop();
+      else tracker.away();
+    }
   }
 }

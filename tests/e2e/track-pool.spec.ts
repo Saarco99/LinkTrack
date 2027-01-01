@@ -1,12 +1,20 @@
 import { mkdirSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
+import { partLength } from "@/server/domain/listening/heat-map";
 import { quietMp3 } from "../support/quiet-mp3";
 import { pulseWav } from "./support/audio";
 import { openDisclosure } from "./support/disclosure";
 import { becomeListener, endFirstDay } from "./support/listener";
 import { queryMail } from "./support/mail-database";
 import { signInAsNewMember } from "./support/member";
-import { expectSilence, fullTrackAddress, inFeed, soundOf, watchSound } from "./support/pool-feed";
+import {
+  expectSilence,
+  fullTrackAddress,
+  inFeed,
+  putInFeed,
+  soundOf,
+  watchSound,
+} from "./support/pool-feed";
 import { openPoolReports } from "./support/pool-reports";
 import { storeStreamCopy } from "./support/stream-copy";
 
@@ -268,6 +276,11 @@ test("a listener likes it, and the artist gets numbers without a name", async ()
   await expect(number("Plays")).toHaveText("1");
   await expect(number("Likes")).toHaveText("0");
   await expect(number("I'd play it")).toHaveText("1");
+  // They went on to something else, which the feed reported. One person is no curve.
+  await expect(row.getByText("You see it once 10 people are in it. So far: 1.")).toBeVisible();
+  await expect(
+    row.getByText("You see it once 10 people who went on to the full track are in it. So far: 1."),
+  ).toBeVisible();
   expect(await artist.content()).not.toContain("Mara Voss");
   await fitsPhone(artist);
   await artist.setViewportSize(PHONE);
@@ -721,4 +734,77 @@ test("a track that few people heard goes in again at once, one time", async ({ p
   await expect(row.getByText(/rests for 30 days/)).toBeVisible();
   await expect(row.getByRole("button", { name: "Put it in again" })).toHaveCount(0);
   await shot(page, "again-rests");
+});
+
+test("an artist sees where people stop, by eye, by key and as text", async ({ page }) => {
+  const { workspaceId } = await signInAsNewMember(page, {
+    ownWorkspace: true,
+    secondInstance: true,
+  });
+  // The pool is there only for a confirmed address, also once the track has left.
+  await queryMail(
+    `update "user" set email_verified = true
+     where id = (select user_id from workspace_member where workspace_id = $1)`,
+    [workspaceId],
+  );
+  const { entryId, trackId } = await putInFeed(workspaceId, {
+    title: "Long Shadow",
+    seconds: 200,
+    clipStart: 60,
+  });
+  // 24 people, of whom more than half leave within four seconds of the short, and 12 went on.
+  const short = Array.from({ length: 45 }, (_, second) =>
+    second < 8 ? 24 : second < 20 ? 22 : second < 23 ? 22 - (second - 19) * 4 : second < 40 ? 9 : 8,
+  );
+  const partMs = partLength(200_000);
+  const full = Array.from({ length: Math.ceil(200_000 / partMs) }, (_, at) => {
+    const second = ((at + 0.5) * partMs) / 1000;
+    return second < 60 ? 3 : second < 130 ? 12 : second < 160 ? 7 : 4;
+  });
+  for (const [kind, startMs, listeners, heard] of [
+    ["short", 60_000, 24, short],
+    ["full", 0, 12, full],
+  ]) {
+    await queryMail(
+      `insert into pool_curve (entry_id, workspace_id, kind, audio_id, start_ms, listeners, heard)
+       select entry.id, entry.workspace_id, $2, audio.id, $3, $4, $5
+       from pool_entry entry join track_audio audio on audio.track_id = entry.track_id
+       where entry.id = $1`,
+      [entryId, kind, startMs, listeners, heard],
+    );
+  }
+  await page.goto(`/tracks/${trackId}`);
+  const row = await openDisclosure(page, "Track pool");
+  await expect(row.getByRole("heading", { name: "Where people stop" })).toBeVisible();
+  await expect(
+    row.getByText("More people stop between 1:20 and 1:24 than anywhere else: 13 of 24."),
+  ).toBeVisible();
+  const curve = row.getByRole("slider", { name: "How many people heard each part of the short" });
+  await curve.focus();
+  await curve.press("End");
+  await curve.press("ArrowLeft");
+  await expect(curve).toHaveAttribute("aria-valuetext", "1:43: 8 of 24 people heard this");
+  await expect(row.getByText("1:43: 8 of 24 people heard this", { exact: true })).toBeVisible();
+  const box = (await curve.boundingBox())!;
+  await page.mouse.move(box.x + 1, box.y + box.height / 2);
+  await expect(curve).toHaveAttribute("aria-valuetext", "1:00: 24 of 24 people heard this");
+  await curve.blur();
+  await page.mouse.move(0, 0);
+  await row.getByText("Read it as text").first().click();
+  await expect(row.getByRole("listitem").filter({ hasText: "1:20: " })).toBeVisible();
+  await fitsPhone(page);
+  await shotEverywhere(page, "stops-text");
+  await row.getByText("Read it as text").first().click();
+  await shotEverywhere(page, "stops");
+
+  // A stay that is over, with too few people: nothing waits for more of them.
+  await queryMail("update pool_curve set listeners = 9 where entry_id = $1", [entryId]);
+  await page.reload();
+  await expect(row.getByText(/^You see it once 10 people are in it/)).toBeVisible();
+  await shot(page, "stops-few");
+  await queryMail("update pool_entry set closed_at = now() where id = $1", [entryId]);
+  await page.reload();
+  await openDisclosure(page, "Track pool");
+  await expect(row.getByRole("heading", { name: "The last time in the pool" })).toBeVisible();
+  await expect(row.getByRole("heading", { name: "Where people stop" })).toHaveCount(0);
 });

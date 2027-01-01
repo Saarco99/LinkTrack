@@ -3080,6 +3080,25 @@
           "genre": "Place {place} in the Top 10 of {genre}"
         }
       },
+      "stops": {
+        "title": "Where people stop",
+        "short": "The short",
+        "full": "The full track",
+        "label": {
+          "short": "How many people heard each part of the short",
+          "full": "How many people heard each part of the full track"
+        },
+        "few": {
+          "short": "You see it once {needed} people are in it. So far: {listeners}.",
+          "full": "You see it once {needed} people who went on to the full track are in it. So far: {listeners}."
+        },
+        "most": "More people stop between {from} and {to} than anywhere else: {people} of {listeners}.",
+        "none": "No place stands out among {listeners} people: they stop at different moments, or hear it to the end.",
+        "readout": "{time}: {heard} of {listeners} people heard this",
+        "hint": "Touch the curve to read it.",
+        "asText": "Read it as text",
+        "note": "Each person counts once, when they go on to something else for the first time. Somebody who leaves in the first 5 seconds does not count, and neither does a part that they jumped over. LinkTrack keeps these numbers and not what each person heard. Another 45 seconds start a new curve."
+      },
       "writers": {
         "title": "Who wrote to you",
         "newest": "The newest {count}."

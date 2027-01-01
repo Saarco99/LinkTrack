@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { beaconSchema, LISTEN_MILESTONES } from "@/server/domain/listening/beacon";
-import { ListenTracker, ReleaseTracker, type ListenMilestone } from "./listen-tracker";
+import { ListenTracker, PoolTracker, ReleaseTracker, type ListenMilestone } from "./listen-tracker";
 
 const DURATION = 200_000;
 
@@ -419,5 +419,58 @@ describe("ReleaseTracker", () => {
     expect(tracker.takeBatches(true).map((batch) => [batch.track, batch.events])).toEqual([
       ["a", ["play_start"]],
     ]);
+  });
+});
+
+describe("PoolTracker", () => {
+  const heardTo = (seconds: number) => {
+    const visit = new PoolTracker("sid");
+    visit.track("a").play(0, 0);
+    playThrough(visit.track("a"), 0, seconds * 1000, 0);
+    for (const batch of visit.takeBatches(true)) visit.confirm(batch);
+    return visit;
+  };
+
+  it("says once that somebody went on to another track, also with nothing else to say", () => {
+    const visit = heardTo(10);
+    visit.standAt("a");
+    expect(visit.takeBatches(true)).toEqual([]);
+    visit.standAt("b");
+    const [batch] = visit.takeBatches(true);
+    expect(batch).toMatchObject({ track: "a", stopped: true, heard: [[0, 10_000, 1]] });
+    expect(beaconSchema.safeParse({ ...batch, track: crypto.randomUUID() }).success).toBe(true);
+    // It did not arrive, so it goes again.
+    expect(visit.takeBatches(true)).toHaveLength(1);
+    visit.confirm(batch!);
+    visit.standAt(null);
+    expect(visit.takeBatches(true)).toEqual([]);
+  });
+
+  it("says nothing of a track that was hardly heard", () => {
+    const visit = heardTo(4);
+    visit.standAt("b");
+    expect(visit.takeBatches(true)).toEqual([]);
+  });
+
+  it("takes it back when they play it again", () => {
+    const visit = heardTo(10);
+    visit.standAt("b");
+    visit.track("a").play(10_000, 20_000);
+    playThrough(visit.track("a"), 10_000, 12_000, 20_000);
+    expect(visit.takeBatches(true)[0]).not.toHaveProperty("stopped");
+    visit.standAt("b");
+    expect(visit.takeBatches(true)[0]).toMatchObject({ stopped: true, listenedMs: 12_000 });
+  });
+
+  it("goes on while a locked phone plays, and stops when the page is closed", () => {
+    const visit = heardTo(10);
+    visit.leave(false);
+    expect(visit.takeBatches(false)).toEqual([]);
+    visit.leave(true);
+    expect(visit.takeBatches(false)).toMatchObject([{ stopped: true }]);
+    const paused = heardTo(10);
+    paused.track("a").pause();
+    paused.leave(false);
+    expect(paused.takeBatches(false)).toMatchObject([{ stopped: true }]);
   });
 });
