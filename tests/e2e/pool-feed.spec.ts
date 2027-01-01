@@ -871,14 +871,10 @@ test("the player of the artist's own pages falls silent on the way to the pool",
 
 test("the feed has an end, and begins again from there", async () => {
   await openFeed(phone);
-  const titles = [await titleOnScreen(phone)];
-  for (let more = 0; more < 2; more += 1) {
+  for (const title of ["Night Drive Extended mix", "Glasshouse", "Low Tide"]) {
+    await expectOnScreen(phone, title);
     await swipe(phone);
-    await expect.poll(() => titleOnScreen(phone)).not.toBe(titles.at(-1));
-    titles.push(await titleOnScreen(phone));
   }
-  expect(titles).toEqual(["Night Drive Extended mix", "Glasshouse", "Low Tide"]);
-  await swipe(phone);
   await expectOnScreen(phone, "You're up to date");
   await expect(phone.getByText("Next time, the pool starts with the tracks")).toBeVisible();
   await expectSilence(phone);
