@@ -191,7 +191,7 @@ const misfits = (page: Page) =>
       return part.checkVisibility() && !part.closest("[inert], [role=status]");
     };
     const feed = document.querySelector('[role="feed"]')!.closest("section")!;
-    const parts = [document.querySelector("header")!, feed]
+    const parts = [...document.querySelectorAll("header, [data-tab-bar], aside"), feed]
       .flatMap((root) => [
         ...root.querySelectorAll<HTMLElement>("a, button, p, h2, li, [role=slider]"),
       ])
@@ -421,7 +421,7 @@ test("a track that was paused stays silent after a look at the inbox", async () 
   const track = inFeed(phone, "Night Drive");
   await track.getByRole("button", { name: "Play Night Drive" }).click();
   await expectSound(phone, nightDrive);
-  const inbox = phone.getByRole("banner").getByRole("link", { name: /^Inbox/ });
+  const inbox = phone.getByRole("link", { name: /^Inbox/ });
   const look = async () => {
     await inbox.click();
     await expect(phone.getByRole("heading", { name: "Inbox" })).toBeVisible();
@@ -1041,10 +1041,16 @@ test("everything fits, also on the smallest phone, on its side and from right to
      where track_id = (select track_id from pool_entry where title like 'The Unreasonably%')`,
   );
   await openFeed(phone);
-  const sizes = [SMALL_PHONE, { width: 320, height: 568 }, { width: 320, height: 480 }, PHONE];
+  const upright = [568, 520, 480].map((height) => ({ width: 320, height }));
+  // Also while the browser's own bars are open.
+  const onSide = [
+    { width: 844, height: 390 },
+    { width: 667, height: 375 },
+    { width: 667, height: 331 },
+  ];
   for (const title of [/^The Unreasonably/, /^Night Drive/, /^Glasshouse/, /^Low Tide/]) {
     await expectOnScreen(phone, title);
-    for (const size of [...sizes, { width: 844, height: 390 }]) await expectToFit(phone, size);
+    for (const size of [SMALL_PHONE, ...upright, PHONE, ...onSide]) await expectToFit(phone, size);
     // The whole track has one button more, and a longer time.
     await phone.locator('[role="feed"] > article:not([inert])').getByText("Full track").click();
     await expectToFit(phone, SMALL_PHONE);
@@ -1066,6 +1072,11 @@ test("everything fits, also on the smallest phone, on its side and from right to
   await shot(phone, "long-small");
   await phone.setViewportSize({ width: 844, height: 390 });
   await shot(phone, "long-side");
+  await phone.setViewportSize({ width: 667, height: 331 });
+  await shot(phone, "long-side-low");
+  await phone.setViewportSize({ width: 320, height: 480 });
+  await shot(phone, "long-small-low");
+  await phone.setViewportSize({ width: 844, height: 390 });
   await phone.evaluate(() => (document.documentElement.dir = "rtl"));
   await shot(phone, "long-side-rtl");
   await phone.setViewportSize(SMALL_PHONE);
@@ -1121,7 +1132,10 @@ test("everything can be reached by keyboard, and the focus always shows", async 
     expect(await page.getByRole("feed").evaluate((box) => box.matches(":focus-visible"))).toBe(
       false,
     );
-    await page.getByRole("banner").getByRole("link").first().focus();
+    // It takes the focus once, when the page is ready.
+    await expect(page.getByRole("feed")).toBeFocused();
+    const order = page.getByRole("navigation", { name: "Order" });
+    await order.getByRole("link").first().focus();
     const reached: string[] = [];
     for (let press = 0; press < 40; press += 1) {
       const now = await page.evaluate(() => {

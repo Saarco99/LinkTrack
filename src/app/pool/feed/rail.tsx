@@ -10,7 +10,7 @@ import styles from "./feed.module.css";
 
 const ACTION = cn(
   styles.action,
-  "font-pixel text-xs md:border md:border-foreground/20 md:bg-background/80 md:text-sm",
+  "font-pixel text-xs @3xl/feed:border @3xl/feed:border-foreground/20 @3xl/feed:bg-background/80 @3xl/feed:text-sm",
 );
 const PRESS =
   "hover:text-primary-ink focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none";

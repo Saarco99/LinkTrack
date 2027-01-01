@@ -191,7 +191,7 @@ test("the listener settings keep what was changed", async () => {
   await expect(house).toBeChecked();
 });
 
-test("a feed that fails keeps the pool's bar, and comes back", async () => {
+test("a feed that fails keeps the pool's bars, and comes back", async () => {
   // The genres of the track fail as soon as a press draws it again.
   await page.evaluate(() => {
     const { map } = Array.prototype;
@@ -206,7 +206,7 @@ test("a feed that fails keeps the pool's bar, and comes back", async () => {
   await expect(page.getByRole("heading", { name: "Something went wrong" })).toBeVisible();
   await page.evaluate("mendList()");
   await page.context().setOffline(false);
-  await expect(page.locator("header")).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Pool", exact: true })).toBeVisible();
   await shots("pool-error");
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(inFeed(page, "Night Drive")).toBeVisible();

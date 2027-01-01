@@ -103,7 +103,9 @@ async function fitsPhone(page: Page) {
   await page.setViewportSize(PHONE);
 }
 
-const inboxLink = (page: Page) => page.getByRole("banner").getByRole("link", { name: /^Inbox/ });
+/** In the tab bar on a phone, and in the sidebar on a computer. */
+const inboxLink = (page: Page) =>
+  page.getByRole("navigation", { name: "Pool", exact: true }).getByRole("link", { name: /^Inbox/ });
 const countMessages = async () => {
   const [row] = await queryMail<{ count: number }>(
     "select count(*)::int as count from pool_message where workspace_id = $1",

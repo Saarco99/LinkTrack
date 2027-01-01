@@ -20,7 +20,7 @@ Three rules of ADR-0007 stand in the way: no downloads, one comment that nobody 
 - The same two `<audio>` elements play every track: one is heard while the other has the next sound ready. Phones let only an element that was pressed once start by itself, so the first press starts both.
 - **Tracks the listener has not heard come first**, and the end of the feed says so. More tracks load before the end is reached. The page asks for what follows the last track it has, not for a page number, so nothing repeats or is left out while tracks come and go.
 - "Not for me" takes a track out of this listener's feed. It says nothing to the artist and gives the track no bad mark. The settings bring hidden tracks back.
-- **Pages of the pool have a bar of their own at the top** (feed, inbox, my tracks, you) and none at the bottom. In the artist's app, the way in is a Pool button next to Help, with the number of new messages and notifications.
+- **The pool has the bars of the artist's app** (since 2027-01-01, #374): the tab bar and the top bar on a phone, the sidebar on a computer, in the same place and of the same size. Only what is in them changes: Pool, Inbox, My tracks and You. The first is called Pool and not "For you", which is one of the lists at the top of the feed. In the artist's app, the way in is a Pool button next to Help, with the number of new messages and notifications; in the pool, the way back to "My music" stands in that spot. Before, the pool had one bar of its own at the top, which felt like another app.
 - `?track=` opens the feed at one track. A track that has left says so.
 
 ### 1a. The order "For you" (2026-12-31, #333)

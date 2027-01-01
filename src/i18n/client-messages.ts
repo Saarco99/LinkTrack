@@ -53,9 +53,11 @@ export const CLIENT_MESSAGES = {
     "auth.errors",
     "auth.fields",
     "auth.resetPassword",
+    "campaigns.leave",
     "errorPage",
     "forms",
     "genres",
+    "nav",
     "notifications",
     "player",
     "pool.becomeArtist",
@@ -74,6 +76,7 @@ export const CLIENT_MESSAGES = {
     "pool.takeBack",
     "pool.track",
     "security",
+    "uploads.signOut",
   ],
   /** Everything behind the sign-in. */
   app: [

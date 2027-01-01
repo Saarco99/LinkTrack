@@ -1,7 +1,12 @@
-/* The places of a slide (ADR-0008): colours and type are Tailwind classes in the components. */
+/*
+ * The places of a slide (ADR-0008): colours and type are Tailwind classes in the
+ * components. All of it depends on the room that the bars leave, not on the
+ * screen: feed.tsx makes the feed a container with the name "feed".
+ */
 .feed {
   position: fixed;
-  inset: var(--pool-bar) 0 0;
+  inset-block: var(--top-bar) var(--tab-bar);
+  inset-inline: var(--side-bar) 0;
 }
 .scroller {
   position: absolute;
@@ -31,7 +36,7 @@
   display: grid;
   grid-template: "art rail" minmax(0, 1fr) "info rail" auto "wave wave" auto / minmax(0, 1fr) auto;
   gap: 0.625rem 0.75rem;
-  padding: 3.5rem 1rem calc(0.75rem + env(safe-area-inset-bottom));
+  padding: 3.5rem 1rem 0.75rem;
 }
 /* The squares stay a hint of colour: every word stands on nearly the page's own background. */
 .slide::before {
@@ -123,14 +128,14 @@
 }
 
 /* On a tall phone the cover stays with the title, and the room that is left is above both. */
-@media (min-height: 26.89rem) and (max-width: 47.99rem) {
+@container (min-height: 23.64rem) and (max-width: 47.99rem) {
   .art {
     place-items: end center;
   }
 }
 
 /* Small phones, and phones with the browser's bars open. */
-@media (max-height: 37.5rem) and (max-width: 47.99rem) {
+@container (max-height: 34.25rem) and (max-width: 47.99rem) {
   .slide {
     gap: 0.5rem 0.625rem;
     padding-bottom: 0.375rem;
@@ -147,7 +152,7 @@
   }
 }
 
-@media (min-width: 48rem) {
+@container (min-width: 48rem) {
   .slide {
     --content: min(62.5rem, 100% - 12.5rem);
     grid-template:
@@ -200,7 +205,7 @@
 }
 
 /* A small laptop: a long title still leaves room for the waveform. */
-@media (min-width: 48rem) and (max-height: 48.5rem) {
+@container (min-width: 48rem) and (max-height: 48.5rem) {
   .slide {
     row-gap: 0.625rem;
   }
@@ -216,7 +221,7 @@
 }
 
 /* A phone on its side, or a very low window. */
-@media (max-height: 26.875rem), (min-width: 48rem) and (max-height: 35rem) {
+@container ((min-width: 30rem) and (max-height: 27rem)) or ((min-width: 48rem) and (max-height: 35rem)) {
   .slide {
     grid-template:
       "art info" minmax(0, 1fr) "art rail" auto "wave wave" auto / min(30vw, 42vh)
@@ -270,6 +275,82 @@
   }
   .steps {
     display: none;
+  }
+}
+
+/* A small phone on its side, between both bars: the buttons stand next to the title. */
+@container (min-width: 30rem) and (max-height: 17.5rem) {
+  .slide {
+    grid-template: "art info rail" minmax(0, 1fr) "wave wave wave" auto / 4.5rem minmax(0, 1fr) auto;
+    gap: 0.375rem 1.125rem;
+    padding: 3.125rem 1rem 0.25rem;
+  }
+  .info {
+    align-self: start;
+  }
+  .info > p {
+    min-height: 0;
+  }
+  .rail {
+    gap: 0;
+    align-self: start;
+  }
+  .action {
+    justify-content: center;
+    min-width: 2.75rem;
+    padding-inline: 0.25rem;
+  }
+  .time {
+    display: none;
+  }
+}
+
+/* The lowest of the small phones: the cover next to the title, and the buttons in a row. */
+@container (max-width: 29.99rem) and (max-height: 26.5rem) {
+  .slide {
+    grid-template:
+      "art info" minmax(0, 1fr) "rail rail" auto "wave wave" auto / 4.5rem
+      minmax(0, 1fr);
+    gap: 0.25rem 0.75rem;
+    padding: 3.5rem 1rem 0.25rem;
+  }
+  .art {
+    place-items: start center;
+  }
+  .info {
+    align-self: start;
+  }
+  .rail {
+    display: flex;
+    justify-content: space-between;
+    width: auto;
+    margin: 0;
+  }
+  .action {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+  .title,
+  .artist {
+    -webkit-line-clamp: 1;
+  }
+  .title {
+    font-size: 1.25rem;
+  }
+}
+
+/* Only the icons and the numbers. A screen reader still says the words. */
+@container ((min-width: 30rem) and (max-height: 17.5rem)) or ((max-width: 29.99rem) and (max-height: 26.5rem)) {
+  .action > span:last-child {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }
 
