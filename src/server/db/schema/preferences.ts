@@ -27,7 +27,7 @@ export const memberPreference = pgTable(
     homeSquares: text().array(),
     /** Which dates Home's activity squares cover (domain/home-squares.ts); null is all time. */
     homePeriod: text(),
-    /** The last "Start from today", kept while another period shows. */
+    /** The last "Start from today", a button Home had until 2027; whoever used it keeps the start. */
     homeSince: timestamp({ withTimezone: true }),
     /** The member's own dates, whole days in the workspace's time zone; no end is until now. */
     homeFrom: date(),

@@ -71,6 +71,7 @@ describe("the stored dates", () => {
   });
 
   it("reads each kind", () => {
+    expect(resolveHomePeriod({ ...nothingStored, homePeriod: "today" })).toEqual({ kind: "today" });
     expect(resolveHomePeriod({ ...nothingStored, homePeriod: "30d" })).toEqual({ kind: "30d" });
     expect(resolveHomePeriod({ ...nothingStored, homePeriod: "since", homeSince: now })).toEqual({
       kind: "since",
@@ -97,8 +98,41 @@ describe("what a period covers", () => {
     expect(range({ kind: "30d" }, now, "UTC")).toEqual(["2026-11-24T09:30:00.000Z", null]);
   });
 
-  it("starts from zero at the moment it was pressed", () => {
-    expect(range({ kind: "since", since: now }, now, "UTC")).toEqual([now.toISOString(), null]);
+  it("starts today at midnight where the artist is", () => {
+    expect(range({ kind: "today" }, now, "UTC")).toEqual(["2026-12-24T00:00:00.000Z", null]);
+    // Far ahead of UTC and far behind it, the day is another one.
+    expect(range({ kind: "today" }, new Date("2026-12-24T11:30:00Z"), "Pacific/Auckland")).toEqual([
+      "2026-12-24T11:00:00.000Z",
+      null,
+    ]);
+    expect(range({ kind: "today" }, new Date("2026-12-24T09:30:00Z"), "Pacific/Honolulu")).toEqual([
+      "2026-12-23T10:00:00.000Z",
+      null,
+    ]);
+  });
+
+  it("is the new day right after midnight", () => {
+    const at = (time: string) => range({ kind: "today" }, new Date(time), "Asia/Jerusalem")[0];
+    expect(at("2026-12-31T21:59:59.999Z")).toBe("2026-12-30T22:00:00.000Z");
+    expect(at("2026-12-31T22:00:00.000Z")).toBe("2026-12-31T22:00:00.000Z");
+  });
+
+  it("starts today right on the days when the clocks change", () => {
+    const at = (time: string, zone: string) => range({ kind: "today" }, new Date(time), zone)[0];
+    // Berlin: 23 hours on 29 March 2026 and 25 hours on 25 October.
+    expect(at("2026-03-29T20:00:00Z", "Europe/Berlin")).toBe("2026-03-28T23:00:00.000Z");
+    expect(at("2026-10-25T20:00:00Z", "Europe/Berlin")).toBe("2026-10-24T22:00:00.000Z");
+    // Santiago skips midnight itself: the day begins at 1:00.
+    expect(at("2026-09-06T20:00:00Z", "America/Santiago")).toBe("2026-09-06T04:00:00.000Z");
+  });
+
+  it("counts an earlier start from the midnight that began its day", () => {
+    const since = new Date("2026-12-20T15:45:00.000Z");
+    expect(range({ kind: "since", since }, now, "UTC")).toEqual(["2026-12-20T00:00:00.000Z", null]);
+    expect(range({ kind: "since", since }, now, "Pacific/Auckland")).toEqual([
+      "2026-12-20T11:00:00.000Z",
+      null,
+    ]);
   });
 
   it("starts the year at midnight where the artist is", () => {
@@ -132,8 +166,8 @@ describe("what a period covers", () => {
 describe("what the form may send", () => {
   const parse = (input: unknown) => homePeriodInputSchema.safeParse(input);
 
-  it("accepts the presets, a restart and dates in order", () => {
-    for (const kind of ["7d", "30d", "year", "all", "since", "restart"]) {
+  it("accepts the presets, an earlier start and dates in order", () => {
+    for (const kind of ["today", "7d", "30d", "year", "all", "since"]) {
       expect(parse({ kind }).success).toBe(true);
     }
     expect(parse({ kind: "custom", from: "2026-12-01", to: "2026-12-01" }).success).toBe(true);
@@ -146,6 +180,7 @@ describe("what the form may send", () => {
     expect(parse({ kind: "custom", from: "", to: null }).success).toBe(false);
     expect(parse({ kind: "custom", from: "0001-01-01", to: null }).success).toBe(false);
     expect(parse({ kind: "decade" }).success).toBe(false);
+    expect(parse({ kind: "restart" }).success).toBe(false);
     expect(parse(null).success).toBe(false);
   });
 });

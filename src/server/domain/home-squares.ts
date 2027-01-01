@@ -69,13 +69,13 @@ export function withHomeSquare(
   });
 }
 
-const PRESETS = ["7d", "30d", "year", "all"] as const;
+const PRESETS = ["today", "7d", "30d", "year", "all"] as const;
 export const HOME_PERIOD_KINDS = [...PRESETS, "since", "custom"] as const;
 export type HomePeriodKind = (typeof HOME_PERIOD_KINDS)[number];
 
 export type HomePeriod =
   | { kind: (typeof PRESETS)[number] }
-  /** "Start from today": from the moment it was pressed, so it starts at zero. */
+  /** From the day "Start from today" was pressed, a button Home had until 2027. */
   | { kind: "since"; since: Date }
   /** Whole days in the artist's time zone, both included; no `to` is until now. */
   | { kind: "custom"; from: string; to: string | null };
@@ -100,9 +100,9 @@ export function resolveHomePeriod(stored: StoredHomePeriod | undefined): HomePer
   return { kind };
 }
 
-/** "since" goes back to the last start; "restart" starts again from now. */
+/** "since" goes back to the start that was saved; nothing saves a new one. */
 export const homePeriodInputSchema = z.union([
-  z.object({ kind: z.enum([...PRESETS, "since", "restart"]) }),
+  z.object({ kind: z.enum([...PRESETS, "since"]) }),
   z
     .object({
       kind: z.literal("custom"),
@@ -121,10 +121,17 @@ export interface HomeRange {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+/** The midnight that began the day of a moment, on the clock of `timeZone`. */
+function startOfDayOf(moment: Date, timeZone: string): Date {
+  return startOfLocalDay(localDateIn(moment, timeZone), timeZone);
+}
+
 export function homePeriodRange(period: HomePeriod, now: Date, timeZone: string): HomeRange {
   switch (period.kind) {
     case "all":
       return { from: null, before: null };
+    case "today":
+      return { from: startOfDayOf(now, timeZone), before: null };
     case "7d":
       return { from: new Date(now.getTime() - 7 * DAY_MS), before: null };
     case "30d":
@@ -134,7 +141,7 @@ export function homePeriodRange(period: HomePeriod, now: Date, timeZone: string)
       return { from: startOfLocalDay(`${year}-01-01`, timeZone), before: null };
     }
     case "since":
-      return { from: period.since, before: null };
+      return { from: startOfDayOf(period.since, timeZone), before: null };
     case "custom":
       return {
         from: startOfLocalDay(period.from, timeZone),

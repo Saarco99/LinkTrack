@@ -14,6 +14,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 
 - **Help stands at the end of the menu.** On a computer, it is now always right above your name, on every page.
+- **Today on Home.** Under Showing you can pick Today, with the full date. It counts from midnight on your own clock, so this morning is in it, and the next day it starts again at zero. It takes the place of the button “Start from today”. If you had pressed that button, your start stays in the list as “Since” with its date, and counts from the beginning of that day.
 - **Sample data that sounds like real promos.** The sample track, people and comments, the previews and the pictures in the guide have new made-up names.
 - **A new launch video.** The home page and the README show LinkTrack as it is today: emails that go out by themselves after you approve them, one button that copies each WhatsApp, Instagram and SoundCloud message and opens the chat for you to send it, the heat map and the leak finder.
 - **Everybody who listens hears the same MP3.** On listening pages and catalog pages, a WAV, FLAC or AIFF you upload plays only as its 320 kbit/s MP3 copy. The copy is made within a few minutes of the upload, and the track page says when listeners can hear it. If no copy can be made, LinkTrack tells you what to do. Downloads that you allow stay as they were. A WAV or AIFF that starts like an MP3 is refused at the upload, with a message that says so.
