@@ -215,6 +215,12 @@ test("the artist reads and answers, and the answer arrives by itself", async () 
   await expect(artist.getByRole("heading", { name: "Mara Voss", level: 1 })).toBeVisible();
   // Read, without a new page.
   await expect(inboxLink(artist)).toHaveAccessibleName("Inbox");
+  // The list that the browser kept says so too.
+  await artist.goBack();
+  await expect(artist).toHaveURL(/\/pool\/inbox$/);
+  await expect(chatRow.getByText("Is it signed already?")).toBeVisible();
+  await expect(chatRow.getByText(/new$/)).toHaveCount(0);
+  await artist.goForward();
 
   await artist.getByLabel("Message to Mara Voss").fill("Not yet. Do you know a label?");
   await artist.getByRole("button", { name: "Send" }).click();

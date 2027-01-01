@@ -16,6 +16,7 @@ import { countNew, inboxEmailIsOn, listNews } from "@/server/services/pool-news"
 import { systemMailEnabled } from "@/server/services/system-mail";
 import { EmailSwitch } from "./email-switch";
 import { NewsList } from "./news-list";
+import { RefreshOnReturn } from "./refresh-on-return";
 
 const PARTS = ["messages", "notifications"] as const;
 type Part = (typeof PARTS)[number];
@@ -64,6 +65,7 @@ async function Inbox({ searchParams }: Pick<PageProps<"/pool/inbox">, "searchPar
   ]);
   return (
     <>
+      <RefreshOnReturn />
       <nav aria-label={t("parts")}>
         <ul className="flex gap-2">
           {PARTS.map((part) => (
