@@ -16,7 +16,7 @@ import {
 
 type OfferedWay = Exclude<HomeScreenWay, "installed" | "none">;
 
-function isOffered(way: HomeScreenWay): way is OfferedWay {
+export function isOffered(way: HomeScreenWay): way is OfferedWay {
   return way !== "installed" && way !== "none";
 }
 
@@ -115,7 +115,7 @@ function IosSteps({ way, trigger }: { way: "iosSafari" | "iosOther"; trigger: Re
 }
 
 /** One tap installs where the browser gives a prompt; on iOS it opens the steps. */
-function AddButton({ way, className }: { way: OfferedWay; className?: string }) {
+export function AddButton({ way, className }: { way: OfferedWay; className?: string }) {
   const t = useTranslations("addToHome");
   const content = (
     <>

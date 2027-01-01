@@ -60,3 +60,7 @@ export const E2E_FAKE_POLAR_URL = `http://localhost:${E2E_FAKE_POLAR_PORT}`;
 // The second instance sends every SoundCloud request there.
 export const E2E_FAKE_SOUNDCLOUD_PORT = E2E_PORT + 4;
 export const E2E_FAKE_SOUNDCLOUD_URL = `http://127.0.0.1:${E2E_FAKE_SOUNDCLOUD_PORT}`;
+
+// A stand-in for the companies that bring notifications to browsers
+// (tests/support/fake-push.ts). The phone-notifications spec starts it.
+export const E2E_FAKE_PUSH_PORT = E2E_PORT + 6;

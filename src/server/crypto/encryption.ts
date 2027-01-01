@@ -13,7 +13,8 @@ export type EncryptionPurpose =
   | "billing"
   | "oauth-state"
   | "catalog-token"
-  | "erased-address-key";
+  | "erased-address-key"
+  | "push-key";
 
 const FORMAT_VERSION = "v1";
 const IV_BYTES = 12;

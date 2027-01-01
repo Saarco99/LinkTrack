@@ -22,8 +22,12 @@ describe("legal page templates", () => {
     expect(template.length).toBeLessThan(LEGAL_BODY_MAX);
   });
 
-  it("names no company, person or address", () => {
-    const all = LEGAL_PAGE_SLUGS.map((slug) => LEGAL_TEMPLATES[slug]).join("\n");
+  it("names no company, person or address, except who carries notifications", () => {
+    const every = LEGAL_PAGE_SLUGS.map((slug) => LEGAL_TEMPLATES[slug]).join("\n");
+    // The companies that make browsers, and so the same ones for everybody.
+    const browsers = "Apple, Google, Mozilla or Microsoft";
+    expect(LEGAL_TEMPLATES.privacy).toContain(browsers);
+    const all = every.replace(browsers, "");
     expect(all).not.toMatch(/google|stripe|paddle|paypal|lemon|dropbox|soundcloud|trackstack/i);
     expect(all).not.toMatch(/@|https?:/);
   });

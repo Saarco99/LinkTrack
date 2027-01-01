@@ -84,6 +84,7 @@ describe("help texts use the labels on the screen", () => {
     [sections.soundcloud, messages.soundcloud.disconnect.button],
     [sections.phone, messages.addToHome.button],
     [sections.phone, messages.addToHome.card.notNow],
+    [sections.phone, messages.notifications.turnOn],
     [sections.phone, nav.settings],
     [sections.phone, nav.profile],
   ])("guide part %#: %s", (section, label) => {

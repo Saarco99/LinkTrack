@@ -31,6 +31,10 @@ For each private listening link, LinkTrack records first-party activity: when th
 
 Your promos leave from your own email account, with the server details you enter. Your mail password is stored encrypted and is never shown again.
 
+## Notifications on your devices
+
+If you turn on notifications for a device, your browser gives us an address for it, and we send short notices there. They travel through the company that makes your browser: Apple, Google, Mozilla or Microsoft. Notices are encrypted, so that company cannot read them. It can see that LinkTrack sent something to your browser, and when. A notice has numbers only, never a name, an email address or a track title. Besides the address, LinkTrack keeps what you want to be told about, when it last sent you something, when you last opened LinkTrack in a browser with notifications, and when that was in each of these browsers. Notices go on when your sign-in has run out because you were away. Until the notifications end, LinkTrack also keeps that sign-in, with its IP address and the name of the browser. The address is deleted when you turn notifications off, when you sign out there, when you reset your password, when somebody else signs in there, when you have not been signed in there for 90 days, and with your account.
+
 ## Payments
 
 If you buy a plan, [[name of the payment company]] handles the payment on its own pages. It gets your email address, an ID for your workspace and what you enter there. We never see or store your card details. We keep which plan you have, when it renews, and the amount, date and status of each payment.

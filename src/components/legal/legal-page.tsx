@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { Logo } from "@/components/brand/logo";
+import { HearPress } from "@/components/notifications/hear-press";
 import type { LegalPageSlug } from "@/server/domain/legal-pages";
 import { parsePlainTextDoc, type DocBlock } from "@/server/domain/plain-text-doc";
 import type { PublishedLegalPage } from "@/server/repositories/legal-pages";
@@ -12,6 +13,7 @@ export async function LegalPage({ slug, page }: { slug: LegalPageSlug; page: Pub
   const ownTitle = blocks[0]?.kind === "h1" ? blocks[0].text : null;
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 p-6">
+      <HearPress />
       <Link href="/" className="self-start">
         <Logo />
       </Link>

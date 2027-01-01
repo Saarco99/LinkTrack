@@ -8,13 +8,16 @@ const MAX_BEACON_BYTES = 2048;
  * else. Browsers send Origin with these POSTs; another site's page has no
  * business here.
  */
-export async function readBeaconBody(request: Request): Promise<unknown> {
+export async function readBeaconBody(
+  request: Request,
+  maxBytes = MAX_BEACON_BYTES,
+): Promise<unknown> {
   const origin = request.headers.get("origin");
   if (origin !== null && origin !== new URL(env().APP_URL).origin) return undefined;
   const length = Number(request.headers.get("content-length"));
-  if (!Number.isInteger(length) || length <= 0 || length > MAX_BEACON_BYTES) return undefined;
+  if (!Number.isInteger(length) || length <= 0 || length > maxBytes) return undefined;
   const text = await request.text();
-  if (text.length > MAX_BEACON_BYTES) return undefined;
+  if (text.length > maxBytes) return undefined;
   try {
     return JSON.parse(text) as unknown;
   } catch {

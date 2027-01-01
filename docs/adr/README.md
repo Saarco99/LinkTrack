@@ -12,6 +12,7 @@ An ADR records a decision that is hard to reverse: the stack, the data model, th
 | [0006](0006-hosted-only.md) | linktrack.app is the only supported way to use LinkTrack | Accepted |
 | [0007](0007-listener-accounts-and-track-pool.md) | Listener accounts and a time-limited track pool | Accepted (comments, numbers and downloads changed by ADR-0008) |
 | [0008](0008-pool-feed-messages-and-downloads.md) | The pool as a feed, with messages and downloads | Accepted |
+| [0009](0009-notifications-on-the-phone.md) | Notifications on the phone go through the browser's company | Accepted |
 
 ## Writing a new ADR
 

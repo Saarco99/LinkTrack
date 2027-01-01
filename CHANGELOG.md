@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **Notifications on your phone and computer.** Turn them on under Account, then Profile, and LinkTrack tells you when people play your music, answer you or download a track, also when it is closed. A notification has numbers only, such as “3 people played your music”: no names and no track titles, because other people see your screen. Choose what you want to hear about, send yourself a test, and turn everything off for one device or for all. On an iPhone or iPad it works from the LinkTrack icon on the Home Screen, from iOS 16.4. The number is everything since you last opened LinkTrack, it changes every 5 minutes at most, and opening LinkTrack clears the screen. They stop when you sign out there, when you set a new password, when somebody else signs in on that device, and when you have not been signed in there for 90 days. When you were only away for a day, they go on, and a press leads over the sign-in to the right page.
 - **Light or dark before you sign up.** The home page, Features, Plans and the guide have a small button for a light or a dark page. Your browser remembers it, the sign-in and sign-up pages follow, and a new artist account starts with it. All themes stay in Settings → App theme.
 
 ### Changed
@@ -18,6 +19,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **Admin → Users shows sign-ins again.** The last sign-in was always empty, the number of sign-ins always 0, and so the button “Sign out everywhere” was never there. It now also shows when only a device with notifications is left.
 - **Sending goes on by itself after the database restarts.** The part of LinkTrack that sends your emails and reads the replies stopped when the database closed one of its connections, and had to be started again. Now it notes it and goes on.
 - **The server starts with every optional feature on.** One combination of settings in `.env` stopped the step that prepares the database, and the site waited for it. That step now gets only the settings it needs.
 - **Emails follow a corrected address.** When you correct a contact's email address, the messages you already wrote to them go to the new one. Before, they still went to the old address, also after an email had come back because that address does not exist. An email you had approved but that has not left becomes a draft again, and Review and the contact page say so, because you approved it for another address. Follow-ups, merged contacts and a second try after a failure use the new address too.

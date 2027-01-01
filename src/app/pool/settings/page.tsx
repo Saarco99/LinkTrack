@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { SignOutButton } from "@/components/auth/sign-out-button";
+import { NotificationsSection } from "@/components/notifications/notifications-section";
 import { PageTitle } from "@/components/page-title";
 import { PageLoading } from "@/components/pixel/page-loading";
 import { buttonVariants } from "@/components/ui/button";
@@ -60,6 +61,7 @@ async function Settings() {
           <SignOutButton>{t("signOut")}</SignOutButton>
         </div>
       </section>
+      <NotificationsSection place="pool" />
       <FeedLearning isOn={profile.feedLearns} />
       <HiddenTracks userId={user.id} />
       <ShownToArtists userId={user.id} />

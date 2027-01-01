@@ -1,5 +1,6 @@
 import {
   ArrowLeft,
+  Bell,
   ChartNoAxesColumn,
   Check,
   ChevronDown,
@@ -85,6 +86,7 @@ export const LINE_ICONS: Record<PixelIconName, { icon: LucideIcon; filled?: bool
   up: { icon: ChevronUp },
   down: { icon: ChevronDown },
   phone: { icon: Smartphone },
+  bell: { icon: Bell },
   search: { icon: Search },
   more: { icon: Ellipsis },
   clock: { icon: Clock },

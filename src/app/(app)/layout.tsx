@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { AppNav } from "@/components/app-nav";
 import { PlayerProvider } from "@/components/audio/player-provider";
 import { AppTexts } from "@/components/app-texts";
+import { TellVisit } from "@/components/notifications/tell-visit";
 import { showsAdminLink } from "@/server/auth/admin";
 import { poolIsThereForSignedIn, requireMember } from "@/server/auth/session";
 import { getArtistPictureId } from "@/server/repositories/artist-picture";
@@ -13,7 +14,7 @@ import { DeviceClock } from "./device-clock";
 import { SampleDataBanner } from "./sample-data/sample-data-banner";
 
 async function NavForMember() {
-  const { user, membership } = await requireMember();
+  const { user, membership, sessionId } = await requireMember();
   const [profile, pictureId, timeZone, showAdmin, showLeaks, showPool] = await Promise.all([
     getArtistProfile(membership.workspaceId),
     getArtistPictureId(membership.workspaceId),
@@ -25,6 +26,7 @@ async function NavForMember() {
   return (
     <>
       {membership.role === "owner" ? <DeviceClock current={timeZone} /> : null}
+      <TellVisit sessionId={sessionId} />
       <AppNav
         userId={user.id}
         userName={profile?.displayName ?? user.name}

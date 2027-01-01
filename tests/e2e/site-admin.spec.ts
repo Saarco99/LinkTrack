@@ -143,6 +143,9 @@ test("an admin gives an artist a plan and takes it back, with no effect while pl
   await page.getByRole("link", { name: artistEmail }).click();
   await page.getByRole("button", { name: "Remove given plan" }).click();
   await expect(page.getByText("Given now:")).toHaveCount(0);
+  const signOutEverywhere = page.getByRole("button", { name: "Sign out everywhere" });
+  await signOutEverywhere.click();
+  await expect(signOutEverywhere).toHaveCount(0);
   await page.getByRole("link", { name: "See this account's history in the log" }).click();
   await expect(page.getByText(`Plan given · Pro · ${artistEmail}`)).toBeVisible();
   await expect(page.getByText("Beta tester since day one")).toBeVisible();

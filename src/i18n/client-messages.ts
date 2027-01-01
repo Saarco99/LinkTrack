@@ -40,11 +40,13 @@ export const CLIENT_MESSAGES = {
   auth: ["auth", "pool.emailOff"],
   /** The listener side, `/pool`. */
   pool: [
+    "addToHome",
     "auth.errors",
     "auth.fields",
     "auth.resetPassword",
     "forms",
     "genres",
+    "notifications",
     "player",
     "pool.becomeArtist",
     "pool.chat",
@@ -105,6 +107,7 @@ export const CLIENT_MESSAGES = {
     "listen",
     "look",
     "nav",
+    "notifications",
     "ownAnswers.answers",
     "personalCopy",
     "phonePreview",

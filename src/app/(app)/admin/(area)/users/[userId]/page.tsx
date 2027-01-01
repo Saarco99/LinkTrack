@@ -139,7 +139,7 @@ export default async function AdminUserPage({ params }: PageProps<"/admin/users/
 
       <PoolBlockSection userId={target.id} />
 
-      {target.activeSessions > 0 && !isSelf ? (
+      {target.canBeSignedOut && !isSelf ? (
         <form action={signOutEverywhereAction.bind(null, target.id)}>
           <Button type="submit" variant="outline">
             {t("signOutEverywhere")}

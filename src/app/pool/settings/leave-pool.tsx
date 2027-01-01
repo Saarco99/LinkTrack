@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { HoldButton } from "@/components/hold-button";
 import { authClient } from "@/lib/auth-client";
 import { loadPage } from "@/lib/full-page-load";
+import { stopNotifications } from "@/lib/phone-notifications";
 import { leavePoolAction } from "../actions";
 
 /** An artist only leaves the pool; for everybody else the account goes too. */
@@ -20,7 +21,9 @@ export function LeavePool({ isArtist }: { isArtist: boolean }) {
       if (!result) return setMessage("failed");
       if (!result.ok) return setMessage("signInAgain");
       // The session went with the account; this clears its cookie.
-      if (result.accountDeleted) await authClient.signOut().catch(() => null);
+      if (result.accountDeleted) {
+        await Promise.all([authClient.signOut().catch(() => null), stopNotifications()]);
+      }
       loadPage(result.accountDeleted ? "/" : "/dashboard");
     });
 

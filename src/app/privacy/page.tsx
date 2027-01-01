@@ -5,6 +5,7 @@ import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { Logo } from "@/components/brand/logo";
 import { LegalPage } from "@/components/legal/legal-page";
+import { HearPress } from "@/components/notifications/hear-press";
 import { env } from "@/lib/env";
 import { publicMetadata } from "@/lib/public-metadata";
 import { getPublishedLegalPage } from "@/server/repositories/legal-pages";
@@ -27,6 +28,7 @@ const SECTIONS = [
   "marks",
   "email",
   "soundcloud",
+  "notifications",
   "noThirdParties",
   "keeping",
 ] as const;
@@ -52,6 +54,7 @@ async function BuiltInPrivacyPolicy() {
   );
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 p-6">
+      <HearPress />
       <Link href="/" className="self-start">
         <Logo />
       </Link>

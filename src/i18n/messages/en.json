@@ -331,7 +331,8 @@
         "steps": [
           "On Android, open Home and press Add to Home Screen, then confirm. You can also find the button under Account, then Profile.",
           "On iPhone or iPad, press Add to Home Screen on Home, or under Account, then Profile, to see the two steps. Tap the Share button, choose Add to Home Screen (keep Open as Web App on, if you see it), then tap Add.",
-          "If you chose Not now on Home, the button stays under Account, then Profile."
+          "If you chose Not now on Home, the button stays under Account, then Profile.",
+          "To hear about plays and answers while LinkTrack is closed, open Account, then Profile, and press Turn on notifications. On an iPhone or iPad, open LinkTrack from its icon first. A notification has numbers only, no names and no titles."
         ]
       },
       "sampleData": {
@@ -1203,6 +1204,85 @@
       "add": "Choose Add to Home Screen. If you see Open as Web App, keep it on. Then tap Add.",
       "missing": "Not in the list? Scroll down the menu, or tap Edit Actions and add it.",
       "close": "Got it"
+    }
+  },
+  "notifications": {
+    "title": "Notifications on this device",
+    "body": "LinkTrack tells you when something is new, also when it is closed. A notification has numbers only: no names and no track titles, because other people see your screen.",
+    "isOn": "On for this device.",
+    "isOff": "Off for this device.",
+    "turnOn": "Turn on notifications",
+    "turnOff": "Turn off",
+    "test": "Send a test",
+    "until": "They stop when you sign out here, when you set a new password, and when you have not been signed in on this device for 90 days.",
+    "about": "Tell me about",
+    "kinds": {
+      "plays": "Plays",
+      "playsHint": "Somebody heard more than 5 seconds.",
+      "answers": "Comments and replies",
+      "answersHint": "On your listening pages and to your emails.",
+      "downloads": "Downloads",
+      "downloadsHint": "From the private links you sent.",
+      "pool": "Track pool",
+      "poolHint": "Messages, and what is new in your inbox."
+    },
+    "forAll": "These count for all your devices.",
+    "others": "{count, plural, one {Also on for # other device.} other {Also on for # other devices.}}",
+    "turnOffAll": "Turn off on all devices",
+    "blocked": {
+      "title": "Your browser blocks notifications from LinkTrack.",
+      "ios": "Open Settings on your phone, then Notifications, then LinkTrack, and allow them. Then come back here.",
+      "other": "Open the settings for this site: press the symbol beside the address, or Site settings in the browser's menu. Allow notifications there, and come back here."
+    },
+    "needsIcon": "On an iPhone or iPad, notifications work from the LinkTrack icon on your Home Screen. Add it, open LinkTrack from there, sign in, and turn them on in the same place.",
+    "needsUpdate": "This needs iOS 16.4 or later. Update your iPhone or iPad, and come back here.",
+    "notHere": "This browser cannot show notifications from a website. Try Chrome, Edge, Firefox or Safari.",
+    "answer": {
+      "saved": "Saved.",
+      "nowOn": "Turned on. Send a test to see one.",
+      "nowOff": "Turned off.",
+      "nowOffAll": "Turned off on all devices.",
+      "notAllowed": "You did not allow it, so notifications stay off.",
+      "failed": "That did not work. Try again in a moment.",
+      "testSent": "Sent. It arrives in a few seconds. Nothing there? Look if your phone is on silent or in a focus mode.",
+      "testGone": "This device does not take notifications any more. Turn them on again.",
+      "testWait": "That was a lot of tests. Try again in a minute."
+    },
+    "leave": {
+      "title": "Leave this page?",
+      "text": "You wrote something here that may not be saved yet. The notification opens another page.",
+      "stay": "Stay here",
+      "leave": "Open the other page"
+    }
+  },
+  "phoneNews": {
+    "plays": {
+      "title": "{people, plural, one {# person} other {# people}} played your music",
+      "body": "Press to see who."
+    },
+    "answers": {
+      "title": "{people, plural, one {# person} other {# people}} answered you",
+      "body": "Press to read it."
+    },
+    "downloads": {
+      "title": "{people, plural, one {# person} other {# people}} downloaded your music",
+      "body": "Press to see who."
+    },
+    "poolMessages": {
+      "title": "{messages, plural, one {# new message} other {# new messages}} in the track pool",
+      "body": "Press to read."
+    },
+    "poolNotifications": {
+      "title": "{notifications, plural, one {# new notification} other {# new notifications}} from the track pool",
+      "body": "Press to read."
+    },
+    "poolBoth": {
+      "title": "{messages, plural, one {# new message} other {# new messages}} and {notifications, plural, one {# notification} other {# notifications}} in the track pool",
+      "body": "Press to read."
+    },
+    "test": {
+      "title": "Notifications work",
+      "body": "This is how LinkTrack tells you that something is new."
     }
   },
   "dashboard": {
@@ -5386,9 +5466,13 @@
       "heading": "Connect SoundCloud",
       "body": "If you connect your SoundCloud account, LinkTrack signs in with SoundCloud’s own page and keeps the access it gives, encrypted. It reads your followers and the likes, reposts and comments on your tracks there, and keeps only which of your own contacts are among them and the totals, never other people’s names or the text of comments. Those results last for your sign-in only and are deleted when you sign out or after 12 hours. Disconnect deletes the access and everything LinkTrack fetched. SoundCloud’s own terms and privacy policy also apply."
     },
+    "notifications": {
+      "heading": "Notifications on your devices",
+      "body": "If you turn on notifications for a device, your browser gives us an address for it, and we send short notices there. They travel through the company that makes your browser: Apple, Google, Mozilla or Microsoft. Notices are encrypted, so that company cannot read them. It can see that LinkTrack sent something to your browser, and when. A notice has numbers only, never a name, an email address or a track title. Besides the address, LinkTrack keeps what you want to be told about, when it last sent you something, when you last opened LinkTrack in a browser with notifications, and when that was in each of these browsers. Notices go on when your sign-in has run out because you were away. Until the notifications end, LinkTrack also keeps that sign-in, with its IP address and the name of the browser. The address is deleted when you turn notifications off, when you sign out there, when you reset your password, when somebody else signs in there, when you have not been signed in there for 90 days, and with your account."
+    },
     "noThirdParties": {
       "heading": "No selling, no ads, no trackers",
-      "body": "LinkTrack does not sell or share your data, shows no ads, and uses no third-party analytics or trackers."
+      "body": "LinkTrack does not sell your data, shows no ads, and uses no third-party analytics or trackers. The companies named on this page get only what is said there."
     },
     "keeping": {
       "heading": "Keeping and deleting",
