@@ -9,6 +9,8 @@ import { E2E_DATABASE_URL, E2E_ENCRYPTION_KEY, E2E_MAIL_DATABASE_URL } from "../
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+type LinkState = "open" | "revoked" | "expired";
+
 export interface SeededLink {
   token: string;
   linkId: string;
@@ -29,7 +31,7 @@ export interface LinkAccess {
 /** Which of the suite's two servers the link is for. */
 export interface LinkPlace {
   secondInstance?: boolean;
-  state?: "open" | "revoked";
+  state?: LinkState;
 }
 
 /**
@@ -38,7 +40,7 @@ export interface LinkPlace {
  * with preload="none", so the spec never contacts Dropbox.
  */
 export async function seedListenLink(
-  state: "open" | "revoked" = "open",
+  state: LinkState = "open",
   access: LinkAccess = {},
 ): Promise<SeededLink> {
   const pool = new Pool({ connectionString: E2E_DATABASE_URL, max: 1 });
@@ -96,7 +98,7 @@ async function insertLink(
   workspaceId: string,
   subject: { trackId: string } | { releaseId: string },
   hash: string,
-  state: "open" | "revoked",
+  state: LinkState,
   access: LinkAccess = {},
 ): Promise<string> {
   const one = async (sql: string, values: unknown[]) => {
@@ -151,7 +153,7 @@ async function insertLink(
       recipientId,
       hash,
       new Date(now),
-      new Date(now + 30 * DAY_MS),
+      new Date(state === "expired" ? now - 1000 : now + 30 * DAY_MS),
       state === "revoked" ? new Date(now) : null,
       access.allowDownload ?? false,
       access.playLimit ?? null,
