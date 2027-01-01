@@ -17,6 +17,26 @@
     "home": "Go to the home page",
     "dashboard": "Open your dashboard"
   },
+  "artistPage": {
+    "page": {
+      "profiles": "Profiles",
+      "profile": {
+        "soundcloud": "SoundCloud",
+        "instagram": "Instagram",
+        "spotify": "Spotify",
+        "beatport": "Beatport",
+        "bandcamp": "Bandcamp",
+        "website": "Website"
+      },
+      "listen": "Listen",
+      "cover": "Cover of {title}",
+      "tickets": "Tickets",
+      "nextShow": "Next: {date}, {place}",
+      "bookingHint": "Opens your email app",
+      "made": "Made with LinkTrack",
+      "privacy": "Privacy"
+    }
+  },
   "home": {
     "metaTitle": "LinkTrack: private promo links for unreleased tracks",
     "metaDescription": "Send unreleased tracks privately to DJs, producers and labels. Everyone gets a link of their own, and you see who really listened.",
