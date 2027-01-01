@@ -159,7 +159,8 @@ test("a listener asks with a few words, by keyboard alone", async () => {
   await expect(ask).toHaveCount(0);
   await more.getByRole("button", { name: "Back" }).press("Enter");
   await expect(more.getByText("You asked for a download", { exact: true })).toBeVisible();
-  await expect(more.getByRole("button", { name: "Share" })).toBeFocused();
+  // The row it came from is gone, so the first one that can be pressed.
+  await expect(more.getByRole("button", { name: /^Keep/ })).toBeFocused();
   await shot(listener, "asked");
 
   await openFeed(listener);

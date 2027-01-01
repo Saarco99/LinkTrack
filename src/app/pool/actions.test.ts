@@ -11,9 +11,13 @@ const {
   readFullTrackAccess,
   askForDownload,
   readDownloadAccess,
+  keepTrack,
+  takeBackPresses,
 } = vi.hoisted(() => ({
   agreeToPromise: vi.fn(),
   askForDownload: vi.fn(),
+  keepTrack: vi.fn(),
+  takeBackPresses: vi.fn(),
   readDownloadAccess: vi.fn(),
   readFullTrackAccess: vi.fn(),
   requireListener: vi.fn(),
@@ -32,6 +36,11 @@ vi.mock("@/server/services/listeners", () => ({
 vi.mock("@/server/services/pool-chats", () => ({ askForDownload, shareEmail }));
 vi.mock("@/server/services/pool-downloads", () => ({ readDownloadAccess }));
 vi.mock("@/server/services/pool-emails", () => ({ sendPoolEmails: vi.fn() }));
+vi.mock("@/server/services/pool-history", () => ({
+  clearHistory: vi.fn(),
+  keepTrack,
+  takeBackPresses,
+}));
 vi.mock("@/server/services/pool-reports", () => ({ reportTrack: vi.fn() }));
 vi.mock("@/server/services/pool-sound", () => ({ agreeToPromise, readFullTrackAccess }));
 vi.mock("@/server/services/pool-results", () => ({ reactInPool }));
@@ -43,7 +52,9 @@ const {
   downloadAccessAction,
   fullTrackAccessAction,
   hideEmailAction,
+  keepTrackAction,
   reactAction,
+  stopKeepingAction,
   takeBackLikesAction,
 } = await import("./actions");
 
@@ -137,17 +148,30 @@ it("counts nothing without a listener, a track or a button of the page", async (
   expect(reactInPool).not.toHaveBeenCalled();
 });
 
-it("takes likes and the address back while the pool is closed to this listener", async () => {
+it("keeps a track only for a listener, and says whether it was saved", async () => {
+  keepTrack.mockResolvedValue(true);
+  expect(await keepTrackAction(ID, true)).toBe(true);
+  expect(keepTrack).toHaveBeenCalledExactlyOnceWith("mara", ID, true);
+  expect(await keepTrackAction("not-an-id", true)).toBe(false);
+  // @ts-expect-error A Server Action gets whatever a browser sends.
+  expect(await keepTrackAction(ID, "yes")).toBe(false);
+  findPoolListener.mockResolvedValue(null);
+  expect(await keepTrackAction(ID, true)).toBe(false);
+  expect(keepTrack).toHaveBeenCalledOnce();
+});
+
+it("takes likes, Keep and the address back while the pool is closed to this listener", async () => {
   findPoolListener.mockResolvedValue(null);
   await takeBackLikesAction("not-an-id");
+  await stopKeepingAction("not-an-id");
   await hideEmailAction("not-an-id");
-  expect(reactInPool).not.toHaveBeenCalled();
+  expect(takeBackPresses).not.toHaveBeenCalled();
+  expect(keepTrack).not.toHaveBeenCalled();
   expect(shareEmail).not.toHaveBeenCalled();
   await takeBackLikesAction(ID);
-  expect(reactInPool.mock.calls).toEqual([
-    [{ userId: "mara", entryId: ID, reaction: "like", on: false }],
-    [{ userId: "mara", entryId: ID, reaction: "wouldPlay", on: false }],
-  ]);
+  expect(takeBackPresses.mock.calls).toEqual([["mara", ID]]);
+  await stopKeepingAction(ID);
+  expect(keepTrack.mock.calls).toEqual([["mara", ID, false]]);
   await hideEmailAction(ID);
   expect(shareEmail.mock.calls).toEqual([[{ userId: "mara", chatId: ID, on: false }]]);
 });

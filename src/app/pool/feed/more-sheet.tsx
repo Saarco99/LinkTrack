@@ -72,6 +72,37 @@ function Words({ icon, hint, children }: { icon: PixelIconName; hint?: string; c
   );
 }
 
+/** Saves the track for this listener alone. The window stays open and says what happened. */
+function KeepRow({ kept, onKeep }: { kept: boolean; onKeep: (on: boolean) => Promise<boolean> }) {
+  const t = useTranslations("pool.feed");
+  const [result, setResult] = useState<"saving" | "saved" | "failed" | null>(null);
+  const press = async () => {
+    // A second press while the first is on its way would ask for the same again.
+    if (result === "saving") return;
+    setResult("saving");
+    setResult((await onKeep(!kept)) ? "saved" : "failed");
+  };
+  const hint = t(result === "failed" ? "keepFailed" : kept ? "keptHint" : "keepHint");
+  return (
+    <li>
+      <button
+        type="button"
+        aria-pressed={kept}
+        onClick={() => void press()}
+        className={cn(ROW, PRESS, kept && "text-success")}
+      >
+        <Words icon={kept ? "check" : "plus"} hint={hint}>
+          {t("keep")}
+        </Words>
+      </button>
+      {/* A screen reader says the button's own words only when it gets the focus. */}
+      <p role="status" className="sr-only">
+        {result === "saved" || result === "failed" ? hint : null}
+      </p>
+    </li>
+  );
+}
+
 type Place = "share" | "ask" | "report";
 
 /**
@@ -83,6 +114,7 @@ export function MoreSheet({
   open,
   onClose,
   onHide,
+  onKeep,
   listenerName,
   onAnswer,
   onDownload,
@@ -93,6 +125,8 @@ export function MoreSheet({
   onClose: () => void;
   /** Null where a track cannot be taken out. */
   onHide: (() => void) | null;
+  /** Says whether it was saved. */
+  onKeep: (on: boolean) => Promise<boolean>;
   listenerName: string;
   onAnswer: (state: "asked" | "open", waited: boolean) => void;
   onDownload: () => void;
@@ -205,6 +239,7 @@ export function MoreSheet({
               </Words>
             </li>
           ) : null}
+          {track.own ? null : <KeepRow kept={track.kept} onKeep={onKeep} />}
           {row("share", "share", t("share.button"))}
           {track.own || onHide === null ? null : (
             <li>
