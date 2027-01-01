@@ -119,6 +119,14 @@ export const artistForListener = sql<string | null>`case
   when ${isWithheld} then null
   else ${artistProfile.displayName} end`;
 
+/**
+ * Whether the track carries the name of the artist's profile. An artist may
+ * use another name that nobody should connect with them, so nothing leads from
+ * such a track to the profile, or from the profile to it.
+ */
+export const hasProfileName = sql<boolean>`(${track.artistDisplay} is null
+  or lower(btrim(${track.artistDisplay})) = lower(btrim(${artistProfile.displayName})))`;
+
 const msLeft =
   sql<number>`greatest(0, extract(epoch from ${poolEntry.endsAt} - now()) * 1000)`.mapWith(Number);
 
@@ -519,6 +527,8 @@ export interface PoolTrack {
   hasArtwork: boolean;
   /** Whether a listener may start a chat with the artist from it. */
   takesMessages: boolean;
+  /** Whether a press on the artist's name shows their profile (pool-artists.ts). */
+  hasProfile: boolean;
   /** By the database's clock, so a wrong clock on the phone changes nothing. */
   msLeft: number;
 }
@@ -551,6 +561,7 @@ export async function poolTracks(entryIds: readonly string[]): Promise<PoolTrack
         peaks: trackAudio.peaks,
         hasArtwork: sql<boolean>`${track.artworkUrl} is not null`,
         takesMessages: poolEntry.takesMessages,
+        hasProfile: sql<boolean>`coalesce(${artistProfile.showInPool} and ${hasProfileName}, false)`,
         msLeft,
       },
       audioId: trackAudio.id,

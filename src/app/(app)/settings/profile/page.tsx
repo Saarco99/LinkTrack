@@ -5,10 +5,11 @@ import { PageLoading } from "@/components/pixel/page-loading";
 import { io } from "next/cache";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
-import { requireMember } from "@/server/auth/session";
+import { poolIsThereForSignedIn, requireMember } from "@/server/auth/session";
 import { getArtistPictureId } from "@/server/repositories/artist-picture";
 import { getArtistProfile } from "@/server/repositories/artist-profile";
 import { PictureEditor } from "./picture-editor";
+import { PoolSection } from "./pool-section";
 import { ProfileForm } from "./profile-form";
 import { SoundCloudSection } from "./soundcloud-section";
 
@@ -34,9 +35,10 @@ async function ProfileContent({
     requireMember(),
     searchParams,
   ]);
-  const [profile, pictureId] = await Promise.all([
+  const [profile, pictureId, poolIsThere] = await Promise.all([
     getArtistProfile(membership.workspaceId),
     getArtistPictureId(membership.workspaceId),
+    poolIsThereForSignedIn(user),
   ]);
   const links = profile?.links ?? {};
   // Until the profile is saved, the account name is the best guess.
@@ -61,6 +63,7 @@ async function ProfileContent({
           website: links.website ?? "",
         }}
       />
+      <PoolSection workspaceId={membership.workspaceId} poolIsThere={poolIsThere} />
       <SoundCloudSection
         workspaceId={membership.workspaceId}
         sessionId={sessionId}

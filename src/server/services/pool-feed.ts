@@ -66,7 +66,7 @@ const heardBy = (userId: string) => sql<boolean>`exists (
   where ${poolListen.entryId} = ${poolEntry.id} and ${poolListen.userId} = ${userId}
     and ${poolListen.played})`;
 
-const hiddenBy = (userId: string) => sql`exists (
+export const hiddenBy = (userId: string) => sql`exists (
   select 1 from ${poolHidden}
   where ${poolHidden.trackId} = ${poolEntry.trackId} and ${poolHidden.userId} = ${userId})`;
 

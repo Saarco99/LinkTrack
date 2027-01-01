@@ -44,6 +44,14 @@ Three rules of ADR-0007 stand in the way: no downloads, one comment that nobody 
 - **"Keep"** is in the track's menu. It saves the track for the listener alone and is not a like: no artist sees it, also not as a number, it earns no points, sends no notice and does not change "For you". It goes on only while the track can be heard, holds for later stays too, and always comes off. "Clear my history" leaves it.
 - The page reads at most 1,000 tracks, those kept and liked first, and shows 50 at a time.
 
+### 1c. The artist behind a track (2027-01-01, #367)
+
+- **A press on the artist's name opens a window** with their picture, their words, their links and their other tracks that this listener can hear now. The music goes on.
+- **It is off until the artist turns it on**, in their profile settings, where they see the same card first. Changes to the profile show at once after that.
+- **Two names are never connected.** It opens only from a track that carries the name of the profile: one without a name of its own, or with that same name. A track under another name leads to nothing and is not in the list, and the settings say so. A name with a second artist in it counts as another name.
+- The list leaves out what this listener put away with "Not for me". No number says how many tracks were there before, nobody can follow an artist, and no search engine gets any of it. The signature for messages never shows.
+- A blocked chat changes nothing here, as it changes nothing in the feed.
+
 ### 2. The 45 seconds
 
 - The feed plays **45 seconds of each track**, and plays them again until the listener swipes. This is called the **short**. A switch says **Short / Full track**, and the full track goes on from the same moment.

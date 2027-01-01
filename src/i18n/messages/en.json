@@ -2397,6 +2397,15 @@
       "hint": "Hold the button until the bar is full.",
       "failed": "That did not work. Try again."
     },
+    "artist": {
+      "open": "About {artist}",
+      "loading": "Loading…",
+      "failed": "That did not work. Check your connection.",
+      "again": "Try again",
+      "gone": "This is not shown any more.",
+      "others": "Also in the pool now",
+      "none": "No other track right now."
+    },
     "feed": {
       "label": "Tracks in the pool",
       "close": "Close",
@@ -3236,6 +3245,22 @@
         "not_found": "Your account could not be found. Reload the page and try again.",
         "failed": "The picture could not be uploaded. Check your connection and try again."
       }
+    },
+    "pool": {
+      "heading": "Your profile in the track pool",
+      "text": "Listeners in the pool can press your artist name on a track and see this. It stays off until you turn it on.",
+      "preview": "What listeners see",
+      "rules": {
+        "who": "Only signed-in listeners of the pool see it, never a search engine.",
+        "name": "It opens only from tracks with the artist name {name}. A track with another name does not lead here, and is not in the list.",
+        "tracks": "The list has your tracks that are in the pool now, without the one that the listener came from.",
+        "changes": "When you change your profile or your picture, listeners see it at once."
+      },
+      "show": "Show it to listeners",
+      "stop": "Stop showing it",
+      "on": "Listeners can see this now.",
+      "off": "Nobody sees this now.",
+      "saveFirst": "Save your artist profile first. Then you see here what listeners would get."
     }
   },
   "look": {

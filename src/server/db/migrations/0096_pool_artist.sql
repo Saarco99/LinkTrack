@@ -1,0 +1,1 @@
+ALTER TABLE "artist_profile" ADD COLUMN "show_in_pool" boolean DEFAULT false NOT NULL;

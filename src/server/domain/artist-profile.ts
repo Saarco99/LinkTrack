@@ -10,6 +10,18 @@ export const PROFILE_LINK_NAMES = [
 ] as const;
 export type ProfileLinkName = (typeof PROFILE_LINK_NAMES)[number];
 
+export interface ShownLink {
+  name: ProfileLinkName;
+  url: string;
+}
+
+/** The links a page shows, in their order. An address with http stays off it. */
+export const linksShown = (links: Partial<Record<ProfileLinkName, string>>): ShownLink[] =>
+  PROFILE_LINK_NAMES.flatMap((name) => {
+    const url = links[name];
+    return url?.startsWith("https://") ? [{ name, url }] : [];
+  });
+
 // A link labelled "SoundCloud" must point at SoundCloud, so recipients are
 // never sent somewhere the label does not say. The website may be anything.
 const LINK_HOSTS: Record<ProfileLinkName, readonly string[] | null> = {

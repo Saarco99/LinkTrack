@@ -45,6 +45,8 @@ export const artistProfile = pgTable("artist_profile", {
   bio: text(),
   links: jsonb().$type<ArtistLinks>().notNull().default({}),
   signature: text(),
+  /** The artist lets listeners of the track pool open this profile from a track under this name. */
+  showInPool: boolean().notNull().default(false),
   ...timestamps,
 });
 
