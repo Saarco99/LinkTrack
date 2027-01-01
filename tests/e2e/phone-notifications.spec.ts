@@ -91,8 +91,32 @@ const devicesOf = async (userId: string) => {
 const registrations = (page: Page) =>
   page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length);
 
-/** What a service would do: hand the message to the browser. */
+interface WorkerScope {
+  registration: ServiceWorkerRegistration;
+  isShown: Promise<void>;
+}
+
+/**
+ * What a service would do: hand the message to the browser. Done when the
+ * browser has shown it. Chromium forgets a notification when somebody asks for
+ * the list while it is still on its way to the screen, so no test may look
+ * earlier.
+ */
 async function deliver(page: Page, message: Record<string, string>) {
+  const [worker] = page.context().serviceWorkers();
+  await worker!.evaluate(() => {
+    const scope = globalThis as unknown as WorkerScope;
+    const { registration } = scope;
+    scope.isShown = new Promise((resolve) => {
+      registration.showNotification = (...notification) => {
+        // Only this one: the browser's own function is there again after it.
+        Reflect.deleteProperty(registration, "showNotification");
+        const shown = registration.showNotification(...notification);
+        resolve(shown);
+        return shown;
+      };
+    });
+  });
   const devtools = await page.context().newCDPSession(page);
   const registered = new Promise<string>((resolve) =>
     devtools.on("ServiceWorker.workerRegistrationUpdated", ({ registrations: [first] }) => {
@@ -105,6 +129,7 @@ async function deliver(page: Page, message: Record<string, string>) {
     registrationId: await registered,
     data: JSON.stringify(message),
   });
+  await worker!.evaluate(() => (globalThis as unknown as WorkerScope).isShown);
 }
 const shown = (page: Page) =>
   page.evaluate(async () => {
