@@ -38,6 +38,7 @@ import {
 import { getArtistPictureId } from "@/server/repositories/artist-picture";
 import { getArtistProfile } from "@/server/repositories/artist-profile";
 import { newStorageKey, writeUpload } from "@/server/storage/uploads";
+import { hasBenefit } from "./plans";
 import { publicImageResponse, removeImageFile } from "./public-image";
 import { systemMailAccount } from "./system-mail";
 
@@ -138,14 +139,24 @@ export async function askAboutAddress(
 }
 
 export type ChangeAddressResult =
-  { ok: true; address: string } | { ok: false; error: AddressProblem | "taken" | "tooMany" };
+  | { ok: true; address: string }
+  | { ok: false; error: AddressProblem | "taken" | "tooMany" | "planNeeded" };
+
+/** Choosing the name comes with Pro. An address that was chosen is never taken back. */
+export const mayChooseAddress = (
+  workspaceId: string,
+  options: { now?: Date; plansOn?: boolean } = {},
+): Promise<boolean> => hasBenefit(workspaceId, "ownAddress", options.now, options.plansOn);
 
 /** An address of the artist's own choice. The one before leads to it for 90 days. */
 export async function changeAddress(
   workspaceId: string,
   typed: string,
-  now = new Date(),
+  { now = new Date(), plansOn }: { now?: Date; plansOn?: boolean } = {},
 ): Promise<ChangeAddressResult> {
+  if (!(await mayChooseAddress(workspaceId, { now, plansOn }))) {
+    return { ok: false, error: "planNeeded" };
+  }
   const read = readAddress(typed);
   if (!read.ok) return read;
   const claimed = await claimAddress(workspaceId, read.address, now);

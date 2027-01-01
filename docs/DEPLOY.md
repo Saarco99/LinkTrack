@@ -537,6 +537,10 @@ template in the admin area has a part for it), and read what is still missing in
 the ADR: there is no button to report a page yet. To take a page down, suspend
 the account in Admin → Users.
 
+With `open`, the plan cards also list the address of one's own, which comes with
+Pro and Max. If you sell plans, press "Send plans to Polar" again in the admin
+area, so that the product texts there say it too.
+
 Going back to `off` or `admins` hides the pages at once and deletes nothing.
 
 ### Launch video

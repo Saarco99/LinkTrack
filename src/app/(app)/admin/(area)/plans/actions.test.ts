@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_PLAN_CATALOG } from "@/server/domain/plan-settings";
+import { DEFAULT_PLAN_CATALOG, shownPlans, type PlanCatalog } from "@/server/domain/plan-settings";
 import type { PlanFormState } from "./actions";
 
 const { requireAdmin, loadPlanCatalog, savePlanCatalog, workspacesOverLimit } = vi.hoisted(() => ({
@@ -11,7 +11,10 @@ const { requireAdmin, loadPlanCatalog, savePlanCatalog, workspacesOverLimit } = 
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 vi.mock("@/server/auth/admin", () => ({ requireAdmin }));
 vi.mock("@/server/repositories/plan-settings", () => ({ loadPlanCatalog, savePlanCatalog }));
-vi.mock("@/server/services/plans", () => ({ workspacesOverLimit }));
+vi.mock("@/server/services/plans", () => ({
+  workspacesOverLimit,
+  listedPlans: (catalog: PlanCatalog) => shownPlans(catalog, { artistPages: false }),
+}));
 vi.mock("@/server/services/plan-names", () => ({
   ownPlanText: async () => ({
     basic: { name: "Basic", description: "One" },

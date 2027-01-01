@@ -13,12 +13,14 @@ import {
   type PartDraft,
 } from "@/server/domain/artist-page/editor";
 import type { ArtistPageMode } from "@/server/domain/artist-page/mode";
+import { grantPlan, revokeGrant } from "@/server/repositories/billing";
 import { workspaceUploadBytes } from "@/server/repositories/storage-usage";
 import {
   askAboutAddress,
   changeAddress,
   hasArtistPages,
   loadPageEditor,
+  mayChooseAddress,
   ownPartPicture,
   savePage,
   startPage,
@@ -367,18 +369,47 @@ describe("the artist's own choice of an address", () => {
     await turnPage(workspaceId, true, { emailVerified: true });
     const before = (await editorOf(workspaceId)).page.address;
     const next = fresh();
-    expect(await changeAddress(workspaceId, `https://linktrack.app/@${next}`, now)).toEqual({
+    expect(await changeAddress(workspaceId, `https://linktrack.app/@${next}`, { now })).toEqual({
       ok: true,
       address: next,
     });
     expect((await editorOf(workspaceId)).page.address).toBe(next);
     expect(await findArtistPage(before, now)).toEqual({ kind: "moved", address: next });
-    expect(await changeAddress(workspaceId, "ab", now)).toEqual({ ok: false, error: "length" });
+    expect(await changeAddress(workspaceId, "ab", { now })).toEqual({ ok: false, error: "length" });
 
     const other = await createPage();
-    expect(await changeAddress(other.workspaceId, next, now)).toEqual({
+    expect(await changeAddress(other.workspaceId, next, { now })).toEqual({
       ok: false,
       error: "taken",
     });
+  });
+
+  it("of one's own choice comes with Pro, and stays when Pro ends", async () => {
+    const plans = { now, plansOn: true };
+    const { workspaceId } = await createPage();
+    const made = (await editorOf(workspaceId)).page.address;
+    expect(made).toMatch(/-\d{4}$/);
+    expect(await mayChooseAddress(workspaceId, plans)).toBe(false);
+    expect(await changeAddress(workspaceId, fresh(), plans)).toEqual({
+      ok: false,
+      error: "planNeeded",
+    });
+    expect((await editorOf(workspaceId)).page.address).toBe(made);
+
+    await grantPlan({ workspaceId, plan: "pro", endsAt: null, note: "test", grantedBy: null });
+    const chosen = fresh();
+    expect(await mayChooseAddress(workspaceId, plans)).toBe(true);
+    expect(await changeAddress(workspaceId, chosen, plans)).toEqual({ ok: true, address: chosen });
+    await turnPage(workspaceId, true, { emailVerified: true });
+
+    await revokeGrant(workspaceId);
+    expect(await findArtistPage(chosen, now)).toMatchObject({ kind: "page" });
+    for (const other of [fresh(), made]) {
+      expect(await changeAddress(workspaceId, other, plans)).toEqual({
+        ok: false,
+        error: "planNeeded",
+      });
+    }
+    expect((await editorOf(workspaceId)).page.address).toBe(chosen);
   });
 });

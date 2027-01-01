@@ -25,7 +25,7 @@ import {
   type PlanText,
   type PricedPlanId,
 } from "@/server/domain/plan-settings";
-import { benefitsOf } from "@/server/domain/plans";
+import { listedBenefits } from "@/server/domain/plans";
 import { recordAdminAudit } from "@/server/repositories/admin-audit";
 import {
   deleteSandboxSubscriptions,
@@ -39,7 +39,7 @@ import {
 } from "@/server/repositories/billing-connection";
 import { publishedLegalSlugs } from "@/server/repositories/legal-pages";
 import { loadPlanCatalog } from "@/server/repositories/plan-settings";
-import { plansEnabled } from "./plans";
+import { openToArtists, plansEnabled } from "./plans";
 
 const log = logger.child({ component: "billing" });
 
@@ -163,7 +163,7 @@ export async function connectBilling(
           name: t(`product.${interval}`, { plan: name ?? input.ownText[plan].name }),
           description: t("product.description", {
             storage: byteSizeLabel(storageMb * 1024 * 1024),
-            benefits: benefitsOf(plan)
+            benefits: listedBenefits(plan, openToArtists())
               .map((benefit) => plans(`benefits.${benefit}`))
               .join(". "),
             description: description ?? input.ownText[plan].description,

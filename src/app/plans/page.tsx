@@ -11,11 +11,10 @@ import { PublicShell } from "@/components/public/public-shell";
 import { buttonVariants } from "@/components/ui/button";
 import { messageList } from "@/lib/message-list";
 import { publicMetadata } from "@/lib/public-metadata";
-import { shownPlans } from "@/server/domain/plan-settings";
 import { billingStatus } from "@/server/services/billing";
 import { planNames } from "@/server/services/plan-names";
 import { isPersonalCopy } from "@/server/services/licence";
-import { planCatalog } from "@/server/services/plans";
+import { listedPlans, planCatalog } from "@/server/services/plans";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("plans");
@@ -57,7 +56,7 @@ export default async function PlansPage() {
       </div>
 
       <ul aria-label={t("listLabel")} className="grid gap-5 md:grid-cols-3">
-        {shownPlans(catalog).map((plan) => (
+        {listedPlans(catalog).map((plan) => (
           <PlanCard
             key={plan.id}
             plan={plan}

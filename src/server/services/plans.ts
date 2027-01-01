@@ -3,7 +3,9 @@ import { env } from "@/lib/env";
 import {
   countOverLimit,
   DEFAULT_PLAN_CATALOG,
+  shownPlans,
   type PlanCatalog,
+  type ShownPlan,
 } from "@/server/domain/plan-settings";
 import {
   includesBenefit,
@@ -63,6 +65,13 @@ export async function hasBenefit(
 export async function planCatalog(plansOn: boolean = plansEnabled()): Promise<PlanCatalog> {
   return plansOn ? (await loadPlanCatalog()).catalog : DEFAULT_PLAN_CATALOG;
 }
+
+/** What artists can have on this server now. A plan's card promises nothing else. */
+export const openToArtists = () => ({ artistPages: env().ARTIST_PAGES === "open" });
+
+/** The plans as their cards show them. */
+export const listedPlans = (catalog: PlanCatalog): ShownPlan[] =>
+  shownPlans(catalog, openToArtists());
 
 /** In bytes; null means no limit. Without plans it is the server's STORAGE_LIMIT_MB. */
 export function planStorageLimit(plan: EffectivePlan, { plans }: PlanCatalog): number | null {
