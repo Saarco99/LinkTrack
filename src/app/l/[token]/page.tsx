@@ -43,6 +43,7 @@ import {
   type OutNowPage,
 } from "@/server/services/listening";
 import { hasOptedOut } from "@/server/services/opt-out";
+import { poolLineOfListenToken } from "@/server/services/pool-line";
 import { shownLogoOf, type SavedLook } from "@/server/domain/listening-look";
 import { backdropOf } from "@/server/domain/listening-style";
 import { catalogOfListenToken } from "@/server/services/catalog-page";
@@ -82,13 +83,14 @@ async function Listening({ params }: Pick<PageProps<"/l/[token]">, "params">) {
   const [{ token }, requestHeaders] = await Promise.all([params, headers()]);
   // The link's open state and the session signature depend on the clock.
   await io();
-  const [page, outNow, look, shown, hearMore, optedOut] = await Promise.all([
+  const [page, outNow, look, shown, hearMore, optedOut, poolLine] = await Promise.all([
     loadListeningPage(token, requestHeaders),
     loadOutNowPage(token, requestHeaders),
     lookOfListenToken(token),
     pageOfListenToken(token),
     catalogOfListenToken(token),
     hasOptedOut(token),
+    poolLineOfListenToken(token),
   ]);
   if (outNow) {
     return (
@@ -178,6 +180,7 @@ async function Listening({ params }: Pick<PageProps<"/l/[token]">, "params">) {
                   : null
               }
             />
+            {poolLine && page.feedback && !page.artistPreview && !optedOut ? <PoolLine /> : null}
           </ListenSection>
         </PageWordsProvider>
       </ListenVisit>
@@ -196,6 +199,23 @@ async function Listening({ params }: Pick<PageProps<"/l/[token]">, "params">) {
         optedOutOf={optedOut ? { artist: profileName } : null}
       />
     </ListenShell>
+  );
+}
+
+/** For somebody who answered. Its address says nothing about them, the artist or the link. */
+async function PoolLine() {
+  const t = await getTranslations("listen");
+  return (
+    <a
+      href="/sign-up/listener"
+      target="_blank"
+      rel="noopener noreferrer"
+      referrerPolicy="no-referrer"
+      className="tap-room self-start text-sm underline underline-offset-4 hover:text-primary-ink"
+    >
+      {t("poolLine")}
+      <span className="sr-only"> {t("outNow.opensNewTab")}</span>
+    </a>
   );
 }
 

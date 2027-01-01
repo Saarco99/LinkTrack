@@ -1,0 +1,1 @@
+ALTER TABLE "workspace" ADD COLUMN "pool_line" boolean DEFAULT true NOT NULL;
