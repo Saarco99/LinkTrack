@@ -20,6 +20,7 @@ import {
 import { uploadPath } from "@/server/storage/uploads";
 import { counted, unavailableResponse } from "./listening-media";
 import { poolBlockReason } from "./listeners";
+import { openAnswers } from "./open-answers";
 import { openEntry, today, tooMany } from "./pool";
 import { isMissing } from "./pool-files";
 import { audioResponse, filePartResponse } from "./track-audio";
@@ -104,25 +105,8 @@ async function addPoolBytes(
     });
 }
 
-/**
- * Answers one listener has open. Bytes are added up when an answer ends, so
- * many at once would all pass the day's limit.
- */
-const openAnswers = processState("pool-open-answers", () => new Map<string, number>());
 /** A browser opens a second one while it jumps, and somebody may have two devices. */
-const OPEN_ANSWERS_EACH = 6;
-
-/** Takes a place for one more answer, and gives back what frees it; null when all are taken. */
-function takePlace(userId: string): (() => void) | null {
-  const open = openAnswers.get(userId) ?? 0;
-  if (open >= OPEN_ANSWERS_EACH) return null;
-  openAnswers.set(userId, open + 1);
-  return () => {
-    const left = (openAnswers.get(userId) ?? 1) - 1;
-    if (left > 0) openAnswers.set(userId, left);
-    else openAnswers.delete(userId);
-  };
-}
+const takePlace = openAnswers("pool-open-answers", 6);
 
 /** Where the shorts that were cut lately lie in their files, which never change. */
 const cutPlaces = processState(
@@ -161,17 +145,22 @@ async function cutShort(entry: OpenEntry, range: string | null): Promise<Respons
 type OpenEntry = NonNullable<Awaited<ReturnType<typeof openEntry>>>;
 type Send = (range: string | null) => Promise<Response | null>;
 
-/** The file with this version, or null when there is none: another one took its place. */
-function soundOf(entry: OpenEntry, isShort: boolean, version: string): Send | null {
-  const file = (storageKey: string): Send => {
-    return (range) => audioResponse({ storageKey, contentType: AUDIO_CONTENT_TYPES.mp3 }, range);
-  };
-  const { audioId, clipKey, copyKey } = entry;
-  if (isShort) {
-    const { startSeconds } = clipWindow(entry.clipStart, entry.durationMs);
-    if (version === cutVersion(startSeconds, audioId)) return (range) => cutShort(entry, range);
-    return clipKey !== null && version === entry.clipVersion ? file(clipKey) : null;
-  }
+const file =
+  (storageKey: string): Send =>
+  (range) =>
+    audioResponse({ storageKey, contentType: AUDIO_CONTENT_TYPES.mp3 }, range);
+
+/** The short with this version, or null when there is none: another one took its place. */
+export function shortOf(entry: OpenEntry, version: string): Send | null {
+  const { audioId, clipKey } = entry;
+  const { startSeconds } = clipWindow(entry.clipStart, entry.durationMs);
+  if (version === cutVersion(startSeconds, audioId)) return (range) => cutShort(entry, range);
+  return clipKey !== null && version === entry.clipVersion ? file(clipKey) : null;
+}
+
+/** The same for the whole track. */
+function fullOf(entry: OpenEntry, version: string): Send | null {
+  const { audioId, copyKey } = entry;
   if (version === uploadVersion(audioId)) {
     return entry.oldFileKept ? file(entry.streamKey ?? entry.storageKey) : null;
   }
@@ -216,7 +205,7 @@ export async function streamPoolAudio(input: {
     if (!entry) return unavailableResponse();
     const { workspaceId } = entry;
     // The rest of one file must never come out of another one.
-    const send = soundOf(entry, isShort, version);
+    const send = (isShort ? shortOf : fullOf)(entry, version);
     if (!send) return unavailableResponse();
     const [isTooMuch, access] = await Promise.all([
       isTooMuchToday(entryId, userId),

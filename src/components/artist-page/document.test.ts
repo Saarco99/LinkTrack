@@ -62,6 +62,12 @@ const view: ArtistPageView = {
     },
     { id: "p4", kind: "text", title: "Hello", text: "One line\nand another" },
     { id: "p5", kind: "booking", title: "Bookings" },
+    {
+      id: "p6",
+      kind: "listen",
+      title: "Hear it",
+      tracks: [{ id: "t1", title: "Slow Tide", sound: "/@nova.lights/sound/t1?v=1", seconds: 45 }],
+    },
   ],
 };
 const page = (changes: Partial<ArtistPageView> = {}, options = {}) =>
@@ -193,8 +199,30 @@ describe("artistPageDocument", () => {
     expect(page()).toContain('property="og:description" content="Late night music');
   });
 
+  it("tells visitors that it counts them, and the preview counts nobody", () => {
+    const preview = pageBody({ view, texts, now, booking: null }).toString();
+    for (const shown of [page(), preview]) expect(shown).toContain("are counted, without cookies");
+    expect(page()).toContain('data-visit="/@nova.lights/visit"');
+    expect(preview).not.toContain("/visit");
+  });
+
   it("has its only script outside the part that the preview in the editor shows", () => {
     expect(page()).toContain("<script");
     expect(pageBody({ view, texts, now, booking: null }).toString()).not.toContain("<script");
+  });
+
+  it("has a player that loads nothing by itself, and needs a script", () => {
+    const shown = page();
+    expect(shown).toContain('aria-label="Play Slow Tide"');
+    expect(shown).toContain('data-sound="/@nova.lights/sound/t1?v=1"');
+    expect(shown).toContain('data-heard="/@nova.lights/heard/t1"');
+    expect(shown).toContain("0:45");
+    expect(shown).not.toMatch(/<(?:audio|source)|preload="(?:auto|metadata)"/);
+    expect(shown).toMatch(/<noscript\s*><style nonce="abc123">\s*\.hear\{display:none\}/);
+    expect(shown).toContain("Visits and plays are counted");
+
+    const silent = page({ parts: view.parts.filter((part) => part.kind !== "listen") });
+    expect(silent).not.toMatch(/noscript|new Audio|plays are counted/);
+    expect(silent).toContain("Visits are counted");
   });
 });

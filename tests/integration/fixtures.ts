@@ -7,6 +7,7 @@ import { db } from "@/server/db/client";
 import { pgErrorCode } from "@/server/db/errors";
 import {
   artistPage,
+  artistPageDay,
   artistPageAddress,
   artistPagePart,
   artistPageReport,
@@ -225,6 +226,7 @@ export async function createFullTree(workspaceId: string) {
     .insert(artistPagePart)
     .values({ workspaceId, kind: "text", position: 0, note: "Fictional words" });
   await database.insert(artistPageReport).values({ workspaceId, reason: "other", words: "Why" });
+  await database.insert(artistPageDay).values({ workspaceId, day: "2026-06-01", visitors: 3 });
   await database.insert(listeningLook).values({
     workspaceId,
     accent: "#5ad1ff",

@@ -16,6 +16,14 @@ export interface PageTexts {
   made: string;
   privacy: string;
   report: string;
+  /** That visits are counted, and how. */
+  counted: string;
+  /** The same on a page that plays something. */
+  countedPlays: string;
+  play: (title: string) => string;
+  pause: (title: string) => string;
+  /** When the sound of a track did not come. */
+  noSound: string;
   share: string;
   /** After the address was copied, where a browser has no window to share. */
   copied: string;
@@ -58,6 +66,11 @@ export function pageTextsOf(t: Translate, locale: string): PageTexts {
     made: t("made"),
     privacy: t("privacy"),
     report: t("report"),
+    counted: t("counted"),
+    countedPlays: t("countedPlays"),
+    play: (title) => t("play", { title }),
+    pause: (title) => t("pause", { title }),
+    noSound: t("noSound"),
     share: t("share"),
     copied: t("copied"),
   };

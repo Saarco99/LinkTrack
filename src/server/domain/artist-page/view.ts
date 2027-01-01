@@ -21,6 +21,15 @@ export const pagePath = (address: string): string => `/@${address}`;
 /** Where a visitor says that something is wrong with the page. */
 export const reportPath = (address: string): string => `${pagePath(address)}/report`;
 
+/** Where the page says that somebody looked at it. */
+export const visitPath = (address: string): string => `${pagePath(address)}/visit`;
+
+/** Where the short of a track is heard from, and where the page says that somebody heard it. */
+export const soundPath = (address: string, entryId: string, version: string): string =>
+  `${pagePath(address)}/sound/${entryId}?v=${version}`;
+export const heardPath = (address: string, entryId: string): string =>
+  `${pagePath(address)}/heard/${entryId}`;
+
 /** The profile links that may be on a public page, as on listening pages. */
 export const publicProfiles = (
   links: Partial<Record<ProfileLinkName, string>>,

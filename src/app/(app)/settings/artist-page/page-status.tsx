@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
+import type { PageNumbers } from "@/server/domain/artist-page/numbers";
 
 async function copy(text: string): Promise<boolean> {
   try {
@@ -20,6 +21,8 @@ export function PageStatus({
   isOn,
   takenDownReason,
   url,
+  numbers,
+  playsSomething,
   mustConfirm,
   pending,
   disabled,
@@ -29,6 +32,9 @@ export function PageStatus({
   /** Why an admin took the page down; null for every other page. */
   takenDownReason: string | null;
   url: string;
+  numbers: PageNumbers;
+  /** There is something to hear on it. */
+  playsSomething: boolean;
   /** The artist has to confirm the address of their account first. */
   mustConfirm: boolean;
   pending: boolean;
@@ -143,6 +149,38 @@ export function PageStatus({
       <p role="status" className="text-sm empty:hidden">
         {copied && isOn ? t(copied) : null}
       </p>
+      {isOn || numbers.visitors.month > 0 ? (
+        <div className="flex w-full flex-col gap-4 border-t pt-4">
+          <div className="grid gap-4 min-[22.5rem]:grid-cols-2">
+            <Numbers heading={t("visitors")} number={numbers.visitors} />
+            {playsSomething || numbers.plays.month > 0 ? (
+              <Numbers heading={t("plays")} number={numbers.plays} />
+            ) : null}
+          </div>
+          <p className="max-w-prose text-sm text-muted-foreground">
+            {t("visitorsHint")}
+            {playsSomething ? ` ${t("playsHint")}` : null}
+          </p>
+        </div>
+      ) : null}
     </section>
+  );
+}
+
+function Numbers({ heading, number }: { heading: string; number: PageNumbers["visitors"] }) {
+  const t = useTranslations("artistPage.status");
+  const format = useFormatter();
+  return (
+    <div className="flex flex-col gap-2">
+      <h3 className="font-pixel text-base">{heading}</h3>
+      <dl className="flex flex-wrap gap-x-8 gap-y-2">
+        {(["today", "month"] as const).map((span) => (
+          <div key={span} className="flex flex-col-reverse">
+            <dt className="text-sm text-muted-foreground">{t(`numbersIn.${span}`)}</dt>
+            <dd className="font-pixel text-2xl tabular-nums">{format.number(number[span])}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
   );
 }

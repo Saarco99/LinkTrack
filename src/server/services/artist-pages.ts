@@ -14,6 +14,7 @@ import {
   type FoundArtistPage,
   type StoredPagePart,
 } from "@/server/repositories/artist-pages";
+import { listListenTracks } from "./artist-page-tracks";
 import { serveArtwork } from "./listening-media";
 import { publicImageResponse } from "./public-image";
 
@@ -44,7 +45,13 @@ async function readPage(
 ): Promise<OpenedPage> {
   const { workspaceId, address, timeZone, look, accent } = found;
   const { now, listed, pictures } = options;
-  const parts = await listPageParts(workspaceId, { timeZone, now });
+  const stored = await listPageParts(workspaceId, { timeZone, now });
+  const heard = stored.some((part) => part.kind === "listen")
+    ? (await listListenTracks(workspaceId, { address, timeZone, now })).flatMap(
+        (track) => track.heard ?? [],
+      )
+    : [];
+  const parts = stored.map((part) => (part.kind === "listen" ? { ...part, heard } : part));
   return {
     page: {
       kind: "page",
@@ -111,6 +118,21 @@ export async function findArtistPage(
 ): Promise<PublicPage | { kind: "moved"; address: string } | null> {
   const opened = await openPage(address, now);
   return opened && "page" in opened ? opened.page : opened;
+}
+
+/** Whether visitors hear this track on the page at this moment. */
+export async function isHeardOn(
+  address: string,
+  entryId: string,
+  now = new Date(),
+): Promise<boolean> {
+  const page = await findArtistPage(address, now);
+  return (
+    page?.kind === "page" &&
+    page.view.parts.some(
+      (part) => part.kind === "listen" && part.tracks.some((track) => track.id === entryId),
+    )
+  );
 }
 
 /** A part that is on the page now, with what the server knows of it. */

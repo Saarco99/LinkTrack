@@ -8,7 +8,7 @@ import { PageTitle } from "@/components/page-title";
 import { PendingButton } from "@/components/pending-button";
 import { PageLoading } from "@/components/pixel/page-loading";
 import { env } from "@/lib/env";
-import { requireMember } from "@/server/auth/session";
+import { poolIsThereForSignedIn, requireMember } from "@/server/auth/session";
 import { pagePath } from "@/server/domain/artist-page/view";
 import { lowestPlanWith } from "@/server/domain/plans";
 import {
@@ -83,6 +83,7 @@ async function ArtistPageContent() {
           site={{ host, pageUrl: origin + pagePath(editor.page.address) }}
           mustConfirm={mustConfirmEmail(user)}
           addressChoice={addressChoice}
+          canPlayShorts={await poolIsThereForSignedIn(user)}
         />
       </StepGuardProvider>
     </>

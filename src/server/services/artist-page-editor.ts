@@ -6,11 +6,13 @@ import {
   draftOf,
   partPictureLimits,
   type EditorTrack,
+  type ListenTrack,
   type PageInput,
   type PartDraft,
 } from "@/server/domain/artist-page/editor";
 import { shortLine } from "@/server/domain/artist-page/looks";
 import { addressFromName } from "@/server/domain/artist-page/made-address";
+import type { PageNumbers } from "@/server/domain/artist-page/numbers";
 import { publicProfiles, type ArtistPageView } from "@/server/domain/artist-page/view";
 import {
   artistPicturePath,
@@ -34,10 +36,12 @@ import {
   isAddressFree,
   listPageParts,
   mayHaveArtistPage,
+  readPageNumbers,
 } from "@/server/repositories/artist-pages";
 import { getArtistPictureId } from "@/server/repositories/artist-picture";
 import { getArtistProfile } from "@/server/repositories/artist-profile";
 import { newStorageKey, writeUpload } from "@/server/storage/uploads";
+import { listListenTracks } from "./artist-page-tracks";
 import { hasBenefit } from "./plans";
 import { publicImageResponse, removeImageFile } from "./public-image";
 import { systemMailAccount } from "./system-mail";
@@ -61,6 +65,9 @@ export interface PageEditorData {
   };
   /** The day on the artist's clock. */
   today: string;
+  numbers: PageNumbers;
+  /** The artist's tracks that have a short, and whether the page plays it. */
+  listenTracks: ListenTrack[];
 }
 
 export async function loadPageEditor(
@@ -70,10 +77,13 @@ export async function loadPageEditor(
   const page = await getEditablePage(workspaceId);
   if (!page) return null;
   const { timeZone } = page;
-  const [parts, profile, pictureId] = await Promise.all([
+  const today = localDateIn(now, timeZone);
+  const [parts, profile, pictureId, numbers, listenTracks] = await Promise.all([
     listPageParts(workspaceId, { timeZone, now }),
     getArtistProfile(workspaceId),
     getArtistPictureId(workspaceId),
+    readPageNumbers(workspaceId, today),
+    listListenTracks(workspaceId, { address: page.address, timeZone, now }),
   ]);
   const tracks = await listEditorTracks(workspaceId, {
     onPage: parts.flatMap((part) => part.trackId ?? []),
@@ -94,7 +104,9 @@ export async function loadPageEditor(
       picture: pictureId && artistPicturePath(pictureId),
       profiles: publicProfiles(profile?.links ?? {}),
     },
-    today: localDateIn(now, timeZone),
+    today,
+    numbers,
+    listenTracks,
   };
 }
 

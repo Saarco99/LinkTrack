@@ -26,6 +26,7 @@ const part = (values: Partial<PagePart>): PagePart => ({
   shows: [],
   picture: null,
   track: null,
+  heard: [],
   ...values,
 });
 const track = (values: Partial<PartTrack> = {}): PartTrack => ({
@@ -173,5 +174,14 @@ describe("shownParts", () => {
 
   it("lets one link stand out", () => {
     expect(shownOf(part({ standsOut: true }))).toMatchObject([{ kind: "link", standsOut: true }]);
+  });
+
+  it("has a player only while there is something to hear", () => {
+    const heard = [{ id: "t1", title: "Night Drive", sound: "/@nova/sound/t1?v=1", seconds: 45 }];
+    const player = { kind: "listen", title: "Listen", url: null } as const;
+    expect(shownParts([part({ ...player, heard })], { today: TODAY, now: NOW })).toEqual([
+      { id: "1", kind: "listen", title: "Listen", tracks: heard },
+    ]);
+    expect(shownParts([part(player)], { today: TODAY, now: NOW })).toEqual([]);
   });
 });

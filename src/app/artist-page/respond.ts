@@ -18,7 +18,7 @@ const NOINDEX = { "X-Robots-Tag": "noindex, nofollow, noarchive" };
 
 function htmlResponse(
   write: (nonce: string) => string,
-  init: { status: number; headers?: Record<string, string> },
+  init: { status: number; headers?: Record<string, string>; hasSound?: boolean },
 ): Response {
   const nonce = randomBytes(16).toString("base64");
   return new Response(write(nonce), {
@@ -27,7 +27,7 @@ function htmlResponse(
       ...ARTIST_PAGE_HEADERS,
       ...init.headers,
       "Content-Type": "text/html; charset=utf-8",
-      "Content-Security-Policy": artistPageCsp(nonce),
+      "Content-Security-Policy": artistPageCsp(nonce, init),
     },
   });
 }
@@ -54,6 +54,7 @@ export async function pageResponse(
       }),
     {
       status: 200,
+      hasSound: page.view.parts.some((part) => part.kind === "listen"),
       headers: {
         ...(page.listed ? {} : NOINDEX),
         ...(booking ? { ...NOINDEX, "Cache-Control": "no-store" } : {}),

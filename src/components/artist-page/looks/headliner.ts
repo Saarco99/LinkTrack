@@ -5,6 +5,7 @@ import { html, type Child, type Html } from "../html";
 import { ARROW } from "../icons";
 import {
   bookingPath,
+  countedNote,
   cover,
   mailto,
   own,
@@ -13,6 +14,7 @@ import {
   shopButtons,
   showList,
   small,
+  soundList,
   type LookDesign,
   type PageContext,
 } from "./shared";
@@ -53,6 +55,11 @@ function part(one: ShownPart, context: PageContext): Html {
         ${one.title ? html`<h2>${own(one.title)}</h2>` : null}
         <p class="words">${own(one.text)}</p>
       </section>`;
+    case "listen":
+      return html`<section class="hear">
+        <h2>${own(one.title)}</h2>
+        ${soundList(one, context)}
+      </section>`;
     case "booking":
       return booking?.partId === one.id
         ? html`<a class="lk bare" id="booking" href="${mailto(booking.email)}"
@@ -82,11 +89,14 @@ export const headliner: LookDesign = {
     </header>`;
   },
   part,
-  footer: ({ view, texts }) =>
-    html`<footer class="made">
+  footer: (context) => {
+    const { view, texts } = context;
+    return html`<footer class="made">
       <a href="/">${texts.made}</a><a href="/privacy">${texts.privacy}</a
       ><a href="${reportPath(view.address)}" rel="nofollow">${texts.report}</a>
-    </footer>`,
+      <p>${countedNote(context)}</p>
+    </footer>`;
+  },
   variables: ({ name }) => nameSize(name),
   css: `
 .head{position:relative;display:grid;min-height:min(146cqw,760px);align-content:end;padding:28px 20px 4px}
@@ -122,6 +132,8 @@ export const headliner: LookDesign = {
 .shows time small{font:500 14px/1.3 "Instrument Sans",system-ui,sans-serif}
 .shows u{border-radius:4px;background:var(--accent);color:var(--on-accent)}
 .say h2+p{margin-top:6px}
+.hear{--sound:var(--btn);--round:4px}
+.hear h2{margin-bottom:10px}
 .pg .made{gap:18px;padding:18px 20px 24px;opacity:.72}
 @container(min-width:900px){
 .list{max-width:660px;padding-top:30px}

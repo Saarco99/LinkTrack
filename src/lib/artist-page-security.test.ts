@@ -8,6 +8,9 @@ describe("artistPageRoute", () => {
     ["/@nova/picture/1", "/artist-page/nova/picture/1"],
     ["/@nova/card", "/artist-page/nova/card"],
     ["/@nova/report", "/artist-page/nova/report"],
+    ["/@nova/visit", "/artist-page/nova/visit"],
+    ["/@nova/sound/1", "/artist-page/nova/sound/1"],
+    ["/@nova/heard/1", "/artist-page/nova/heard/1"],
   ])("leads %s to %s", (path, route) => {
     expect(artistPageRoute(path)).toBe(route);
   });
@@ -26,6 +29,8 @@ describe("artistPageRoute", () => {
     "/@nova/picture/1/more",
     "/@nova/picture",
     "/@nova/card/1",
+    "/@nova/sound",
+    "/@nova/sound/1/2",
     "/@nova/report/../../dashboard",
     "/@nova/Booking/1",
   ])("finds nobody at %s", (path) => {
@@ -42,6 +47,10 @@ describe("artistPageRouteKind", () => {
     ["HEAD", "/@nova", "page"],
     ["GET", "/@nova/picture/1", "media"],
     ["POST", "/@nova/booking/1", "action"],
+    ["POST", "/@nova/visit", "beacon"],
+    ["GET", "/@nova/visit", "page"],
+    ["GET", "/@nova/sound/1", "media"],
+    ["POST", "/@nova/heard/1", "beacon"],
     ["GET", "/@nova/card", "action"],
     ["GET", "/@card", "page"],
     ["GET", "/@nova/booking/1", "page"],
@@ -54,6 +63,7 @@ describe("artistPageCsp", () => {
   it("names no other host and nothing unsafe", () => {
     const csp = artistPageCsp("abc");
     expect(csp).toContain("default-src 'none'");
-    expect(csp).not.toMatch(/https?:|unsafe|\*|data:/);
+    expect(csp).not.toMatch(/https?:|unsafe|\*|data:|media-src/);
+    expect(artistPageCsp("abc", { hasSound: true })).toContain("media-src 'self'");
   });
 });

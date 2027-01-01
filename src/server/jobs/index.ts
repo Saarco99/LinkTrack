@@ -4,7 +4,7 @@ import type { MarkingTool } from "@/server/audio/marking-tool";
 import { flacPacker } from "@/server/audio/flac-packer";
 import { findClipEncoder } from "@/server/audio/clip-encoder";
 import { findStreamEncoder, POOL_KBITS } from "@/server/audio/stream-encoder";
-import { deleteExpiredAddresses } from "@/server/repositories/artist-pages";
+import { deleteExpiredAddresses, deleteOldPageDays } from "@/server/repositories/artist-pages";
 import { deleteOldPageReports } from "@/server/services/artist-page-reports";
 import { listReplyAccounts } from "@/server/repositories/replies";
 import { listAccountsWithWork } from "@/server/repositories/sending";
@@ -174,6 +174,7 @@ export async function registerJobs(boss: PgBoss, deps: JobDeps): Promise<void> {
         // Nothing to do with the pool: this is the job that tidies every hour.
         await deleteExpiredAddresses(new Date());
         await deleteOldPageReports(new Date());
+        await deleteOldPageDays(new Date());
         await tidyPoolListens();
       },
       workOut: workOutPoolChart,

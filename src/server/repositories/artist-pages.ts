@@ -7,6 +7,7 @@ import {
   inArray,
   isNotNull,
   isNull,
+  lt,
   lte,
   ne,
   or,
@@ -18,6 +19,7 @@ import { db } from "@/server/db/client";
 import {
   artistPage,
   artistPageAddress,
+  artistPageDay,
   artistPagePart,
   artistPicture,
   artistProfile,
@@ -32,6 +34,7 @@ import { PLATFORM_ADMIN_ROLE } from "@/server/domain/admin-access";
 import { ADDRESSES_A_PAGE, heldSince } from "@/server/domain/artist-page/address";
 import { DEFAULT_ACCENT, type PageLook } from "@/server/domain/artist-page/looks";
 import type { ArtistPageMode } from "@/server/domain/artist-page/mode";
+import type { PageNumbers } from "@/server/domain/artist-page/numbers";
 import { showsSchema, trackIsOut, type PagePart } from "@/server/domain/artist-page/parts";
 import type { HexColor } from "@/server/domain/color";
 import { releaseButtonName } from "@/server/domain/release-day";
@@ -198,6 +201,7 @@ export async function listPageParts(
       email: part.email,
       shows: showsSchema.parse(part.shows),
       picture: null,
+      heard: [],
       trackId: part.trackId,
       track: of && {
         title: reportTrackName(of),
@@ -304,4 +308,59 @@ export async function deleteExpiredAddresses(now: Date): Promise<void> {
   await db()
     .delete(artistPageAddress)
     .where(lte(artistPageAddress.replacedAt, heldSince(now)));
+}
+
+type PageDayNumbers = Pick<typeof artistPageDay.$inferInsert, "visitors" | "plays" | "soundBytes">;
+
+/** Adds to the numbers of a day on the artist's clock. */
+export async function addToPageDay(
+  workspaceId: string,
+  day: string,
+  { visitors = 0, plays = 0, soundBytes = 0 }: PageDayNumbers,
+): Promise<void> {
+  await db()
+    .insert(artistPageDay)
+    .values({ workspaceId, day, visitors, plays, soundBytes })
+    .onConflictDoUpdate({
+      target: [artistPageDay.workspaceId, artistPageDay.day],
+      set: {
+        visitors: sql`${artistPageDay.visitors} + excluded.visitors`,
+        plays: sql`${artistPageDay.plays} + excluded.plays`,
+        soundBytes: sql`${artistPageDay.soundBytes} + excluded.sound_bytes`,
+      },
+    });
+}
+
+/** What the sound of a page weighed on a day. */
+export async function readPageSoundBytes(workspaceId: string, day: string): Promise<number> {
+  const [row] = await db()
+    .select({ bytes: artistPageDay.soundBytes })
+    .from(artistPageDay)
+    .where(and(eq(artistPageDay.workspaceId, workspaceId), eq(artistPageDay.day, day)));
+  return row?.bytes ?? 0;
+}
+
+/** How many came, and how often they heard something. `today` is the day on the artist's clock. */
+export async function readPageNumbers(workspaceId: string, today: string): Promise<PageNumbers> {
+  const sum = (of: "visitors" | "plays", days: number) =>
+    sql<number>`coalesce(sum(${artistPageDay[of]}) filter (where ${artistPageDay.day} > ${today}::date - ${days}::int), 0)`.mapWith(
+      Number,
+    );
+  const both = (of: "visitors" | "plays") => ({ today: sum(of, 1), month: sum(of, 28) });
+  const [row] = await db()
+    .select({ visitors: both("visitors"), plays: both("plays") })
+    .from(artistPageDay)
+    .where(and(eq(artistPageDay.workspaceId, workspaceId), lte(artistPageDay.day, today)));
+  const none = { today: 0, month: 0 };
+  return row ?? { visitors: none, plays: none };
+}
+
+/** A year to compare with, and a month more. */
+const PAGE_DAYS_KEPT = 400;
+
+export async function deleteOldPageDays(now: Date): Promise<void> {
+  const last = new Date(now.getTime() - PAGE_DAYS_KEPT * 24 * 60 * 60 * 1000);
+  await db()
+    .delete(artistPageDay)
+    .where(lt(artistPageDay.day, last.toISOString().slice(0, 10)));
 }

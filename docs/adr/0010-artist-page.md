@@ -26,13 +26,13 @@ Next.js gives folders that start with `@` a meaning of its own (parallel routes)
 ### 2. What is on it
 
 - Name, picture, a line or two and the profile icons come from the artist's profile. They are kept in one place only. Of a long bio the page shows the beginning.
-- Parts, in the artist's order: a **link**, a **release**, **shows**, a **text**, an address for **bookings**. Each can be off, or be there between two days on the artist's clock. One link may stand out.
+- Parts, in the artist's order: a **link**, a **release**, **shows**, a **text**, an address for **bookings**, and **listen**, which plays shorts. Each can be off, or be there between two days on the artist's clock. One link may stand out.
 - **Shows** have a day and no hour or time zone: it is the day at the place of the show. A date is there until that day is over everywhere on Earth, which is 12:00 UTC of the next one. A list without a coming date is not shown.
 - **Bookings** is a button. The address is not in the page, only in the answer to the press, because programs collect addresses from pages.
 
 ### 3. Unreleased music cannot get there
 
-A release on the page is a pointer to a track and holds no title, cover or shop of its own. All of it is read from the track at every view, and only when the track is marked as released, is not archived, is not sample data, and its release date, if it has one, has come on the artist's clock. When the artist takes a release back, it is gone from the page and its cover answers "not found" at the next request. The unreleased title is in no page source, and the server writes it in no log. There is no audio on the page.
+A release on the page is a pointer to a track and holds no title, cover or shop of its own. All of it is read from the track at every view, and only when the track is marked as released, is not archived, is not sample data, and its release date, if it has one, has come on the artist's clock. When the artist takes a release back, it is gone from the page and its cover answers "not found" at the next request. The unreleased title is in no page source, and the server writes it in no log. What the page plays follows the same rule (section 11).
 
 An EP or album (`release`) has no state of its own yet that says it is out, so only tracks can be on the page for now.
 
@@ -83,7 +83,27 @@ The same function makes the preview in the editor, so the artist sees exactly wh
 - **Share** is a button in the corner of the page. It opens the phone's own window; where there is none it copies the address, and where that is not allowed it shows it. It is hidden until its script runs, so nobody without JavaScript sees a button that does nothing. The preview in the editor runs no script and does not have it.
 - **The QR code** is in the editor under Address, as a PNG of 2,000 pixels and as SVG for print, made with `uqr`, which two-step sign-in uses already. It holds the address and nothing else, no count and no detour, so it works for as long as the address does: for 90 days after a change, which the editor says beside it. A test reads the code with a reader of its own.
 
-### 10. The setting
+### 10. How many people came
+
+- **Numbers of a day for each page**, in `artist_page_day`: how many visitors it had, on the artist's clock, and how much it played (section 11). Nothing in the database says who, when or from where. A row goes after 400 days, and with the workspace.
+- **A visitor is a browser that had the page in sight for a second, once a day.** The page says so itself, with a request to `/@name/visit`, so a preview in a chat is none, and neither is a page that opened in the background. Programs that give their name are left out with the list that listening pages use. Without JavaScript nobody is counted.
+- **To count somebody once, the server remembers them for the day, in memory and nowhere else**: a code made of the address on the internet, the browser's name and a random key that each page has for one day (`src/server/domain/artist-page/visitors.ts`). When the day is over, key and codes are dropped, at the latest an hour later. After a restart somebody can be counted twice that day; a stored code would prevent that, and would be something about a person.
+- **It is not exactly people, and the editor says so.** Two people with the same browser behind one Wi-Fi are one visitor, a phone that changes the network is two, and somebody who comes on three days is three over a month.
+- The artist is not counted in a browser where they are signed in. That is the only cookie anybody looks at, and the page sets none.
+- **Made-up visitors fill nothing.** One address on the internet can be 50 browsers on a page and day, a page 20,000, all pages together 200,000. Past that nobody new is counted that day. Another site cannot send visits, and every request gets the same empty answer, whether the page exists, is off or was taken down.
+- Every page has one line that says that visits are counted, and plays where there are any.
+
+### 11. Listen: shorts of what is out
+
+- **The part plays the 45 seconds that the artist chose for the track pool, and never the whole track.** So nothing new is uploaded, cut or chosen, and the sound of a whole track has no address on the page. The artist adds the part like any other; it is never there by itself, there is one at most, and no plan is needed for it.
+- **A track plays only while three things are true**: it is out (section 3), it can be heard in the pool, and it carries the name of the artist's profile. An artist may use another name that nobody should connect with them, and then the page must not do it. All three are asked at every view and again for every piece of sound, and every two seconds while one goes out (`src/server/services/artist-page-tracks.ts`). The editor names the tracks that visitors hear and those that are missing, with the reason. Without a track the part is not on the page.
+- The list is not stored: a track that goes into the pool later is on the page then, which the editor says beside the part. Somebody who wants one track only can leave the part out and link to it.
+- **Every refusal is the same "not found"**, as for pictures: a page that is off, a part that is off, a track of somebody else, a start that was moved. The address of a sound has the version of its file, so a page that was open for long never mixes two files.
+- **Nothing loads before a press**, and one track plays at a time. `media-src 'self'` is in the CSP only on pages with the part. Without JavaScript the part is not shown, and everything else works.
+- **A page sends at most 5 GB of sound a day**, more than 2,800 shorts, because the traffic costs money. Then the page says that it did not play. The artist's storage and plan have nothing to do with it. One address on the internet can have 12 answers open.
+- **A play is more than 5 seconds that were really heard**, once a day for each visitor and track, counted like visitors in section 10 and shown beside them. Plays here are not in the pool's numbers, in its Top 10 or in the artist's results there, because nobody knows who it was.
+
+### 12. The setting
 
 `ARTIST_PAGES`: `testers` (default), `off`, `open`. `testers` is for trying it on the live server: only workspaces with a platform admin or somebody from Admin → Testers among the members can have a page, and search engines are told not to list it. Nobody is on that list at first, and an address counts only once its account confirmed it. While it is off, `/@name` is an address like any other that does not exist, and no menu speaks of it. Until #426 the default was `off`, and `testers` was called `admins` and had no list; the old name still works.
 
@@ -92,7 +112,7 @@ The same function makes the preview in the editor, so the artist sees exactly wh
 - LinkTrack is now a place where strangers can read what somebody typed. Before `open`, the published privacy page and terms have to cover that, and somebody has to look at the reports, because LinkTrack sends no email about a new one.
 - HTML of our own has no React and no components of the app. The looks do not follow the themes of the app, which is right for a page that belongs to the artist.
 - The photo is the artist's picture of 512 pixels. It is sharp in "Classic" and on a phone, and soft in "Headliner" on a large screen. A larger original needs a change of the picture upload.
-- Later, each in an issue of its own: a player, numbers, more looks, sitemap entries.
+- Later, each in an issue of its own: more numbers, more looks, sitemap entries.
 
 ## Alternatives considered
 

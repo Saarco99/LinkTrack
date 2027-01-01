@@ -15,6 +15,7 @@ const KIND_ICONS: Record<PartKind, PixelIconName> = {
   shows: "clock",
   text: "bars",
   booking: "mail",
+  listen: "headphones",
 };
 
 /** A part as one line of the list. */
@@ -226,7 +227,16 @@ export function PartList({
 }
 
 /** "Add to your page", and the kinds of parts once it is pressed. */
-export function AddPart({ count, onAdd }: { count: number; onAdd: (kind: PartKind) => void }) {
+export function AddPart({
+  count,
+  hides,
+  onAdd,
+}: {
+  count: number;
+  /** The kinds that are not offered now. */
+  hides: PartKind[];
+  onAdd: (kind: PartKind) => void;
+}) {
   const t = useTranslations("artistPage.parts");
   const kinds = useTranslations("artistPage.kinds");
   const [isOpen, setIsOpen] = useState(false);
@@ -269,7 +279,7 @@ export function AddPart({ count, onAdd }: { count: number; onAdd: (kind: PartKin
         if (event.key === "Escape") close();
       }}
     >
-      {PART_KINDS.map((kind) => (
+      {PART_KINDS.filter((kind) => !hides.includes(kind)).map((kind) => (
         <button
           key={kind}
           type="button"

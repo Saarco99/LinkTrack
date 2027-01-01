@@ -736,6 +736,20 @@
       "when": 1798820766120,
       "tag": "0104_sent_to_you_address",
       "breakpoints": true
+    },
+    {
+      "idx": 105,
+      "version": "7",
+      "when": 1798825839731,
+      "tag": "0105_artist_page_day",
+      "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "7",
+      "when": 1798825853691,
+      "tag": "0106_artist_page_listen",
+      "breakpoints": true
     }
   ]
 }
