@@ -334,17 +334,19 @@ async function Squares({
   // A chosen day is a calendar date: it is shown as written, in any zone.
   const day = (date: string) =>
     format.dateTime(new Date(`${date}T00:00:00Z`), { dateStyle: "medium", timeZone: "UTC" });
-  const since = choice.since
-    ? format.dateTime(choice.since, { dateStyle: "medium", timeStyle: "short", timeZone })
-    : null;
+  const fullDay = (moment: Date) => format.dateTime(moment, { dateStyle: "long", timeZone });
+  const today = fullDay(now);
+  const since = choice.since ? fullDay(choice.since) : null;
   const covers =
-    period.kind === "since"
-      ? t("squares.covers.since", { date: since ?? "" })
-      : period.kind === "custom"
-        ? period.to === null
-          ? t("squares.covers.since", { date: day(period.from) })
-          : t("squares.covers.between", { from: day(period.from), to: day(period.to) })
-        : t(`squares.periods.${period.kind}`);
+    period.kind === "today"
+      ? t("squares.periods.today", { date: today })
+      : period.kind === "since"
+        ? t("squares.covers.since", { date: since ?? "" })
+        : period.kind === "custom"
+          ? period.to === null
+            ? t("squares.covers.since", { date: day(period.from) })
+            : t("squares.covers.between", { from: day(period.from), to: day(period.to) })
+          : t(`squares.periods.${period.kind}`);
 
   return (
     <section aria-labelledby="squares-heading" className="flex flex-col gap-3">
@@ -356,7 +358,8 @@ async function Squares({
         <SquareControls
           squares={choice.squares}
           period={period.kind}
-          sinceLabel={since}
+          today={today}
+          since={since}
           from={choice.from}
           to={choice.to}
         />

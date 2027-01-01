@@ -37,9 +37,7 @@ test("the first-track guide has one next step and hides after the first sent mes
   await expect(guide.getByText("First: Upload a track")).toHaveCount(2);
   // Nothing was counted yet, so there are no dates or squares to pick.
   await expect(page.getByRole("list", { name: "Your numbers" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Start from today|Choose numbers/ })).toHaveCount(
-    0,
-  );
+  await expect(page.getByRole("button", { name: /Choose numbers/ })).toHaveCount(0);
 
   // A track without audio keeps the first step open, and leads to the audio.
   await query(`insert into track (workspace_id, title) values ($1, 'Silent Tide')`, [workspaceId]);
@@ -103,11 +101,6 @@ test("the artist picks the dates and the squares, and both are remembered", asyn
   await expect(showing).toHaveValue("30d");
   await expect(listened).toContainText("Last 30 days");
 
-  // Start from zero, then everything is still there.
-  await page.getByRole("button", { name: "Start from today" }).click();
-  await expect(listened).toContainText("0");
-  await expect(listened).toContainText("Since");
-  await expect(page.getByText("Nothing was deleted")).toBeVisible();
   await showing.selectOption("All time");
   await expect(listened).toContainText("1");
 
@@ -150,6 +143,72 @@ test("the artist picks the dates and the squares, and both are remembered", asyn
   ).toBe(true);
   await page.getByRole("button", { name: "Back to default" }).click();
   await expect(squares.nth(0)).toContainText("sent");
+});
+
+/** The full date on the artist's clock, and how long ago that day began. */
+async function today(page: Page): Promise<{ date: string; minutes: number }> {
+  return page.evaluate(() => {
+    const now = new Date();
+    const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    return {
+      date: new Intl.DateTimeFormat("en", { dateStyle: "long" }).format(now),
+      minutes: (now.getTime() - midnight.getTime()) / 60_000,
+    };
+  });
+}
+
+test("Today counts from midnight, and an earlier start from the midnight of its day", async ({
+  page,
+}) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  await seedSentDashboard(workspaceId);
+  await page.reload();
+  const listened = square(page, "played it");
+  const showing = page.getByLabel("Showing");
+  const { date, minutes } = await today(page);
+  const playedMinutesAgo = (ago: number) =>
+    query(
+      `update listen_event set created_at = now() - make_interval(secs => $2) where workspace_id = $1`,
+      [workspaceId, ago * 60],
+    );
+
+  // A minute after midnight is today, a minute before it is not.
+  await playedMinutesAgo(Math.max(minutes - 1, 0));
+  await showing.selectOption(`Today, ${date}`);
+  await expect(listened).toContainText(`Today, ${date}`);
+  await expect(listened).toContainText("1");
+  await playedMinutesAgo(minutes + 1);
+  await page.reload();
+  await expect(showing).toHaveValue("today");
+  await expect(listened).toContainText(`Today, ${date}`);
+  await expect(listened).toContainText("0");
+  await expect(page.getByRole("option", { name: /^Since/ })).toHaveCount(0);
+
+  // Someone who pressed "Start from today" when Home had that button keeps their start.
+  await playedMinutesAgo(Math.max(minutes - 1, 0));
+  await query(
+    `update member_preference set home_period = 'since', home_since = now() where workspace_id = $1`,
+    [workspaceId],
+  );
+  await page.reload();
+  await expect(listened).toContainText(`Since ${date}`);
+  await expect(listened).not.toContainText(":");
+  await expect(listened).toContainText("1");
+  await showing.selectOption("All time");
+  await expect(listened).toContainText("All time");
+  await showing.selectOption(`Since ${date}`);
+  await expect(listened).toContainText(`Since ${date}`);
+
+  // On the narrowest phone the long date stays inside the screen.
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+      ),
+      `${width}: nothing sticks out`,
+    ).toBe(true);
+  }
 });
 
 test("the two dates and their button never touch on a phone", async ({ page }) => {

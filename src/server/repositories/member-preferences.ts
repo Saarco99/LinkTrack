@@ -97,11 +97,9 @@ export async function saveHomePeriod(
   now: Date,
 ): Promise<void> {
   const values =
-    input.kind === "restart"
-      ? { homePeriod: "since", homeSince: now }
-      : input.kind === "custom"
-        ? { homePeriod: "custom", homeFrom: input.from, homeTo: input.to }
-        : { homePeriod: input.kind };
+    input.kind === "custom"
+      ? { homePeriod: "custom", homeFrom: input.from, homeTo: input.to }
+      : { homePeriod: input.kind };
   await db()
     .insert(memberPreference)
     .values({ workspaceId, userId, ...values })

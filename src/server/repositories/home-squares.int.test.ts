@@ -21,7 +21,7 @@ import {
   user,
   workspaceMember,
 } from "@/server/db/schema";
-import type { HomeRange } from "@/server/domain/home-squares";
+import { homePeriodRange, type HomeRange } from "@/server/domain/home-squares";
 import { countActivity, type ActivitySquareKey } from "./home";
 import { getHomeSquaresChoice, saveHomePeriod, saveHomeSquares } from "./member-preferences";
 
@@ -128,11 +128,16 @@ describe("countActivity", () => {
     expect(await counts(workspaceId, fromDecember)).toEqual(each(2));
   });
 
-  it("starts at zero from a new start, and loses nothing over all time", async () => {
-    await addListener(workspaceId, campaignId, december);
-    const restart = { from: new Date(december.getTime() + 1), before: null };
-    expect(await counts(workspaceId, restart)).toEqual(each(0));
-    expect(await counts(workspaceId, ALL)).toEqual(each(1));
+  it("has this morning in Today and last night not, on the artist's clock", async () => {
+    // In Auckland 10 December begins at 11:00 UTC on the 9th.
+    await addListener(workspaceId, campaignId, new Date("2026-12-09T10:59:00.000Z"));
+    await addListener(workspaceId, campaignId, new Date("2026-12-09T18:00:00.000Z"));
+    const evening = new Date("2026-12-10T08:00:00.000Z");
+    const today = homePeriodRange({ kind: "today" }, evening, "Pacific/Auckland");
+    expect(await counts(workspaceId, today)).toEqual(each(1));
+    const tomorrow = homePeriodRange({ kind: "today" }, december, "Pacific/Auckland");
+    expect(await counts(workspaceId, tomorrow)).toEqual(each(0));
+    expect(await counts(workspaceId, ALL)).toEqual(each(2));
   });
 
   it("includes the first moment and leaves out the end", async () => {
@@ -230,7 +235,10 @@ describe("a member's Home", () => {
   it("keeps the last start and the last dates while another period shows", async () => {
     const workspaceId = await createWorkspace();
     const memberId = await addMember(workspaceId);
-    await saveHomePeriod(workspaceId, memberId, { kind: "restart" }, november);
+    // From the button "Start from today", which Home had until 2027.
+    await db()
+      .insert(memberPreference)
+      .values({ workspaceId, userId: memberId, homePeriod: "since", homeSince: november });
     const custom = { kind: "custom", from: "2026-12-01", to: "2026-12-24" } as const;
     await saveHomePeriod(workspaceId, memberId, custom, december);
     expect(await getHomeSquaresChoice(workspaceId, memberId)).toMatchObject({
@@ -243,8 +251,11 @@ describe("a member's Home", () => {
       from: "2026-12-01",
       to: "2026-12-24",
     });
-    await saveHomePeriod(workspaceId, memberId, { kind: "restart" }, december);
-    expect((await getHomeSquaresChoice(workspaceId, memberId)).since).toEqual(december);
+    await saveHomePeriod(workspaceId, memberId, { kind: "today" }, december);
+    expect(await getHomeSquaresChoice(workspaceId, memberId)).toMatchObject({
+      period: { kind: "today" },
+      since: november,
+    });
   });
 
   it("leaves the Sent squares alone", async () => {

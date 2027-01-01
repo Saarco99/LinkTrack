@@ -19,7 +19,7 @@ import {
 } from "@/server/domain/home-squares";
 import { saveHomePeriodAction, saveHomeSquaresAction, type HomeSquaresResult } from "./actions";
 
-type Notice = "saved" | "restarted" | "failed" | "dates";
+type Notice = "saved" | "failed" | "dates";
 
 /**
  * The dates and the choice of squares. The dates save as they are picked and
@@ -29,14 +29,17 @@ type Notice = "saved" | "restarted" | "failed" | "dates";
 export function SquareControls({
   squares: savedSquares,
   period: savedPeriod,
-  sinceLabel,
+  today,
+  since,
   from: savedFrom,
   to: savedTo,
 }: {
   squares: readonly HomeSquareKey[];
   period: HomePeriodKind;
-  /** When "Start from today" was last pressed; null when it never was. */
-  sinceLabel: string | null;
+  /** Today's date in full, where the artist is. */
+  today: string;
+  /** The day they once pressed "Start from today", in full; null when they never did. */
+  since: string | null;
   from: string | null;
   to: string | null;
 }) {
@@ -56,7 +59,7 @@ export function SquareControls({
   const [saving, startSaving] = useTransition();
   const period = choosingDates ? "custom" : shownPeriod;
 
-  async function save(action: Promise<HomeSquaresResult>, done: Notice): Promise<boolean> {
+  async function save(action: Promise<HomeSquaresResult>): Promise<boolean> {
     let ok = false;
     try {
       ({ ok } = await action);
@@ -64,16 +67,16 @@ export function SquareControls({
       // A redirect to sign-in is not a failure; a lost connection is.
       unstable_rethrow(error);
     }
-    setNotice(ok ? done : "failed");
+    setNotice(ok ? "saved" : "failed");
     return ok;
   }
 
-  function savePeriod(input: HomePeriodInput, done: Notice = "saved") {
+  function savePeriod(input: HomePeriodInput) {
     setNotice(null);
     if (input.kind !== "custom") setChoosingDates(false);
     startSaving(async () => {
-      showPeriod(input.kind === "restart" ? "since" : input.kind);
-      const ok = await save(saveHomePeriodAction(input), done);
+      showPeriod(input.kind);
+      const ok = await save(saveHomePeriodAction(input));
       if (ok && input.kind === "custom") setChoosingDates(false);
     });
   }
@@ -99,13 +102,11 @@ export function SquareControls({
   function saveSquares(input: readonly HomeSquareKey[] | null) {
     setNotice(null);
     startSaving(async () => {
-      await save(saveHomeSquaresAction(input), "saved");
+      await save(saveHomeSquaresAction(input));
     });
   }
 
-  const kinds = HOME_PERIOD_KINDS.filter(
-    (kind) => kind !== "since" || sinceLabel !== null || period === "since",
-  );
+  const kinds = HOME_PERIOD_KINDS.filter((kind) => kind !== "since" || since !== null);
   const failed = notice === "failed" || notice === "dates";
   const wrongOrder = notice === "dates" && from !== "" && to !== "";
   const fromIsWrong = wrongOrder || (notice === "dates" && from === "");
@@ -121,21 +122,14 @@ export function SquareControls({
         >
           {kinds.map((kind) => (
             <NativeSelectOption key={kind} value={kind}>
-              {kind === "since"
-                ? sinceLabel === null
-                  ? t("restart")
-                  : t("periods.since", { date: sinceLabel })
-                : t(`periods.${kind}`)}
+              {kind === "today"
+                ? t("periods.today", { date: today })
+                : kind === "since"
+                  ? t("periods.since", { date: since ?? "" })
+                  : t(`periods.${kind}`)}
             </NativeSelectOption>
           ))}
         </NativeSelect>
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => savePeriod({ kind: "restart" }, "restarted")}
-        >
-          {t("restart")}
-        </Button>
         <Button
           type="button"
           variant="outline"
