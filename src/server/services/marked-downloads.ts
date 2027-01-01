@@ -26,6 +26,7 @@ import { getTrackAudio } from "@/server/repositories/track-audio";
 import { fileDigest, fileSize, readFileBytes, saveStream } from "@/server/storage/files";
 import { markedCopies, type MarkedCopyStore } from "@/server/storage/marked-copies";
 import { packedKeyOf, uploadPath } from "@/server/storage/uploads";
+import { createCopyLine, type CopyInLine, type CopyLine, type CopyProgress } from "./copy-line";
 import { fetchDropbox, type Fetch } from "./dropbox";
 import type { DownloadFile } from "./track-audio";
 
@@ -33,7 +34,8 @@ const log = logger.child({ component: "marked-downloads" });
 
 /**
  * One copy is made at a time. The hosted server has 2 cores, shared with the
- * web app and with leak checks; a copy takes about 3 s, so others wait briefly.
+ * web app and with leak checks. A WAV takes some seconds and an MP3 up to half
+ * a minute (docs/marked-downloads.md), and others wait for it.
  */
 const RUNS_AT_ONCE = 1;
 const MAX_WAIT_MS = 60_000;
@@ -76,6 +78,8 @@ export type DownloadSource =
       file: DownloadFile;
       /** The FLAC that the file is kept as; the file itself may be gone then. */
       packed: PackedUpload | null;
+      /** Null while nobody has read it. */
+      soundSeconds: number | null;
       markedFormat: MarkedFormat;
     }
   | {
@@ -122,6 +126,7 @@ export async function loadUploadSource(
 ): Promise<(DownloadSource & { kind: "upload" }) | null> {
   const upload = await getTrackAudio(workspaceId, trackId);
   if (!upload) return null;
+  const soundSeconds = upload.durationMs === null ? null : upload.durationMs / 1000;
   if (which === "mp3") {
     const copy = listenerFile(upload);
     return (
@@ -130,6 +135,7 @@ export async function loadUploadSource(
         id: copy.storageKey,
         file: { path: uploadPath(copy.storageKey), format: "mp3" },
         packed: null,
+        soundSeconds,
         markedFormat: "mp3",
       }
     );
@@ -149,6 +155,7 @@ export async function loadUploadSource(
             format,
           }
         : null,
+    soundSeconds,
     markedFormat: markedFormatOf(format),
   };
 }
@@ -193,14 +200,17 @@ export type PreparedDownload =
 
 interface MarkingState {
   /** Copies being made, by name, so requests for the same one share a run. */
-  making: Map<string, Promise<string>>;
+  making: Map<string, { copy: Promise<string>; progress: () => CopyProgress | null }>;
   runs: RunLimit;
+  /** The same order as the runs. */
+  line: CopyLine;
 }
 
 const state = () =>
   processState<MarkingState>("marked-downloads", () => ({
     making: new Map(),
     runs: createRunLimit(RUNS_AT_ONCE, { maxWaitMs: MAX_WAIT_MS }),
+    line: createCopyLine(),
   }));
 
 /** Puts the whole file behind a Dropbox link into a work file. */
@@ -253,20 +263,24 @@ interface CopyJob {
   mark: DownloadMark;
   source: DownloadSource;
   format: MarkedFormat;
+  place: CopyInLine;
 }
 
 /** Where this file carries short marks: listened through once, then remembered. */
 async function planFor(
-  { workspaceId, trackId, source }: CopyJob,
+  { workspaceId, trackId, source, place }: CopyJob,
   input: string,
   tool: MarkingTool,
 ) {
   // A link can be given another file at any time; an upload never changes.
   const audio = source.kind === "upload" ? source.id : await fileDigest(input);
-  return (
-    (await getMarkPlan(workspaceId, trackId, audio)) ??
-    (await keepMarkPlan(workspaceId, audio, { trackId, ...(await planMarks(tool, input)) }))
-  );
+  const kept = await getMarkPlan(workspaceId, trackId, audio);
+  if (kept) {
+    place.skip("listen");
+    return kept;
+  }
+  const plan = await planMarks(tool, input, (second) => place.heard("listen", second));
+  return keepMarkPlan(workspaceId, audio, { trackId, ...plan });
 }
 
 /**
@@ -285,7 +299,9 @@ async function markInto(
   const key = await ensureWatermarkKey(job.workspaceId);
   try {
     const plan = await planFor(job, input, tool);
-    const short = { input, output, format, key, mark: job.mark.shortMark, plan, files: store };
+    const mark = job.mark.shortMark;
+    const { heard } = job.place;
+    const short = { input, output, format, key, mark, plan, files: store, heard };
     if (await addShortMark(tool, short)) return;
     log.info("no short mark could be read back, so the whole file was marked");
   } catch (error) {
@@ -345,7 +361,16 @@ async function makeCopy(
  * this is the only place that decides it.
  */
 export async function prepareDownload(
-  job: { workspaceId: string; owner: MarkOwner; trackId: string; source: DownloadSource },
+  job: {
+    workspaceId: string;
+    owner: MarkOwner;
+    trackId: string;
+    source: DownloadSource;
+    /** Longer than usual, for somebody who sees how far the copy is. */
+    maxWaitMs?: number;
+    /** Called before the copy is made, with a way to ask how far it is. */
+    onProgress?: (progress: () => CopyProgress | null) => void;
+  },
   deps: MarkingDeps = {},
 ): Promise<PreparedDownload> {
   const { source } = job;
@@ -366,25 +391,38 @@ export async function prepareDownload(
     const store = markedCopies();
     const mark = await ensureDownloadMark(job.workspaceId, job.owner, job.trackId);
     const copyName = store.copyName({ markId: mark.id, source: source.id, format });
-    const { making, runs } = state();
-    let copy = making.get(copyName);
-    if (!copy) {
-      copy = (async () => {
+    const { making, runs, line } = state();
+    let run = making.get(copyName);
+    if (!run) {
+      let place: CopyInLine | null = null;
+      const copy = (async () => {
         const kept = await store.find(copyName);
         if (kept !== null) return kept;
-        return runs.run(() =>
-          makeCopy(
-            { workspaceId: job.workspaceId, trackId: job.trackId, mark, source, format },
-            copyName,
-            store,
-            tool,
-            deps,
-          ),
-        );
+        const soundSeconds = source.kind === "upload" ? source.soundSeconds : null;
+        const mine = line.join({ soundSeconds, format });
+        place = mine;
+        let isMade = false;
+        try {
+          const { workspaceId, trackId } = job;
+          const made = await runs.run(
+            () => {
+              mine.start();
+              const copyJob = { workspaceId, trackId, mark, source, format, place: mine };
+              return makeCopy(copyJob, copyName, store, tool, deps);
+            },
+            job.maxWaitMs === undefined ? {} : { maxWaitMs: job.maxWaitMs },
+          );
+          isMade = true;
+          return made;
+        } finally {
+          mine.leave(isMade);
+        }
       })().finally(() => making.delete(copyName));
-      making.set(copyName, copy);
+      run = { copy, progress: () => place?.progress() ?? null };
+      making.set(copyName, run);
     }
-    return { kind: "marked", markId: mark.id, file: { path: await copy, format } };
+    job.onProgress?.(run.progress);
+    return { kind: "marked", markId: mark.id, file: { path: await run.copy, format } };
   } catch (error) {
     log.warn("could not make a marked copy, so the download was not sent", { error });
     return { kind: "failed" };

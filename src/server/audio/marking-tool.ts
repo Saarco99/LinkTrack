@@ -54,6 +54,8 @@ export interface MarkingTool {
     input: string | AsyncIterable<Buffer>;
     output: string;
     kbits: number;
+    /** Stops the program early. */
+    signal?: AbortSignal;
   }): Promise<void>;
 }
 
@@ -101,10 +103,11 @@ const markingError = (error: unknown) =>
 async function runMarking(
   steps: readonly Step[],
   timeoutMs: number,
-  input?: AsyncIterable<Buffer>,
+  options: { input?: AsyncIterable<Buffer>; signal?: AbortSignal | undefined } = {},
 ): Promise<void> {
+  const { input, signal } = options;
   try {
-    await runPipe(steps, timeoutMs, input ? { input } : {});
+    await runPipe(steps, timeoutMs, { ...(input && { input }), ...(signal && { signal }) });
   } catch (error) {
     throw markingError(error);
   }
@@ -217,10 +220,13 @@ export function createMarkingTool(
     decode: (input) =>
       readMarking(decodeStep(options.audiowmark, input), options.timeoutMs ?? FIND_TIMEOUT_MS),
 
-    encodeMp3: ({ input, output, kbits }) =>
+    encodeMp3: ({ input, output, kbits, signal }) =>
       typeof input === "string"
-        ? runMarking([mp3Step(input, output, kbits)], addTimeoutMs)
-        : runMarking([mp3Step("-", output, kbits)], options.timeoutMs ?? FIND_TIMEOUT_MS, input),
+        ? runMarking([mp3Step(input, output, kbits)], addTimeoutMs, { signal })
+        : runMarking([mp3Step("-", output, kbits)], options.timeoutMs ?? FIND_TIMEOUT_MS, {
+            input,
+            signal,
+          }),
   };
 }
 

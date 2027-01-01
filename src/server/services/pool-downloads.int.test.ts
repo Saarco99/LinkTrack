@@ -47,6 +47,7 @@ import {
   deleteOldDownloads,
   downloadOffers,
   readDownloadAccess,
+  readDownloadProgress,
   sendPoolDownload,
   startPoolDownload,
   trackDownloads,
@@ -223,6 +224,28 @@ describe("who may download", () => {
     expect(await left).toEqual({ ok: false, reason: "unavailable" });
     expect(await downloadsOf(mara)).toBe(0);
     expect((await start(mara, second.entryId)).ok).toBe(true);
+  });
+
+  it("says how far a copy is and how many come before it, to the one who waits for it", async () => {
+    tool = createFakeMarkingTool({ delayMs: 400 });
+    const [first, second] = [await inThePool("everybody"), await inThePool("everybody")];
+    const [mara, juno] = [await createRegular(), await createRegular()];
+    expect(readDownloadProgress(mara, first.entryId)).toBeNull();
+    const made = start(mara, first.entryId);
+    await vi.waitFor(() => expect(tool.added).toHaveLength(1));
+    const next = start(juno, second.entryId);
+    await vi.waitFor(() =>
+      expect(readDownloadProgress(juno, second.entryId)).toMatchObject({ ahead: 1, percent: 0 }),
+    );
+    expect(readDownloadProgress(mara, first.entryId)).toMatchObject({ ahead: 0 });
+    // Nobody hears of a copy that is not theirs.
+    expect(readDownloadProgress(juno, first.entryId)).toBeNull();
+    expect((await made).ok).toBe(true);
+    await vi.waitFor(() =>
+      expect(readDownloadProgress(juno, second.entryId)).toMatchObject({ ahead: 0 }),
+    );
+    expect((await next).ok).toBe(true);
+    expect(readDownloadProgress(mara, first.entryId)).toBeNull();
   });
 
   it("sends the file as it is on a server that marks nothing, and says nothing of marks", async () => {
