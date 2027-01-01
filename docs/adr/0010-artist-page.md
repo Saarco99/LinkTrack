@@ -42,7 +42,7 @@ An EP or album (`release`) has no state of its own yet that says it is out, so o
 
 ### 5. The page is HTML of our own, not React
 
-It is an answer of a route handler, written by a small template function that makes text of everything an artist typed. With React, the page would bring more than 100 kB of script for a list of links, on a phone with a weak connection in front of a club. Now it has about 15 kB before compression and 5 kB after it, two typefaces from this server, and no script at all unless there is an address for bookings. It works without JavaScript: what opens is a `<details>`, and the button for bookings is a form.
+It is an answer of a route handler, written by a small template function that makes text of everything an artist typed. With React, the page would bring more than 100 kB of script for a list of links, on a phone with a weak connection in front of a club. Now it has about 15 kB before compression and 5 kB after it, two typefaces from this server, and one small script of our own, for sharing and for the address for bookings. It works without JavaScript: what opens is a `<details>`, and the button for bookings is a form.
 
 The same function makes the preview in the editor, so the artist sees exactly what visitors get.
 
@@ -74,7 +74,16 @@ The same function makes the preview in the editor, so the artist sees exactly wh
 - **An admin can bring it back**, and it is then as it was: on if it was on. So a decision that was wrong leaves no trace for visitors, and every step is in the audit log.
 - Reports are deleted 90 days after the decision, and after a year if nobody decided. The reason on the page itself stays until the page is brought back.
 
-### 9. The setting
+### 9. Sharing: the picture in chats, the button and the QR code
+
+- **A chat shows a picture made for the page**, 1200 by 630 pixels, with the name, the photo, the first line and the address, in the look and the colour. It is at `/@name/card` and is drawn on this server by `next/og`, as the icons for home screens are. It is asked for like the page itself: when the page is off, suspended or taken down, it answers "not found" too. A chat app may keep its own copy of a picture that it has shown once; nobody can take that back.
+- **The program that draws asks a font service for every letter it does not have.** So `src/server/domain/artist-page/card.ts` reads from the typefaces which letters they have, and nothing goes to the drawing that they lack. It also breaks the lines and turns Hebrew round, which that program cannot. Latin, Greek, Cyrillic and Hebrew names are drawn. A name in other writing, such as Arabic or Japanese, is not: the picture then has the address in its place, and the chat writes the name under it.
+- **`sharp` reads the artist's picture**, because the drawing cannot read WebP, and makes a JPEG of the result, a tenth of the size of the PNG. Next.js brought it along already, so nothing new is installed. It only gets files that the server checked by their bytes when they were uploaded. Of the small packages for WebP alone, the best known one had four releases within a day after a year and a half without any, which is a reason not to take it in.
+- Drawing takes about half a second of the server's time. Pictures are drawn one after the other, the last 50 are kept in memory, and the address has a code of what is on it, so a chat asks again only after a change. One visitor can ask for 20 in a minute.
+- **Share** is a button in the corner of the page. It opens the phone's own window; where there is none it copies the address, and where that is not allowed it shows it. It is hidden until its script runs, so nobody without JavaScript sees a button that does nothing. The preview in the editor runs no script and does not have it.
+- **The QR code** is in the editor under Address, as a PNG of 2,000 pixels and as SVG for print, made with `uqr`, which two-step sign-in uses already. It holds the address and nothing else, no count and no detour, so it works for as long as the address does: for 90 days after a change, which the editor says beside it. A test reads the code with a reader of its own.
+
+### 10. The setting
 
 `ARTIST_PAGES`: `off` (default), `admins`, `open`. While it is off, `/@name` is an address like any other that does not exist, and no menu speaks of it. `admins` is for trying it on the live server: only workspaces with a platform admin among the members can have a page, and search engines are told not to list it.
 
@@ -83,7 +92,7 @@ The same function makes the preview in the editor, so the artist sees exactly wh
 - LinkTrack is now a place where strangers can read what somebody typed. Before `open`, the published privacy page and terms have to cover that, and somebody has to look at the reports, because LinkTrack sends no email about a new one.
 - HTML of our own has no React and no components of the app. The looks do not follow the themes of the app, which is right for a page that belongs to the artist.
 - The photo is the artist's picture of 512 pixels. It is sharp in "Classic" and on a phone, and soft in "Headliner" on a large screen. A larger original needs a change of the picture upload.
-- Later, each in an issue of its own: a player, a Share button and a QR code, numbers, more looks, sitemap entries.
+- Later, each in an issue of its own: a player, numbers, more looks, sitemap entries.
 
 ## Alternatives considered
 

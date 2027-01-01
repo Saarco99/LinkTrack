@@ -1,5 +1,7 @@
+import { CARD_SIZE } from "@/server/domain/artist-page/card";
 import { directionOf, pagePath, type ArtistPageView } from "@/server/domain/artist-page/view";
 import { html, raw, type Html } from "./html";
+import { SHARE } from "./icons";
 import { LOOK_DESIGNS } from "./looks";
 import { pageVariables, SHARED_CSS, type PageContext } from "./looks/shared";
 import type { PageTexts } from "./texts";
@@ -20,9 +22,39 @@ interface DocumentOptions {
     origin: string;
     /** Whether search engines may list it. */
     listed: boolean;
+    /** The picture that a chat shows with the address, on this server. */
+    card: string;
   };
   booking?: PageContext["booking"];
 }
+
+/** In a corner at the top, on any photo. */
+const SHARE_CSS = `
+.sh:not([hidden]){position:absolute;inset:12px 12px auto;z-index:1;display:flex;flex-direction:row-reverse;align-items:center;gap:10px;color:#fff;font:600 15px/1.25 "Instrument Sans",system-ui,sans-serif;pointer-events:none}
+.sh>*{pointer-events:auto}
+.sh button{display:flex;align-items:center;gap:7px;min-height:44px;padding:0 15px 0 11px;border:0;border-radius:22px;background:#000000b0;color:inherit;font:inherit;cursor:pointer}
+[dir=rtl] .sh button{padding:0 11px 0 15px}
+.sh button:hover{background:#2b2830}
+.sh button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.sh svg{width:20px;height:20px;fill:currentColor}
+.sh span:not(:empty){padding:8px 12px;border-radius:10px;background:#000000d9;overflow-wrap:anywhere}`;
+
+/** The button is hidden until this runs, because it needs a script. */
+const SHARE_SCRIPT = `
+const share = document.querySelector(".sh");
+const [button, said] = share.children;
+const { address: url, title, copied } = share.dataset;
+button.addEventListener("click", async () => {
+  said.textContent = "";
+  try {
+    if (navigator.share) return await navigator.share({ title, url });
+    await navigator.clipboard.writeText(url);
+    said.textContent = copied;
+  } catch (error) {
+    if (error.name !== "AbortError") said.textContent = url;
+  }
+});
+share.hidden = false;`;
 
 /**
  * Puts the address for bookings in the place of its button. Without it, or
@@ -80,7 +112,7 @@ export function artistPageDocument(view: ArtistPageView, options: DocumentOption
   const { texts, now, visit, booking = null } = options;
   const title = `${view.name} (@${view.address})`;
   const address = visit.origin + pagePath(view.address);
-  const styles = raw(pageStyles(view).replace(INDENT, ""));
+  const styles = raw((pageStyles(view) + SHARE_CSS).replace(INDENT, ""));
   return html`<!doctype html>
     <html lang="${texts.locale}" dir="${pageDirection(view, options.dir)}">
       <head>
@@ -93,7 +125,12 @@ export function artistPageDocument(view: ArtistPageView, options: DocumentOption
         <meta property="og:title" content="${view.name}" />
         <meta property="og:url" content="${address}" />
         ${view.line ? html`<meta property="og:description" content="${view.line}" />` : null}
-        ${view.picture ? html`<meta property="og:image" content="${visit.origin}${view.picture}" />` : null}
+        <meta property="og:image" content="${visit.origin}${visit.card}" />
+        <meta property="og:image:type" content="image/jpeg" />
+        <meta property="og:image:width" content="${CARD_SIZE.width}" />
+        <meta property="og:image:height" content="${CARD_SIZE.height}" />
+        <meta property="og:image:alt" content="${view.name}" />
+        <meta name="twitter:card" content="summary_large_image" />
         <meta name="theme-color" content="${LOOK_DESIGNS[view.look].colors.ground}" />
         <link rel="icon" href="/icon.svg" type="image/svg+xml" />
         ${LOOK_DESIGNS[view.look].fonts.map(
@@ -111,14 +148,19 @@ export function artistPageDocument(view: ArtistPageView, options: DocumentOption
         </style>
       </head>
       <body>
+        <div
+          class="sh"
+          hidden
+          data-address="${address}"
+          data-title="${view.name}"
+          data-copied="${texts.copied}"
+        >
+          <button type="button">${SHARE}${texts.share}</button><span role="status"></span>
+        </div>
         ${pageBody({ view, texts, now, booking })}
-        ${
-          view.parts.some((part) => part.kind === "booking")
-            ? html`<script nonce="${visit.nonce}">
-                ${raw(BOOKING_SCRIPT)};
-              </script>`
-            : null
-        }
+        <script nonce="${visit.nonce}">
+          ${raw(view.parts.some((part) => part.kind === "booking") ? SHARE_SCRIPT + BOOKING_SCRIPT : SHARE_SCRIPT)};
+        </script>
       </body>
     </html>`.toString();
 }

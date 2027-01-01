@@ -3,7 +3,7 @@
 allowBuilds:
   "@parcel/watcher": false # next-intl message extractor, not used
   "@swc/core": false # next-intl message extractor, not used
-  sharp: false # next/image optimization, not used
+  sharp: false # pictures of artist pages in chats; its programs come ready-made for each system
   unrs-resolver: false # eslint import resolver works without its native build
   esbuild: false # the platform binary ships as an optional dependency; no postinstall needed
 

@@ -6,6 +6,7 @@ describe("artistPageRoute", () => {
     ["/@nova", "/artist-page/nova"],
     ["/%40nova", "/artist-page/nova"],
     ["/@nova/picture/1", "/artist-page/nova/picture/1"],
+    ["/@nova/card", "/artist-page/nova/card"],
     ["/@nova/report", "/artist-page/nova/report"],
   ])("leads %s to %s", (path, route) => {
     expect(artistPageRoute(path)).toBe(route);
@@ -24,6 +25,7 @@ describe("artistPageRoute", () => {
     "/@nova/settings",
     "/@nova/picture/1/more",
     "/@nova/picture",
+    "/@nova/card/1",
     "/@nova/report/../../dashboard",
     "/@nova/Booking/1",
   ])("finds nobody at %s", (path) => {
@@ -40,6 +42,8 @@ describe("artistPageRouteKind", () => {
     ["HEAD", "/@nova", "page"],
     ["GET", "/@nova/picture/1", "media"],
     ["POST", "/@nova/booking/1", "action"],
+    ["GET", "/@nova/card", "action"],
+    ["GET", "/@card", "page"],
     ["GET", "/@nova/booking/1", "page"],
   ])("%s %s: %s", (method, path, kind) => {
     expect(artistPageRouteKind(method, path)).toBe(kind);

@@ -16,6 +16,9 @@ export interface PageTexts {
   made: string;
   privacy: string;
   report: string;
+  share: string;
+  /** After the address was copied, where a browser has no window to share. */
+  copied: string;
 }
 
 type Translate = ReturnType<typeof useTranslations<"artistPage.page">>;
@@ -55,5 +58,7 @@ export function pageTextsOf(t: Translate, locale: string): PageTexts {
     made: t("made"),
     privacy: t("privacy"),
     report: t("report"),
+    share: t("share"),
+    copied: t("copied"),
   };
 }
