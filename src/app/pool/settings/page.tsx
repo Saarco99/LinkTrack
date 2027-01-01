@@ -2,7 +2,6 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
-import { SignOutButton } from "@/components/auth/sign-out-button";
 import { NotificationsSection } from "@/components/notifications/notifications-section";
 import { PageTitle } from "@/components/page-title";
 import { PageLoading } from "@/components/pixel/page-loading";
@@ -14,6 +13,7 @@ import { FeedLearning } from "./feed-learning";
 import { HiddenTracks } from "./hidden-tracks";
 import { LeavePool } from "./leave-pool";
 import { ShownToArtists } from "./shown-to-artists";
+import { SignOut } from "./sign-out";
 import { StartArtist } from "./start-artist";
 
 export default async function PoolSettingsPage() {
@@ -58,7 +58,7 @@ async function Settings() {
           <a href="/pool/my-data" download className={buttonVariants({ variant: "outline" })}>
             {t("download")}
           </a>
-          <SignOutButton>{t("signOut")}</SignOutButton>
+          <SignOut>{t("signOut")}</SignOut>
         </div>
       </section>
       <NotificationsSection place="pool" />

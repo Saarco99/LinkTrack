@@ -5,7 +5,9 @@ import { ClientMessages } from "@/components/client-messages";
 import { TellVisit } from "@/components/notifications/tell-visit";
 import { requireInbox } from "@/server/auth/session";
 import { countNew } from "@/server/services/pool-news";
-import { PoolBar } from "./pool-bar";
+import { getArtistPictureId } from "@/server/repositories/artist-picture";
+import { getArtistProfile } from "@/server/repositories/artist-profile";
+import { PoolNav } from "./pool-nav";
 
 /** Tracks in the pool are for signed-in listeners, never for a search engine. */
 export const metadata: Metadata = { robots: { index: false, follow: false } };
@@ -20,15 +22,28 @@ export const instant = false;
  */
 export default async function PoolLayout({ children }: LayoutProps<"/pool">) {
   const { user, workspaceId, listener, sessionId } = await requireInbox();
-  const t = await getTranslations("forms");
-  const count = await countNew({ userId: user.id, workspaceId });
+  const [t, count, artist, pictureId] = await Promise.all([
+    getTranslations("forms"),
+    countNew({ userId: user.id, workspaceId }),
+    workspaceId === null ? null : getArtistProfile(workspaceId),
+    workspaceId === null ? null : getArtistPictureId(workspaceId),
+  ]);
+  // An artist has the same name and picture here as in the artist app.
+  const name = workspaceId === null ? listener?.profile?.publicName : artist?.displayName;
   return (
     <ClientMessages area="pool">
       <PressNotice text={t("noAnswer")} />
-      <div className="flex min-h-dvh flex-col [--pool-bar:3.25rem] md:[--pool-bar:3.75rem]">
+      <div data-pool className="flex flex-1 flex-col md:flex-row">
         <TellVisit sessionId={sessionId} />
-        <PoolBar count={count} isArtist={workspaceId !== null} isListener={listener !== null} />
-        <main className="page-enter mx-auto flex w-full max-w-3xl min-w-0 flex-1 flex-col gap-8 px-5 py-8">
+        <PoolNav
+          userId={user.id}
+          name={name ?? user.name}
+          pictureId={pictureId}
+          count={count}
+          isArtist={workspaceId !== null}
+          isListener={listener !== null}
+        />
+        <main className="page-enter mx-auto flex w-full max-w-3xl min-w-0 flex-1 flex-col gap-8 px-5 pt-8 pb-28 md:pt-10 md:pb-10">
           {children}
         </main>
       </div>

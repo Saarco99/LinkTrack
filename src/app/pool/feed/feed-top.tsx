@@ -36,9 +36,9 @@ export function FeedTop({
     fit?.key && keyName(fit.key),
   ].filter(Boolean);
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-between gap-2 px-4 pt-1 *:pointer-events-auto md:px-7 md:pt-3">
+    <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-between gap-2 px-4 pt-1 *:pointer-events-auto @3xl/feed:px-7 @3xl/feed:pt-3">
       <nav aria-label={t("order")}>
-        <ul className="flex gap-3 min-[22.5rem]:gap-4.5 md:gap-7">
+        <ul className="flex gap-3 min-[22.5rem]:gap-4.5 @3xl/feed:gap-7">
           {POOL_ORDERS.map((order) => (
             <li key={order}>
               <Link
@@ -46,7 +46,7 @@ export function FeedTop({
                 aria-current={view.order === order ? "page" : undefined}
                 aria-label={t(order)}
                 className={cn(
-                  "inline-flex min-h-11 items-center border-y-2 border-transparent font-pixel text-sm whitespace-nowrap focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none md:text-base",
+                  "inline-flex min-h-11 items-center border-y-2 border-transparent font-pixel text-sm whitespace-nowrap focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none @3xl/feed:text-base",
                   view.order === order
                     ? "border-b-primary text-foreground"
                     : "text-foreground/80 hover:text-foreground",
@@ -55,8 +55,8 @@ export function FeedTop({
                 {order === "ending" ? (
                   <>
                     {/* Four of them and the genre have to fit on a small phone. */}
-                    <span className="md:hidden">{t("endingShort")}</span>
-                    <span className="max-md:hidden">{t(order)}</span>
+                    <span className="@3xl/feed:hidden">{t("endingShort")}</span>
+                    <span className="@max-3xl/feed:hidden">{t(order)}</span>
                   </>
                 ) : (
                   t(order)
@@ -71,7 +71,7 @@ export function FeedTop({
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
         className={cn(
-          "min-h-11 min-w-0 truncate border border-foreground/20 bg-background/80 px-3 font-pixel text-sm focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none md:text-base",
+          "min-h-11 min-w-0 truncate border border-foreground/20 bg-background/80 px-3 font-pixel text-sm focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none @3xl/feed:text-base",
           chosen.length > 0 && "text-primary-ink",
         )}
       >

@@ -134,7 +134,7 @@ export function ShortWave({
           peaks={window}
           progress={(placeMs - fromMs) / (toMs - fromMs)}
           hover={hover}
-          className="h-11 md:h-16"
+          className="h-11 @3xl/feed:h-16"
         />
       </div>
       <p

@@ -385,7 +385,11 @@ export function Feed({
   );
 
   return (
-    <section aria-label={t("label")} className={styles.feed} onKeyDown={onKeyDown}>
+    <section
+      aria-label={t("label")}
+      className={cn(styles.feed, "[container:feed/size]")}
+      onKeyDown={onKeyDown}
+    >
       <FeedTop view={view} genres={genres} offersFit={offersFit} />
       <div
         ref={scroller}
@@ -461,7 +465,7 @@ export function Feed({
       <div
         className={cn(
           styles.steps,
-          "sr-only end-7 top-1/2 z-10 grid gap-3 focus-within:not-sr-only focus-within:absolute md:not-sr-only md:absolute md:-translate-y-1/2",
+          "sr-only end-7 top-1/2 z-10 grid gap-3 focus-within:not-sr-only focus-within:absolute @3xl/feed:not-sr-only @3xl/feed:absolute @3xl/feed:-translate-y-1/2",
         )}
       >
         {stepButton(-1, "previous", "up")}
@@ -610,7 +614,7 @@ function End({
   const fit = top ? null : view.fit;
   return (
     <div className="flex size-full flex-col items-center justify-center gap-4 overflow-y-auto p-7 pt-16 text-center">
-      <h2 id={headingId} className="font-pixel text-2xl md:text-3xl">
+      <h2 id={headingId} className="font-pixel text-2xl @3xl/feed:text-3xl">
         {empty
           ? fit
             ? t("fitNone")

@@ -26,7 +26,7 @@ export default async function ChatPage({ params }: PageProps<"/pool/inbox/[chatI
         chatId={id.data}
         initial={chat}
         heading="h1"
-        className="h-[max(24rem,calc(100dvh-14rem))] pixel-box border bg-card"
+        className="h-[max(22rem,calc(100dvh-var(--top-bar)-12.5rem))] md:h-[max(24rem,calc(100dvh-8.5rem))] pixel-box border bg-card"
       />
     </div>
   );
