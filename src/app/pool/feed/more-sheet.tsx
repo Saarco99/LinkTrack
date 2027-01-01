@@ -72,6 +72,46 @@ function Words({ icon, hint, children }: { icon: PixelIconName; hint?: string; c
   );
 }
 
+/** Saves the track for this listener alone. It stays in the window, which says what happened. */
+function KeepRow({ kept, onKeep }: { kept: boolean; onKeep: (on: boolean) => Promise<boolean> }) {
+  const t = useTranslations("pool.feed");
+  const [failed, setFailed] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const press = async () => {
+    // A second press while the first is on its way would be lost.
+    if (saving) return;
+    setSaving(true);
+    setFailed(false);
+    setFailed(!(await onKeep(!kept)));
+    setSaving(false);
+  };
+  return (
+    <li>
+      <button
+        type="button"
+        aria-pressed={kept}
+        aria-describedby="keep-hint"
+        aria-disabled={saving}
+        onClick={() => void press()}
+        className={cn(ROW, PRESS, kept && "text-success")}
+      >
+        <PixelIcon name={kept ? "check" : "plus"} className="size-5" />
+        <span>{t("keep")}</span>
+      </button>
+      <p
+        id="keep-hint"
+        role="status"
+        className={cn(
+          "-mt-3 ps-9 pb-3 text-sm",
+          failed ? "text-destructive" : "text-muted-foreground",
+        )}
+      >
+        {t(failed ? "keepFailed" : kept ? "keptHint" : "keepHint")}
+      </p>
+    </li>
+  );
+}
+
 type Place = "share" | "ask" | "report";
 
 /**
@@ -83,6 +123,7 @@ export function MoreSheet({
   open,
   onClose,
   onHide,
+  onKeep,
   listenerName,
   onAnswer,
   onDownload,
@@ -93,6 +134,8 @@ export function MoreSheet({
   onClose: () => void;
   /** Null where a track cannot be taken out. */
   onHide: (() => void) | null;
+  /** Says whether it was saved. */
+  onKeep: (on: boolean) => Promise<boolean>;
   listenerName: string;
   onAnswer: (state: "asked" | "open", waited: boolean) => void;
   onDownload: () => void;
@@ -205,6 +248,7 @@ export function MoreSheet({
               </Words>
             </li>
           ) : null}
+          {track.own ? null : <KeepRow kept={track.kept} onKeep={onKeep} />}
           {row("share", "share", t("share.button"))}
           {track.own || onHide === null ? null : (
             <li>

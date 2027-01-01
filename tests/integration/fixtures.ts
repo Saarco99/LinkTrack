@@ -58,6 +58,7 @@ import {
   poolDownload,
   poolEntry,
   poolHidden,
+  poolKeep,
   poolListen,
   poolMessage,
   poolNotification,
@@ -268,6 +269,7 @@ export async function createFullTree(workspaceId: string) {
     .insert(poolListen)
     .values({ entryId, workspaceId, userId: ownerId, day: "2026-12-29", bytesServed: 1 });
   await database.insert(poolHidden).values({ userId: ownerId, workspaceId, trackId });
+  await database.insert(poolKeep).values({ userId: ownerId, workspaceId, entryId });
   await database
     .insert(poolReaction)
     .values({ entryId, workspaceId, userId: ownerId, likedAt: new Date() });

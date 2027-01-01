@@ -18,7 +18,7 @@ import { feedTracks, hideTrack, showAgain, type FeedTrack } from "@/server/servi
 import { leavePool, saveListenerProfile, type LeavePoolResult } from "@/server/services/listeners";
 import { askForDownload, shareEmail, type SendResult } from "@/server/services/pool-chats";
 import { readDownloadAccess } from "@/server/services/pool-downloads";
-import { clearHistory } from "@/server/services/pool-history";
+import { clearHistory, keepTrack, takeBackPresses } from "@/server/services/pool-history";
 import { setFeedLearns } from "@/server/services/pool-for-you";
 import { sendPoolEmails } from "@/server/services/pool-emails";
 import { reportTrack } from "@/server/services/pool-reports";
@@ -145,9 +145,24 @@ export async function takeBackLikesAction(entryId: string): Promise<void> {
   const { user } = await requireListener();
   const id = z.uuid().safeParse(entryId);
   if (!id.success) return;
-  for (const reaction of POOL_REACTIONS) {
-    await reactInPool({ userId: user.id, entryId: id.data, reaction, on: false });
-  }
+  await takeBackPresses(user.id, id.data);
+  refresh();
+}
+
+/** "Keep" in the feed, on or off. False when it was not saved. */
+export async function keepTrackAction(entryId: string, on: boolean): Promise<boolean> {
+  const listener = await findPoolListener();
+  const input = z.object({ id: z.uuid(), on: z.boolean() }).safeParse({ id: entryId, on });
+  if (!listener || !input.success) return false;
+  return keepTrack(listener.user.id, input.data.id, input.data.on);
+}
+
+/** Takes "Keep" off in the listener's own list, also on tracks that left the pool. */
+export async function stopKeepingAction(entryId: string): Promise<void> {
+  const { user } = await requireListener();
+  const id = z.uuid().safeParse(entryId);
+  if (!id.success) return;
+  await keepTrack(user.id, id.data, false);
   refresh();
 }
 

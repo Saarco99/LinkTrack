@@ -34,6 +34,15 @@ Three rules of ADR-0007 stand in the way: no downloads, one comment that nobody 
 - **A switch in the listener settings turns the learning off.** Then only the picked genres count, `shown` is not stored, and what was stored of it is deleted.
 - Not used: the sound itself, the time of day, who follows whom, or anything from the artist app.
 
+### 1b. Finding a track again (2027-01-01, #366)
+
+- **"My tracks" has one row for each track**, whatever the listener did in how many of its stays. Its lists are All, Kept, Liked and Played. The list, the search, the order and the page are in the address.
+- A track that is in the pool has its cover, tempo and key there, and a press opens it. **Once it has left, only its title and the artist's name show**, as before, and a search finds it by those two alone. Nothing is copied to keep it longer: that is the promise to the artist.
+- The title is that of a stay the listener knows. A later stay counts only while it can be heard, because its title may have been there for a minute, by mistake.
+- A key is free text, so the search and the order read "8A", "1m" and "A minor" as the same key. They go around the wheel, where neighbours mix well.
+- **"Keep"** is in the track's menu. It saves the track for the listener alone and is not a like: no artist sees it, also not as a number, it earns no points, sends no notice and does not change "For you". It goes on only while the track can be heard, holds for later stays too, and always comes off. "Clear my history" leaves it.
+- The page reads at most 1,000 tracks, those kept and liked first, and shows 50 at a time.
+
 ### 2. The 45 seconds
 
 - The feed plays **45 seconds of each track**, and plays them again until the listener swipes. This is called the **short**. A switch says **Short / Full track**, and the full track goes on from the same moment.
@@ -71,7 +80,7 @@ Three rules of ADR-0007 stand in the way: no downloads, one comment that nobody 
 - **A track you liked is out now** (2027-01-01, #363). The artist says so on the release day form, where the box is off, and sees how many people it reaches and the words they get. Nothing goes out without that yes, also not for release days that were set before. It goes to people whose like or "I'd play it" stands, and not to those who put the track away with "Not for me", may not use the pool, or have a block between them and the artist. An open report about the track is decided first.
   - Listeners read the title and the artist's name as they stood on the form (`pool_out_now`). A working title from after the yes stays with the artist, as with every track that has left the pool.
   - The worker tells everybody about one track at once, within five minutes, and writes down how many they were. That number stays whatever happens to the date, so nobody is told twice. "Not out yet" takes the yes back; the notice is then not shown until the track is out again with a new yes.
-  - The same yes puts the store buttons into "My tracks" of everybody who liked or played the track. They are plain links, and LinkTrack counts no press on them.
+  - The same yes puts the store buttons into "My tracks" of everybody who has the track there. They are plain links, and LinkTrack counts no press on them.
 - Each one is stored once, belongs to one person and is deleted after 60 days.
 - **One email a day at most**, only when a message or a question for a download waits unread, with numbers and no words from the chat. It can be turned off in the inbox and with a link in the email.
 - An open chat asks for new messages every few seconds while the page is in front. Notifications on the phone's lock screen are not part of this.

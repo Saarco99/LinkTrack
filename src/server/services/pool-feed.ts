@@ -1,11 +1,12 @@
 import "server-only";
-import { and, asc, countDistinct, desc, eq, inArray, isNotNull, sql, type SQL } from "drizzle-orm";
+import { aliasedTable, and, asc, countDistinct, desc, eq, inArray, isNotNull, sql, type SQL } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import {
   listenerProfile,
   poolChart,
   poolEntry,
   poolHidden,
+  poolKeep,
   poolListen,
   poolReaction,
   track,
@@ -54,6 +55,12 @@ const heardBy = (userId: string) => sql<boolean>`exists (
 const hiddenBy = (userId: string) => sql`exists (
   select 1 from ${poolHidden}
   where ${poolHidden.trackId} = ${poolEntry.trackId} and ${poolHidden.userId} = ${userId})`;
+
+/** In any stay of the track: for the listener it is the same one. */
+const stay = aliasedTable(poolEntry, "stay");
+const keptBy = (userId: string) => sql<boolean>`exists (
+  select 1 from ${poolKeep} join ${poolEntry} as stay on ${stay.id} = ${poolKeep.entryId}
+  where ${stay.trackId} = ${poolEntry.trackId} and ${poolKeep.userId} = ${userId})`;
 
 const ORDER_OF: Record<Exclude<PoolOrder, "top" | "forYou">, SQL[]> = {
   new: [desc(poolEntry.startsAt), sql`${poolEntry.id}`],
@@ -135,6 +142,8 @@ export interface FeedTrack extends PoolTrack {
   numbers: FeedNumbers | null;
   marks: { like: boolean; wouldPlay: boolean };
   heard: boolean;
+  /** Saved for this listener alone, which no artist learns of. */
+  kept: boolean;
   /** They reported it and wait for a decision. */
   reported: boolean;
   /** What there is to download, or to ask for. Null: nothing, as on their own track. */
@@ -175,6 +184,7 @@ export async function feedTracks(
           wouldPlay: sql<boolean>`${poolReaction.wouldPlayAt} is not null`,
         },
         heard: heardBy(userId),
+        kept: keptBy(userId),
         isOwn: isOwn(userId),
         trackId: poolEntry.trackId,
       })

@@ -1,10 +1,24 @@
 import "server-only";
-import { aliasedTable, and, desc, eq, lt, not, notExists, or, sql } from "drizzle-orm";
+import {
+  aliasedTable,
+  and,
+  desc,
+  eq,
+  inArray,
+  isNull,
+  lt,
+  not,
+  notExists,
+  or,
+  sql,
+  type SQLWrapper,
+} from "drizzle-orm";
 import { db } from "@/server/db/client";
 import {
   artistProfile,
   listenerProfile,
   poolEntry,
+  poolKeep,
   poolListen,
   poolOutNow,
   poolReaction,
@@ -14,6 +28,8 @@ import {
 import { CHART_DAYS } from "@/server/domain/pool-chart";
 import { FEED_MEMORY_DAYS } from "@/server/domain/pool-for-you";
 import { FULL_FROM_BYTES, LOADS_KEPT_DAYS } from "@/server/domain/pool-full-track";
+import { minePage, type MineFacts, type MinePage, type MineView } from "@/server/domain/pool-mine";
+import { POOL_REACTIONS } from "@/server/domain/pool-reactions";
 import { keepTotalsOf } from "@/server/repositories/pool-totals";
 import { canBeHeard, today } from "./pool";
 import {
@@ -23,68 +39,185 @@ import {
   titleOnceOut,
   type StoreButton,
 } from "./pool-out-now";
+import { lockForListener, reactInPool } from "./pool-results";
 
 /*
- * What a listener did in the pool, for their own page (#276). It names tracks
- * that have left as well, and plays none of them.
+ * What a listener did in the pool, for their own page (#276, #366). It names
+ * tracks that have left as well, and plays none of them.
  */
 
-/** More than anybody reads on one page. */
-export const HISTORY_SHOWN = 100;
+/** So many tracks are looked through: what they kept or liked first, then the newest. */
+export const HISTORY_READ = 1000;
 
-interface OwnTrack {
+/** One track, whatever they did in how many of its stays. */
+export interface OwnTrack extends MineFacts {
+  /** The stay that is on now, or else the last one they did something in. */
   entryId: string;
-  /** Null for a track that an admin took out, or whose artist is shut out. */
-  title: string | null;
-  artist: string | null;
   /** It is in the pool now. */
   inPool: boolean;
-  /** Where to find it, once it is out and its artist agreed to tell listeners. */
-  links: StoreButton[];
-}
-export interface LikedTrack extends OwnTrack {
+  /** False too once it has left. */
+  hasArtwork: boolean;
   like: boolean;
   wouldPlay: boolean;
-}
-export interface PlayedTrack extends OwnTrack {
   /** The last day they played it, in UTC. */
-  day: string;
+  day: string | null;
   /** The furthest they got, in percent: 0, 25, 50, 75 or 100. */
   depth: number;
 }
-
-const ownTrack = {
-  entryId: poolEntry.id,
-  title: titleOnceOut,
-  artist: artistOnceOut,
-  inPool: sql<boolean>`coalesce(${canBeHeard}, false)`,
-  outTrackId,
+export type ShownTrack = OwnTrack & {
+  /** Where to find it, once it is out and its artist agreed to tell listeners. */
+  links: StoreButton[];
 };
 
-async function withLinks<Row extends { outTrackId: string | null }>(rows: Row[]) {
-  const buttons = await storeButtonsOf(rows.map((row) => row.outTrackId));
-  return rows.map(({ outTrackId: id, ...row }) => ({ ...row, links: buttons.get(id ?? "") ?? [] }));
-}
+/** What the page shows of a track only while it is in the pool. */
+const whileIn = <Value>(column: SQLWrapper) =>
+  sql<Value | null>`case when ${canBeHeard} then ${column} end`;
 
-/** The newest press first. */
-export async function likedTracks(userId: string): Promise<LikedTrack[]> {
-  const { likedAt, wouldPlayAt } = poolReaction;
+async function ownTracks(userId: string) {
+  const stay = aliasedTable(poolEntry, "stay");
+  // What they kept, pressed and played, one row for each time, and then for each track.
+  const deeds = sql`(
+    select entry_id, kept_at, null::timestamptz as liked_at, null::timestamptz as would_play_at,
+      null::date as day, null::smallint as depth
+    from ${poolKeep} where user_id = ${userId}
+    union all
+    select entry_id, null, liked_at, would_play_at, null, null
+    from ${poolReaction} where user_id = ${userId}
+    union all
+    select entry_id, null, null, null, max(day), max(depth)
+    from ${poolListen} where user_id = ${userId} and played group by entry_id
+  ) as deed`;
+  const newest = sql`greatest(max(kept_at), max(liked_at), max(would_play_at), max(day))`;
+  const did = db()
+    .$with("did")
+    .as(
+      db()
+        .select({
+          trackId: sql<string>`${stay.trackId}`.as("did_track_id"),
+          entryId:
+            sql<string>`(array_agg(${stay.id} order by ${stay.startsAt} desc, ${stay.id}))[1]`.as(
+              "did_entry_id",
+            ),
+          keptAt: sql`max(kept_at)`.as("did_kept_at"),
+          likedAt: sql`max(liked_at)`.as("did_liked_at"),
+          wouldPlayAt: sql`max(would_play_at)`.as("did_would_play_at"),
+          day: sql<string | null>`max(day)::text`.as("did_day"),
+          depth: sql<number>`coalesce(max(depth), 0)`.mapWith(Number).as("did_depth"),
+        })
+        .from(deeds)
+        .innerJoin(stay, sql`${stay.id} = deed.entry_id`)
+        .groupBy(stay.trackId)
+        .orderBy(
+          sql`(max(kept_at) is null and max(liked_at) is null and max(would_play_at) is null)`,
+          desc(newest),
+          stay.trackId,
+        )
+        .limit(HISTORY_READ),
+    );
+  const time = (column: SQLWrapper) => sql<Date | null>`${column}`.mapWith(poolKeep.keptAt);
   const rows = await db()
-    .select({
-      ...ownTrack,
-      like: sql<boolean>`${likedAt} is not null`,
-      wouldPlay: sql<boolean>`${wouldPlayAt} is not null`,
+    .with(did)
+    .selectDistinctOn([track.id], {
+      entryId: poolEntry.id,
+      title: titleOnceOut,
+      artist: artistOnceOut,
+      inPool: sql<boolean>`coalesce(${canBeHeard}, false)`,
+      hasArtwork: sql<boolean>`coalesce(${canBeHeard}, false) and ${track.artworkUrl} is not null`,
+      bpm: whileIn<number>(track.bpm),
+      musicalKey: whileIn<string>(track.musicalKey),
+      keptAt: time(did.keptAt),
+      likedAt: time(sql`greatest(${did.likedAt}, ${did.wouldPlayAt})`),
+      like: sql<boolean>`${did.likedAt} is not null`,
+      wouldPlay: sql<boolean>`${did.wouldPlayAt} is not null`,
+      day: did.day,
+      depth: did.depth,
+      outTrackId,
     })
-    .from(poolReaction)
-    .innerJoin(poolEntry, eq(poolEntry.id, poolReaction.entryId))
-    .innerJoin(track, eq(track.id, poolEntry.trackId))
+    .from(did)
+    .innerJoin(track, eq(track.id, did.trackId))
+    // A stay they know nothing of counts only while it can be heard: its title
+    // was perhaps there for a minute, by mistake.
+    .innerJoin(
+      poolEntry,
+      or(
+        eq(poolEntry.id, did.entryId),
+        and(eq(poolEntry.trackId, did.trackId), isNull(poolEntry.closedAt)),
+      ),
+    )
     .leftJoin(trackAudio, eq(trackAudio.trackId, track.id))
     .leftJoin(artistProfile, eq(artistProfile.workspaceId, poolEntry.workspaceId))
     .leftJoin(poolOutNow, eq(poolOutNow.trackId, track.id))
-    .where(eq(poolReaction.userId, userId))
-    .orderBy(desc(sql`greatest(${likedAt}, ${wouldPlayAt})`), poolEntry.id)
-    .limit(HISTORY_SHOWN);
-  return withLinks(rows);
+    .where(or(canBeHeard, eq(poolEntry.id, did.entryId)))
+    .orderBy(track.id, desc(sql`coalesce(${canBeHeard}, false)`));
+  return rows.map((row) => ({
+    ...row,
+    playedAt: row.day === null ? null : new Date(`${row.day}T00:00:00Z`),
+  }));
+}
+
+/** One page of "My tracks". */
+export async function myTracks(
+  userId: string,
+  view: MineView,
+): Promise<
+  MinePage<ShownTrack> & { /** They have more than the page looks through. */ isCut: boolean }
+> {
+  const all = await ownTracks(userId);
+  const page = minePage(all, view);
+  const buttons = await storeButtonsOf(page.tracks.map((one) => one.outTrackId));
+  const tracks = page.tracks.map(({ outTrackId: id, ...one }) => ({
+    ...one,
+    links: buttons.get(id ?? "") ?? [],
+  }));
+  return { ...page, tracks, isCut: all.length === HISTORY_READ };
+}
+
+/** Every stay of the track of this one. */
+const staysOfTrack = (entryId: string) => {
+  const other = aliasedTable(poolEntry, "other_stay");
+  return db()
+    .select({ id: other.id })
+    .from(other)
+    .innerJoin(poolEntry, eq(poolEntry.trackId, other.trackId))
+    .where(eq(poolEntry.id, entryId));
+};
+
+/** Takes "Like" and "I'd play it" back from a track, in all of its stays: the page shows one of them. */
+export async function takeBackPresses(userId: string, entryId: string): Promise<void> {
+  const pressed = await db()
+    .select({ entryId: poolReaction.entryId })
+    .from(poolReaction)
+    .where(
+      and(eq(poolReaction.userId, userId), inArray(poolReaction.entryId, staysOfTrack(entryId))),
+    );
+  for (const { entryId: stay } of pressed) {
+    for (const reaction of POOL_REACTIONS) {
+      await reactInPool({ userId, entryId: stay, reaction, on: false });
+    }
+  }
+}
+
+/**
+ * "Keep": the listener's own mark on a track, for this page alone. It is in no
+ * number, no order and no notice. It always comes off; it goes on only where
+ * the track can be heard and is not their own.
+ */
+export async function keepTrack(userId: string, entryId: string, on: boolean): Promise<boolean> {
+  if (!on) {
+    await db()
+      .delete(poolKeep)
+      .where(and(eq(poolKeep.userId, userId), inArray(poolKeep.entryId, staysOfTrack(entryId))));
+    return true;
+  }
+  return db().transaction(async (tx) => {
+    const entry = await lockForListener(tx, userId, entryId);
+    if (!entry) return false;
+    await tx
+      .insert(poolKeep)
+      .values({ userId, entryId, workspaceId: entry.workspaceId })
+      .onConflictDoNothing();
+    return true;
+  });
 }
 
 /** Something that "Clear my history" deletes: a play, or a track they only swiped past. */
@@ -95,31 +228,6 @@ export async function hasHistory(userId: string): Promise<boolean> {
     .where(and(eq(poolListen.userId, userId), or(poolListen.played, poolListen.shown)))
     .limit(1);
   return row !== undefined;
-}
-
-/** The last day first. */
-export async function playedTracks(userId: string): Promise<PlayedTrack[]> {
-  const played = db()
-    .select({
-      entryId: poolListen.entryId,
-      day: sql<string>`max(${poolListen.day})::text`.as("last_day"),
-      depth: sql<number>`max(${poolListen.depth})`.mapWith(Number).as("furthest"),
-    })
-    .from(poolListen)
-    .where(and(eq(poolListen.userId, userId), poolListen.played))
-    .groupBy(poolListen.entryId)
-    .as("played");
-  const rows = await db()
-    .select({ ...ownTrack, day: played.day, depth: played.depth })
-    .from(played)
-    .innerJoin(poolEntry, eq(poolEntry.id, played.entryId))
-    .innerJoin(track, eq(track.id, poolEntry.trackId))
-    .leftJoin(trackAudio, eq(trackAudio.trackId, track.id))
-    .leftJoin(artistProfile, eq(artistProfile.workspaceId, poolEntry.workspaceId))
-    .leftJoin(poolOutNow, eq(poolOutNow.trackId, track.id))
-    .orderBy(desc(played.day), poolEntry.title, poolEntry.id)
-    .limit(HISTORY_SHOWN);
-  return withLinks(rows);
 }
 
 /**

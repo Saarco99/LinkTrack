@@ -25,6 +25,7 @@ import {
   feedTracksAction,
   fullTrackAccessAction,
   hideTrackAction,
+  keepTrackAction,
   showAgainAction,
 } from "../actions";
 import { usePoolTrackers } from "../pool-visit";
@@ -282,6 +283,11 @@ export function Feed({
     put(track.entryId, track);
     setTaken({ track, failed: true });
   };
+  const keep = async (entryId: string, on: boolean): Promise<boolean> => {
+    const saved = await keepTrackAction(entryId, on).catch(() => false);
+    if (saved) change(entryId, (track) => ({ ...track, kept: on }));
+    return saved;
+  };
   const undo = async ({ track }: { track: LoadedTrack }) => {
     setTaken(null);
     if (await showAgainAction(track.entryId).catch(() => false)) {
@@ -517,6 +523,7 @@ export function Feed({
             onClose={closeSheet}
             // The Top 10 is the same for everybody (ADR-0008), so nothing can leave it for one listener.
             onHide={view.order === "top" ? null : () => void hide(inSheet)}
+            onKeep={(on) => keep(inSheet.entryId, on)}
             listenerName={listenerName}
             onAnswer={(state, waited) => answerAsk(inSheet.entryId, state, waited)}
             onDownload={() => openDownload(inSheet.entryId)}

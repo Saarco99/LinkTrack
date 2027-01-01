@@ -2135,27 +2135,63 @@
     },
     "mine": {
       "title": "My tracks",
-      "liked": "Liked",
-      "noneLiked": "Nothing yet. Press \"Like\" or \"I'd play it\" on a track in the pool, and you find it here.",
+      "which": "Which tracks",
+      "tabs": {
+        "all": "All",
+        "kept": "Kept",
+        "liked": "Liked",
+        "played": "Played"
+      },
+      "lists": {
+        "all": "All your tracks",
+        "kept": "Tracks you keep",
+        "liked": "Tracks you liked",
+        "played": "Tracks you played"
+      },
+      "none": {
+        "all": "Nothing yet. Tracks you like, keep, or play for more than 5 seconds show here.",
+        "kept": "Nothing yet. Open \"More\" on a track in the pool and press \"Keep\". Only you see it.",
+        "liked": "Nothing yet. Press \"Like\" or \"I'd play it\" on a track in the pool, and you find it here.",
+        "played": "Nothing yet. Tracks you play for more than 5 seconds show here."
+      },
+      "search": {
+        "label": "Find a track",
+        "hint": "Title, artist, tempo or key, such as 124 or A minor. A track that left the pool has only its title and artist.",
+        "sort": "Sort by",
+        "orders": {
+          "newest": "Newest first",
+          "title": "Title",
+          "artist": "Artist",
+          "tempo": "Tempo, slow to fast",
+          "key": "Key"
+        },
+        "find": "Show",
+        "showAll": "Show all"
+      },
+      "found": "{count, plural, =0 {No track here fits \"{search}\".} one {# track fits \"{search}\".} other {# tracks fit \"{search}\".}}",
+      "kept": "Kept",
       "like": "Like",
       "wouldPlay": "I'd play it",
       "takeBack": "Take back",
       "takeBackLabel": "Take back what you pressed on {track}",
       "takenBack": "Taken back: {track}",
       "takeBackQuestion": "Take back what you pressed? You cannot open this track now, so you cannot press it again.",
-      "played": "Played",
-      "nonePlayed": "Nothing yet. Tracks you play for more than 5 seconds show here.",
+      "stopKeeping": "Stop keeping",
+      "stopKeepingLabel": "Stop keeping {track}",
+      "notKept": "Not kept any more: {track}",
+      "stopKeepingQuestion": "Stop keeping this track? You cannot open it now, so you cannot keep it again.",
       "heard": "{day}, heard {percent}% or more",
       "heardStart": "{day}, heard the start",
       "heardEnd": "{day}, heard to the end",
       "left": "This track has left the pool.",
       "over": "Its time in the pool is over.",
       "withheld": "A track that is not available any more",
-      "newest": "The newest {count}.",
+      "newest": "These are what you keep and like, and the newest you played: {count} tracks in all.",
       "allTracks": "All tracks",
       "clear": {
+        "title": "Your history",
         "button": "Clear my history",
-        "text": "This deletes what you played and how far, the tracks you swiped past, and the points your plays gave to the Top 10. Artists keep their numbers, without anything about you. Your likes, messages and downloads stay: an artist still sees what you downloaded. How much sound you got today is kept for up to two days, for the daily limit.",
+        "text": "This deletes what you played and how far, the tracks you swiped past, and the points your plays gave to the Top 10. Artists keep their numbers, without anything about you. Your likes, the tracks you keep, messages and downloads stay: an artist still sees what you downloaded. How much sound you got today is kept for up to two days, for the daily limit.",
         "question": "Delete what you played, how far, and what you swiped past? This cannot be undone.",
         "done": "Your history is deleted."
       }
@@ -2213,6 +2249,10 @@
       "back": "Back",
       "own": "What listeners can do",
       "ownHint": "The short, messages and downloads, or take it out of the pool.",
+      "keep": "Keep",
+      "keepHint": "Saves it in My tracks, for you alone. The artist is not told.",
+      "keptHint": "It is in My tracks, for you alone. Press again to take it out.",
+      "keepFailed": "That did not work. Try again.",
       "hide": "Not for me",
       "hideHint": "You won't see this track again. The artist is not told.",
       "hidden": "You won't see {track} again.",
@@ -2715,7 +2755,7 @@
           "ahead": "On the release day, everybody who likes it by then gets this notice once:",
           "now": "{count, plural, one {They get this notice once:} other {Each of them gets this notice once:}}",
           "told": "{count, plural, one {# person got the notice.} other {# people got the notice.}} Nobody gets it a second time.",
-          "buttons": "Your store buttons are under the notice, and in \"My tracks\" of everybody who liked or played it in the pool.",
+          "buttons": "Your store buttons are under the notice, and in \"My tracks\" of everybody who has it there.",
           "off": "Without the tick, nobody in the pool hears about it."
         },
         "saving": "Saving…",
