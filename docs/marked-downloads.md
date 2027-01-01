@@ -291,10 +291,28 @@ The `Dockerfile` builds audiowmark from source (checksummed) in the `audiowmark`
 
 | Work        | At once      | Wait limit | Other limits                                        |
 | ----------- | ------------ | ---------- | --------------------------------------------------- |
-| Marked copy | 1 per server | 60 s       | Dropbox fetch: 120 s, 1 GB                          |
+| Marked copy | 1 per server | 60 s; 5 min in the track pool | Dropbox fetch: 120 s, 1 GB          |
 | Leak check  | 1 per worker | 20 min     | 1 waiting or running and 10 per hour per workspace, 300 MB file, 40 min per check |
 
 A leak check that waits too long ends as "busy". Program timeouts are 60 s for marking and 10 min for searching. The leak check limits are read from the job queue, not from a process's memory, so they hold across web processes and restarts, and the workspace's place is taken before its file arrives.
+
+### How long a copy takes, and the bar
+
+Measured on 2027-01-01 with a made-up track of 7 minutes, in the web image with 2 cores, twice each way, on a computer that was busy with other work:
+
+| Step                                        | MP3 from an MP3 | WAV from a WAV |
+| ------------------------------------------- | --------------- | -------------- |
+| Find the quiet places (the first copy only) | 4 to 6 s        | 2 to 4 s       |
+| Cut the windows out                         | 4 to 5 s        | under 1 s      |
+| Mark them                                   | 0.1 s           | 0.1 s          |
+| Read the mark back                          | 3 to 5 s        | 3 to 5 s       |
+| Write the file                              | 16 to 20 s      | under 1 s      |
+| All but the first step, until now           | 25 to 31 s      | 4 to 6 s       |
+| All but the first step, since this change   | 19 to 24 s      | 4 s            |
+
+An MP3 is now written while the mark is read back, and stopped when the mark is too weak. The files are the same, byte for byte. Nearly all the rest is LAME writing the whole track again.
+
+In the track pool the page shows a bar (`src/server/services/copy-line.ts`, asked through `GET /pool/tracks/{id}/download/progress`). It moves only with the sound that passed through the programs, never with a clock. How long it will take comes from the times above, corrected with what the copies since the server started really took, and includes the copies that are made before it.
 
 ### Clean-up of old copies
 

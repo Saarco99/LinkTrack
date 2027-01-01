@@ -85,17 +85,41 @@ async function openSound(tool: MarkingTool, file: string): Promise<Sound> {
   return { format, header, samples: samples() };
 }
 
-async function measure(tool: MarkingTool, file: string) {
+/** Told how many seconds of the sound have passed, for whoever waits. */
+export type Heard = (second: number) => void;
+
+/** The same sound, and word of how far it is. */
+async function* followed(
+  samples: AsyncIterable<Buffer>,
+  format: PcmFormat,
+  heard: Heard,
+): AsyncGenerator<Buffer> {
+  const second = format.sampleRate * frameBytes(format);
+  let at = 0;
+  for await (const chunk of samples) {
+    yield chunk;
+    at += chunk.length;
+    heard(at / second);
+  }
+}
+
+const unheard: Heard = () => undefined;
+
+async function measure(tool: MarkingTool, file: string, heard = unheard) {
   const { format, samples } = await openSound(tool, file);
   const meter = createLevelMeter(format);
-  for await (const chunk of samples) meter.push(chunk);
+  for await (const chunk of followed(samples, format, heard)) meter.push(chunk);
   const levels = meter.finish();
   return { levels, seconds: levels.frames / format.sampleRate };
 }
 
 /** Listens through a master once and decides where its marks go. */
-export async function planMarks(tool: MarkingTool, master: string): Promise<MarkPlan> {
-  const { levels, seconds } = await measure(tool, master);
+export async function planMarks(
+  tool: MarkingTool,
+  master: string,
+  heard?: Heard,
+): Promise<MarkPlan> {
+  const { levels, seconds } = await measure(tool, master, heard);
   const sets = WINDOW_COUNTS.map((count) => chooseWindows(levels, count));
   return {
     seconds,
@@ -192,37 +216,56 @@ interface MarkJob {
   mark: string;
   plan: MarkPlan;
   files: WorkFiles;
+  heard?: (step: "cut" | "check" | "write", second: number) => void;
 }
 
 /**
  * Writes `output` with the mark in the smallest set of windows that can be
- * read back after a poor MP3. False when none can: nothing was written then,
- * and the file needs the mark that runs from start to end.
+ * read back after a poor MP3. False when none can: an MP3 that was begun is no
+ * copy then, and the file needs the mark that runs from start to end.
+ *
+ * Writing an MP3 takes far longer than the check, which nearly always ends
+ * well, so both run at once. It is stopped when the mark is too weak. A WAV is
+ * only copied, and waits for the check.
  */
 export async function addShortMark(tool: MarkingTool, job: MarkJob): Promise<boolean> {
   for (const set of job.plan.sets) {
     const { format, samples } = await openSound(tool, job.input);
     const spans = spansOf(set, format);
-    const originals = await collect(samples, spans);
-    const patches = await markParts(tool, job, format, originals);
-    if (patches === null) continue;
-    await writeCopy(
-      tool,
-      job,
-      patches.map((sound, index) => ({ from: spans[index]?.from ?? 0, sound })),
-    );
+    const heard = (second: number) => job.heard?.("cut", second);
+    const originals = await collect(followed(samples, format, heard), spans);
+    job.heard?.("cut", Infinity);
+    const sounds = await markParts(tool, job, format, originals);
+    const patches = sounds.map((sound, index) => ({ from: spans[index]?.from ?? 0, sound }));
+    const stop = new AbortController();
+    const write = () => writeCopy(tool, job, patches, stop.signal);
+    const early = job.format === "mp3" ? write() : null;
+    // Its failure is read below, after the check.
+    early?.catch(() => undefined);
+    let isReadable = false;
+    try {
+      isReadable = await canBeRead(tool, job, format, sounds);
+    } finally {
+      if (!isReadable) {
+        stop.abort();
+        await early?.catch(() => undefined);
+      }
+    }
+    if (!isReadable) continue;
+    job.heard?.("check", Infinity);
+    await (early ?? write());
     return true;
   }
   return false;
 }
 
-/** The marked windows, or null when the mark in them is too weak. */
+/** The windows with the mark in them, and soft edges. */
 function markParts(
   tool: MarkingTool,
   { files, key, mark }: MarkJob,
   format: PcmFormat,
   originals: readonly Buffer[],
-): Promise<Buffer[] | null> {
+): Promise<Buffer[]> {
   return withWorkFiles(files, 2, async (clip = "", marked = "") => {
     const joined = Buffer.concat(originals);
     await writeFile(clip, plainWav(joined, format));
@@ -241,22 +284,33 @@ function markParts(
       result.start + result.bytes,
     );
     let at = 0;
-    const parts = originals.map((original) => {
+    return originals.map((original) => {
       const part = fadedInto(original, sound.subarray(at, at + original.length), format);
       at += original.length;
       return part;
     });
-    // Checked with the soft edges on, as the copy will have them.
+  });
+}
+
+/** Whether the mark is still found after a poor MP3, with the soft edges on, as the copy has them. */
+function canBeRead(
+  tool: MarkingTool,
+  { files, key, mark }: MarkJob,
+  format: PcmFormat,
+  parts: readonly Buffer[],
+): Promise<boolean> {
+  return withWorkFiles(files, 2, async (clip = "", poor = "") => {
     await writeFile(clip, plainWav(Buffer.concat(parts), format));
-    await tool.encodeMp3({ input: clip, output: marked, kbits: CHECK_KBITS });
-    return (await tool.findShort({ input: marked, key })).includes(mark) ? parts : null;
+    await tool.encodeMp3({ input: clip, output: poor, kbits: CHECK_KBITS });
+    return (await tool.findShort({ input: poor, key })).includes(mark);
   });
 }
 
 async function writeCopy(
   tool: MarkingTool,
-  { input, output, format }: MarkJob,
+  { input, output, format, heard }: MarkJob,
   patches: readonly { from: number; sound: Buffer }[],
+  signal: AbortSignal,
 ): Promise<void> {
   const wav = format === "wav" ? await readWavSound(input) : null;
   if (wav !== null) {
@@ -274,10 +328,11 @@ async function writeCopy(
   const sound = await openSound(tool, input);
   const whole = (async function* () {
     yield sound.header;
-    yield* patched(sound.samples, patches);
+    const samples = followed(sound.samples, sound.format, (second) => heard?.("write", second));
+    yield* patched(samples, patches);
   })();
-  if (format === "wav") await writeFile(output, whole, { mode: 0o600 });
-  else await tool.encodeMp3({ input: whole, output, kbits: MP3_KBITS });
+  if (format === "wav") await writeFile(output, whole, { mode: 0o600, signal });
+  else await tool.encodeMp3({ input: whole, output, kbits: MP3_KBITS, signal });
 }
 
 /** A copy that runs this much longer or shorter was probably sped up or slowed down. */

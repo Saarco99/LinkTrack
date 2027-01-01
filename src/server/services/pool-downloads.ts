@@ -28,6 +28,7 @@ import {
 } from "@/server/domain/pool-download";
 import type { FullTrackAccess } from "@/server/domain/pool-full-track";
 import { recordMarkedDownload } from "@/server/repositories/download-marks";
+import type { CopyProgress } from "./copy-line";
 import { poolBlockReason } from "./listeners";
 import { sendDownloadFile, unavailableResponse } from "./listening-media";
 import {
@@ -176,7 +177,12 @@ const limiter = processState("pool-download-limit", () =>
  * One copy at a time for each listener. All copies of this server are made in
  * one queue, so somebody who starts many would keep everybody else waiting.
  */
-const preparing = processState("pool-download-preparing", () => new Set<string>());
+const preparing = processState(
+  "pool-download-preparing",
+  () => new Map<string, { entryId: string; progress: () => CopyProgress | null }>(),
+);
+/** They see how many copies are made before theirs, so they may wait longer than a page that only loads. */
+const MAX_WAIT_MS = 5 * 60_000;
 
 export type PoolDownloadStart =
   { ok: true; location: string } | { ok: false; reason: "unavailable" | "not_prepared" };
@@ -208,9 +214,12 @@ export async function startPoolDownload(
   if (!source) return UNAVAILABLE;
   // No await between the two lines, and held to the end also when nobody waits any more.
   if (preparing.has(userId)) return { ok: false, reason: "not_prepared" };
-  preparing.add(userId);
+  preparing.set(userId, { entryId, progress: () => null });
+  const onProgress = (progress: () => CopyProgress | null) =>
+    void preparing.set(userId, { entryId, progress });
+  const owner = { listenerUserId: userId };
   const prepared = await prepareDownload(
-    { workspaceId, owner: { listenerUserId: userId }, trackId, source },
+    { workspaceId, owner, trackId, source, maxWaitMs: MAX_WAIT_MS, onProgress },
     deps,
   ).finally(() => preparing.delete(userId));
   if (prepared.kind === "failed") return { ok: false, reason: "not_prepared" };
@@ -234,6 +243,12 @@ export async function startPoolDownload(
   const { expires, signature } = signDownload(grantFor(entryId, userId));
   const query = new URLSearchParams({ expires: String(expires), signature });
   return { ok: true, location: `/pool/tracks/${entryId}/download?${query}` };
+}
+
+/** How far the copy is that this listener waits for; null when none is being made, or it is not known yet. */
+export function readDownloadProgress(userId: string, entryId: string): CopyProgress | null {
+  const mine = preparing.get(userId);
+  return mine?.entryId === entryId ? mine.progress() : null;
 }
 
 /**

@@ -6,6 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { noiseWav } from "@tests/marks/generated-sound";
 import { createFakeMarkingTool, type FakeMarkingTool } from "@tests/support/fake-marking";
 import { WINDOW_COUNTS, WINDOW_SECONDS } from "@/server/domain/leaks/windows";
+import { MarkingError, MP3_KBITS } from "./marking-tool";
 import { addShortMark, findShortMarks, planMarks, type MarkPlan } from "./short-marks";
 
 // Everything around the programs: which samples change, and where a copy is
@@ -45,10 +46,15 @@ beforeEach(() => {
 });
 afterAll(() => rm(dir, { recursive: true, force: true }));
 
-async function copyOf(sound: Buffer, of: MarkPlan = plan, format: "wav" | "mp3" = "wav") {
+async function copyOf(
+  sound: Buffer,
+  of: MarkPlan = plan,
+  format: "wav" | "mp3" = "wav",
+  heard?: (step: string) => void,
+) {
   const output = path.join(dir, randomUUID());
   const input = await fileOf(sound);
-  const job = { input, output, format, key: KEY, mark: MARK, plan: of, files };
+  const job = { input, output, format, key: KEY, mark: MARK, plan: of, files, heard };
   const done = await addShortMark(tool, job);
   return { done, output };
 }
@@ -159,6 +165,28 @@ describe("addShortMark", () => {
       expect(changes(master, copy)).not.toEqual([]);
       expect(await search(copy)).toEqual([MARK]);
     }
+  });
+
+  it("writes an MP3 while the mark is checked, and stops when it is too weak", async () => {
+    const encodeMp3 = tool.encodeMp3.bind(tool);
+    const stopped: boolean[] = [];
+    tool.heard = master;
+    tool.weakClips = 1;
+    tool.encodeMp3 = async (job) => {
+      if (job.kbits !== MP3_KBITS) return encodeMp3(job);
+      // Longer than the check, as the real program.
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      stopped.push(job.signal?.aborted ?? false);
+      if (job.signal?.aborted) throw new MarkingError("stopped");
+      await encodeMp3(job);
+    };
+    const heard: string[] = [];
+    const { done, output } = await copyOf(master, plan, "mp3", (step) => heard.push(step));
+    expect(done).toBe(true);
+    expect(stopped).toEqual([true, false]);
+    expect(await search(await readFile(output))).toEqual([MARK]);
+    expect(new Set(heard)).toEqual(new Set(["cut", "check", "write"]));
+    expect(await readdir(path.join(dir, "work"))).toEqual([]);
   });
 
   it("stops, and leaves no work files, when the program fails", async () => {

@@ -7,7 +7,8 @@ export class NoFreePlaceError extends Error {
 }
 
 export interface RunLimit {
-  run<T>(work: () => Promise<T>): Promise<T>;
+  /** `maxWaitMs` counts instead of the one of the limit. */
+  run<T>(work: () => Promise<T>, options?: { maxWaitMs?: number }): Promise<T>;
 }
 
 /**
@@ -18,7 +19,7 @@ export function createRunLimit(max: number, options: { maxWaitMs?: number } = {}
   let running = 0;
   const waiting: (() => void)[] = [];
 
-  function enter(): Promise<void> {
+  function enter(maxWaitMs: number | undefined): Promise<void> {
     if (running < max) {
       running += 1;
       return Promise.resolve();
@@ -30,11 +31,11 @@ export function createRunLimit(max: number, options: { maxWaitMs?: number } = {}
         resolve();
       };
       waiting.push(start);
-      if (options.maxWaitMs !== undefined) {
+      if (maxWaitMs !== undefined) {
         timer = setTimeout(() => {
           waiting.splice(waiting.indexOf(start), 1);
           reject(new NoFreePlaceError());
-        }, options.maxWaitMs);
+        }, maxWaitMs);
       }
     });
   }
@@ -47,8 +48,8 @@ export function createRunLimit(max: number, options: { maxWaitMs?: number } = {}
   }
 
   return {
-    async run(work) {
-      await enter();
+    async run(work, { maxWaitMs = options.maxWaitMs } = {}) {
+      await enter(maxWaitMs);
       try {
         return await work();
       } finally {

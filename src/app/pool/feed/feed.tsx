@@ -32,6 +32,7 @@ import {
 import { usePoolTrackers } from "../pool-visit";
 import styles from "./feed.module.css";
 import { ArtistSheet } from "./artist-sheet";
+import { CopyLine } from "./copy-progress";
 import { DownloadSheet } from "./download-sheet";
 import { FeedSheet } from "./feed-sheet";
 import { addressOf, type FeedAddress } from "./feed-address";
@@ -39,7 +40,7 @@ import { FeedTop } from "./feed-top";
 import { FullTrackSheet } from "./full-track-sheet";
 import { LockScreen } from "./lock-screen";
 import { MoreSheet } from "./more-sheet";
-import { hasStarted, useDownloads } from "./use-downloads";
+import { copyInMaking, hasStarted, useDownloads } from "./use-downloads";
 import { ChartRules, ForYouRules, OwnNumbers } from "./own-numbers";
 import { Slide } from "./slide";
 import { theSound, useSoundEvents, useSoundState } from "./the-sound";
@@ -360,12 +361,18 @@ export function Feed({
     );
   };
   // A download that ended after its window was closed would do so without a word.
-  const unseen = items.flatMap(({ entryId, track }) => {
+  const behind = items.flatMap(({ entryId, track }) => {
     const step = downloads.steps.get(entryId);
     const isSeen = sheet?.what === "download" && sheet.entryId === entryId;
-    const isOver = step !== undefined && step !== "preparing";
-    return track !== null && !isSeen && isOver ? [{ track, started: hasStarted(step) }] : [];
+    return track !== null && !isSeen && step !== undefined ? [{ track, step }] : [];
   });
+  const making = behind.flatMap(({ track, step }) => {
+    const copy = copyInMaking(step);
+    return copy ? [{ track, progress: copy.preparing }] : [];
+  });
+  const unseen = behind.flatMap(({ track, step }) =>
+    copyInMaking(step) ? [] : [{ track, started: hasStarted(step) }],
+  );
   const lost = unseen.find(({ started }) => !started)?.track;
   // It waits while something else is said there.
   const came = taken || lost ? undefined : unseen.find(({ started }) => started)?.track;
@@ -476,48 +483,60 @@ export function Feed({
         {stepButton(-1, "previous", "up")}
         {stepButton(1, "next", "down")}
       </div>
-      <div
-        role="status"
-        className="absolute inset-x-4 top-14 z-20 mx-auto flex w-fit max-w-md items-center gap-4 bg-foreground px-4 text-sm text-background empty:hidden"
-      >
-        {taken ? (
-          <>
-            <span className="py-3 wrap-anywhere">
-              {taken.failed ? t("hideFailed") : t("hidden", { track: taken.track.title })}
-            </span>
-            {taken.failed ? null : (
+      <div className="pointer-events-none absolute inset-x-4 top-14 z-20 flex flex-col items-center gap-2">
+        <div
+          role="status"
+          className="pointer-events-auto flex w-fit max-w-md items-center gap-4 bg-foreground px-4 text-sm text-background empty:hidden"
+        >
+          {taken ? (
+            <>
+              <span className="py-3 wrap-anywhere">
+                {taken.failed ? t("hideFailed") : t("hidden", { track: taken.track.title })}
+              </span>
+              {taken.failed ? null : (
+                <button
+                  type="button"
+                  onClick={() => void undo(taken)}
+                  className="min-h-11 font-pixel underline underline-offset-4 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                >
+                  {t("undo")}
+                </button>
+              )}
+            </>
+          ) : lost ? (
+            <>
+              <span className="py-3 wrap-anywhere">
+                {t("download.lost", { track: lost.title })}
+              </span>
               <button
                 type="button"
-                onClick={() => void undo(taken)}
+                onClick={() => openDownload(lost.entryId)}
                 className="min-h-11 font-pixel underline underline-offset-4 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
               >
-                {t("undo")}
+                {t("download.why")}
               </button>
-            )}
-          </>
-        ) : lost ? (
-          <>
-            <span className="py-3 wrap-anywhere">{t("download.lost", { track: lost.title })}</span>
-            <button
-              type="button"
-              onClick={() => openDownload(lost.entryId)}
-              className="min-h-11 font-pixel underline underline-offset-4 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-            >
-              {t("download.why")}
-            </button>
-            <button
-              type="button"
-              onClick={() => downloads.forget(lost.entryId)}
-              className="min-h-11 font-pixel underline underline-offset-4 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-            >
-              {t("download.dismiss")}
-            </button>
-          </>
-        ) : came ? (
-          <span className="py-3 wrap-anywhere">{t("download.came", { track: came.title })}</span>
-        ) : notice && !swiped ? (
-          <span className="py-3">{notice}</span>
-        ) : null}
+              <button
+                type="button"
+                onClick={() => downloads.forget(lost.entryId)}
+                className="min-h-11 font-pixel underline underline-offset-4 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+              >
+                {t("download.dismiss")}
+              </button>
+            </>
+          ) : came ? (
+            <span className="py-3 wrap-anywhere">{t("download.came", { track: came.title })}</span>
+          ) : notice && !swiped ? (
+            <span className="py-3">{notice}</span>
+          ) : null}
+        </div>
+        {making.map(({ track, progress }) => (
+          <CopyLine
+            key={track.entryId}
+            title={track.title}
+            progress={progress}
+            onOpen={() => openDownload(track.entryId)}
+          />
+        ))}
       </div>
       {heard && front && sound.started ? (
         <LockScreen

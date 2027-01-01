@@ -221,7 +221,7 @@ test("the download waits for the first day and the promise, and then the file co
   const got = await file;
   expect(got.suggestedFilename()).toMatch(/\.mp3$/);
   expect((await readFile(await got.path())).length).toBeGreaterThan(1000);
-  await expect(sheet.getByText("Your download has started.")).toBeFocused();
+  await expect(sheet.getByText("Starting the download.")).toBeFocused();
   await expect(sheet.getByRole("link", { name: "Get the file" })).toBeVisible();
   await shot(listener, "started");
   expect(await downloads()).toBe(1);
@@ -270,12 +270,12 @@ test("a copy that fails behind a closed window is still told, and starts only on
     await route.fulfill({ status: 503 });
   });
   await sheet.getByRole("button", { name: "Download", exact: true }).click();
-  await expect(sheet.getByText(/^Your copy is being made/)).toBeVisible();
+  await expect(sheet.getByText(/^Making your own copy/)).toBeVisible();
   await listener.keyboard.press("Escape");
   await expect(sheet).toHaveCount(0);
   // Opened again it still says so, and does not begin a second one.
   await downloadButton().click();
-  await expect(sheet.getByText(/^Your copy is being made/)).toBeVisible();
+  await expect(sheet.getByText(/^Making your own copy/)).toBeVisible();
   await listener.keyboard.press("Escape");
   await expect(sheet).toHaveCount(0);
   fail();
@@ -288,6 +288,77 @@ test("a copy that fails behind a closed window is still told, and starts only on
   await listener.keyboard.press("Escape");
   await expect(lost).toHaveCount(0);
   await listener.unroute("**/download");
+});
+
+test("the bar says how far the copy is, in the window and behind it", async () => {
+  // This instance has no marking programs, so the answers of one that has stand in.
+  let progress: object | null = null;
+  await listener.route("**/download/progress", (route) => route.fulfill({ json: progress }));
+  let finish = () => {};
+  const wait = new Promise<void>((resolve) => (finish = resolve));
+  await listener.route("**/download", async (route) => {
+    await wait;
+    await route.continue();
+  });
+  await openFeed(listener);
+  await downloadButton().click();
+  const sheet = downloadSheet();
+  await sheet.getByRole("button", { name: "Download", exact: true }).click();
+  await expect(sheet.getByText(/You can go on listening/)).toBeVisible();
+  const bar = sheet.getByRole("progressbar", { name: "Your own copy" });
+  // Nothing is made up before the server says something.
+  await expect(bar).not.toHaveAttribute("aria-valuenow");
+  await shot(listener, "copy-begins");
+  progress = { ahead: 2, percent: 0, secondsLeft: 95 };
+  await expect(
+    sheet.getByText("2 copies for other people are made first. About 2 minutes left"),
+  ).toBeVisible();
+  await fitsSmallPhone(listener, sheet);
+  await shot(listener, "copy-waits");
+  progress = { ahead: 0, percent: 41, secondsLeft: 23 };
+  await expect(bar).toHaveAttribute("aria-valuenow", "41");
+  await expect(sheet.getByText("About 25 seconds left", { exact: true })).toBeVisible();
+  await shot(listener, "copy-in-window");
+  // Somebody who closes the page would get no file.
+  const asks = () =>
+    listener.evaluate(() => {
+      const leaving = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(leaving);
+      return leaving.defaultPrevented;
+    });
+  expect(await asks()).toBe(true);
+
+  await listener.keyboard.press("Escape");
+  const line = listener.getByRole("button", { name: `Making your copy of ${TRACK}` });
+  await expect(line).toContainText("About 25 seconds left");
+  await shot(listener, "copy-behind");
+  // A look at another page of the pool takes nothing away.
+  await listener
+    .getByRole("navigation", { name: "Pool", exact: true })
+    .getByRole("link", { name: /^Inbox/ })
+    .click();
+  await expect(listener).toHaveURL(/\/pool\/inbox/);
+  expect(await asks()).toBe(true);
+  await listener.goBack();
+  await expect(line).toContainText("About 25 seconds left");
+  await listener.setViewportSize({ width: 320, height: 640 });
+  const box = (await line.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(320);
+  await listener.setViewportSize(PHONE);
+  progress = { ahead: 0, percent: 88, secondsLeft: 4 };
+  await expect(line).toContainText("A few seconds left");
+  await line.click();
+  await expect(bar).toHaveAttribute("aria-valuenow", "88");
+  await listener.keyboard.press("Escape");
+
+  const file = listener.waitForEvent("download");
+  finish();
+  await file;
+  await expect(line).toHaveCount(0);
+  expect(await asks()).toBe(false);
+  await listener.unroute("**/download");
+  await listener.unroute("**/download/progress");
 });
 
 test("a copy that is ready behind a closed window says so, and the window begins anew", async () => {
@@ -305,7 +376,7 @@ test("a copy that is ready behind a closed window says so, and the window begins
     await downloadButton().click();
     await expect(start).toBeVisible();
     await start.click();
-    await expect(sheet.getByText(/^Your copy is being made/)).toBeVisible();
+    await expect(sheet.getByText(/^Making your own copy/)).toBeVisible();
     await listener.keyboard.press("Escape");
     await expect(sheet).toHaveCount(0);
     await expect(came).toHaveCount(0);
@@ -318,7 +389,7 @@ test("a copy that is ready behind a closed window says so, and the window begins
     else {
       await downloadButton().click();
       await expect(start).toBeVisible();
-      await expect(sheet.getByText("Your download has started.")).toHaveCount(0);
+      await expect(sheet.getByText("Starting the download.")).toHaveCount(0);
       await listener.keyboard.press("Escape");
       await expect(came).toHaveCount(0);
     }
