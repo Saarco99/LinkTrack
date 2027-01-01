@@ -106,8 +106,8 @@ test("somebody who signs in finds the pool too, and a shared track asks nothing"
 test("an artist opens the pool from next to Help, also on a phone", async ({ page }) => {
   const { userId } = await signInAsNewMember(page, { ownWorkspace: true, secondInstance: true });
   const menu = page.getByRole("navigation", { name: "Main" });
-  const entry = menu.getByRole("link", { name: "Pool" });
-  const onPhone = page.getByRole("banner").getByRole("link", { name: "Pool" });
+  const entry = menu.getByRole("link", { name: "Feed" });
+  const onPhone = page.getByRole("banner").getByRole("link", { name: "Feed" });
 
   // Like the pool itself: not for an address that nobody has confirmed.
   await queryMail(`update "user" set email_verified = false where id = $1`, [userId]);

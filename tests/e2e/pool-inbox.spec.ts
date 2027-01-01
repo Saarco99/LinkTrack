@@ -280,7 +280,7 @@ test("the artist sees the address after the button only, and can save the listen
     /^\/contacts\//,
   );
 
-  await listener.getByRole("link", { name: "You", exact: true }).click();
+  await listener.getByRole("link", { name: "Listener account", exact: true }).click();
   const shown = listener.getByRole("region", { name: "Artists who see your email address" });
   await expect(shown.getByRole("link", { name: "Nova Lights" })).toBeVisible();
   await fitsPhone(listener);
@@ -571,10 +571,10 @@ test("notifications are new once", async () => {
     [workspaceId],
   );
   // One of these, because nobody sees the Top 10 now, and the message that was
-  // sent by keyboard. The Pool button of the artist's app says so on every page.
+  // sent by keyboard. The Feed button of the artist's app says so on every page.
   await artist.goto("/contacts");
-  const button = artist.getByRole("banner").getByRole("link", { name: "Pool" });
-  await expect(button).toHaveAccessibleName(/Pool\s*2 new/);
+  const button = artist.getByRole("banner").getByRole("link", { name: "Feed" });
+  await expect(button).toHaveAccessibleName(/Feed\s*2 new/);
   await fitsPhone(artist);
   await shot(artist, "pool-button");
   await artist.goto("/pool/inbox");

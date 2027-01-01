@@ -1002,7 +1002,7 @@
         "alt": "The list Sent to you with three promos. One is playing, with buttons from 1 to 5 under it.",
         "intro": "Other artists send you promos too. When they use LinkTrack and write to the email address of your account, every promo is here in one list.",
         "steps": [
-          "Open your inbox: press Inbox, or press Pool and then Inbox. Sent to you is its first part. It comes with Pro and Max, where LinkTrack has plans.",
+          "Open your inbox: press Inbox, or press Feed and then Inbox. Sent to you is its first part. It comes with Pro and Max, where LinkTrack has plans.",
           "The list has what came to your account’s own email address. Promos to another address, or sent by hand on WhatsApp, Instagram, SoundCloud or Trackstack, are not in it.",
           "A square beside the title means that you did not open it yet. Press the cover to play, and press it again to stop.",
           "These are the same private links as in your emails. A play or an answer here counts for the artist like one from the email, and a limit on plays is the same one.",
@@ -1479,7 +1479,7 @@
     "sent": "Sent",
     "contacts": "Contacts",
     "leaks": "Find the leak",
-    "pool": "Pool",
+    "pool": "Feed",
     "inbox": "Inbox",
     "profile": "Profile",
     "look": "Listening page",
@@ -2091,7 +2091,7 @@
   "pool": {
     "title": "The pool",
     "empty": "There are no tracks yet. Artists will put music here for a few days at a time, by genre.",
-    "closed": "The pool is closed right now. Your settings and your data are still under Settings.",
+    "closed": "The pool is closed right now. Your settings and your data are still under Listener account.",
     "browse": {
       "genres": "Genre",
       "all": "All genres",
@@ -2121,10 +2121,9 @@
       "label": "Pool",
       "artist": "My music",
       "inbox": "Inbox",
-      "mine": "My tracks",
-      "feed": "Pool",
-      "you": "You",
-      "settings": "Listener settings"
+      "mine": "Saved",
+      "feed": "Feed",
+      "you": "Listener account"
     },
     "invite": {
       "title": "Here to listen?",
@@ -2162,7 +2161,7 @@
       "music_lover": "Music lover"
     },
     "settings": {
-      "title": "Listener settings",
+      "title": "Listener account",
       "save": "Save",
       "account": "Your account",
       "signedInAs": "Signed in as {email}",
@@ -2252,7 +2251,7 @@
     },
     "blocked": {
       "text": "Your account cannot use the pool.",
-      "settings": "Your settings and your data are still under Settings.",
+      "settings": "Your settings and your data are still under Listener account.",
       "why": "Why: {reason}",
       "contact": "Do you think this is wrong? Write to {email}."
     },
@@ -2466,7 +2465,7 @@
       "stopped": "LinkTrack does not show {artist} your address any more."
     },
     "mine": {
-      "title": "My tracks",
+      "title": "Saved",
       "which": "Which tracks",
       "tabs": {
         "all": "All",
@@ -2592,8 +2591,8 @@
       "own": "What listeners can do",
       "ownHint": "The short, messages and downloads, or take it out of the pool.",
       "keep": "Keep",
-      "keepHint": "Saves it in My tracks, for you alone. The artist is not told.",
-      "keptHint": "It is in My tracks, for you alone. Press again to take it out.",
+      "keepHint": "Puts it under Kept in Saved, for you alone. The artist is not told.",
+      "keptHint": "It is under Kept in Saved, for you alone. Press again to stop keeping it.",
       "keepFailed": "That did not work. Try again.",
       "hide": "Not for me",
       "hideHint": "You won't see this track again. The artist is not told.",
@@ -3121,7 +3120,7 @@
           "ahead": "On the release day, everybody who likes it by then gets this notice once:",
           "now": "{count, plural, one {They get this notice once:} other {Each of them gets this notice once:}}",
           "told": "{count, plural, one {# person got the notice.} other {# people got the notice.}} Nobody gets it a second time.",
-          "buttons": "Your store buttons are under the notice, and in \"My tracks\" of everybody who has it there.",
+          "buttons": "Your store buttons are under the notice, and in \"Saved\" of everybody who has it there.",
           "off": "Without the tick, nobody in the pool hears about it."
         },
         "saving": "Saving…",

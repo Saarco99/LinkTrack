@@ -100,7 +100,7 @@ test("Keep saves a track for the listener alone, and says so", async () => {
 
   await keep.press("Enter");
   await expect(keep).toHaveAttribute("aria-pressed", "true");
-  await expect(keep.getByText("It is in My tracks")).toBeVisible();
+  await expect(keep.getByText("It is under Kept in Saved")).toBeVisible();
   await expect(keep).toBeFocused();
   await fitsSmallPhone(listener, "keep");
   await shoot(listener, "keep-after");
@@ -120,7 +120,7 @@ test("Keep saves a track for the listener alone, and says so", async () => {
   await listener.keyboard.press("Escape");
 });
 
-test("My tracks shows the cover, the tempo and the key, and a press opens the track", async () => {
+test("Saved shows the cover, the tempo and the key, and a press opens the track", async () => {
   await listener.goto("/pool/mine");
   await expect(rows()).toHaveCount(3);
   expect(await titles()).toEqual(["Night Drive", "Glasshouse", "Low Tide"]);

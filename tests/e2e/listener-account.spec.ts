@@ -114,11 +114,11 @@ test("a listener gets nothing of the artist app", async () => {
 
 test("the settings are saved, and the data comes as a file", async () => {
   await page.goto("/pool");
-  await page.getByRole("link", { name: "You", exact: true }).click();
+  await page.getByRole("link", { name: "Listener account", exact: true }).click();
   await page.getByLabel("I am a").selectOption({ label: "Label" });
   await page.getByLabel("House", { exact: true }).check();
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText("Saved", { exact: false })).toBeVisible();
+  await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByLabel("I am a")).toHaveValue("label");
   await expect(page.getByLabel("House", { exact: true })).toBeChecked();

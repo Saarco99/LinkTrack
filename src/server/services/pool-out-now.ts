@@ -28,7 +28,7 @@ import { artistForListener, canBeHeard, isWithheld, titleForListener } from "./p
 /*
  * A track that was in the pool comes out (#363). The artist says on the release
  * day form whether listeners may know of it. Then whoever liked it gets one
- * notice in the inbox, and "My tracks" has the store buttons.
+ * notice in the inbox, and "Saved" has the store buttons.
  */
 
 const log = logger.child({ component: "pool-out-now" });

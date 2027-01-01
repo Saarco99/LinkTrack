@@ -137,7 +137,7 @@ export const CLIENT_MESSAGES = {
     "planSettings",
     "plans",
     "player",
-    // The number on the Pool button.
+    // The number on the Feed button.
     "pool.inbox",
     "profile",
     "queue",

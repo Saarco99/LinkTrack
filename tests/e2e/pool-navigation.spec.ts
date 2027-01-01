@@ -16,7 +16,7 @@ const SMALL_PHONE = { width: 320, height: 568 };
 const COMPUTER = { width: 1280, height: 900 };
 /** Set to a folder to keep pictures of the screens. */
 const SHOTS = process.env.POOL_SCREENSHOTS;
-const PLACES = ["Pool", "Inbox", "My tracks", "You"];
+const PLACES = ["Feed", "Inbox", "Saved", "Listener account"];
 
 /** An artist who also listens, on a phone and on a computer. */
 let phone: Page;
@@ -127,9 +127,9 @@ test("pictures of both sides, on a phone and on a computer", async () => {
     await openChat(page);
     await shot(page, `4-chat-${name}`);
     await page.goto("/pool/mine");
-    await shot(page, `5-my-tracks-${name}`);
+    await shot(page, `5-saved-${name}`);
     await page.goto("/pool/settings");
-    await shot(page, `6-you-${name}`);
+    await shot(page, `6-listener-account-${name}`);
   }
   await openFeed(onlyListener);
   await shot(onlyListener, "7-only-listener-phone");
@@ -182,16 +182,28 @@ async function barsOnComputer(page: Page, way: string) {
   };
 }
 
+/** Every name has its room, on one line. */
+async function nameFits(bar: Locator) {
+  const tabs = await bar.getByRole("link").all();
+  const heights = new Set<number>();
+  for (const tab of tabs) {
+    heights.add((await place(tab))[3]!);
+    expect(await tab.evaluate((link) => link.scrollWidth - link.clientWidth)).toBe(0);
+  }
+  expect(heights.size).toBe(1);
+}
+
 test("no bar moves or changes its height between the artist app and the pool", async () => {
   for (const size of [PHONE, SMALL_PHONE]) {
     await phone.setViewportSize(size);
     await phone.goto("/dashboard");
-    const before = await barsOnPhone(phone, "Pool");
+    const before = await barsOnPhone(phone, "Feed");
     expect(before.tabs[1]! + before.tabs[3]!).toBe(size.height);
-    await top(phone).getByRole("link", { name: "Pool" }).click();
+    await top(phone).getByRole("link", { name: "Feed" }).click();
     await expect(phone).toHaveURL(/\/pool$/);
     await expect(phone.getByRole("feed")).toBeFocused();
     expect(await barsOnPhone(phone, "My music")).toEqual(before);
+    await nameFits(tabBar(phone));
     for (const name of PLACES.slice(1).map((place) => new RegExp(`^${place}`))) {
       await tabBar(phone).getByRole("link", { name }).click();
       await expect(phone.getByRole("heading", { level: 1 })).toBeVisible();
@@ -203,21 +215,21 @@ test("no bar moves or changes its height between the artist app and the pool", a
     }
     await top(phone).getByRole("link", { name: "My music" }).click();
     await expect(phone).toHaveURL(/\/dashboard$/);
-    expect(await barsOnPhone(phone, "Pool")).toEqual(before);
+    expect(await barsOnPhone(phone, "Feed")).toEqual(before);
   }
   await phone.setViewportSize(PHONE);
 
   await computer.goto("/tracks");
-  const before = await barsOnComputer(computer, "Pool");
-  await side(computer).getByRole("link", { name: "Pool" }).click();
+  const before = await barsOnComputer(computer, "Feed");
+  await side(computer).getByRole("link", { name: "Feed" }).click();
   await expect(computer.getByRole("feed")).toBeFocused();
   expect(await barsOnComputer(computer, "My music")).toEqual(before);
-  await side(computer).getByRole("link", { name: "My tracks" }).click();
+  await side(computer).getByRole("link", { name: "Saved" }).click();
   await expect(computer).toHaveURL(/\/pool\/mine$/);
   expect(await barsOnComputer(computer, "My music")).toEqual(before);
   await side(computer).getByRole("link", { name: "My music" }).click();
   await expect(computer).toHaveURL(/\/dashboard$/);
-  expect(await barsOnComputer(computer, "Pool")).toEqual(before);
+  expect(await barsOnComputer(computer, "Feed")).toEqual(before);
 });
 
 test("an artist has the same menu on both sides, and a listener can pick light or dark", async () => {
@@ -278,16 +290,16 @@ test("the feed fills what the bars leave", async () => {
 test("who has no artist side sees no way to one, and an artist who never listened has the inbox", async () => {
   await openFeed(onlyListener);
   await expect(tabBar(onlyListener).getByRole("link")).toHaveText([
-    /^Pool/,
+    /^Feed/,
     /^Inbox/,
-    /^My tracks/,
-    /^You/,
+    /^Saved/,
+    /^Listener account/,
   ]);
   await expect(top(onlyListener).getByRole("link", { name: "My music" })).toHaveCount(0);
   const menu = await openMenu(onlyListener);
   await shot(onlyListener, "7-only-listener-menu-phone");
-  await expect(items(menu)).toHaveText(["Listener settings", "Light", "Dark", "Sign out"]);
-  await menu.getByRole("menuitem", { name: "Listener settings" }).click();
+  await expect(items(menu)).toHaveText(["Listener account", "Light", "Dark", "Sign out"]);
+  await menu.getByRole("menuitem", { name: "Listener account" }).click();
   await expect(onlyListener).toHaveURL(/\/pool\/settings$/);
   await expect(menu).toHaveCount(0);
   await onlyListener.setViewportSize(COMPUTER);
@@ -399,7 +411,7 @@ test("the keyboard goes through the bars in their order", async () => {
     );
   }
   expect(seen).toEqual([...PLACES, "My music", "Help", "Menu for Nova Lights"]);
-  await side(computer).getByRole("link", { name: "Pool" }).focus();
+  await side(computer).getByRole("link", { name: "Feed" }).focus();
   await computer.keyboard.press("Enter");
   await expect(computer.getByRole("feed")).toBeFocused();
 });
@@ -424,7 +436,7 @@ test("signing out in the pool asks about what is not sent or still uploading", a
     .locator('input[type="file"]:visible')
     .setInputFiles({ name: "master.wav", mimeType: "audio/wav", buffer: pulseWav(120) });
   await expect(computer.getByRole("complementary", { name: "Uploads" })).toBeVisible();
-  await side(computer).first().getByRole("link", { name: "Pool" }).click();
+  await side(computer).first().getByRole("link", { name: "Feed" }).click();
   await expect(computer.getByRole("feed")).toBeFocused();
   // A chat with words that were not sent, on a page that is not on the screen any more.
   await computer.getByRole("link", { name: "Inbox" }).filter({ visible: true }).click();
@@ -433,7 +445,10 @@ test("signing out in the pool asks about what is not sent or still uploading", a
     .getByRole("link", { name: /Mara Voss/ })
     .click();
   await computer.getByLabel("Message to Mara Voss").fill("Not yet, but");
-  await computer.getByRole("link", { name: "You", exact: true }).filter({ visible: true }).click();
+  await computer
+    .getByRole("link", { name: "Listener account", exact: true })
+    .filter({ visible: true })
+    .click();
   await expect(computer).toHaveURL(/\/pool\/settings$/);
 
   await signOut(computer);
