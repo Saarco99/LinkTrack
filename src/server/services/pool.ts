@@ -98,7 +98,7 @@ export const canBeHeard = and(
  * An admin's decision may be about the title or the name, so neither shows any
  * more. It is about the track: earlier stays of it are withheld too.
  */
-const isWithheld = sql`(${ownerIsShutOut} or exists (
+export const isWithheld = sql`(${ownerIsShutOut} or exists (
   select 1 from ${poolEntry} as stay
   where stay.track_id = ${track.id} and stay.removed_at is not null))`;
 

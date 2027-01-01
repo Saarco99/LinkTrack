@@ -58,6 +58,7 @@ import {
   poolListen,
   poolMessage,
   poolNotification,
+  poolOutNow,
   poolReaction,
   poolReport,
   reply,
@@ -284,6 +285,9 @@ export async function createFullTree(workspaceId: string) {
   await database
     .insert(poolNotification)
     .values({ userId: ownerId, kind: "time_over", workspaceId, entryId });
+  await database
+    .insert(poolOutNow)
+    .values({ trackId, workspaceId, title: "Night Drive", agreedAt: new Date() });
   await database.insert(trackAsset).values({
     workspaceId,
     trackId,

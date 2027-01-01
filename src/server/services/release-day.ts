@@ -5,6 +5,7 @@ import messages from "@/i18n/messages/en.json";
 import { logger } from "@/lib/logger";
 import { db } from "@/server/db/client";
 import { localDateIn, releaseIsDue, type ReleaseDayInput } from "@/server/domain/release-day";
+import { trackName } from "@/server/domain/tracks";
 import { addRecipientChannels } from "@/server/repositories/campaigns";
 import type { Executor } from "@/server/repositories/messages";
 import {
@@ -20,6 +21,7 @@ import {
   markReleased,
   storeReleaseDay,
 } from "@/server/repositories/release-day";
+import { saveListenersAnswer, takeAnswerBack } from "./pool-out-now";
 
 export { countWaitingMessages, getReleaseDay };
 
@@ -32,10 +34,6 @@ const log = logger.child({ component: "release-day" });
  */
 
 type Actor = { kind: "user"; userId: string } | { kind: "system" };
-
-function trackName(track: { title: string; version: string | null }): string {
-  return track.version ? `${track.title} (${track.version})` : track.title;
-}
 
 /** The default thank-you text, merge fields as written; in the instance language. */
 function thanksText(track: { title: string; version: string | null }) {
@@ -108,6 +106,9 @@ export async function saveReleaseDay(
   return db().transaction(async (tx): Promise<SaveReleaseDayResult> => {
     const stored = await storeReleaseDay(tx, workspaceId, trackId, input, now);
     if (!stored.ok) return { ok: false };
+    if (input.tellListeners !== undefined) {
+      await saveListenersAnswer(tx, { workspaceId, trackId, tell: input.tellListeners });
+    }
     if (!stored.out) {
       // The date moved ahead of a track that was out: its thank-you waits too.
       await holdThanksForRelease(tx, workspaceId, trackId, actorUserId);
@@ -128,7 +129,8 @@ export async function saveReleaseDay(
  * "Not out yet": the private pages come back; nothing is deleted. The
  * thank-you draft stays with its edits, but a message telling people the
  * track is out must not go while it is not: any approved and not yet sent
- * goes back to draft, for a new approval once the track is out again.
+ * goes back to draft, for a new approval once the track is out again. So does
+ * the yes to telling listeners of the pool.
  */
 export async function undoReleaseDay(
   workspaceId: string,
@@ -139,6 +141,7 @@ export async function undoReleaseDay(
     const cleared = await clearReleaseDay(workspaceId, trackId, tx);
     if (cleared) {
       await holdThanksForRelease(tx, workspaceId, trackId, actorUserId);
+      await takeAnswerBack(tx, { workspaceId, trackId });
     }
     return cleared;
   });

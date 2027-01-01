@@ -15,6 +15,8 @@ const releaseDayJobData = z.object({
 
 export interface ReleaseDayJobDeps {
   switchDue: (now: Date) => Promise<number>;
+  /** Listeners of the pool whose artist agreed to it, also for tracks that were put out by hand. */
+  tellListeners: () => Promise<number>;
   now: () => Date;
   logger: Logger;
 }
@@ -22,10 +24,11 @@ export interface ReleaseDayJobDeps {
 export async function runReleaseDaySweep(
   data: unknown,
   deps: ReleaseDayJobDeps,
-): Promise<{ trigger: "schedule"; switched: number }> {
+): Promise<{ trigger: "schedule"; switched: number; told: number }> {
   const { trigger } = releaseDayJobData.parse(data ?? {});
   const switched = await deps.switchDue(deps.now());
-  const result = { trigger, switched };
+  const told = await deps.tellListeners();
+  const result = { trigger, switched, told };
   deps.logger.info("release day sweep completed", result);
   return result;
 }

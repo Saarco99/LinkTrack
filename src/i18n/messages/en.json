@@ -2028,7 +2028,7 @@
       "new": "{count, plural, one {# new} other {# new}}",
       "noneListener": "No messages yet. Press \"Message\" on a track in the pool to start a chat.",
       "noneArtist": "No messages yet. Listeners can write to you from your tracks in the pool, and you can write to artists from theirs.",
-      "noneNew": "Nothing new. We tell you here when an artist lets you download a track, when a track you like leaves the pool soon, and how your own tracks do.",
+      "noneNew": "Nothing new. We tell you here when an artist lets you download a track, when a track you like leaves the pool soon or comes out, and how your own tracks do.",
       "onlyAddress": "Shares an email address with you.",
       "onlyYourAddress": "Can see your email address.",
       "you": "You: <text></text>",
@@ -2055,7 +2055,8 @@
       "listeners": "{count, plural, one {# person} other {# people}} played <track></track>.",
       "time_over": "The time of <track></track> in the pool is over.",
       "withheld": "A track that is not available any more",
-      "download_allowed": "You can download <track></track> now. The artist said yes."
+      "download_allowed": "You can download <track></track> now. The artist said yes.",
+      "out_now": "{hasArtist, select, yes {<track></track> by <artist></artist> is out now. You liked it.} other {<track></track> is out now. You liked it.}}"
     },
     "emailOff": {
       "title": "Turn off the email about new messages?",
@@ -2643,6 +2644,11 @@
         "open": "Open the thank-you note",
         "nobody": "Nobody played it, answered or replied yet, so there is no thank-you note."
       },
+      "listeners": {
+        "no": "{count, plural, one {# person in the track pool liked it. They will not hear that it is out. To tell them, press Change.} other {# people in the track pool liked it. They will not hear that it is out. To tell them, press Change.}}",
+        "yes": "{count, plural, =0 {Nobody in the track pool liked it so far. Whoever does before the release day gets a notice that it is out.} one {# person in the track pool liked it and gets a notice that it is out.} other {# people in the track pool liked it and get a notice that it is out.}}",
+        "told": "{count, plural, one {# person in the track pool got the notice that it is out.} other {# people in the track pool got the notice that it is out.}}"
+      },
       "start": "Set release day",
       "note": {
         "none": "Turn the private pages into Out now pages when it comes out",
@@ -2668,11 +2674,22 @@
         "listen": "Listen",
         "save": "Save release day",
         "putOut": "Put it out now",
+        "listeners": {
+          "title": "People in the track pool",
+          "label": "Tell those who liked it that it is out",
+          "count": "{count, plural, =0 {Nobody liked it so far.} one {# person liked it or would play it.} other {# people liked it or would play it.}}",
+          "ahead": "On the release day, everybody who likes it by then gets this notice once:",
+          "now": "{count, plural, one {They get this notice once:} other {Each of them gets this notice once:}}",
+          "told": "{count, plural, one {# person got the notice.} other {# people got the notice.}} Nobody gets it a second time.",
+          "buttons": "Your store buttons are under the notice, and in \"My tracks\" of everybody who liked or played it in the pool.",
+          "off": "Without the tick, nobody in the pool hears about it."
+        },
         "saving": "Saving…",
         "ask": {
           "question": "Put {track} out now?",
           "what": "Its private pages lose the player and the downloads, and show your store buttons instead.",
           "waiting": "{count, plural, one {# message about it still waits to be sent. It may say that the track is unreleased.} other {# messages about it still wait to be sent. They may say that the track is unreleased.}}",
+          "listeners": "{count, plural, one {# person in the track pool gets the notice that it is out, within a few minutes.} other {# people in the track pool get the notice that it is out, within a few minutes.}}",
           "yes": "Yes, put it out",
           "no": "Not yet"
         }

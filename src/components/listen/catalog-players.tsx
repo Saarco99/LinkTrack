@@ -9,7 +9,7 @@ import { useListenVisit } from "./listen-visit";
 import { TrackPlayer, type PlayerControls } from "./listening-player";
 import { useBeacons } from "./use-beacons";
 import { OnePlaying } from "./one-playing";
-import { OutNowLinks } from "./out-now";
+import { OutNowLinks } from "./out-now-links";
 import type { ReleasePlayerTrack } from "./release-player";
 import { useOpenedPlayer } from "./use-opened-player";
 import type { WillPlayState } from "./will-play";

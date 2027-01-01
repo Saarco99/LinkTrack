@@ -10,6 +10,7 @@ export const POOL_NEWS_KINDS = [
   "listeners",
   "time_over",
   "download_allowed",
+  "out_now",
 ] as const;
 export type PoolNewsKind = (typeof POOL_NEWS_KINDS)[number];
 
@@ -17,6 +18,7 @@ export type PoolNewsKind = (typeof POOL_NEWS_KINDS)[number];
 export const LISTENER_NEWS = [
   "liked_ends",
   "download_allowed",
+  "out_now",
 ] as const satisfies readonly PoolNewsKind[];
 export const isForListener = (kind: PoolNewsKind): kind is (typeof LISTENER_NEWS)[number] =>
   LISTENER_NEWS.some((one) => one === kind);
@@ -26,6 +28,12 @@ export const LISTENER_STEPS = [10, 25, 50, 100, 250, 500, 1000] as const;
 export const LEAVES_SOON_HOURS = 24;
 /** The end of a stay is news for this long: a worker that stood still tells nobody about old ones. */
 export const OVER_IS_NEWS_HOURS = 48;
+/**
+ * "It is out now" goes out within this time after the release day, or after the
+ * artist's yes when that came later. Long enough for a report to be decided
+ * first; a pool that was off for months tells nobody about old releases.
+ */
+export const OUT_IS_NEWS_DAYS = 14;
 export const NEWS_DAYS = 60;
 
 export interface ArtistNews {

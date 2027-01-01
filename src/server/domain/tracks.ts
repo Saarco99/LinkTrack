@@ -76,3 +76,8 @@ export const TRACK_FIELDS = [
   "highlightSeconds",
   "notes",
 ] as const satisfies readonly (keyof TrackInput)[];
+
+/** What to call a track outside the app, where its version has no place of its own. */
+export function trackName(track: { title: string; version: string | null }): string {
+  return track.version ? `${track.title} (${track.version})` : track.title;
+}
