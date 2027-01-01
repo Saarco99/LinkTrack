@@ -42,7 +42,7 @@ An EP or album (`release`) has no state of its own yet that says it is out, so o
 
 ### 5. The page is HTML of our own, not React
 
-It is an answer of a route handler, written by a small template function that makes text of everything an artist typed. With React, the page would bring more than 100 kB of script for a list of links, on a phone with a weak connection in front of a club. Now it has about 20 kB before compression, two typefaces from this server, and no script at all unless there is an address for bookings. It works without JavaScript: what opens is a `<details>`, and the button for bookings is a form.
+It is an answer of a route handler, written by a small template function that makes text of everything an artist typed. With React, the page would bring more than 100 kB of script for a list of links, on a phone with a weak connection in front of a club. Now it has about 15 kB before compression and 5 kB after it, two typefaces from this server, and no script at all unless there is an address for bookings. It works without JavaScript: what opens is a `<details>`, and the button for bookings is a form.
 
 The same function makes the preview in the editor, so the artist sees exactly what visitors get.
 

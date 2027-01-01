@@ -122,6 +122,7 @@ body{margin:0;min-height:100svh}
 .pg .soc a:hover{color:var(--accent)}
 .pg .list{display:grid;width:100%;margin-inline:auto}
 .pg .list>*{min-width:0}
+.pg .list img{background:color-mix(in srgb,currentColor 12%,transparent)}
 .pg .go{fill:none;stroke:currentColor;stroke-width:2.2}
 [dir=rtl] .go:not(.down){scale:-1 1}
 .pg small{display:block;font-weight:400;overflow-wrap:anywhere}
