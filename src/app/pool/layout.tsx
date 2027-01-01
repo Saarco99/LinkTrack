@@ -7,6 +7,7 @@ import { requireInbox } from "@/server/auth/session";
 import { countNew } from "@/server/services/pool-news";
 import { getArtistPictureId } from "@/server/repositories/artist-picture";
 import { getArtistProfile } from "@/server/repositories/artist-profile";
+import { hasArtistPages } from "@/server/services/artist-page-editor";
 import { PoolNav } from "./pool-nav";
 
 /** Tracks in the pool are for signed-in listeners, never for a search engine. */
@@ -22,11 +23,12 @@ export const instant = false;
  */
 export default async function PoolLayout({ children }: LayoutProps<"/pool">) {
   const { user, workspaceId, listener, sessionId } = await requireInbox();
-  const [t, count, artist, pictureId] = await Promise.all([
+  const [t, count, artist, pictureId, hasArtistPage] = await Promise.all([
     getTranslations("forms"),
     countNew({ userId: user.id, workspaceId }),
     workspaceId === null ? null : getArtistProfile(workspaceId),
     workspaceId === null ? null : getArtistPictureId(workspaceId),
+    workspaceId !== null && hasArtistPages(workspaceId),
   ]);
   // An artist has the same name and picture here as in the artist app.
   const name = workspaceId === null ? listener?.profile?.publicName : artist?.displayName;
@@ -42,6 +44,7 @@ export default async function PoolLayout({ children }: LayoutProps<"/pool">) {
           count={count}
           isArtist={workspaceId !== null}
           isListener={listener !== null}
+          hasArtistPage={hasArtistPage}
         />
         <main className="page-enter mx-auto flex w-full max-w-3xl min-w-0 flex-1 flex-col gap-8 px-5 pt-8 pb-28 md:pt-10 md:pb-10">
           {children}

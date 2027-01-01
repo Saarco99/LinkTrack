@@ -12,6 +12,7 @@ import { E2E_FAKE_PUSH_PORT, E2E_MAIL_BASE_URL } from "./config";
 import { becomeListener } from "./support/listener";
 import { queryMail } from "./support/mail-database";
 import { signInAsNewMember } from "./support/member";
+import { signOut } from "./support/person-menu";
 
 // Runs against the second instance (playwright.config.ts), where the pool is
 // open. A browser on a test computer cannot reach the service of its company,
@@ -244,7 +245,7 @@ test("signing out takes them away, here and on the server", async ({ browser }) 
   await page.goto("/settings/profile");
   await button(page, "Turn on notifications").click();
   await expect(card(page).getByText("On for this device.")).toBeVisible();
-  await page.getByRole("button", { name: "Sign out" }).first().click();
+  await signOut(page);
   await expect(page).toHaveURL(/\/sign-in$/);
   expect(await devicesOf(userId)).toBe(0);
   expect(await registrations(page)).toBe(0);
@@ -336,7 +337,7 @@ test("a sign-in that runs out leaves them on, and a press leads over the sign-in
   // The sign-in runs out while the page is open. "Sign out" is still a no.
   await page.goto("/settings/profile");
   await runOut(userId);
-  await page.getByRole("button", { name: "Sign out" }).last().click();
+  await signOut(page);
   await expect(page).toHaveURL(/\/sign-in$/);
   expect(await devicesOf(userId)).toBe(0);
   expect(await registrations(page)).toBe(0);
@@ -697,7 +698,7 @@ test("a listener has the switch in the pool, for the pool only", async ({ browse
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.screenshot({ path: `${SHOTS}/9-pool-settings-computer.png`, fullPage: true });
   }
-  await page.getByRole("button", { name: "Sign out" }).first().click();
+  await signOut(page);
   await expect(page).toHaveURL(/\/sign-in$/);
   expect(await devicesOf(userId)).toBe(0);
   expect(await registrations(page)).toBe(0);

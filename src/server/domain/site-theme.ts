@@ -1,9 +1,20 @@
+import type { AppTheme } from "./app-theme";
+
 /*
- * What the light/dark button of the public pages needs. Apart from the themes
+ * What the choice between light and dark needs. Apart from the themes
  * (app-theme.ts), whose palettes and checks no visitor should have to load.
  */
 
 export type ColorScheme = "light" | "dark";
+
+/**
+ * The theme behind light and behind dark, wherever somebody picks one of the
+ * two: on the public pages, and in the menu behind the picture.
+ */
+export const SCHEME_THEMES = {
+  light: "daylight",
+  dark: "studio",
+} as const satisfies Record<ColorScheme, AppTheme>;
 
 /** Where the person's theme is served (src/app/theme.css/route.ts). */
 export const APP_THEME_STYLESHEET = "/theme.css";

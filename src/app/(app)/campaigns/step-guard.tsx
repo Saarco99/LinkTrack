@@ -93,8 +93,9 @@ export function StepGuardProvider({ children }: { children: ReactNode }) {
       if (!hasUnsavedWork()) return;
       const href = pageOpenedBy(event);
       if (href === null) return;
+      // Next.js opens nothing then. The press still goes on: a menu that the
+      // link is in has to close, or it stays open under the question.
       event.preventDefault();
-      event.stopPropagation();
       askAboutUnsavedWork();
       setTarget(href);
       setOpen(true);

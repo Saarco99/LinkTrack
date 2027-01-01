@@ -4,6 +4,7 @@ import { query, seedCampaign } from "./support/campaign-message";
 import { openMessage } from "./support/campaign-review";
 import { seedListenLink } from "./support/listening";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
+import { signOut } from "./support/person-menu";
 
 // A press without a connection keeps the page and what was typed on it.
 // pool-offline.spec.ts does the same for the pool. Fictional people only.
@@ -222,13 +223,12 @@ test("signing out without a connection stays signed in and keeps the page", asyn
 }) => {
   await signInAsNewMember(page, { ownWorkspace: true });
   await page.goto("/contacts");
-  const signOut = page.getByRole("button", { name: "Sign out" }).filter({ visible: true });
   await context.setOffline(true);
-  await signOut.click();
+  await signOut(page);
   await expect(notice(page)).toBeVisible();
   await expect(page).toHaveURL(/\/contacts$/);
   await context.setOffline(false);
-  await signOut.click();
+  await signOut(page);
   await expect(page).toHaveURL(/\/sign-in/);
 });
 

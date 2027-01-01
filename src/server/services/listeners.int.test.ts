@@ -117,7 +117,7 @@ describe("listener accounts", () => {
     ).toEqual([]);
   });
 
-  it("start in Studio, also from the light page: they have no page to change it on", async () => {
+  it("start light when they sign up on the light page", async () => {
     const response = await getAuth().handler(
       new Request(`${env().APP_URL}/api/auth/sign-up/email`, {
         method: "POST",
@@ -137,7 +137,7 @@ describe("listener accounts", () => {
     expect(response.status).toBe(200);
     const [row] = await db().select().from(user).where(eq(user.email, LIGHT_TESTER));
     expect(await workspacesOf(row!.id)).toEqual([]);
-    expect((await getAppearance(row!.id)).theme).toBe("studio");
+    expect((await getAppearance(row!.id)).theme).toBe("daylight");
   });
 
   it("are refused for an address the pool is not open to, and for a throwaway one", async () => {

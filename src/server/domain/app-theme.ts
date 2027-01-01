@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { MARK_GLOW, MARK_INK } from "@/lib/brand-mark";
 import { blend, contrast, fitChroma, oklchToHex, parseOklch, type HexColor } from "./color";
-import type { ColorScheme } from "./site-theme";
+import { SCHEME_THEMES, type ColorScheme } from "./site-theme";
 
 /*
  * The look of the signed-in app and the public site, chosen per account in
@@ -38,7 +38,7 @@ export const DEFAULT_APPEARANCE: Appearance = { theme: "studio", accent: null, p
 
 /** The theme for a visitor without an account (site-theme.ts). */
 export function visitorAppearance(chosen: ColorScheme | null): Appearance {
-  return chosen === "light" ? { ...DEFAULT_APPEARANCE, theme: "daylight" } : DEFAULT_APPEARANCE;
+  return { ...DEFAULT_APPEARANCE, theme: SCHEME_THEMES[chosen ?? "dark"] };
 }
 
 /** What Settings → Appearance sends. An unticked box sends nothing, so no field means off. */

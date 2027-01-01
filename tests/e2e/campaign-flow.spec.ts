@@ -3,6 +3,7 @@ import { query, seedCampaign } from "./support/campaign-message";
 import { openMessage } from "./support/campaign-review";
 import { closeSettings, openSettings } from "./support/campaign-settings";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
+import { signOut } from "./support/person-menu";
 
 test.skip(
   !canReachDatabase,
@@ -227,10 +228,10 @@ test("a typed message is never lost without a question", async ({ page }) => {
   // Signing out asks as well, before the session ends.
   await page.goBack();
   await subject.fill("Not sent yet");
-  await page.getByRole("button", { name: "Sign out" }).first().click();
+  await signOut(page);
   await leave.getByRole("button", { name: "Stay here" }).click();
   await expect(subject).toHaveText("Not sent yet");
-  await page.getByRole("button", { name: "Sign out" }).first().click();
+  await signOut(page);
   await leave.getByRole("button", { name: "Leave without saving" }).click();
   await expect(page).toHaveURL(/\/sign-in/);
 });
@@ -379,14 +380,14 @@ test("signing out asks about a message left with Back", async ({ page }) => {
   await subject.fill("Typed before going back");
   await page.goBack();
   await expect(page).toHaveURL(/\/recipients$/);
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await signOut(page);
   await expect(leave).toContainText("You typed a campaign message that is not saved yet.");
   await leave.getByRole("button", { name: "Stay here" }).click();
   await steps.getByRole("link", { name: "Message" }).click();
   await expect(subject).toHaveText("Typed before going back");
 
   await page.goBack();
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await signOut(page);
   await leave.getByRole("button", { name: "Leave without saving" }).click();
   await expect(page).toHaveURL(/\/sign-in/);
 });

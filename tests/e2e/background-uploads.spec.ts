@@ -5,6 +5,7 @@ import { Pool } from "pg";
 import { E2E_DATABASE_URL, E2E_UPLOADS_DIR } from "./config";
 import { pulseWav } from "./support/audio";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
+import { menuButton, signOut } from "./support/person-menu";
 
 test.skip(
   !canReachDatabase || !!process.env.E2E_EXTERNAL_BASE_URL,
@@ -194,13 +195,13 @@ test("signing out asks before it stops an upload", async ({ page }) => {
   await pickFile(page);
   await expect(widgetOf(page)).toBeVisible();
 
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await signOut(page);
   const question = page.getByRole("alertdialog", { name: "Stop the upload?" });
   await question.getByRole("button", { name: "Stay signed in" }).click();
   await expect(question).toHaveCount(0);
   await expect(widgetOf(page)).toBeVisible();
 
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await signOut(page);
   await question.getByRole("button", { name: "Stop and sign out" }).click();
   await expect(page).toHaveURL(/\/sign-in$/);
   await expect.poll(() => storedAudio(workspaceId)).toEqual({ rows: 0, files: [] });
@@ -227,7 +228,7 @@ test("on a small phone the uploads cover neither the player nor the bars", async
   await expect(widget).toContainText(/[1-9]\d?%/, { timeout: 15_000 });
   await shot("desktop-track-page");
 
-  // Wide screens: in the sidebar's free part, clear of the links and of "Sign out".
+  // Wide screens: in the sidebar's free part, clear of the links and of the name.
   await page.getByRole("link", { name: "Tracks", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await shot("desktop");
@@ -246,9 +247,7 @@ test("on a small phone the uploads cover neither the player nor the bars", async
     };
   };
   expect((await box(widget)).end).toBeLessThan((await box(mini)).start);
-  expect((await box(widget)).bottom).toBeLessThan(
-    (await box(page.getByRole("button", { name: "Sign out" }))).top,
-  );
+  expect((await box(widget)).bottom).toBeLessThan((await box(menuButton(page))).top);
 
   await page.getByRole("link", { name: "Campaigns", exact: true }).click();
   await page.getByRole("link", { name: "New campaign" }).first().click();

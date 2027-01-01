@@ -1,5 +1,6 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 import * as OTPAuth from "otpauth";
+import { signOut } from "./support/person-menu";
 
 // One story, in order: the first artist signs up, the instance closes, 2FA is
 // turned on, and every later sign-in needs a second factor.
@@ -161,7 +162,7 @@ test("a backup code signs in once", async ({ page }) => {
   await page.getByRole("button", { name: "Verify" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
 
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await signOut(page);
   await expect(page).toHaveURL(/\/sign-in$/);
 
   await signIn(page);
