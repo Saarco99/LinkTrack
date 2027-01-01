@@ -276,6 +276,37 @@ test("a page that fails has LinkTrack's own error page, with the menu and a way 
   await expect(page.getByLabel("Name", { exact: true })).toBeVisible();
 });
 
+test("when nothing else is left, the last error page is LinkTrack's own as well", async ({
+  page,
+  context,
+}) => {
+  await signInAsNewMember(page, { ownWorkspace: true });
+  await page.goto("/contacts/new");
+  await page.getByLabel("Name", { exact: true }).fill("Maya Stone");
+  await breakList(page, "press");
+  // The other error pages look their words up by key, and next-intl reports
+  // one that fails. With the report failing too, they have nothing to draw.
+  await page.evaluate(() => {
+    const { indexOf } = String.prototype;
+    String.prototype.indexOf = function (this: string, ...rest: Parameters<typeof indexOf>) {
+      if (String(this) === "again") throw new Error("no words");
+      return indexOf.apply(this, rest);
+    };
+    const { error } = console;
+    console.error = (...said: unknown[]) => {
+      if (said[0] instanceof Error && /no words/.test(said[0].message)) throw said[0];
+      error(...said);
+    };
+  });
+  await context.setOffline(true);
+  await page.getByRole("button", { name: "Create contact" }).first().click();
+  await expect(page.getByRole("heading", { name: "Something went wrong" })).toBeVisible();
+  await expect(page.getByRole("navigation")).toHaveCount(0);
+  await expectToFit(page, "error-global");
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByText("LinkTrack still does not answer.")).toBeVisible();
+});
+
 test("a recipient's page that fails has no link into the app", async ({ page, context }) => {
   const { token } = await seedListenLink();
   await page.goto(`/l/${token}`);
