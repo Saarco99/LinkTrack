@@ -4,6 +4,7 @@ import {
   asc,
   eq,
   gt,
+  inArray,
   isNotNull,
   isNull,
   lte,
@@ -75,34 +76,13 @@ export interface FoundArtistPage {
   pictureId: string | null;
 }
 
-/**
- * The page behind an address, when visitors may see it now. An address that
- * nobody has, a page that is off and an artist who may not have one give the
- * same answer.
- */
-export async function findPageByAddress(
-  address: string,
-  { mode, now }: { mode: ArtistPageMode; now: Date },
-): Promise<FoundArtistPage | null> {
-  if (mode === "off") return null;
-  const asked = db()
-    .$with("asked")
-    .as(
-      db()
-        .select({ workspaceId: artistPageAddress.workspaceId })
-        .from(artistPageAddress)
-        .where(
-          and(
-            eq(artistPageAddress.address, address),
-            or(
-              isNull(artistPageAddress.replacedAt),
-              gt(artistPageAddress.replacedAt, heldSince(now)),
-            ),
-          ),
-        ),
-    );
+/** Visitors see it: the artist turned it on, no admin took it down, and the artist may have one. */
+export const shownCondition = (mode: ArtistPageMode): SQL =>
+  sql`(${artistPage.isOn} and ${artistPage.takenDownAt} is null
+    and ${allowedCondition(mode, artistPage.workspaceId)})`;
+
+async function findPage(where: SQL | undefined): Promise<FoundArtistPage | null> {
   const [row] = await db()
-    .with(asked)
     .select({
       workspaceId: artistPage.workspaceId,
       address: artistPageAddress.address,
@@ -114,8 +94,7 @@ export async function findPageByAddress(
       links: artistProfile.links,
       pictureId: artistPicture.publicId,
     })
-    .from(asked)
-    .innerJoin(artistPage, eq(artistPage.workspaceId, asked.workspaceId))
+    .from(artistPage)
     .innerJoin(workspace, eq(workspace.id, artistPage.workspaceId))
     .innerJoin(
       artistPageAddress,
@@ -126,9 +105,35 @@ export async function findPageByAddress(
     )
     .leftJoin(artistProfile, eq(artistProfile.workspaceId, artistPage.workspaceId))
     .leftJoin(artistPicture, eq(artistPicture.workspaceId, artistPage.workspaceId))
-    .where(and(eq(artistPage.isOn, true), allowedCondition(mode, artistPage.workspaceId)));
+    .where(where);
   return row ? { ...row, links: row.links ?? {} } : null;
 }
+
+/**
+ * The page behind an address, when visitors may see it now. An address that
+ * nobody has, a page that is off or taken down and an artist who may not have
+ * one give the same answer.
+ */
+export async function findPageByAddress(
+  address: string,
+  { mode, now }: { mode: ArtistPageMode; now: Date },
+): Promise<FoundArtistPage | null> {
+  if (mode === "off") return null;
+  const asked = db()
+    .select({ workspaceId: artistPageAddress.workspaceId })
+    .from(artistPageAddress)
+    .where(
+      and(
+        eq(artistPageAddress.address, address),
+        or(isNull(artistPageAddress.replacedAt), gt(artistPageAddress.replacedAt, heldSince(now))),
+      ),
+    );
+  return findPage(and(inArray(artistPage.workspaceId, asked), shownCondition(mode)));
+}
+
+/** A page that an admin took down, for the admin who looks at it again. Nobody else gets it. */
+export const findTakenDownPage = (workspaceId: string): Promise<FoundArtistPage | null> =>
+  findPage(and(eq(artistPage.workspaceId, workspaceId), isNotNull(artistPage.takenDownAt)));
 
 /** A part with what only the server needs of it. */
 export interface StoredPagePart extends PagePart {

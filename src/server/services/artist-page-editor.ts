@@ -237,10 +237,9 @@ export async function turnPage(
   workspaceId: string,
   isOn: boolean,
   account: { emailVerified: boolean },
-): Promise<{ ok: true } | { ok: false; error: "confirmEmail" }> {
+): Promise<{ ok: true } | { ok: false; error: "confirmEmail" | "takenDown" }> {
   if (isOn && mustConfirmEmail(account)) return { ok: false, error: "confirmEmail" };
-  await setPageOn(workspaceId, isOn);
-  return { ok: true };
+  return (await setPageOn(workspaceId, isOn)) ? { ok: true } : { ok: false, error: "takenDown" };
 }
 
 export async function ownPartPicture(workspaceId: string, pictureId: string): Promise<Response> {

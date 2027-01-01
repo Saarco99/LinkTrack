@@ -8,7 +8,9 @@ import { artistPicturePath } from "@/server/domain/artist-picture";
 import { localDateIn } from "@/server/domain/release-day";
 import {
   findPageByAddress,
+  findTakenDownPage,
   listPageParts,
+  type FoundArtistPage,
   type StoredPagePart,
 } from "@/server/repositories/artist-pages";
 import { serveArtwork } from "./listening-media";
@@ -21,10 +23,10 @@ export interface PublicPage {
   listed: boolean;
 }
 
-/** Where a part's picture is for visitors. A new picture has a new address, so browsers may keep it. */
-const picturePath = (address: string, part: StoredPagePart): string | null =>
+/** A part's picture below a folder. A new picture has a new address, so browsers may keep it. */
+const picturePath = (folder: string, part: StoredPagePart): string | null =>
   part.file || part.artworkUrl
-    ? `${pagePath(address)}/picture/${part.id}${part.file ? `?v=${part.file.id}` : ""}`
+    ? `${folder}/picture/${part.id}${part.file ? `?v=${part.file.id}` : ""}`
     : null;
 
 interface OpenedPage {
@@ -32,22 +34,18 @@ interface OpenedPage {
   parts: StoredPagePart[];
 }
 
-/** One page with all it shows at this moment; every picture and every booking asks again. */
-async function openPage(
-  address: string,
-  now: Date,
-): Promise<OpenedPage | { kind: "moved"; address: string } | null> {
-  const mode = env().ARTIST_PAGES;
-  if (addressProblem(address) === "characters") return null;
-  const found = await findPageByAddress(address, { mode, now });
-  if (!found) return null;
-  if (found.address !== address) return { kind: "moved", address: found.address };
-  const { workspaceId, timeZone, look, accent } = found;
+/** A page with all it shows at this moment. */
+async function readPage(
+  found: FoundArtistPage,
+  options: { now: Date; listed: boolean; pictures: string },
+): Promise<OpenedPage> {
+  const { workspaceId, address, timeZone, look, accent } = found;
+  const { now, listed, pictures } = options;
   const parts = await listPageParts(workspaceId, { timeZone, now });
   return {
     page: {
       kind: "page",
-      listed: mode === "open",
+      listed,
       view: {
         address,
         name: found.name ?? `@${address}`,
@@ -57,7 +55,7 @@ async function openPage(
         look,
         accent,
         parts: shownParts(
-          parts.map((part) => ({ ...part, picture: picturePath(address, part) })),
+          parts.map((part) => ({ ...part, picture: picturePath(pictures, part) })),
           { today: localDateIn(now, timeZone), now },
         ),
       },
@@ -65,6 +63,42 @@ async function openPage(
     parts,
   };
 }
+
+/** The page for visitors; every picture and every booking asks again. */
+async function openPage(
+  address: string,
+  now: Date,
+): Promise<OpenedPage | { kind: "moved"; address: string } | null> {
+  const mode = env().ARTIST_PAGES;
+  if (addressProblem(address) === "characters") return null;
+  const found = await findPageByAddress(address, { mode, now });
+  if (!found) return null;
+  if (found.address !== address) return { kind: "moved", address: found.address };
+  return readPage(found, { now, listed: mode === "open", pictures: pagePath(address) });
+}
+
+/** Where an admin finds a page that was taken down. */
+export const takenDownPath = (workspaceId: string): string => `/admin/artist-pages/${workspaceId}`;
+
+/** A page that was taken down, as it is now, for the admin who may bring it back. */
+async function openTakenDown(workspaceId: string, now: Date): Promise<OpenedPage | null> {
+  const found = await findTakenDownPage(workspaceId);
+  if (!found) return null;
+  return readPage(found, { now, listed: false, pictures: takenDownPath(workspaceId) });
+}
+
+export const findPageForAdmin = async (
+  workspaceId: string,
+  now = new Date(),
+): Promise<PublicPage | null> => (await openTakenDown(workspaceId, now))?.page ?? null;
+
+export const takenDownPicture = async (
+  workspaceId: string,
+  partId: string,
+  fetchImpl: typeof fetch = fetch,
+  now = new Date(),
+): Promise<Response> =>
+  pictureOf(partOf(await openTakenDown(workspaceId, now), partId)?.part, fetchImpl);
 
 /** What visitors of an address get, where the page went, or null for every other reason. */
 export async function findArtistPage(
@@ -75,18 +109,25 @@ export async function findArtistPage(
   return opened && "page" in opened ? opened.page : opened;
 }
 
-/** A part that visitors see now, with what the server knows of it. */
-async function openPart(
-  address: string,
+/** A part that is on the page now, with what the server knows of it. */
+function partOf(
+  opened: OpenedPage | null,
   partId: string,
-  now: Date,
-): Promise<{ page: PublicPage; part: StoredPagePart } | null> {
-  const opened = await openPage(address, now);
-  if (!opened || !("page" in opened)) return null;
-  const part = opened.parts.find((one) => one.id === partId);
-  const isShown = opened.page.view.parts.some((one) => one.id === partId);
-  return part && isShown ? { page: opened.page, part } : null;
+): { page: PublicPage; part: StoredPagePart } | null {
+  const part = opened?.parts.find((one) => one.id === partId);
+  const isShown = opened?.page.view.parts.some((one) => one.id === partId);
+  return opened && part && isShown ? { page: opened.page, part } : null;
 }
+
+async function openPart(address: string, partId: string, now: Date) {
+  const opened = await openPage(address, now);
+  return partOf(opened && "page" in opened ? opened : null, partId);
+}
+
+const pictureOf = (part: StoredPagePart | undefined, fetchImpl: typeof fetch): Promise<Response> =>
+  part?.artworkUrl
+    ? serveArtwork(part.artworkUrl, fetchImpl)
+    : publicImageResponse(part?.file ?? null);
 
 /** The address for bookings, for somebody who pressed the button. */
 export async function askForBooking(
@@ -107,7 +148,5 @@ export async function artistPagePicture(
   fetchImpl: typeof fetch = fetch,
   now = new Date(),
 ): Promise<Response> {
-  const opened = await openPart(address, partId, now);
-  if (opened?.part.artworkUrl) return serveArtwork(opened.part.artworkUrl, fetchImpl);
-  return publicImageResponse(opened?.part.file ?? null);
+  return pictureOf((await openPart(address, partId, now))?.part, fetchImpl);
 }

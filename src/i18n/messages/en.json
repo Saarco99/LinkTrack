@@ -6277,7 +6277,10 @@
         "pool_message_deleted": "Message in the pool deleted",
         "pool_message_kept": "Reported message stays",
         "pool_tester_added": "Pool tester added",
-        "pool_tester_removed": "Pool tester taken off the list"
+        "pool_tester_removed": "Pool tester taken off the list",
+        "artist_page_taken_down": "Artist page taken down",
+        "artist_page_brought_back": "Artist page brought back",
+        "artist_page_reports_closed": "Reports about an artist page closed"
       }
     },
     "twoFactor": {

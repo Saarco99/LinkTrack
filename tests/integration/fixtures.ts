@@ -9,6 +9,7 @@ import {
   artistPage,
   artistPageAddress,
   artistPagePart,
+  artistPageReport,
   artistPicture,
   artistProfile,
   campaignPreset,
@@ -223,6 +224,7 @@ export async function createFullTree(workspaceId: string) {
   await database
     .insert(artistPagePart)
     .values({ workspaceId, kind: "text", position: 0, note: "Fictional words" });
+  await database.insert(artistPageReport).values({ workspaceId, reason: "other", words: "Why" });
   await database.insert(listeningLook).values({
     workspaceId,
     accent: "#5ad1ff",
