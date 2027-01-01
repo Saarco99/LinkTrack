@@ -15,6 +15,7 @@ export interface PageTexts {
   bookingHint: string;
   made: string;
   privacy: string;
+  report: string;
 }
 
 type Translate = ReturnType<typeof useTranslations<"artistPage.page">>;
@@ -53,5 +54,6 @@ export function pageTextsOf(t: Translate, locale: string): PageTexts {
     bookingHint: t("bookingHint"),
     made: t("made"),
     privacy: t("privacy"),
+    report: t("report"),
   };
 }

@@ -1,4 +1,5 @@
 import { artistInitials } from "@/server/domain/artist-picture";
+import { reportPath } from "@/server/domain/artist-page/view";
 import type { ShownPart } from "@/server/domain/artist-page/parts";
 import { SANS } from "../fonts";
 import { html, type Child, type Html } from "../html";
@@ -87,10 +88,11 @@ export const classic: LookDesign = {
     </header>`;
   },
   part,
-  footer: ({ texts }) =>
+  footer: ({ view, texts }) =>
     html`<footer class="made">
       <span><a href="/">${texts.made}</a></span
-      ><a href="/privacy">${texts.privacy}</a>
+      ><a href="/privacy">${texts.privacy}</a
+      ><a href="${reportPath(view.address)}" rel="nofollow">${texts.report}</a>
     </footer>`,
   css: `
 .pg::before{content:"";position:absolute;inset:-120px -120px auto;height:900px;z-index:-1;background:var(--art) center/cover;filter:blur(90px) saturate(1.15);opacity:.42;-webkit-mask:linear-gradient(#000 30%,transparent);mask:linear-gradient(#000 30%,transparent)}

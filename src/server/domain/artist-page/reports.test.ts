@@ -25,12 +25,12 @@ describe("a report about an artist page", () => {
   });
 
   it("says what is missing or wrong, each at its field", () => {
-    expect(read({})).toEqual({ ok: false, errors: { reason: "required" } });
-    expect(read({ reason: "made up" })).toEqual({ ok: false, errors: { reason: "required" } });
-    expect(read({ reason: "other" })).toEqual({ ok: false, errors: { words: "required" } });
+    expect(read({})).toEqual({ ok: false, errors: { reason: "noReason" } });
+    expect(read({ reason: "made up" })).toEqual({ ok: false, errors: { reason: "noReason" } });
+    expect(read({ reason: "other" })).toEqual({ ok: false, errors: { words: "noWords" } });
     expect(
       read({ reason: "other", words: "x".repeat(PAGE_REPORT_WORDS_MAX + 1), email: "nova" }),
-    ).toEqual({ ok: false, errors: { words: "tooLong", email: "invalid" } });
+    ).toEqual({ ok: false, errors: { words: "tooLong", email: "badEmail" } });
   });
 
   it("counts a line break as one letter, as the field does", () => {

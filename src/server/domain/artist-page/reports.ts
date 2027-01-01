@@ -23,15 +23,15 @@ export const DECIDED_KEPT_DAYS = 90;
 /** One that nobody ever decided about. */
 export const WAITING_KEPT_DAYS = 365;
 
-export const PAGE_REPORT_FIELDS = ["reason", "words", "email"] as const;
-export type PageReportField = (typeof PAGE_REPORT_FIELDS)[number];
+export type PageReportField = "reason" | "words" | "email";
 export type PageReportValues = Record<PageReportField, string>;
-export type PageReportErrors = Partial<Record<PageReportField, "required" | "tooLong" | "invalid">>;
+export type PageReportError = "noReason" | "noWords" | "tooLong" | "badEmail";
+export type PageReportErrors = Partial<Record<PageReportField, PageReportError>>;
 
 const emptyIsNull = (text: string): string | null => text || null;
 const reportSchema = z
   .object({
-    reason: z.enum(PAGE_REPORT_REASONS, { error: "required" }),
+    reason: z.enum(PAGE_REPORT_REASONS, { error: "noReason" }),
     words: z
       .string()
       // Keeps line breaks and nothing else that is not a letter or a sign.
@@ -50,14 +50,14 @@ const reportSchema = z
       .pipe(
         z.union([
           z.literal(""),
-          z.email({ error: "invalid" }).max(EMAIL_MAX, { error: "invalid" }),
+          z.email({ error: "badEmail" }).max(EMAIL_MAX, { error: "badEmail" }),
         ]),
       )
       .transform(emptyIsNull),
   })
   .refine(({ reason, words }) => reason !== "other" || words !== null, {
     path: ["words"],
-    error: "required",
+    error: "noWords",
   });
 export type PageReportInput = z.output<typeof reportSchema>;
 
@@ -67,8 +67,11 @@ export function readPageReport(
 ): { ok: true; report: PageReportInput } | { ok: false; errors: PageReportErrors } {
   const read = reportSchema.safeParse(typedIn(sent));
   if (read.success) return { ok: true, report: read.data };
-  const errors: Record<string, string> = {};
-  for (const { path, message } of read.error.issues) errors[String(path[0])] ??= message;
+  const errors: PageReportErrors = {};
+  // The words of the schema above are the errors, one for each field.
+  for (const { path, message } of read.error.issues) {
+    errors[path[0] as PageReportField] ??= message as PageReportError;
+  }
   return { ok: false, errors };
 }
 

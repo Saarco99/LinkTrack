@@ -1,5 +1,5 @@
 import type { ShownPart } from "@/server/domain/artist-page/parts";
-import { nameFit } from "@/server/domain/artist-page/view";
+import { nameFit, reportPath } from "@/server/domain/artist-page/view";
 import { ANTON, SANS } from "../fonts";
 import { html, type Child, type Html } from "../html";
 import { ARROW } from "../icons";
@@ -82,9 +82,10 @@ export const headliner: LookDesign = {
     </header>`;
   },
   part,
-  footer: ({ texts }) =>
+  footer: ({ view, texts }) =>
     html`<footer class="made">
-      <a href="/">${texts.made}</a><a href="/privacy">${texts.privacy}</a>
+      <a href="/">${texts.made}</a><a href="/privacy">${texts.privacy}</a
+      ><a href="${reportPath(view.address)}" rel="nofollow">${texts.report}</a>
     </footer>`,
   variables: ({ name }) => nameSize(name),
   css: `
