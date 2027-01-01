@@ -91,7 +91,7 @@ export async function createArtistPage(page: NewArtistPage = {}) {
         .insert(schema.artistPagePart)
         .values(parts.map((part, position) => ({ ...part, workspaceId, position })));
     }
-    return { workspaceId, address, path: `/@${address}` };
+    return { workspaceId, userId: owner!.id, address, path: `/@${address}` };
   }, page.secondInstance);
 }
 
