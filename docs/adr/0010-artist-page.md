@@ -53,7 +53,17 @@ The same function makes the preview in the editor, so the artist sees exactly wh
 - An address nobody has, a page that is off, an artist who may not have one and a suspended account give one and the same answer. The page that says so is the same for all of them.
 - The rate limits of listening pages, counted apart.
 
-### 7. The setting
+### 7. The editor
+
+- It is at Account, Artist page (`/settings/artist-page`). Name, picture, text and profile links are changed in the profile, because that is the one place for them.
+- **One Save for everything.** Parts, order, look and colour are kept together, so visitors never see half a change, and a page that was saved in another window in the meantime is not overwritten: the second Save is refused and says why. Turning the page on saves first, so what goes public is what is on the screen.
+- **The address is a step of its own**, because it works at once and the old one leads on for 90 days. `changeAddress` in `src/server/services/artist-page-editor.ts` is the only way to choose one.
+- **A new page starts with an address LinkTrack makes**: the artist's name in Latin letters and four digits, "nova-lights-4827", or "artist-4827" when nothing of the name can be written that way or it is refused. So nobody has to think of an address first, and a name alone is never taken by pressing a button.
+- A page starts off. To turn it on, the email address of the account must be confirmed, where the server can send that email.
+- A release can be picked only from the artist's own tracks that are out. One that is taken back later stays in the editor with the words "not out", and is not on the page.
+- The picture of a link is cut to a square of 256 pixels in the browser. It is shown at 48 pixels, so a long list of links stays light.
+
+### 8. The setting
 
 `ARTIST_PAGES`: `off` (default), `admins`, `open`. While it is off, `/@name` is an address like any other that does not exist, and no menu speaks of it. `admins` is for trying it on the live server: only workspaces with a platform admin among the members can have a page, and search engines are told not to list it.
 

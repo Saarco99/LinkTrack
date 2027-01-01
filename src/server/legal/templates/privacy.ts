@@ -21,7 +21,7 @@ Your tracks, links, contacts, messages and settings. They belong to your workspa
 
 ## Your public artist page
 
-[[Keep this part only if artists can make a public page here.]] If you make an artist page, everybody can see it, and search engines may list it. It shows the name, picture, text and profile links of your artist profile, and the links, releases, dates and texts you put on it. Your address for bookings is shown to people who press its button. The page is gone when you turn it off, and its content is deleted with your account. When you change the page's address, the old one stays yours for 90 days. LinkTrack sets no cookies on these pages and keeps nothing about the people who visit them.
+[[Keep this part only if artists can make a public page here.]] If you make an artist page, everybody can see it, and search engines may list it. It shows the name, picture, text and profile links of your artist profile, and the links, pictures, releases, dates and texts you put on it. Your address for bookings is shown to people who press its button. The page is gone when you turn it off, and its content is deleted with your account. When you change the page's address, the old one stays yours for 90 days. LinkTrack sets no cookies on these pages and keeps nothing about the people who visit them.
 
 ## People you send music to
 

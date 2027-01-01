@@ -16,7 +16,7 @@ You must be at least [[minimum age]] years old. Give a real email address, keep 
 
 ## Your music stays yours
 
-You keep every right to the tracks, pictures and texts you add. You allow us to store them and to play or deliver them to the people you send them to, only so that LinkTrack can work. Add only music you are allowed to share.
+You keep every right to the tracks, pictures and texts you add. You allow us to store them and to play or deliver them to the people you send them to, only so that LinkTrack can work. [[Keep this sentence only if artists can make a public page here.]] What you put on your public artist page, you allow us to show to everybody who opens it. Add only music you are allowed to share.
 
 ## Music in the track pool
 
