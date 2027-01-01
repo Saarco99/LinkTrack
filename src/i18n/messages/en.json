@@ -3488,7 +3488,7 @@
       "nobody": "Nobody played it yet.",
       "depth": "{depth, select, 0 {heard the beginning} 100 {got to the end} other {got to {depth}%}}",
       "time": "listened for {time}",
-      "newFile": "This track is in {pools}. If you replace the file, the people there hear the new one.",
+      "newFile": "This track is in {pools}. Whatever file you upload here, the people there can hear it.",
       "archive": "Archiving takes it out of {pools, plural, one {its private pool} other {its # private pools}}."
     }
   },

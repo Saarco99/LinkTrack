@@ -253,8 +253,8 @@ async function TrackDetail({
           }
           hasStreamLink={assets.some((asset) => asset.purpose === "stream")}
         />
-        {/* A new file is heard at once, also by people who came for the old one. */}
-        {audio && privatePlaces.length > 0 ? (
+        {/* A new file is heard at once, also when there is none now: removing one keeps the places. */}
+        {privatePlaces.length > 0 ? (
           <p className="text-sm wrap-anywhere text-muted-foreground">
             {t("privatePools.newFile", {
               pools: format.list(privatePlaces.map(({ name }) => name)),

@@ -111,7 +111,8 @@ export async function streamPrivateTrack(
           leave();
         }
       },
-      mayGoOn: async () => (await heardAt(input)) !== null,
+      // Another file took its place: nobody hears the rest of the one before.
+      mayGoOn: async () => (await heardAt(input))?.audioId === found.audioId,
     });
   } finally {
     if (!isRunning) leave();

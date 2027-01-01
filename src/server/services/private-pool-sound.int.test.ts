@@ -211,6 +211,18 @@ describe("the sound of a track", () => {
     await expect.poll(() => bytesOf(trackId)).toBeGreaterThan(0);
   });
 
+  it("breaks off as well when the artist replaces the file", async () => {
+    const made = await createPool(Buffer.alloc(4_000_000, 7));
+    const reader = (await ask(made, made.listenerId)).body!.getReader();
+    expect((await reader.read()).done).toBe(false);
+    await db()
+      .update(trackAudio)
+      .set({ id: randomUUID() })
+      .where(eq(trackAudio.trackId, made.trackId));
+    await new Promise((resolve) => setTimeout(resolve, 2_100));
+    await expect(reader.read()).rejects.toThrow("no longer allowed");
+  });
+
   it("is open a few times at once for one person", async () => {
     const made = await createPool();
     const many = await Promise.all(Array.from({ length: 9 }, () => ask(made, made.listenerId)));
