@@ -28,8 +28,9 @@ import {
   OVER_IS_NEWS_HOURS,
   type PoolNewsKind,
 } from "@/server/domain/pool-news";
+import { getsSecondChance } from "@/server/domain/pool";
 import { poolIsOff, poolIsThereFor } from "./listeners";
-import { canBeHeard, ownerShutOutOf, titleForListener } from "./pool";
+import { canBeHeard, couldGoInAgain, lastStay, ownerShutOutOf, titleForListener } from "./pool";
 import { topTenEntries } from "./pool-chart";
 import { unreadMessages, type ChatReader } from "./pool-chats";
 import { noticeStands, storeButtonsOf, type StoreButton } from "./pool-out-now";
@@ -61,6 +62,8 @@ export interface PoolNews {
   links: StoreButton[];
   at: Date;
   isNew: boolean;
+  /** The artist may put this track in again at once, because few people heard it. */
+  secondChance: boolean;
 }
 
 const isOutNow = eq(poolNotification.kind, "out_now");
@@ -86,6 +89,8 @@ export async function listNews(
       >`case when ${isForListener} and ${canBeHeard} then ${poolEntry.id} end`,
       at: poolNotification.createdAt,
       isNew: sql<boolean>`${poolNotification.readAt} is null`,
+      couldGoInAgain,
+      stay: lastStay,
     })
     .from(poolNotification)
     .innerJoin(poolEntry, eq(poolEntry.id, poolNotification.entryId))
@@ -98,9 +103,10 @@ export async function listNews(
     .offset((page - 1) * NEWS_PAGE_SIZE);
   const shown = rows.slice(0, NEWS_PAGE_SIZE);
   const buttons = await storeButtonsOf(shown.map((row) => row.outTrackId));
-  const news = shown.map(({ outTrackId, ...one }) => ({
+  const news = shown.map(({ outTrackId, couldGoInAgain: could, stay, ...one }) => ({
     ...one,
     links: buttons.get(outTrackId ?? "") ?? [],
+    secondChance: one.kind === "time_over" && could && getsSecondChance(stay),
   }));
   return { news, hasMore: rows.length > NEWS_PAGE_SIZE };
 }

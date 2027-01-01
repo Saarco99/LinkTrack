@@ -210,6 +210,7 @@ describe("the notice that a track is out", () => {
         links: BUTTONS,
         at: expect.any(Date),
         isNew: true,
+        secondChance: false,
       },
     ]);
     expect(await countNew({ userId, workspaceId: null })).toMatchObject({ notifications: 1 });

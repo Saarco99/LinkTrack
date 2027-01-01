@@ -2074,6 +2074,8 @@
       "top_ten": "<track></track> is in the Top 10.",
       "listeners": "{count, plural, one {# person} other {# people}} played <track></track>.",
       "time_over": "The time of <track></track> in the pool is over.",
+      "secondChance": "Fewer than 5 people played it, so it can go in again without the 30 days of rest, one time. Try another 45 seconds or another genre.",
+      "putInAgain": "Put it in again",
       "withheld": "A track that is not available any more",
       "download_allowed": "You can download <track></track> now. The artist said yes.",
       "out_now": "{hasArtist, select, yes {<track></track> by <artist></artist> is out now. You liked it.} other {<track></track> is out now. You liked it.}}"
@@ -2720,6 +2722,7 @@
       "note": {
         "in": "In the pool now",
         "out": "Let everybody hear it for a few days",
+        "again": "It can go in again now",
         "silent": "In the pool, but nobody can hear it now",
         "removed": "LinkTrack took it out",
         "blocked": "Not for your account"
@@ -2746,6 +2749,12 @@
       "rights": "I own the rights to this track, or everybody who does agreed to this. People made the music, not AI.",
       "rightsHint": "Music made wholly or for the most part by AI is not allowed in the pool. AI as a small helper, like for mixing or splitting stems, is fine.",
       "putIn": "Put in the pool",
+      "again": {
+        "why": "{count, plural, =0 {Nobody} one {Only one person} other {Only # people}} played it this time. So it can go in again now, one time, without the 30 days of rest.",
+        "short": "Try another 45 seconds: they are what people hear first. Last time they began at {start}.",
+        "full": "Fewer than 5 people played this track, so it need not rest. It can go in as soon as there is room.",
+        "putIn": "Put it in again"
+      },
       "restNote": "Afterwards the track rests for 30 days before it can go in again.",
       "inUntil": "Everybody in the pool can hear this track until <date></date>.",
       "takeOut": "Take it out now",
@@ -6022,7 +6031,7 @@
       "reasonHint": "The artist reads this in an email and on the track. Do not name who reported.",
       "keep": "Keep it, close the reports",
       "putBack": "Put back",
-      "putBackNote": "It goes on until the day the artist chose. If that day has passed, or the artist wants it out, they can put it in again once it has rested.",
+      "putBackNote": "It goes on until the day the artist chose. If that day has passed, or the artist wants it out, they can put it in again later.",
       "tooLate": "Nothing changed: it is gone, or another admin decided first. Your reason was not sent.",
       "previous": "Previous",
       "next": "Next",
@@ -6557,7 +6566,7 @@
     },
     "mayReturn": {
       "subject": "Your track may go in the pool again",
-      "body": "Hi {name},\n\nwe looked again at your track \"{track}\". You may put it in the LinkTrack pool again after its 30 days of rest. It is not in the pool now."
+      "body": "Hi {name},\n\nwe looked again at your track \"{track}\". You may put it in the LinkTrack pool again. It is not in the pool now: the track's page says from when it can go in."
     },
     "blocked": {
       "subject": "Your account cannot use the track pool",

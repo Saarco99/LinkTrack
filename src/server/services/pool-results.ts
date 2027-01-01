@@ -21,7 +21,7 @@ import {
 import { DEPTH_MILESTONES } from "@/server/domain/listening/depth";
 import { SHOWN_FROM_MS } from "@/server/domain/pool-for-you";
 import { HEARD_MOST_PERCENT, type PoolReaction } from "@/server/domain/pool-reactions";
-import { canBeHeard } from "./pool";
+import { canBeHeard, listenersOfStay, listensOfStay as listens } from "./pool";
 
 /*
  * What listeners do with tracks in the pool, and the numbers an artist gets
@@ -260,14 +260,11 @@ export interface PoolResults {
 const heardMost = sql`${poolListen.depth} >= ${HEARD_MOST_PERCENT}`;
 const whole = (value: ReturnType<typeof sql>) => sql<number>`(${value})::int`.mapWith(Number);
 
-const listens = sql`from ${poolListen} where ${poolListen.entryId} = ${poolEntry.id} and ${poolListen.played} and not ${poolListen.counted}`;
 const reactions = sql`from ${poolReaction} where ${poolReaction.entryId} = ${poolEntry.id}`;
 
 /** The numbers of a stay, for a query on pool_entry. Listeners who left are in the `gone_*` totals. */
 export const stayNumbers = {
-  listeners: whole(
-    sql`${poolEntry.goneListeners} + (select count(distinct ${poolListen.userId}) ${listens})`,
-  ),
+  listeners: listenersOfStay,
   plays: whole(sql`${poolEntry.gonePlays} + (select count(*) ${listens})`),
   heardMost: whole(
     sql`${poolEntry.goneHeardMost} + (select count(distinct ${poolListen.userId}) ${listens} and ${heardMost})`,

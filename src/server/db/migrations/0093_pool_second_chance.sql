@@ -1,0 +1,1 @@
+ALTER TABLE "pool_entry" ADD COLUMN "second_chance" boolean DEFAULT false NOT NULL;

@@ -100,6 +100,7 @@ describe("news for the artist", () => {
         links: [],
         at: expect.any(Date),
         isNew: true,
+        secondChance: false,
       },
     ]);
     expect(await newsOf(other.userId)).toEqual([]);
@@ -175,6 +176,50 @@ describe("news for the artist", () => {
     off = false;
     expect(await makePoolNews()).toBe(1);
     expect(await newsOf(blocked.userId)).toEqual([]);
+  });
+});
+
+describe("the end of a stay that few people heard", () => {
+  const offers = async (userId: string) =>
+    (await listNews(userId, 1)).news.map(({ kind, secondChance }) => [kind, secondChance]);
+
+  it("offers to put the track in again, until that is done", async () => {
+    const track = await inThePool();
+    const { userId, workspaceId, trackId } = track;
+    await endsIn(track, "-1 hour");
+    await makePoolNews();
+    expect(await offers(userId)).toEqual([["time_over", true]]);
+    await putInPool({ workspaceId, userId, trackId, genres: ["house"], days: 7 });
+    expect(await offers(userId)).toEqual([["time_over", false]]);
+    // The end of the second chance is news too, and offers nothing.
+    const [second] = await db()
+      .select({ entryId: poolEntry.id })
+      .from(poolEntry)
+      .where(and(eq(poolEntry.trackId, trackId), poolEntry.secondChance));
+    await endsIn({ ...track, ...second! }, "-30 minutes");
+    await makePoolNews();
+    expect(await offers(userId)).toEqual([
+      ["time_over", false],
+      ["time_over", false],
+    ]);
+  });
+
+  it("offers nothing when enough people heard it, or the track cannot go in", async () => {
+    const [heard, archived, rested] = [await inThePool(), await inThePool(), await inThePool()];
+    await played(heard, await Promise.all(Array.from({ length: 5 }, createListener)));
+    for (const track of [heard, archived, rested]) await endsIn(track, "-1 hour");
+    await makePoolNews();
+    await db()
+      .update(trackTable)
+      .set({ archivedAt: new Date() })
+      .where(eq(trackTable.id, archived.trackId));
+    await db()
+      .update(poolEntry)
+      .set({ startsAt: sql`now() - interval '60 days'`, endsAt: sql`now() - interval '31 days'` })
+      .where(eq(poolEntry.id, rested.entryId));
+    for (const { userId } of [heard, archived, rested]) {
+      expect(await offers(userId)).toEqual([["time_over", false]]);
+    }
   });
 });
 

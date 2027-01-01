@@ -10,8 +10,9 @@ import { PageLoading } from "@/components/pixel/page-loading";
 import { InboxBadge, NewCount } from "@/components/pool/inbox-badge";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { requireInbox } from "@/server/auth/session";
+import { requireInbox, type InboxOwner } from "@/server/auth/session";
 import { listChats, type ChatReader, type ChatSummary } from "@/server/services/pool-chats";
+import { poolIsThereFor } from "@/server/services/listeners";
 import { countNew, inboxEmailIsOn, listNews } from "@/server/services/pool-news";
 import { systemMailEnabled } from "@/server/services/system-mail";
 import { EmailSwitch } from "./email-switch";
@@ -90,7 +91,7 @@ async function Inbox({ searchParams }: Pick<PageProps<"/pool/inbox">, "searchPar
       {show === "messages" ? (
         <Messages who={who} page={page} />
       ) : (
-        <Notifications userId={user.id} page={page} />
+        <Notifications user={user} page={page} />
       )}
       {systemMailEnabled() ? <EmailSwitch isOn={emailIsOn} /> : null}
       {/* Listeners have it in their settings, which an artist without a listener side cannot open. */}
@@ -194,15 +195,16 @@ async function ChatRow({ chat }: { chat: ChatSummary }) {
   );
 }
 
-async function Notifications({ userId, page }: { userId: string; page: number }) {
-  const [t, { news, hasMore }] = await Promise.all([
+async function Notifications({ user, page }: { user: InboxOwner["user"]; page: number }) {
+  const [t, { news, hasMore }, isOpen] = await Promise.all([
     getTranslations("pool.inbox"),
-    listNews(userId, page),
+    listNews(user.id, page),
+    poolIsThereFor(user),
   ]);
   if (news.length === 0) return <p className="text-muted-foreground">{t("noneNew")}</p>;
   return (
     <>
-      <NewsList news={news} />
+      <NewsList news={news} isOpen={isOpen} />
       <Pages show="notifications" page={page} hasMore={hasMore} />
     </>
   );

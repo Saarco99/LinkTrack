@@ -11,6 +11,29 @@ export const DEFAULT_POOL_DAYS = 14;
 /** A track that was in the pool comes back after this, so that the time means something. */
 export const POOL_REST_DAYS = 30;
 
+/** A track that fewer people than this played may go in again at once, one time. */
+export const SECOND_CHANCE_BELOW = 5;
+
+/** The newest stay of a track, for `getsSecondChance`. */
+export interface LastStay {
+  /** It would have to wait for the end of `POOL_REST_DAYS`. */
+  rests: boolean;
+  /** Its time ran out; nobody took it out before. */
+  stayedToItsEnd: boolean;
+  takenOutByAdmin: boolean;
+  wasSecondChance: boolean;
+  /** Everybody who played it, also those who deleted their account. */
+  listeners: number;
+}
+
+/** Nobody is to blame when few people were there: the track need not rest. */
+export const getsSecondChance = (stay: LastStay): boolean =>
+  stay.rests &&
+  stay.stayedToItsEnd &&
+  !stay.takenOutByAdmin &&
+  !stay.wasSecondChance &&
+  stay.listeners < SECOND_CHANCE_BELOW;
+
 /**
  * The text an artist agrees to when a track goes in: the rights, and since 2
  * also that AI did not make it. Another meaning is another number. A track

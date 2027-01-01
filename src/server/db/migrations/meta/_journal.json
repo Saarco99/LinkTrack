@@ -652,6 +652,13 @@
       "when": 1798792905467,
       "tag": "0092_artist_page",
       "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "7",
+      "when": 1798793624739,
+      "tag": "0093_pool_second_chance",
+      "breakpoints": true
     }
   ]
 }
