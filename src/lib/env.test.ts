@@ -131,6 +131,13 @@ describe("parseEnv", () => {
     expect(() => parseEnv({ ...valid, SENT_TO_YOU: "on" })).toThrow("SENT_TO_YOU");
   });
 
+  it("has no private pools unless it is told to", () => {
+    expect(parseEnv(valid).PRIVATE_POOLS).toBe("off");
+    expect(parseEnv({ ...valid, PRIVATE_POOLS: "" }).PRIVATE_POOLS).toBe("off");
+    expect(parseEnv({ ...valid, PRIVATE_POOLS: "testers" }).PRIVATE_POOLS).toBe("testers");
+    expect(() => parseEnv({ ...valid, PRIVATE_POOLS: "on" })).toThrow("PRIVATE_POOLS");
+  });
+
   it("parses the instance mailer and needs a From address with a host", () => {
     const env = parseEnv({
       ...valid,

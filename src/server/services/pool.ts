@@ -1,6 +1,5 @@
 import "server-only";
-import { and, count, desc, eq, gt, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
-import type { PgColumn } from "drizzle-orm/pg-core";
+import { and, count, desc, eq, gt, inArray, isNull, sql, type SQL } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import {
   artistProfile,
@@ -12,13 +11,11 @@ import {
   poolListen,
   track,
   trackAudio,
-  user,
   workspace,
   workspaceMember,
 } from "@/server/db/schema";
 import { processState } from "@/lib/process-state";
 import { createRateLimiter } from "@/lib/rate-limit";
-import { AUDIO_CONTENT_TYPES } from "@/server/domain/audio";
 import { GENRES, knownGenres, type Genre } from "@/server/domain/genres";
 import {
   POOL_REST_DAYS,
@@ -35,7 +32,9 @@ import {
 } from "@/server/domain/pool-download";
 import { clipWindow, cutVersion, firstClipStart, lastClipStart } from "@/server/domain/pool-clip";
 import { OLD_FILE_KEPT_MS, uploadVersion } from "@/server/domain/pool-full-track";
+import { hasPlayableFile } from "@/server/repositories/playable-file";
 import { workspacesWithSameMailbox } from "@/server/repositories/same-mailbox";
+import { ownerShutOutOf } from "@/server/repositories/shut-out";
 import { serveArtwork } from "./listening-media";
 import { poolBlockReason } from "./listeners";
 import { effectivePlan } from "./plans";
@@ -59,12 +58,6 @@ export const stayGoesOn = and(isNull(poolEntry.closedAt), gt(poolEntry.endsAt, s
  */
 export const isIn = and(stayGoesOn, isNull(poolEntry.removedAt));
 
-/** The lighter copy, or an upload that is as light. The original of anything else stays private. */
-export const hasPlayableFile = or(
-  sql`${trackAudio.streamKey} is not null`,
-  eq(trackAudio.contentType, AUDIO_CONTENT_TYPES.mp3),
-);
-
 /** The file of a stay's short, once there is one of its present start and upload. */
 export const clipFits = and(
   eq(poolClip.workspaceId, poolEntry.workspaceId),
@@ -80,13 +73,6 @@ export const copyFits = and(
   eq(poolCopy.audioId, trackAudio.id),
 );
 
-/** The account behind the workspace in this column is suspended, or may not use the pool. */
-export const ownerShutOutOf = (workspaceId: PgColumn) => sql<boolean>`exists (
-  select 1 from ${workspaceMember} join ${user} on ${user.id} = ${workspaceMember.userId}
-  where ${workspaceMember.workspaceId} = ${workspaceId}
-    and ${workspaceMember.role} = 'owner'
-    and (${user.suspendedAt} is not null
-      or exists (select 1 from ${poolBlock} where ${poolBlock.userId} = ${user.id})))`;
 const ownerIsShutOut = ownerShutOutOf(poolEntry.workspaceId);
 
 export const canBeHeard = and(

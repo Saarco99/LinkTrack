@@ -68,6 +68,11 @@ import {
   poolOutNow,
   poolReaction,
   poolReport,
+  privatePool,
+  privatePoolInvite,
+  privatePoolMember,
+  privatePoolTakenOut,
+  privatePoolTrack,
   reply,
   session,
   soundcloudCheck,
@@ -308,6 +313,24 @@ export async function createFullTree(workspaceId: string) {
   await database
     .insert(poolOutNow)
     .values({ trackId, workspaceId, title: "Night Drive", agreedAt: new Date() });
+  const privatePoolId = one(
+    await database
+      .insert(privatePool)
+      .values({ workspaceId, makerId: ownerId, name: "Night Crew" })
+      .returning({ id: privatePool.id }),
+  ).id;
+  const inPrivatePool = { workspaceId, poolId: privatePoolId };
+  await database.insert(privatePoolMember).values({ ...inPrivatePool, userId: ownerId });
+  await database.insert(privatePoolInvite).values({
+    ...inPrivatePool,
+    tokenHash: generateListenToken().hash,
+    invitedBy: ownerId,
+    expiresAt: new Date(Date.now() + 14 * 86_400_000),
+  });
+  await database.insert(privatePoolTakenOut).values({ ...inPrivatePool, userId: ownerId });
+  await database
+    .insert(privatePoolTrack)
+    .values({ ...inPrivatePool, trackId, addedBy: ownerId, statementVersion: 2 });
   await database.insert(trackAsset).values({
     workspaceId,
     trackId,

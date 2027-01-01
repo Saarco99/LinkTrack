@@ -1,6 +1,6 @@
 # ADR-0010: A public page for each artist at /@name
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2027-01-01
 - **Deciders:** maintainer (the looks, and that the artist picks one); the rest is a proposal with the pull request
 

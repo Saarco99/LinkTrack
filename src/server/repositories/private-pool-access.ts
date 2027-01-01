@@ -1,0 +1,172 @@
+import "server-only";
+import { and, asc, desc, eq, isNull, not, sql, type SQL } from "drizzle-orm";
+import type { PgColumn } from "drizzle-orm/pg-core";
+import { env } from "@/lib/env";
+import { db } from "@/server/db/client";
+import {
+  artistProfile,
+  poolBlock,
+  poolEntry,
+  privatePool,
+  privatePoolMember,
+  privatePoolTrack,
+  track,
+  trackAudio,
+  user,
+  workspaceMember,
+} from "@/server/db/schema";
+import { PLATFORM_ADMIN_ROLE } from "@/server/domain/admin-access";
+import type { PrivatePoolRole } from "@/server/domain/private-pool";
+import { hasPlayableFile } from "./playable-file";
+import { ownerShutOutOf } from "./shut-out";
+import { testerCondition } from "./testers";
+
+/*
+ * Private pools (ADR-0012): who is in which one, and what they may hear there.
+ * This is the one place that answers it. Every list, page, sound, picture and
+ * number of a private pool starts from `poolsOf` or `tracksFor`, and is asked
+ * again for every request.
+ */
+
+/**
+ * Private pools are there for the account, and no admin shut it out, in a
+ * query that has `user`. A function, because it reads the setting.
+ */
+function isLetIn(): SQL {
+  const mode = env().PRIVATE_POOLS;
+  if (mode === "off") return sql`false`;
+  const tries =
+    mode === "open"
+      ? sql`true`
+      : sql`(${user.platformRole} = ${PLATFORM_ADMIN_ROLE} or ${testerCondition("privatePools")})`;
+  return sql`${user.emailVerified}
+    and ${user.suspendedAt} is null
+    and not exists (select 1 from ${poolBlock} where ${poolBlock.userId} = ${user.id})
+    and ${tries}`;
+}
+
+/**
+ * The account in this column of another table takes part. Whoever made a pool
+ * or added a track has to as well, or their music would play on where they
+ * cannot see it any more.
+ */
+const takesPart = (userId: PgColumn) => sql`exists (
+  select 1 from ${user} where ${user.id} = ${userId} and ${isLetIn()})`;
+
+const isInside = (userId: string) =>
+  and(
+    eq(privatePoolMember.userId, userId),
+    takesPart(privatePoolMember.userId),
+    takesPart(privatePool.makerId),
+  );
+
+const joinPool = and(
+  eq(privatePool.workspaceId, privatePoolMember.workspaceId),
+  eq(privatePool.id, privatePoolMember.poolId),
+);
+
+function poolsOf(userId: string, which?: SQL) {
+  return db()
+    .select({
+      id: privatePool.id,
+      /** Whose plan it came with, not the workspace of the person who asks. */
+      workspaceId: privatePool.workspaceId,
+      name: privatePool.name,
+      adders: privatePool.adders,
+      role: sql<PrivatePoolRole>`case
+        when ${privatePool.makerId} = ${privatePoolMember.userId} then 'maker'
+        when ${privatePoolMember.isManager} then 'manager'
+        else 'member' end`,
+    })
+    .from(privatePoolMember)
+    .innerJoin(privatePool, joinPool)
+    .where(and(isInside(userId), which));
+}
+export type PrivatePoolInside = Awaited<ReturnType<typeof poolsOf>>[number];
+
+/** The pool, for somebody who is in it now. Null for everybody else, whether it exists or not. */
+export async function findPrivatePool(
+  userId: string,
+  poolId: string,
+): Promise<PrivatePoolInside | null> {
+  const [found] = await poolsOf(userId, eq(privatePool.id, poolId));
+  return found ?? null;
+}
+
+/** Every pool somebody is in, the one they came to first at the front. */
+export const listPrivatePools = (userId: string): Promise<PrivatePoolInside[]> =>
+  poolsOf(userId).orderBy(asc(privatePoolMember.joinedAt), asc(privatePool.id));
+
+/** Whoever added it still belongs to the artist whose track it is. */
+const adderIsOfTheArtist = sql`exists (
+  select 1 from ${workspaceMember}
+  where ${workspaceMember.workspaceId} = ${privatePoolTrack.workspaceId}
+    and ${workspaceMember.userId} = ${privatePoolTrack.addedBy})`;
+
+/** An admin took the track out of the pool for everybody. That is about the track, not about one stay. */
+const wasTakenOutByAdmin = sql`exists (
+  select 1 from ${poolEntry}
+  where ${poolEntry.workspaceId} = ${privatePoolTrack.workspaceId}
+    and ${poolEntry.trackId} = ${privatePoolTrack.trackId}
+    and ${poolEntry.removedAt} is not null)`;
+
+function tracksFor(userId: string, which: SQL) {
+  return db()
+    .select({
+      id: privatePoolTrack.id,
+      poolId: privatePoolTrack.poolId,
+      /** The artist's, which the sound is counted for. */
+      workspaceId: privatePoolTrack.workspaceId,
+      trackId: privatePoolTrack.trackId,
+      /** For that person alone: nobody else reads who added a track (ADR-0012, section 5). */
+      isYours: sql<boolean>`${privatePoolTrack.addedBy} = ${privatePoolMember.userId}`,
+      addedAt: privatePoolTrack.addedAt,
+      title: track.title,
+      artist: sql<string | null>`coalesce(${track.artistDisplay}, ${artistProfile.displayName})`,
+      audioId: trackAudio.id,
+      durationMs: trackAudio.durationMs,
+      /** What is sent: the lighter copy, or an upload that is as light. Never the original of another kind. */
+      fileKey: sql<string>`coalesce(${trackAudio.streamKey}, ${trackAudio.storageKey})`,
+    })
+    .from(privatePoolTrack)
+    .innerJoin(privatePoolMember, eq(privatePoolMember.poolId, privatePoolTrack.poolId))
+    .innerJoin(privatePool, joinPool)
+    .innerJoin(
+      track,
+      and(
+        eq(track.workspaceId, privatePoolTrack.workspaceId),
+        eq(track.id, privatePoolTrack.trackId),
+      ),
+    )
+    .innerJoin(
+      trackAudio,
+      and(eq(trackAudio.workspaceId, track.workspaceId), eq(trackAudio.trackId, track.id)),
+    )
+    .leftJoin(artistProfile, eq(artistProfile.workspaceId, privatePoolTrack.workspaceId))
+    .where(
+      and(
+        isInside(userId),
+        which,
+        takesPart(privatePoolTrack.addedBy),
+        adderIsOfTheArtist,
+        not(ownerShutOutOf(privatePoolTrack.workspaceId)),
+        isNull(track.archivedAt),
+        hasPlayableFile,
+        not(wasTakenOutByAdmin),
+      ),
+    );
+}
+export type PrivateTrack = Awaited<ReturnType<typeof tracksFor>>[number];
+
+/** The track, for somebody who may hear it now. The same null for everything that may not be heard. */
+export async function findPrivateTrack(userId: string, id: string): Promise<PrivateTrack | null> {
+  const [found] = await tracksFor(userId, eq(privatePoolTrack.id, id));
+  return found ?? null;
+}
+
+/** What somebody may hear in a pool now, newest first. */
+export const listPrivateTracks = (userId: string, poolId: string): Promise<PrivateTrack[]> =>
+  tracksFor(userId, eq(privatePoolTrack.poolId, poolId)).orderBy(
+    desc(privatePoolTrack.addedAt),
+    desc(privatePoolTrack.id),
+  );
