@@ -14,6 +14,7 @@ function capture(level: "debug" | "info" | "warn" | "error" = "debug") {
 describe("redactString", () => {
   it("redacts listening-page tokens", () => {
     expect(redactString("GET /l/Zx8_k-29aQ/download")).toBe(`GET /l/${REDACTED}/download`);
+    expect(redactString("GET /l/~0b1e6f0a-31/audio")).toBe(`GET /l/${REDACTED}/audio`);
     expect(redactString("GET /r/Zx8_k-29aQ failed")).toBe(`GET /r/${REDACTED} failed`);
     expect(redactString("GET /c/Zx8_k-29aQ/audio")).toBe(`GET /c/${REDACTED}/audio`);
   });

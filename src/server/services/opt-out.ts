@@ -5,8 +5,10 @@ import { getArtistProfile } from "@/server/repositories/artist-profile";
 import { findCatalogTokenOwner } from "@/server/repositories/catalog";
 import { addressesReached } from "@/server/repositories/contacts";
 import { findListenLinkByTokenHash } from "@/server/repositories/listen-links";
+import { linkIdOfSentKey } from "@/server/domain/sent-to-you";
 import { openCatalogLink } from "./catalog";
 import { findErasedCatalogLink } from "./erased-addresses";
+import { findSentLink, openSentLink } from "./sent-to-you";
 import {
   hasRecipientOptedOut,
   recordErasedCatalogOptOut,
@@ -32,8 +34,12 @@ interface TokenLink {
   revokedAt: Date | null;
 }
 
-/** Finds a link by any token ever issued for it, whatever its state. */
+/**
+ * Finds a link by any token ever issued for it, whatever its state, or by the
+ * key that stands in its place for the signed-in person it was sent to.
+ */
 async function findLinkByToken(token: string): Promise<TokenLink | null> {
+  if (linkIdOfSentKey(token)) return findSentLink(token);
   if (!isListenTokenFormat(token)) return null;
   const link = await findListenLinkByTokenHash(hashListenToken(token));
   // The unique index finds the row; the final check is the constant-time
@@ -60,10 +66,10 @@ export async function optOutByListenToken(
  * The artist's name for the confirmation page, only while the listening link
  * is open. An expired, revoked or unknown token gets null, so those three look
  * the same (CLAUDE.md §10) and a closed link reveals no more than the
- * listening page does.
+ * listening page does. A key of "Sent to you" closes with their opt-out as well.
  */
 export async function optOutSenderName(token: string, now = new Date()): Promise<string | null> {
-  const link = await findLinkByToken(token);
+  const link = await (linkIdOfSentKey(token) ? openSentLink(token, now) : findLinkByToken(token));
   if (!link || link.revokedAt !== null || (link.expiresAt !== null && link.expiresAt <= now)) {
     return null;
   }

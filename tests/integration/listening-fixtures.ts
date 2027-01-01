@@ -244,6 +244,11 @@ export async function memberHeaders(workspaceId: string): Promise<Headers> {
       .returning({ id: user.id }),
   ).id;
   await db().insert(workspaceMember).values({ workspaceId, userId, role: "owner" });
+  return accountHeaders(userId);
+}
+
+/** Request headers of somebody who is signed in. */
+export async function accountHeaders(userId: string): Promise<Headers> {
   const auth = betterAuth({
     baseURL: integrationEnv.APP_URL,
     secret: integrationEnv.AUTH_SECRET,
