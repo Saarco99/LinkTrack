@@ -101,7 +101,16 @@ export function ReleaseDayForm({
         ))}
       </fieldset>
       {listeners ? (
-        <TellListeners offer={listeners} notice={notice} isOutThen={date !== "" && date <= today} />
+        <TellListeners
+          offer={listeners}
+          ticked={
+            state.status === "error" || state.status === "confirm"
+              ? value("tellListeners") !== ""
+              : listeners.agreed
+          }
+          notice={notice}
+          isOutThen={date !== "" && date <= today}
+        />
       ) : null}
       {/* Off while the question is open, so Enter in a field never answers it. */}
       <Button
@@ -161,16 +170,16 @@ export function ReleaseDayForm({
  */
 function TellListeners({
   offer,
+  ticked,
   notice,
   isOutThen,
 }: {
   offer: ListenersOffer;
+  ticked: boolean;
   notice: ReactNode;
   isOutThen: boolean;
 }) {
   const t = useTranslations("tracks.releaseDay.form.listeners");
-  // Kept here: React puts a form back to its first values after each answer.
-  const [tell, setTell] = useState(offer.agreed);
   const { told, listeners: count } = offer;
   return (
     <fieldset className="flex flex-col gap-3">
@@ -180,8 +189,7 @@ function TellListeners({
         id="tellListeners"
         label={t("label")}
         value="yes"
-        checked={tell}
-        onChange={(event) => setTell(event.currentTarget.checked)}
+        defaultChecked={ticked}
         aria-describedby="tell-listeners-what"
       />
       <div id="tell-listeners-what" className="flex flex-col gap-3 text-sm text-muted-foreground">

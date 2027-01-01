@@ -39,7 +39,7 @@ const external = process.env.E2E_EXTERNAL_BASE_URL;
 // Connect Gmail on against a fake Google, Connect SoundCloud on against a fake
 // SoundCloud, and without the programs that mark downloads. They run only against the instances this config starts.
 const SECOND_INSTANCE_SPECS =
-  /(?:account-emails|billing|catalog|listener-account|listening-look|listening-pro-extras|page-versions|phone-notifications|plans|server-alerts|without-marks|gmail-connect|soundcloud-connect|guide-pictures-second|pool-downloads|pool-feed|pool-full-track|pool-inbox|pool-links|pool-offline|track-pool)\.spec\.ts/;
+  /(?:account-emails|billing|catalog|listener-account|listening-look|listening-pro-extras|page-versions|phone-notifications|plans|server-alerts|without-marks|gmail-connect|soundcloud-connect|guide-pictures-second|pool-downloads|pool-feed|pool-full-track|pool-inbox|pool-links|pool-offline|pool-out-now|track-pool)\.spec\.ts/;
 
 // Runs only against the personal-copy instance this config starts.
 const PERSONAL_COPY_SPECS = /personal-copy\.spec\.ts/;
