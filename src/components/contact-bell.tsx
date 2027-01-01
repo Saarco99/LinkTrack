@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useId, useOptimistic, useTransition } from "react";
+import { useId, useState, useTransition } from "react";
 import { setContactBellAction } from "@/app/(app)/contacts/actions";
 import { PixelIcon } from "@/components/pixel/icons";
 import { askServer } from "@/components/press-notice";
@@ -12,14 +12,24 @@ import { Button } from "@/components/ui/button";
 const PRESSED =
   "aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground dark:aria-pressed:bg-primary";
 
+/**
+ * The last press stays on show until `saved` says the same: where people are
+ * picked, the row can have its old value for a moment while they load again.
+ */
 function useBell(contactId: string, saved: boolean) {
-  const [isOn, show] = useOptimistic(saved);
-  const [, startTransition] = useTransition();
-  const press = () =>
+  const [pressed, setPressed] = useState<boolean | null>(null);
+  const [isSaving, startTransition] = useTransition();
+  if (!isSaving && pressed === saved) setPressed(null);
+  const isOn = pressed ?? saved;
+  const press = () => {
+    const on = !isOn;
+    setPressed(on);
     startTransition(async () => {
-      show(!isOn);
-      await askServer(() => setContactBellAction(contactId, !isOn));
+      const result = await askServer(() => setContactBellAction(contactId, on));
+      // Not saved, or nobody knows. A later press stays as it is.
+      if (!result.reached || !result.answer) setPressed((now) => (now === on ? null : now));
     });
+  };
   return { isOn, press };
 }
 

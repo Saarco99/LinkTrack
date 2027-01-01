@@ -286,12 +286,14 @@ export async function newCatalogLinkAction(contactId: string): Promise<void> {
 }
 
 /** "Tell me when they listen", from the contact's page and from the people of a campaign. */
-export async function setContactBellAction(contactId: unknown, on: unknown): Promise<void> {
+export async function setContactBellAction(contactId: unknown, on: unknown): Promise<boolean> {
   const { membership } = await requireMember();
   const parsed = z.object({ contactId: idSchema, on: z.boolean() }).safeParse({ contactId, on });
-  if (!parsed.success) return;
-  await setContactBell(membership.workspaceId, parsed.data.contactId, parsed.data.on);
+  if (!parsed.success) return false;
+  const { contactId: id, on: isOn } = parsed.data;
+  const saved = await setContactBell(membership.workspaceId, id, isOn);
   refresh();
+  return saved;
 }
 
 /** "Yes, mark as sent", when the link of a message sent by hand was opened. */

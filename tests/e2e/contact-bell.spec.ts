@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Route } from "@playwright/test";
 import { query, seedCampaign } from "./support/campaign-message";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
 import { fitsSmallPhone, PHONE, shoot } from "./support/screens";
@@ -107,6 +107,59 @@ test("people are picked as before, with a bell beside each name", async ({ page 
   await page.goto(`/campaigns/${next[0]!.id}/recipients`);
   await expect(bellOf(page, "Ben Example")).toHaveAttribute("aria-pressed", "true");
   await expect(bellOf(page, "Ana Example")).toHaveAttribute("aria-pressed", "false");
+});
+
+test("with more people than one page loads, a bell stays as pressed while they load again", async ({
+  page,
+}) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  const campaignId = await seedCampaign(workspaceId, []);
+  await query(
+    `insert into contact (workspace_id, name, email, email_normalized)
+     select $1::uuid, 'Person ' || lpad(n::text, 4, '0'), 'p' || n || '@example.com',
+       'p' || n || '@example.com'
+     from generate_series(1, 505) n`,
+    [workspaceId],
+  );
+  await page.goto(`/campaigns/${campaignId}/recipients`);
+  const bell = bellOf(page, "Person 0504");
+  await expect(bell).toHaveCount(0);
+  await page.getByLabel("Search by name, email or number").fill("p504@");
+  await expect(bell).toHaveAttribute("aria-pressed", "false");
+
+  const held: Route[] = [];
+  await page.route("**/api/campaigns/*/people?**", (route) => void held.push(route));
+  await bell.click();
+  // It is saved, and the answer with the new value is on its way.
+  await expect.poll(() => held.length).toBe(1);
+  expect(await bell.getAttribute("aria-pressed")).toBe("true");
+  expect(await withBell(workspaceId)).toEqual(["Person 0504"]);
+  await held[0]!.continue();
+  await page.unroute("**/api/campaigns/*/people?**");
+  await expect(page.getByText("1 person", { exact: true })).toBeVisible();
+  await expect(bell).toHaveAttribute("aria-pressed", "true");
+
+  // The next press is a new one: what was remembered is gone.
+  await bell.click();
+  await expect(bell).toHaveAttribute("aria-pressed", "false");
+  await expect.poll(() => withBell(workspaceId)).toEqual([]);
+});
+
+test("a bell that could not be saved goes back", async ({ page }) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  const contactId = await addContact(workspaceId, "Mara Example");
+  await page.goto(`/contacts/${contactId}`);
+  const bell = page.getByRole("button", { name: "Tell me when they listen", exact: true });
+  const post = (route: Route) =>
+    route.request().method() === "POST" ? route.abort() : route.fallback();
+  await page.route(`**/contacts/${contactId}`, post);
+  await bell.click();
+  await expect(page.getByRole("alert").filter({ hasText: /\S/ }).first()).toBeVisible();
+  await expect(bell).toHaveAttribute("aria-pressed", "false");
+  await page.unroute(`**/contacts/${contactId}`, post);
+  await bell.click();
+  await expect(bell).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(() => withBell(workspaceId)).toEqual(["Mara Example"]);
 });
 
 test("the notification's page is this person's message on Sent, and nothing else", async ({
