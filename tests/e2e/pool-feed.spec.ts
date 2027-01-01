@@ -160,11 +160,16 @@ async function shot(page: Page, name: string) {
 const titleOnScreen = (page: Page) =>
   page.locator('[role="feed"] > article:not([inert]) h2').innerText();
 
-/** This track, or the end of the feed, fills the screen. */
+/**
+ * This track, or the end of the feed, fills the screen. Its title is there
+ * before that, while the feed still slides, and a swipe would then begin
+ * half-way.
+ */
 async function expectOnScreen(page: Page, heading: string | RegExp) {
-  await expect(
-    page.locator('[role="feed"] > article:not([inert])').getByRole("heading", { name: heading }),
-  ).toBeInViewport({ ratio: 1 });
+  const title = page.getByRole("heading", { name: heading });
+  const slide = page.locator('[role="feed"] > article:not([inert])').filter({ has: title });
+  await expect(slide).toBeInViewport({ ratio: 0.99 });
+  await expect(slide.getByRole("heading", { name: heading })).toBeInViewport({ ratio: 1 });
 }
 
 /** Seconds of the short or the track, as the waveform tells them. */
