@@ -37,3 +37,10 @@ it("says how many to close: one for a full plan, and more for a smaller plan", a
   for (const html of [await withPools(1, 1), more]) expect(html).not.toContain("<form");
   expect(await withPools(4, 5)).toContain("<form");
 });
+
+it("says what others learn about whoever makes a pool, who opens no invitation that does", async () => {
+  const html = await withPools(0, 1);
+  const learns = html.indexOf("The artist of each track sees how far you listened.");
+  expect(learns).toBeGreaterThan(-1);
+  expect(learns).toBeLessThan(html.indexOf("<form"));
+});

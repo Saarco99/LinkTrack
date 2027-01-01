@@ -2562,6 +2562,7 @@
         "button": "Clear my history",
         "none": "Nothing to delete. What you play and swipe past is part of your history.",
         "text": "\"Clear my history\" deletes what you played and how far, and the tracks you swiped past. Artists keep their numbers, without anything about you. Your likes, the tracks you keep, messages and downloads stay: an artist still sees what you downloaded. How much sound you got today is kept for up to two days, for the daily limit.",
+        "private": "What you play in private pools is not part of it: the artist of a track there still sees your name and how far you listened.",
         "question": "Delete what you played, how far, and what you swiped past? This cannot be undone.",
         "done": "Your history is deleted."
       }
@@ -2647,6 +2648,7 @@
           "title": "Only me and the managers",
           "text": "The others listen."
         },
+        "learn": "Everybody in the pool sees your listener name and which tracks you like. The artist of each track sees how far you listened.",
         "submit": "Make the pool",
         "later": "You can change this later, or close the pool.",
         "refused": "That did not work. Read this page again and try once more."
