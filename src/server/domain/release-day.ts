@@ -140,6 +140,11 @@ export interface ReleaseLinkInput {
 export interface ReleaseDayInput {
   releaseDate: string;
   links: ReleaseLinkInput[];
+  /**
+   * Whether listeners of the track pool may know that it is out. Undefined: the
+   * form did not ask, and what the artist said before stays.
+   */
+  tellListeners?: boolean | undefined;
 }
 
 const optionalText = z

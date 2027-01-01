@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { DeviceTime } from "@/components/device-time";
+import { StoreLinks } from "@/components/listen/out-now-links";
 import { PixelIcon, type PixelIconName } from "@/components/pixel/icons";
 import { cn } from "@/lib/utils";
 import type { PoolNewsKind } from "@/server/domain/pool-news";
@@ -13,6 +14,7 @@ const ICON: Record<PoolNewsKind, PixelIconName> = {
   listeners: "headphones",
   time_over: "check",
   download_allowed: "download",
+  out_now: "disc",
 };
 
 const addressOf = ({ trackId, entryId }: PoolNews): string | null =>
@@ -42,6 +44,8 @@ export async function NewsList({ news }: { news: PoolNews[] }) {
                   {one.isNew ? <span className="sr-only">{t("new")} </span> : null}
                   {t.rich(one.kind, {
                     count: one.number ?? 0,
+                    hasArtist: one.artist ? "yes" : "no",
+                    artist: () => <bdi>{one.artist}</bdi>,
                     track: () =>
                       address ? (
                         <Link href={address} className="underline underline-offset-4">
@@ -52,6 +56,11 @@ export async function NewsList({ news }: { news: PoolNews[] }) {
                       ),
                   })}
                 </p>
+                {one.links.length > 0 ? (
+                  <div className="py-2">
+                    <StoreLinks name={one.title ?? t("withheld")} links={one.links} />
+                  </div>
+                ) : null}
                 <DeviceTime at={one.at} className="text-xs text-muted-foreground" />
               </div>
             </li>

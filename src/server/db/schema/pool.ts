@@ -436,6 +436,34 @@ export const poolNotification = pgTable(
   ],
 );
 
+/**
+ * What the artist agreed on the release day form that listeners of the pool may
+ * know once the track is out: the notice to those who liked it, and the store
+ * buttons in "My tracks". Without a row, or without `agreed_at`, they learn
+ * nothing.
+ */
+export const poolOutNow = pgTable(
+  "pool_out_now",
+  {
+    trackId: uuid().primaryKey(),
+    workspaceId: workspaceIdColumn(),
+    /** The words the form showed. A working title from after the yes stays with the artist. */
+    title: text().notNull(),
+    artist: text(),
+    /** Null again after "Not out yet", or once the box was saved without its tick. */
+    agreedAt: timestamp({ withTimezone: true }),
+    /** How many got the notice. Kept whatever happens to the release day: nobody gets a second one. */
+    told: integer(),
+  },
+  (table) => [
+    foreignKey({
+      name: "pool_out_now_track_fk",
+      columns: [table.workspaceId, table.trackId],
+      foreignColumns: [track.workspaceId, track.id],
+    }).onDelete("cascade"),
+  ],
+);
+
 /** The daily email about the inbox. Without a row it is on, and none was sent yet. */
 export const poolInboxEmail = pgTable(
   "pool_inbox_email",

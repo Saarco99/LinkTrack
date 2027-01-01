@@ -11,7 +11,8 @@ import { ReleaseTracker } from "./listen-tracker";
 import { useListenVisit } from "./listen-visit";
 import { TrackPlayer, type Player, type PlayerControls } from "./listening-player";
 import { useBeacons } from "./use-beacons";
-import { OutNowLinks, type OutNowButton } from "./out-now";
+import type { OutNowButton } from "./out-now";
+import { OutNowLinks } from "./out-now-links";
 import { keptPlayer } from "./use-opened-player";
 import { WillPlay, type WillPlayState } from "./will-play";
 

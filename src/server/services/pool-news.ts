@@ -13,6 +13,7 @@ import {
   poolReaction,
   track,
   trackAudio,
+  poolOutNow,
   user,
   workspace,
   workspaceMember,
@@ -31,6 +32,7 @@ import { poolIsOff, poolIsThereFor } from "./listeners";
 import { canBeHeard, ownerShutOutOf, titleForListener } from "./pool";
 import { topTenEntries } from "./pool-chart";
 import { unreadMessages, type ChatReader } from "./pool-chats";
+import { noticeStands, storeButtonsOf, type StoreButton } from "./pool-out-now";
 import { composeInboxEmail } from "./pool-emails";
 import { sendSystemEmail, systemMailEnabled } from "./system-mail";
 import { getActiveMembership } from "./workspaces";
@@ -53,10 +55,15 @@ export interface PoolNews {
   trackId: string | null;
   /** The track in the pool, while a listener can hear it. */
   entryId: string | null;
+  /** Who made it, for news that it is out. */
+  artist: string | null;
+  /** Where to find it, for news that it is out. */
+  links: StoreButton[];
   at: Date;
   isNew: boolean;
 }
 
+const isOutNow = eq(poolNotification.kind, "out_now");
 const isForListener = inArray(poolNotification.kind, [...LISTENER_NEWS]);
 
 /** The person's own news, the newest first. */
@@ -69,9 +76,10 @@ export async function listNews(
       id: poolNotification.id,
       kind: poolNotification.kind,
       number: poolNotification.number,
-      title: sql<
-        string | null
-      >`case when ${isForListener} then ${titleForListener} else ${track.title} end`,
+      title: sql<string | null>`case when ${isOutNow} then ${poolOutNow.title}
+        when ${isForListener} then ${titleForListener} else ${track.title} end`,
+      artist: sql<string | null>`case when ${isOutNow} then ${poolOutNow.artist} end`,
+      outTrackId: sql<string | null>`case when ${isOutNow} then ${track.id} end`,
       trackId: sql<string | null>`case when not ${isForListener} then ${track.id} end`,
       entryId: sql<
         string | null
@@ -83,11 +91,18 @@ export async function listNews(
     .innerJoin(poolEntry, eq(poolEntry.id, poolNotification.entryId))
     .innerJoin(track, eq(track.id, poolEntry.trackId))
     .leftJoin(trackAudio, eq(trackAudio.trackId, track.id))
-    .where(eq(poolNotification.userId, userId))
+    .leftJoin(poolOutNow, eq(poolOutNow.trackId, track.id))
+    .where(and(eq(poolNotification.userId, userId), noticeStands))
     .orderBy(desc(poolNotification.createdAt), desc(poolNotification.id))
     .limit(NEWS_PAGE_SIZE + 1)
     .offset((page - 1) * NEWS_PAGE_SIZE);
-  return { news: rows.slice(0, NEWS_PAGE_SIZE), hasMore: rows.length > NEWS_PAGE_SIZE };
+  const shown = rows.slice(0, NEWS_PAGE_SIZE);
+  const buttons = await storeButtonsOf(shown.map((row) => row.outTrackId));
+  const news = shown.map(({ outTrackId, ...one }) => ({
+    ...one,
+    links: buttons.get(outTrackId ?? "") ?? [],
+  }));
+  return { news, hasMore: rows.length > NEWS_PAGE_SIZE };
 }
 
 /** What came up to this piece of news is read. */
@@ -129,7 +144,7 @@ async function unreadNews(userId: string): Promise<number> {
   const [row] = await db()
     .select({ value: count() })
     .from(poolNotification)
-    .where(and(eq(poolNotification.userId, userId), isNull(poolNotification.readAt)));
+    .where(and(eq(poolNotification.userId, userId), isNull(poolNotification.readAt), noticeStands));
   return row?.value ?? 0;
 }
 

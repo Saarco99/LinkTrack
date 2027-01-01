@@ -35,6 +35,7 @@ import { tidyPoolListens } from "@/server/services/pool-history";
 import { clearOldReportedWords } from "@/server/services/pool-message-reports";
 import { deleteOldDownloads } from "@/server/services/pool-downloads";
 import { deleteOldNews, makePoolNews, sendInboxEmails } from "@/server/services/pool-news";
+import { tellListenersOfReleases } from "@/server/services/pool-out-now";
 import { switchDueReleases } from "@/server/services/release-day";
 import { systemMailEnabled } from "@/server/services/system-mail";
 import {
@@ -147,6 +148,7 @@ export async function registerJobs(boss: PgBoss, deps: JobDeps): Promise<void> {
     if (!job) return;
     await runReleaseDaySweep(job.data, {
       switchDue: switchDueReleases,
+      tellListeners: tellListenersOfReleases,
       now: () => new Date(),
       logger: deps.logger.child({ job: RELEASE_DAY_QUEUE, jobId: job.id }),
     });

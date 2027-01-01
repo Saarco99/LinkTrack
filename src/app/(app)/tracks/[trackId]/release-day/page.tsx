@@ -9,6 +9,7 @@ import { PageLoading } from "@/components/pixel/page-loading";
 import { requireMember } from "@/server/auth/session";
 import { localDateIn } from "@/server/domain/release-day";
 import { getTrack } from "@/server/repositories/tracks";
+import { listenersOffer } from "@/server/services/pool-out-now";
 import { getReleaseDay } from "@/server/services/release-day";
 import { saveReleaseDayAction } from "./actions";
 import { ReleaseDayForm, type ReleaseDayFormValues } from "./release-day-form";
@@ -25,15 +26,17 @@ export default async function ReleaseDayPage({
 }
 
 async function ReleaseDay({ params }: Pick<PageProps<"/tracks/[trackId]/release-day">, "params">) {
-  const [{ trackId }, { membership }, t] = await Promise.all([
+  const [{ trackId }, { membership }, t, tNews] = await Promise.all([
     params,
     requireMember(),
     getTranslations("tracks.releaseDay"),
+    getTranslations("pool.news"),
   ]);
   if (!z.uuid().safeParse(trackId).success) notFound();
-  const [track, view] = await Promise.all([
+  const [track, view, listeners] = await Promise.all([
     getTrack(membership.workspaceId, trackId),
     getReleaseDay(membership.workspaceId, trackId),
+    listenersOffer(membership.workspaceId, trackId),
   ]);
   if (!track || !view || track.isSample || track.archivedAt !== null) notFound();
   // "Today" is the artist's today.
@@ -66,6 +69,16 @@ async function ReleaseDay({ params }: Pick<PageProps<"/tracks/[trackId]/release-
         track={track.title}
         today={today}
         isOut={view.releasedAt !== null}
+        listeners={listeners}
+        notice={
+          listeners
+            ? tNews.rich("out_now", {
+                hasArtist: listeners.artist ? "yes" : "no",
+                track: () => <bdi className="font-medium">{listeners.title}</bdi>,
+                artist: () => <bdi>{listeners.artist}</bdi>,
+              })
+            : null
+        }
       />
     </>
   );

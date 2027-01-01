@@ -27,6 +27,7 @@ import { loadListeningHeatMap } from "@/server/services/heat-map";
 import { storageUsage } from "@/server/services/track-audio";
 import { getTrack, type TrackDetails } from "@/server/repositories/tracks";
 import { getWorkspaceTimeZone } from "@/server/repositories/workspace-time-zone";
+import { listenersOffer } from "@/server/services/pool-out-now";
 import { getReleaseDay } from "@/server/services/release-day";
 import {
   addTrackAssetAction,
@@ -95,6 +96,7 @@ async function TrackDetail({
     marksOn,
     timeZone,
     poolIsThere,
+    listeners,
   ] = await Promise.all([
     getTrack(membership.workspaceId, trackId),
     listTrackAssets(membership.workspaceId, trackId),
@@ -107,6 +109,7 @@ async function TrackDetail({
     marksAreOn(),
     getWorkspaceTimeZone(membership.workspaceId),
     poolIsThereForSignedIn(user),
+    listenersOffer(membership.workspaceId, trackId),
   ]);
   const drafted = Number(query.drafted);
   if (!track) notFound();
@@ -268,6 +271,7 @@ async function TrackDetail({
         <ReleaseDaySection
           trackId={track.id}
           view={releaseDay}
+          listeners={listeners}
           justSaved={
             query.releaseDay === "out" || query.releaseDay === "scheduled" ? query.releaseDay : null
           }
