@@ -8,7 +8,7 @@ import { openDisclosure } from "./support/disclosure";
 import { becomeListener } from "./support/listener";
 import { queryMail } from "./support/mail-database";
 import { signInAsNewMember } from "./support/member";
-import { inFeed, soundOf, watchSound } from "./support/pool-feed";
+import { inFeed, openFeed, soundOf, watchSound } from "./support/pool-feed";
 import { storeStreamCopy } from "./support/stream-copy";
 
 // Runs against the second instance (playwright.config.ts), where the pool is
@@ -453,7 +453,7 @@ test("works by keyboard alone on a small phone, and without motion for who wants
 
   await listener.emulateMedia({ reducedMotion: "reduce" });
   await listener.setViewportSize({ width: 320, height: 700 });
-  await listener.goto("/pool");
+  await openFeed(listener, "/pool");
   const card = inFeed(listener, "Glass Harbour");
   const open = card.getByRole("button", { name: "Message about Glass Harbour" });
   await open.focus();
