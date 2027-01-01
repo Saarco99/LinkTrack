@@ -1,16 +1,8 @@
 import { useTranslations } from "next-intl";
 import { ArtistAvatar } from "@/components/artist-avatar";
 import type { ArtistLinks } from "@/server/db/schema";
+import { linksShown } from "@/server/domain/artist-profile";
 import type { PagePart } from "@/server/domain/page-versions";
-
-const LINK_ORDER = [
-  "soundcloud",
-  "instagram",
-  "spotify",
-  "beatport",
-  "bandcamp",
-  "website",
-] as const satisfies readonly (keyof ArtistLinks)[];
 
 export interface AboutArtist {
   artistName: string | null;
@@ -36,10 +28,7 @@ export function ArtistAbout({
   artistPictureId,
 }: AboutArtist) {
   const t = useTranslations("listen.artistLinks");
-  const links = LINK_ORDER.flatMap((name) => {
-    const url = artistLinks[name];
-    return url?.startsWith("https://") ? [{ name, url }] : [];
-  });
+  const links = linksShown(artistLinks);
   if (!artistBio && links.length === 0 && !artistPictureId) return null;
   return (
     <section className="flex flex-col gap-3 text-sm">

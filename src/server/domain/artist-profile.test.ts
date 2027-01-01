@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fieldErrorsOf } from "@/lib/form";
-import { artistProfileInputSchema } from "./artist-profile";
+import { artistProfileInputSchema, linksShown } from "./artist-profile";
 
 describe("artistProfileInputSchema", () => {
   it("groups the links and leaves out blank ones", () => {
@@ -76,4 +76,17 @@ describe("artistProfileInputSchema", () => {
     expect(result.success).toBe(false);
     if (!result.success) expect(fieldErrorsOf(result.error)).toEqual({ displayName: "required" });
   });
+});
+
+it("shows links in one order, and none without https", () => {
+  expect(
+    linksShown({
+      website: "http://nova.example.com",
+      bandcamp: "https://novalights.bandcamp.com",
+      soundcloud: "https://soundcloud.com/nova-lights",
+    }),
+  ).toEqual([
+    { name: "soundcloud", url: "https://soundcloud.com/nova-lights" },
+    { name: "bandcamp", url: "https://novalights.bandcamp.com" },
+  ]);
 });
