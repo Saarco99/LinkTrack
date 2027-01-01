@@ -102,7 +102,7 @@ async function addTrack(name: string) {
   await artist.getByLabel("Which track?").selectOption({ label: name });
   await artist.getByLabel("I own the rights to this track").check();
   await artist.getByRole("button", { name: "Add to the pool" }).click();
-  await expect(artist).toHaveURL(new RegExp(`${pool}\\?added=1$`));
+  await expect(artist).toHaveURL(new RegExp(`${pool}\\?added=[0-9a-f-]{36}$`));
   await expect(artist.getByText("It is in. Everybody in this pool can hear it now.")).toBeVisible();
 }
 
@@ -203,7 +203,7 @@ test("the keyboard alone plays, stops and takes a track out", async () => {
   await expect.poll(() => soundAt(artist)).toBeNull();
   await hold(artist, "Take out Short Goodbye");
   await expect(
-    artist.getByText("Short Goodbye is out. Nobody here hears it any more."),
+    artist.getByText("Short Goodbye is out of this pool. Nobody here hears it any more."),
   ).toBeVisible();
   await expect(artist.getByRole("heading", { name: "Tracks", exact: true })).toBeFocused();
   await expect(row(artist, "Short Goodbye")).toHaveCount(0);

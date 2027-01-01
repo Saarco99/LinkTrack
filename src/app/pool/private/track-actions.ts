@@ -5,7 +5,6 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { fieldErrorsOf, readForm, type FieldErrors } from "@/lib/form";
 import { findPrivatePools, requirePrivatePools } from "@/server/auth/session";
-import { STATEMENT_VERSION } from "@/server/domain/pool";
 import {
   addTrackToPrivatePool,
   setPrivateLike,
@@ -18,8 +17,11 @@ const areIds = (...ids: string[]) => ids.every((id) => idSchema.safeParse(id).su
 
 const addTrackSchema = z.object({
   track: z.uuid({ error: "required" }),
-  // The version, so that a page with an older text cannot agree to this one.
-  rights: z.literal(String(STATEMENT_VERSION), { error: "required" }),
+  // The version of the text they read. Whoever agreed to an older one is told so.
+  rights: z
+    .string()
+    .regex(/^\d{1,5}$/, { error: "required" })
+    .transform(Number),
 });
 
 export type AddTrackProblem = Extract<AddTrackResult, { ok: false }>["code"];
@@ -56,7 +58,7 @@ export async function addTrackAction(
           userId: user.id,
           poolId,
           trackId: parsed.data.track,
-          statementVersion: Number(parsed.data.rights),
+          statementVersion: parsed.data.rights,
         })
       : { ok: false, code: "not_allowed" };
   if (!result.ok) {
@@ -64,7 +66,7 @@ export async function addTrackAction(
     refresh();
     return refused(result.code);
   }
-  redirect(`/pool/private/${poolId}?added=1`);
+  redirect(`/pool/private/${poolId}?added=${parsed.data.track}`);
 }
 
 /** Each of these answers false when it changed nothing, and the page is read again either way. */

@@ -26,7 +26,9 @@ export default async function PrivatePoolPage({
   ]);
   const { addTracks, takeOutTracks } = privatePoolRights(pool.role, pool.adders);
   const { tracks, window } = await privatePoolTracks(user.id, pool.id, Number(query.page ?? 1));
-  const told = query.joined === "1" ? "joined" : query.added === "1" ? "added" : null;
+  // Not any more once it is taken out again, with the same address.
+  const isIn = tracks.some(({ trackId }) => trackId === query.added);
+  const told = query.joined === "1" ? "joined" : isIn ? "added" : null;
   return (
     <>
       <PoolHead pool={pool} part="tracks" />

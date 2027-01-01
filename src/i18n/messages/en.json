@@ -2633,7 +2633,7 @@
         "takeOut": "Take out",
         "takeOutLabel": "Take out {track}",
         "takeOutQuestion": "Take {track} out of this pool? Nobody here hears it any more, at once.",
-        "isOut": "{track} is out. Nobody here hears it any more."
+        "isOut": "{track} is out of this pool. Nobody here hears it any more."
       },
       "make": {
         "name": "Name of the pool",

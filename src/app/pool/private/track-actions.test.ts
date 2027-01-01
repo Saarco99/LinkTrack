@@ -43,7 +43,7 @@ describe("adding a track", () => {
   it("adds the artist's own track with what they agreed to, and leads back to the pool", async () => {
     await expect(
       addTrackAction(POOL, idle, form({ track: TRACK, rights: RIGHTS })),
-    ).rejects.toThrow(`to /pool/private/${POOL}?added=1`);
+    ).rejects.toThrow(`to /pool/private/${POOL}?added=${TRACK}`);
     expect(tracks.addTrackToPrivatePool).toHaveBeenCalledWith({
       workspaceId: "ws-1",
       userId: "nova",
@@ -60,14 +60,28 @@ describe("adding a track", () => {
       values: { track: "", rights: RIGHTS },
       fieldErrors: { track: "required" },
     });
-    // Also for somebody who agreed to an older text.
-    for (const rights of ["", String(STATEMENT_VERSION - 1)]) {
+    for (const rights of ["", "on"]) {
       expect(await addTrackAction(POOL, idle, form({ track: TRACK, rights }))).toMatchObject({
         values: { track: TRACK },
         fieldErrors: { rights: "required" },
       });
     }
     expect(tracks.addTrackToPrivatePool).not.toHaveBeenCalled();
+  });
+
+  it("tells somebody who agreed to an older text that there is a new one", async () => {
+    tracks.addTrackToPrivatePool.mockResolvedValue({ ok: false, code: "statement" });
+    const rights = String(STATEMENT_VERSION - 1);
+    expect(await addTrackAction(POOL, idle, form({ track: TRACK, rights }))).toMatchObject({
+      problem: "statement",
+      values: { track: TRACK, rights },
+      fieldErrors: {},
+    });
+    expect(tracks.addTrackToPrivatePool).toHaveBeenCalledWith(
+      expect.objectContaining({ statementVersion: STATEMENT_VERSION - 1 }),
+    );
+    // With the text that they have to read.
+    expect(refresh).toHaveBeenCalledOnce();
   });
 
   it("says why it did not go in, and reads the page again", async () => {

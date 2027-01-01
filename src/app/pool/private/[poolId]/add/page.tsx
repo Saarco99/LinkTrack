@@ -69,7 +69,8 @@ export default async function AddTrackPage({
                 {t("others", { count: others.length })}
               </h2>
             }
-            defaultOpen={ready.length === 0}
+            // The reason why the track they came from is not there to choose.
+            defaultOpen={ready.length === 0 || others.some(({ trackId }) => trackId === asked)}
           >
             <ul className="flex flex-col divide-y">
               {others.map(({ trackId, name, problem }) => (
