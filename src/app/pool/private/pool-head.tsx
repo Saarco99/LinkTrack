@@ -21,7 +21,7 @@ export async function PoolHead({ pool, part }: { pool: PrivatePoolInside; part: 
       >
         {t("all")}
       </Link>
-      <PageTitle tagline="privatePool">
+      <PageTitle tagline="insidePool">
         <bdi className="wrap-anywhere">{pool.name}</bdi>
       </PageTitle>
       <nav aria-label={t("parts")} className="max-w-xl">
