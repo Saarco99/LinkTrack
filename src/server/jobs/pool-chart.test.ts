@@ -2,11 +2,15 @@ import { expect, it, vi } from "vitest";
 import { logger } from "@/lib/logger";
 import { POOL_CHART_SCHEDULE, runPoolChart } from "./pool-chart";
 
-it("tidies up and works the Top 10 out every hour", async () => {
+it("tidies up and works the Top 10 and the totals of the feed out every hour", async () => {
   const tidy = vi.fn(async () => {});
   const workOut = vi.fn(async () => 3);
-  await expect(runPoolChart({ tidy, workOut, logger })).resolves.toEqual({ tracks: 3 });
+  const workOutFeed = vi.fn(async () => null);
+  await expect(runPoolChart({ tidy, workOut, workOutFeed, logger })).resolves.toEqual({
+    tracks: 3,
+  });
   expect(tidy).toHaveBeenCalledOnce();
   expect(workOut).toHaveBeenCalledOnce();
+  expect(workOutFeed).toHaveBeenCalledOnce();
   expect(POOL_CHART_SCHEDULE).toBe("0 * * * *");
 });

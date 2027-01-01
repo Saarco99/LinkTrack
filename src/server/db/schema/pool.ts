@@ -19,6 +19,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { POOL_DOWNLOAD_FILES, POOL_DOWNLOADS } from "../../domain/pool-download";
+import type { StoredFeedTotals } from "../../domain/pool-for-you";
 import { POOL_NEWS_KINDS } from "../../domain/pool-news";
 import { user } from "./auth";
 import { track } from "./library";
@@ -570,3 +571,13 @@ export const poolChart = pgTable(
     }).onDelete("cascade"),
   ],
 );
+
+/**
+ * What the order of "For you" goes by, added up once a day by the worker and
+ * without names. One row, or none yet: nothing is lost when it is.
+ */
+export const poolFeedTotals = pgTable("pool_feed_totals", {
+  /** The day (UTC) whose order it is for. It has what people did before that day. */
+  day: date({ mode: "string" }).primaryKey(),
+  totals: jsonb().$type<StoredFeedTotals>().notNull(),
+});

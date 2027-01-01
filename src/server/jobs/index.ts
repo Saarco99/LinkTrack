@@ -29,6 +29,7 @@ import {
 import { leakFiles } from "@/server/storage/leak-files";
 import { sendPhoneNews } from "@/server/services/phone-news";
 import { workOutPoolChart } from "@/server/services/pool-chart";
+import { workOutFeedTotals } from "@/server/services/pool-for-you";
 import { deleteOldChats } from "@/server/services/pool-chats";
 import { tidyPoolListens } from "@/server/services/pool-history";
 import { clearOldReportedWords } from "@/server/services/pool-message-reports";
@@ -167,6 +168,7 @@ export async function registerJobs(boss: PgBoss, deps: JobDeps): Promise<void> {
     await runPoolChart({
       tidy: tidyPoolListens,
       workOut: workOutPoolChart,
+      workOutFeed: workOutFeedTotals,
       logger: deps.logger.child({ job: POOL_CHART_QUEUE, jobId: job.id }),
     });
   });
