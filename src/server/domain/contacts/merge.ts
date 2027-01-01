@@ -5,6 +5,8 @@ import { contactLimits } from "./contact-options";
 export interface MergeableContact extends ContactInput {
   soundcloudAvatarUrl: string | null;
   lastContactedAt: Date | null;
+  /** Since when the bell is on. */
+  bellSince?: Date | null;
   /** Belongs to the email address, so it moves with it. */
   emailBouncedAt?: Date | null;
 }
@@ -49,6 +51,7 @@ export function mergeContactRecords(
     labelDemoPolicy: keep.labelDemoPolicy ?? other.labelDemoPolicy,
     notes: combineNotes(keep.notes, other.notes),
     doNotContact: keep.doNotContact || other.doNotContact,
+    bellSince: keep.bellSince ?? other.bellSince ?? null,
     lastContactedAt: later(keep.lastContactedAt, other.lastContactedAt),
   };
 }

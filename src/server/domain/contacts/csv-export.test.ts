@@ -22,6 +22,7 @@ const nova: ExportedContact = {
   labelDemoPolicy: null,
   notes: "Met at ADE.\nPrefers short intros.",
   doNotContact: false,
+  hasBell: true,
   optedOut: true,
 };
 
@@ -48,6 +49,7 @@ describe("contactCsvRow", () => {
       "How they take demos": "",
       Notes: "Met at ADE.\nPrefers short intros.",
       "Do not contact": "no",
+      "Tell me when they listen": "yes",
       "Opted out": "yes",
     });
   });
@@ -63,7 +65,7 @@ describe("contactsCsv", () => {
     expect(cells[contactCsvHeaders.indexOf("Notes")]).toBe("'@everyone");
   });
 
-  it("can be imported again: every column but the opt-out status is recognised", () => {
+  it("can be imported again: every column but the bell and the opt-out is recognised", () => {
     const csv = contactsCsv([
       nova,
       {
@@ -100,11 +102,12 @@ describe("contactsCsv", () => {
       "notes",
       "doNotContact",
       null,
+      null,
     ]);
     expect(rows.map((row) => row.status)).toEqual(["new", "new"]);
     const [first, second] = rows;
     if (first?.status !== "new" || second?.status !== "new") throw new Error("not new");
-    expect({ ...first.contact, optedOut: true }).toEqual({
+    expect({ ...first.contact, hasBell: true, optedOut: true }).toEqual({
       ...nova,
       emailNormalized: "nova@example.com",
       soundcloudUrlNormalized: "https://soundcloud.com/nova-lights",

@@ -85,6 +85,8 @@ export interface ContactDetails extends Omit<
   id: string;
   soundcloudAvatarUrl: string | null;
   lastContactedAt: Date | null;
+  /** "Tell me when they listen". */
+  hasBell: boolean;
   /** The last email to this address bounced: it does not exist. */
   emailBouncedAt: Date | null;
   archivedAt: Date | null;
@@ -299,6 +301,7 @@ export async function listContactsForExport(
       labelDemoPolicy: contact.labelDemoPolicy,
       notes: contact.notes,
       doNotContact: contact.doNotContact,
+      hasBell: sql<boolean>`${contact.bellSince} is not null`,
     })
     .from(contact)
     .where(and(...conditions))
@@ -377,6 +380,7 @@ export async function getContact(
       labelDemoPolicy: contact.labelDemoPolicy,
       notes: contact.notes,
       doNotContact: contact.doNotContact,
+      hasBell: sql<boolean>`${contact.bellSince} is not null`,
       lastContactedAt: contact.lastContactedAt,
       emailBouncedAt: contact.emailBouncedAt,
       archivedAt: contact.archivedAt,

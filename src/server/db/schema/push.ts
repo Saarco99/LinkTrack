@@ -65,6 +65,8 @@ export const pushPreference = pgTable("push_preference", {
   openedAt: timestamp({ withTimezone: true, precision: 3 }).notNull().defaultNow(),
   /** The last notifications had everything up to here. Null before the first ones. */
   toldUntil: timestamp({ withTimezone: true, precision: 3 }),
+  /** The same for contacts with a bell, which do not wait for the quiet minutes. */
+  bellUntil: timestamp({ withTimezone: true, precision: 3 }),
 });
 
 /**

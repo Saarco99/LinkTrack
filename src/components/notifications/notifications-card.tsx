@@ -118,10 +118,13 @@ export function NotificationsCard({
       () => setShowNamesAction(on),
     );
 
+  // The track pool never names anybody, so who only listens has nothing to choose.
+  const hasNames = kinds.some((kind) => kind !== "pool");
   const isReady = here === "ready";
   const isOn = isReady && isOnHere;
   return (
     <section
+      id="notifications"
       aria-labelledby={`${id}-title`}
       data-testid="notifications"
       className="flex max-w-xl flex-col gap-4 pixel-box border bg-card p-4"
@@ -191,8 +194,7 @@ export function NotificationsCard({
       <p role="status" className="text-sm text-signal empty:hidden">
         {answer ? t(`answer.${answer}`) : null}
       </p>
-      {/* The track pool never names anybody, so who only listens has nothing to choose. */}
-      {isOn && kinds.some((kind) => kind !== "pool") ? (
+      {isOn && hasNames ? (
         <CheckboxField
           id={`${id}-names`}
           label={t("showNames")}
@@ -224,6 +226,7 @@ export function NotificationsCard({
             />
           ))}
           <p className="text-sm text-muted-foreground">{t("forAll")}</p>
+          {hasNames ? <p className="text-sm text-muted-foreground">{t("bells")}</p> : null}
         </fieldset>
       ) : null}
       {settings.others > 0 ? (

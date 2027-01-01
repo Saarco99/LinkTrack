@@ -2,8 +2,10 @@ import { writeCsv } from "../csv";
 import type { ContactInput } from "./contact-input";
 import type { CsvColumnField } from "./csv-import";
 
-/** A contact as the export writes it: the fields the import reads, plus its opt-out status. */
+/** A contact as the export writes it: the fields the import reads, plus its bell and opt-out. */
 export type ExportedContact = Omit<ContactInput, "emailNormalized" | "soundcloudUrlNormalized"> & {
+  /** "Tell me when they listen". */
+  hasBell: boolean;
   optedOut: boolean;
 };
 
@@ -32,12 +34,12 @@ const importColumns = [
   ["Do not contact", "doNotContact"],
 ] as const satisfies readonly (readonly [string, CsvColumnField])[];
 
-/** Read-only status: the import ignores it, an opt-out is the recipient's to give. */
-const OPTED_OUT_HEADER = "Opted out";
+/** The import ignores these two. An opt-out is the recipient's to give. */
+const STATUS_HEADERS = ["Tell me when they listen", "Opted out"] as const;
 
 export const contactCsvHeaders: readonly string[] = [
   ...importColumns.map(([header]) => header),
-  OPTED_OUT_HEADER,
+  ...STATUS_HEADERS,
 ];
 
 const yesNo = (value: boolean) => (value ? "yes" : "no");
@@ -62,6 +64,7 @@ export function contactCsvRow(contact: ExportedContact): string[] {
     contact.labelDemoPolicy ?? "",
     contact.notes ?? "",
     yesNo(contact.doNotContact),
+    yesNo(contact.hasBell),
     yesNo(contact.optedOut),
   ];
 }

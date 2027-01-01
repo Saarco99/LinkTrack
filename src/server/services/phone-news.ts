@@ -1,5 +1,6 @@
 import "server-only";
-import { and, asc, eq, exists, gt, isNull, lt, lte, or, sql } from "drizzle-orm";
+import { and, asc, eq, exists, gt, isNull, lt, lte, sql, type SQL } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { createTranslator } from "use-intl/core";
 import { defaultLocale } from "@/i18n/config";
 import messages from "@/i18n/messages/en.json";
@@ -8,6 +9,7 @@ import type { NoticePath } from "@/lib/notice-paths";
 import { createRunLimit } from "@/lib/run-limit";
 import { db } from "@/server/db/client";
 import { poolNotification, pushDevice, pushPreference, user } from "@/server/db/schema";
+import { bellNewsOf, bellsWithin, pairOf, type BellNews } from "@/server/domain/contact-bell";
 import {
   forNotice,
   NOBODY,
@@ -16,12 +18,14 @@ import {
   type PhoneNews,
   type PhoneNotification,
 } from "@/server/domain/phone-news";
+import { bellRows } from "@/server/repositories/contact-bell";
 import { peopleSince, type NewsWindow } from "@/server/repositories/phone-news";
 import { poolBlockReason, poolIsThereFor } from "./listeners";
 import { deviceIsLive, devicesOf, forgetUnusedDevices } from "./phone-devices";
 import { createPhoneSender, type PhoneMessage, type PhoneSender } from "./phone-sender";
 import { unreadMessages } from "./pool-chats";
 import { noticeStands } from "./pool-out-now";
+import { findNotContactable } from "./suppression";
 import { getActiveMembership } from "./workspaces";
 
 const log = logger.child({ component: "phone-news" });
@@ -62,6 +66,19 @@ function wordsOf(news: PhoneNotification, { showNames }: { showNames: boolean })
   };
 }
 
+/** One person's first open or first play. Each of them stays on the screen beside the others. */
+function wordsOfBell(news: BellNews, { showNames }: { showNames: boolean }): PhoneMessage {
+  const t = translate();
+  const { what, of, path } = news;
+  const name = showNames ? forNotice(news.name, LONGEST_NAME) : t("bell.somebody");
+  return {
+    kind: `bell:${what}:${pairOf(news)}`,
+    path,
+    title: t(`bell.${what}`, { name, of }),
+    body: showNames ? forNotice(news.title, LONGEST_TITLE) : t("bell.body"),
+  };
+}
+
 /** "Send a test". It says nothing about anybody: with names on, they are made up. */
 export function testMessage(path: NoticePath, { showNames }: { showNames: boolean }): PhoneMessage {
   const t = translate();
@@ -75,10 +92,11 @@ interface Listening {
   emailVerified: boolean;
   openedAt: Date;
   toldUntil: Date | null;
+  bellUntil: Date | null;
   switches: Pick<typeof pushPreference.$inferSelect, "plays" | "answers" | "downloads" | "pool">;
 }
 
-/** Everybody with a device whose last notifications are some minutes old, the oldest first. */
+/** Everybody with a device, and first those whose last notifications are the oldest. */
 async function whoListens(until: Date): Promise<Listening[]> {
   const live = db()
     .select({ one: sql`1` })
@@ -91,6 +109,7 @@ async function whoListens(until: Date): Promise<Listening[]> {
       emailVerified: user.emailVerified,
       openedAt: pushPreference.openedAt,
       toldUntil: pushPreference.toldUntil,
+      bellUntil: pushPreference.bellUntil,
       switches: {
         plays: pushPreference.plays,
         answers: pushPreference.answers,
@@ -100,28 +119,37 @@ async function whoListens(until: Date): Promise<Listening[]> {
     })
     .from(pushPreference)
     .innerJoin(user, eq(user.id, pushPreference.userId))
-    .where(
-      and(
-        lt(pushPreference.openedAt, until),
-        or(
-          isNull(pushPreference.toldUntil),
-          lte(pushPreference.toldUntil, new Date(until.getTime() - QUIET_MS)),
-        ),
-        isNull(user.suspendedAt),
-        exists(live),
-      ),
-    )
+    .where(and(lt(pushPreference.openedAt, until), isNull(user.suspendedAt), exists(live)))
     .orderBy(sql`${pushPreference.toldUntil} asc nulls first`, asc(user.id));
 }
 
-async function newsFor(person: Listening, { after, until }: NewsWindow): Promise<PhoneNews> {
+/** What came by a bell in this time. Somebody who opted out has none, whatever it says. */
+async function bellsOf(workspaceId: string, window: NewsWindow): Promise<BellNews[]> {
+  const news = bellNewsOf(await bellRows(workspaceId)).filter(
+    ({ at }) => at > window.after && at <= window.until,
+  );
+  if (news.length === 0) return [];
+  const people = [...new Set(news.map(({ person }) => person))];
+  const reasons = await findNotContactable(workspaceId, people);
+  return news.filter(({ person }) => reasons.get(person) !== "opted_out");
+}
+
+/** Whose news this is: their workspace, and what was told there by a bell. */
+interface Of {
+  workspaceId: string | null;
+  toldByBell: ReadonlySet<string>;
+}
+
+async function newsFor(
+  person: Listening,
+  { workspaceId, toldByBell }: Of,
+  { after, until }: NewsWindow,
+): Promise<PhoneNews> {
   const { userId, switches } = person;
-  const membership = await getActiveMembership(userId);
-  const workspaceId = membership?.workspaceId ?? null;
   const wantsArtists = switches.plays || switches.answers || switches.downloads;
   const people =
     workspaceId !== null && wantsArtists
-      ? await peopleSince(workspaceId, { after, until })
+      ? await peopleSince(workspaceId, { after, until }, toldByBell)
       : { plays: NOBODY, answers: NOBODY, downloads: NOBODY };
   const hasPool =
     switches.pool && (await poolIsThereFor(person)) && (await poolBlockReason(userId)) === null;
@@ -143,48 +171,73 @@ async function newsFor(person: Listening, { after, until }: NewsWindow): Promise
   return { ...people, pool: { messages: messagesNow, notifications } };
 }
 
-/** What they hear now. Nothing when all of it was on their screen or in LinkTrack before. */
-async function newsNow(person: Listening, until: Date): Promise<PhoneNotification[]> {
+const later = (one: Date, other: Date | null): Date =>
+  other !== null && other > one ? other : one;
+
+/** What is new for everybody together. Nothing when they know all of it. */
+async function newsNow(person: Listening, of: Of, until: Date): Promise<PhoneNotification[]> {
   const { openedAt, toldUntil, switches } = person;
-  const known = toldUntil !== null && toldUntil > openedAt ? toldUntil : openedAt;
-  const fresh = await newsFor(person, { after: known, until });
+  if (toldUntil !== null && until.getTime() - toldUntil.getTime() < QUIET_MS) return [];
+  const known = later(openedAt, toldUntil);
+  const fresh = await newsFor(person, of, { after: known, until });
   if (phoneNewsFor({ total: fresh, fresh }, switches).length === 0) return [];
-  const total = known === openedAt ? fresh : await newsFor(person, { after: openedAt, until });
+  const total = known === openedAt ? fresh : await newsFor(person, of, { after: openedAt, until });
   return phoneNewsFor({ total, fresh }, switches);
 }
+
+const isStill = (column: AnyPgColumn, known: Date | null): SQL =>
+  known === null ? isNull(column) : eq(column, known);
 
 /**
  * Takes this person's news, in one statement: false when another run did, or
  * they opened LinkTrack meanwhile. So nothing goes out twice.
  */
-async function claim({ userId, openedAt, toldUntil }: Listening, until: Date): Promise<boolean> {
-  const taken = await db()
+async function claim(
+  { userId, openedAt, toldUntil, bellUntil }: Listening,
+  taken: Partial<Pick<typeof pushPreference.$inferInsert, "toldUntil" | "bellUntil">>,
+): Promise<boolean> {
+  const rows = await db()
     .update(pushPreference)
-    .set({ toldUntil: until })
+    .set(taken)
     .where(
       and(
         eq(pushPreference.userId, userId),
         eq(pushPreference.openedAt, openedAt),
-        toldUntil === null
-          ? isNull(pushPreference.toldUntil)
-          : eq(pushPreference.toldUntil, toldUntil),
+        isStill(pushPreference.toldUntil, toldUntil),
+        isStill(pushPreference.bellUntil, bellUntil),
       ),
     )
     .returning({ userId: pushPreference.userId });
-  return taken.length > 0;
+  return rows.length > 0;
 }
 
 /** How many devices got something. */
 async function tell(person: Listening, until: Date, send: PhoneSender): Promise<number> {
+  const { openedAt, bellUntil } = person;
+  const membership = await getActiveMembership(person.userId);
+  const workspaceId = membership?.workspaceId ?? null;
   // Read before the claim: when this fails, the next run has it.
-  const news = await newsNow(person, until);
-  if (news.length === 0) return 0;
+  const sinceOpened =
+    workspaceId === null ? [] : await bellsOf(workspaceId, { after: openedAt, until });
+  const toldByBell = new Set(sinceOpened.filter(({ what }) => what === "played").map(pairOf));
+  const bells = bellsWithin(sinceOpened, { after: later(openedAt, bellUntil), until });
+  const news = await newsNow(person, { workspaceId, toldByBell }, until);
+  if (news.length === 0 && bells.length === 0) return 0;
   const devices = await devicesOf(person.userId);
   // Every company of theirs was given up in this run: the next one has their news.
   if (!devices.some((device) => send.reaches(device))) return 0;
-  if (!(await claim(person, until))) return 0;
+  const taken = {
+    ...(news.length > 0 ? { toldUntil: until } : {}),
+    ...(bells.length > 0 ? { bellUntil: until } : {}),
+  };
+  if (!(await claim(person, taken))) return 0;
   const outcomes = await Promise.all(
-    devices.flatMap((device) => news.map((one) => send(device, wordsOf(one, device)))),
+    devices.flatMap((device) =>
+      [
+        ...bells.map((one) => wordsOfBell(one, device)),
+        ...news.map((one) => wordsOf(one, device)),
+      ].map((message) => send(device, message)),
+    ),
   );
   return outcomes.filter((outcome) => outcome === "sent").length;
 }

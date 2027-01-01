@@ -19,6 +19,7 @@ import {
   type SoundCloudProfile,
 } from "@/server/domain/contacts/soundcloud-profile";
 import { rewriteSharedDrafts } from "@/server/repositories/campaigns";
+import { setContactBell } from "@/server/repositories/contact-bell";
 import { dismissDuplicatePair } from "@/server/repositories/contact-duplicates";
 import {
   createContact,
@@ -281,6 +282,15 @@ export async function newCatalogLinkAction(contactId: string): Promise<void> {
   const found = await catalogContact(contactId);
   if (!found) return;
   await newCatalogLink(found.workspaceId, found.contactId);
+  refresh();
+}
+
+/** "Tell me when they listen", from the contact's page and from the people of a campaign. */
+export async function setContactBellAction(contactId: unknown, on: unknown): Promise<void> {
+  const { membership } = await requireMember();
+  const parsed = z.object({ contactId: idSchema, on: z.boolean() }).safeParse({ contactId, on });
+  if (!parsed.success) return;
+  await setContactBell(membership.workspaceId, parsed.data.contactId, parsed.data.on);
   refresh();
 }
 

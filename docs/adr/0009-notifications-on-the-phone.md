@@ -1,7 +1,7 @@
 # ADR-0009: Notifications on the phone go through the browser's company
 
 - **Status:** Accepted
-- **Date:** 2026-12-31; section 2 changed 2027-01-01 (#394)
+- **Date:** 2026-12-31; section 2 changed and section 8 added 2027-01-01 (#394, #395)
 - **Deciders:** maintainer
 
 ## Context
@@ -92,6 +92,19 @@ The address comes from the browser, so it is input from outside, and the server 
 ### 7. The key
 
 LinkTrack makes the key on first use and keeps it in the database, encrypted with `ENCRYPTION_KEY`, so there is nothing to set on the server. `pnpm keys:rotate` encrypts it again. The key itself stays: with a new one, every browser would have to be asked again.
+
+### 8. A contact with a bell
+
+An artist who sends a track to fifty people often waits for two of them. A bell on a contact, "Tell me when they listen", gives these a notification of their own (maintainer decision, #395). It belongs to the contact (`contact.bell_since`), so it stays for the next campaign.
+
+- **Two notifications for each person and track or release:** the first open of the page ("opened") and the first play of more than 5 seconds ("played"). Opened is never called listened, because programs that check links open pages too, and only the known ones are left out. Somebody who did both by the time of a run gives one, "played".
+- They go out with the next run and do not wait for the 5 minutes of section 5, and they stay on the screen beside each other.
+- **What was told is not stored.** The first open and the first play are times that LinkTrack has already, each of them lies in one window only, and the windows follow each other (`push_preference.bell_until`, claimed in the same statement as `told_until`). So two workers, two visits at once or a restart give no second one. A first time before the bell was turned on, or before the person last opened LinkTrack, is not told.
+- **Nobody is counted twice.** A first play that a bell told is left out of "3 people played your music" until the person opens LinkTrack again. A later visit counts there, as for everybody.
+- It works whatever the four switches say: who turns on a bell has asked for it.
+- With names off it says "Somebody with a bell played your track".
+- A press leads to that one message on Sent, or to the results of the catalog. Opening the page of the catalog gives nothing, because it is about no track.
+- Somebody who opted out gives none, and their page shows no bell.
 
 ## Consequences
 

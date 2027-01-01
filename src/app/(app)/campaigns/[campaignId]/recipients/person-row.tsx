@@ -3,6 +3,7 @@
 import { useFormatter, useTranslations } from "next-intl";
 import { useId } from "react";
 import { cn } from "cn";
+import { RowBell } from "@/components/contact-bell";
 import { useDeviceTimeZone } from "@/components/device-time";
 import { useHydrated } from "@/components/use-hydrated";
 import { WarmBadge } from "@/components/warm-badge";
@@ -48,6 +49,7 @@ export function PersonRow({
   pick,
   warm,
   showAddress,
+  onBell,
   onPick,
   onChannel,
 }: {
@@ -57,6 +59,8 @@ export function PersonRow({
   warm: boolean;
   /** Someone else on the page has the same name. */
   showAddress: boolean;
+  /** Their bell was turned on. */
+  onBell: () => void;
   onPick: (on: boolean) => void;
   onChannel: (channel: RecipientChannel, on: boolean) => void;
 }) {
@@ -72,50 +76,64 @@ export function PersonRow({
   return (
     <li className="border-s-2 border-s-transparent has-[[data-person]:checked]:border-s-primary">
       <div className="flex flex-col sm:flex-row sm:items-center">
-        <label
-          className={
-            blocked
-              ? "flex min-h-14 min-w-0 flex-1 items-center gap-3 py-1.5 ps-3 text-muted-foreground"
-              : "flex min-h-14 min-w-0 flex-1 cursor-pointer items-center gap-3 py-1.5 ps-3"
-          }
-        >
-          <input
-            type="checkbox"
-            data-person
-            className="size-5 shrink-0 accent-primary"
-            // A tick made before the page is ready would show and pick nobody.
-            disabled={blocked || !ready}
-            checked={pick !== undefined}
-            onChange={(event) => onPick(event.target.checked)}
-            aria-labelledby={`${id}-name`}
-            aria-describedby={`${id}-about`}
-          />
-          <span className="flex min-w-0 flex-1 flex-col">
-            <span id={`${id}-name`} className={blocked ? "break-words" : "font-medium break-words"}>
-              {person.name}
-              {person.alias ? (
-                <span className="font-normal text-muted-foreground"> · {person.alias}</span>
-              ) : null}
-            </span>
-            <span id={`${id}-about`} className="flex flex-col text-sm">
-              {blocked ? null : (
-                <span className="flex flex-wrap items-center gap-x-2 text-muted-foreground">
-                  {/* The tick boxes show it; the box of the person still says it. */}
-                  <span className={severalWays ? "sr-only" : undefined}>
-                    {waysText(waysFor(person, pick))}
+        <div className="flex min-w-0 flex-1 items-center gap-1 pe-2">
+          <label
+            className={
+              blocked
+                ? "flex min-h-14 min-w-0 flex-1 items-center gap-3 py-1.5 ps-3 text-muted-foreground"
+                : "flex min-h-14 min-w-0 flex-1 cursor-pointer items-center gap-3 py-1.5 ps-3"
+            }
+          >
+            <input
+              type="checkbox"
+              data-person
+              className="size-5 shrink-0 accent-primary"
+              // A tick made before the page is ready would show and pick nobody.
+              disabled={blocked || !ready}
+              checked={pick !== undefined}
+              onChange={(event) => onPick(event.target.checked)}
+              aria-labelledby={`${id}-name`}
+              aria-describedby={`${id}-about`}
+            />
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span
+                id={`${id}-name`}
+                className={blocked ? "break-words" : "font-medium break-words"}
+              >
+                {person.name}
+                {person.alias ? (
+                  <span className="font-normal text-muted-foreground"> · {person.alias}</span>
+                ) : null}
+              </span>
+              <span id={`${id}-about`} className="flex flex-col text-sm">
+                {blocked ? null : (
+                  <span className="flex flex-wrap items-center gap-x-2 text-muted-foreground">
+                    {/* The tick boxes show it; the box of the person still says it. */}
+                    <span className={severalWays ? "sr-only" : undefined}>
+                      {waysText(waysFor(person, pick))}
+                    </span>
+                    {warm ? <WarmBadge /> : null}
                   </span>
-                  {warm ? <WarmBadge /> : null}
-                </span>
-              )}
-              {showAddress && firstWay ? (
-                <span className="break-all text-muted-foreground">
-                  {addressOf(person, firstWay)}
-                </span>
-              ) : null}
-              {note ? <span className={blocked ? undefined : "text-signal"}>{note}</span> : null}
+                )}
+                {showAddress && firstWay ? (
+                  <span className="break-all text-muted-foreground">
+                    {addressOf(person, firstWay)}
+                  </span>
+                ) : null}
+                {note ? <span className={blocked ? undefined : "text-signal"}>{note}</span> : null}
+              </span>
             </span>
-          </span>
-        </label>
+          </label>
+          {/* Whoever opted out is not watched either. */}
+          {person.block === "opted_out" ? null : (
+            <RowBell
+              contactId={person.contactId}
+              name={person.name}
+              hasBell={person.hasBell}
+              onTurnOn={onBell}
+            />
+          )}
+        </div>
         {severalWays ? (
           <div
             role="group"

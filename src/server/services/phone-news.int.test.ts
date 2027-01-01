@@ -10,6 +10,7 @@ import {
   campaignRecipient,
   catalogLink,
   catalogLinkTrack,
+  contact,
   feedback,
   message,
   poolBlock,
@@ -25,12 +26,14 @@ import {
 } from "@/server/db/schema";
 import { recordCatalogBeacon } from "@/server/repositories/catalog-activity";
 import { recordBeacon, recordDownload } from "@/server/repositories/listen-activity";
+import { setContactBell } from "@/server/repositories/contact-bell";
 import { addSampleData } from "@/server/repositories/sample-data";
 import * as listeners from "./listeners";
 import { setNewsSwitch, setShowNames, turnOnDevice } from "./phone-devices";
 import { sendPhoneNews, testMessage } from "./phone-news";
 import type { PhoneMessage, PhoneSender } from "./phone-sender";
 import { putInPool } from "./pool";
+import { recordOptOut } from "./suppression";
 import { markChatRead, readChat, sendMessage } from "./pool-chats";
 
 let poolIsThere = true;
@@ -56,12 +59,16 @@ async function phoneOf(userId: string, openedAt = ago(3600), host = "web.push.ap
   await opened(userId, openedAt);
   return { userId, sessionId: row!.id, endpoint };
 }
-const setTimes = (userId: string, times: { openedAt?: Date; toldUntil?: Date | null }) =>
-  db().update(pushPreference).set(times).where(eq(pushPreference.userId, userId));
+const setTimes = (
+  userId: string,
+  times: Partial<Pick<typeof pushPreference.$inferInsert, "openedAt" | "toldUntil" | "bellUntil">>,
+) => db().update(pushPreference).set(times).where(eq(pushPreference.userId, userId));
 /** They last opened LinkTrack then, and heard nothing since. */
-const opened = (userId: string, openedAt: Date) => setTimes(userId, { openedAt, toldUntil: null });
+const opened = (userId: string, openedAt: Date) =>
+  setTimes(userId, { openedAt, toldUntil: null, bellUntil: null });
 /** The last notifications went out then. */
-const told = (userId: string, seconds: number) => setTimes(userId, { toldUntil: ago(seconds) });
+const told = (userId: string, seconds: number) =>
+  setTimes(userId, { toldUntil: ago(seconds), bellUntil: ago(seconds) });
 
 const sender = (
   send: (...message: Parameters<PhoneSender>) => ReturnType<PhoneSender>,
@@ -671,5 +678,191 @@ describe("names and track titles", () => {
       .set({ contactId: null })
       .where(eq(campaignRecipient.id, link.recipientId));
     expect((await news()).studio).toEqual([["1 person played your music", "Night Drive"]]);
+  });
+});
+
+describe("a contact with a bell", () => {
+  /** The bell has been on for an hour. */
+  async function bell(workspaceId: string, contactId: string) {
+    expect(await setContactBell(workspaceId, contactId, true)).toBe(true);
+    await db()
+      .update(contact)
+      .set({ bellSince: ago(3600) })
+      .where(eq(contact.id, contactId));
+  }
+  const opens = async (
+    link: { workspaceId: string; linkId: string },
+    { at = ago(600), sessionId = randomUUID() } = {},
+  ) => {
+    await recordBeacon(link.workspaceId, link.linkId, {
+      claim: { sessionId, issuedAt: new Date(at.getTime() - 120_000) },
+      beacon: { visible: true, events: ["page_view"], listenedMs: 0 },
+      uaClass: "mobile",
+      ipHash: null,
+      now: at,
+    });
+    return sessionId;
+  };
+  const messageTo = async ({ workspaceId, recipientId }: Record<string, string>) => {
+    const [sent] = await db()
+      .insert(message)
+      .values({
+        workspaceId: workspaceId!,
+        campaignRecipientId: recipientId!,
+        state: "sent",
+        body: "Hi",
+      })
+      .returning({ id: message.id });
+    return sent!.id;
+  };
+
+  it("gives one for the first open and one for the first play, and no more of that track", async () => {
+    const { workspaceId, userId } = await createArtist();
+    const link = await createListenFixture({ workspaceId, contactName: "Mara Example" });
+    const messageId = await messageTo({ ...link });
+    await bell(workspaceId, link.contactId);
+    await setShowNames(await phoneOf(userId), true);
+    const sessionId = await opens(link, { at: ago(300) });
+    expect(await run(5)).toMatchObject([
+      {
+        title: "Mara Example opened the page of your track",
+        body: "Night Drive",
+        path: `/sent?message=${messageId}`,
+      },
+    ]);
+    // At once: these do not wait for the quiet minutes. And the kinds differ, so both stay.
+    await told(userId, 200);
+    await listens(link, { at: ago(100), sessionId });
+    const played = await run(5);
+    expect(played).toMatchObject([{ title: "Mara Example played your track" }]);
+    expect(played[0]!.kind).toMatch(/^bell:played:/);
+    // Another visit, and another link for the same track: known already.
+    await opened(userId, ago(60));
+    await listens(link, { at: ago(50) });
+    const again = await createListenFixture({
+      workspaceId,
+      reuse: { trackId: link.trackId, contactId: link.contactId },
+    });
+    await opens(again, { at: ago(40) });
+    expect((await run()).map(({ kind }) => kind)).toEqual(["plays"]);
+  });
+
+  it("says nothing of a person where names are off", async () => {
+    const { workspaceId, userId } = await createArtist();
+    const track = await createListenFixture({ workspaceId, contactName: "Mara Example" });
+    const release = await createReleaseFixture({ workspaceId, contactName: "Jonas Example" });
+    for (const { contactId } of [track, release]) await bell(workspaceId, contactId);
+    await phoneOf(userId);
+    await listens(track);
+    await opens(release, { at: ago(500) });
+    expect(await run()).toMatchObject([
+      { title: "Somebody with a bell played your track", body: "Press to see who." },
+      { title: "Somebody with a bell opened the page of your release", body: "Press to see who." },
+    ]);
+  });
+
+  it("is not counted with the others", async () => {
+    const { workspaceId, userId } = await createArtist();
+    const [mara, other, third] = [
+      await createListenFixture({ workspaceId }),
+      await createListenFixture({ workspaceId }),
+      await createListenFixture({ workspaceId }),
+    ];
+    await bell(workspaceId, mara.contactId);
+    await phoneOf(userId);
+    await listens(mara, { at: ago(1200) });
+    await listens(other, { at: ago(1100) });
+    expect(await titles()).toEqual([
+      "Somebody with a bell played your track",
+      "1 person played your music",
+    ]);
+    // She plays it again. Nobody new, and the number on the screen stays true.
+    await told(userId, 1000);
+    await listens(mara, { at: ago(900) });
+    expect(await run()).toEqual([]);
+    await listens(third, { at: ago(800) });
+    expect(await titles()).toEqual(["2 people played your music"]);
+  });
+
+  it("counts the catalog, and a track that they heard there is no first time on a link", async () => {
+    const { workspaceId, userId } = await createArtist();
+    const link = await createListenFixture({ workspaceId });
+    const { contactId, trackId } = link;
+    const [page] = await db()
+      .insert(catalogLink)
+      .values({ workspaceId, contactId })
+      .returning({ id: catalogLink.id });
+    await db().execute(sql`insert into catalog (workspace_id) values (${workspaceId})`);
+    await db().execute(
+      sql`insert into catalog_track (workspace_id, track_id, position) values (${workspaceId}, ${trackId}, 1)`,
+    );
+    await bell(workspaceId, contactId);
+    await phoneOf(userId);
+    await recordCatalogBeacon(workspaceId, page!.id, {
+      claim: { sessionId: randomUUID(), issuedAt: ago(700) },
+      beacon: {
+        visible: true,
+        events: ["page_view", "play_start"],
+        listenedMs: 9000,
+        track: trackId,
+      },
+      uaClass: "mobile",
+      ipHash: null,
+      now: ago(600),
+    });
+    expect(await run()).toMatchObject([
+      { title: "Somebody with a bell played your track", path: "/tracks/catalog/results" },
+    ]);
+    await told(userId, 550);
+    await listens(link, { at: ago(500) });
+    expect(await run()).toMatchObject([
+      { title: "Somebody with a bell opened the page of your track" },
+    ]);
+  });
+
+  it("is silent about the time before the bell, after an opt-out, and when it is off", async () => {
+    const { workspaceId, userId } = await createArtist();
+    const [before, out, off] = [
+      await createListenFixture({ workspaceId }),
+      await createListenFixture({ workspaceId }),
+      await createListenFixture({ workspaceId }),
+    ];
+    await phoneOf(userId);
+    await setContactBell(workspaceId, before.contactId, true);
+    for (const { contactId } of [out, off]) await bell(workspaceId, contactId);
+    await setContactBell(workspaceId, off.contactId, false);
+    expect(
+      await recordOptOut(workspaceId, out.contactId, {
+        source: "manual",
+        actor: { kind: "user", userId },
+      }),
+    ).toMatchObject({ ok: true });
+    for (const link of [before, out, off]) await listens(link);
+    expect(await titles()).toEqual(["3 people played your music"]);
+  });
+
+  it("is told by the next run when it could not be sent", async () => {
+    const { workspaceId, userId } = await createArtist();
+    const link = await createListenFixture({ workspaceId });
+    await bell(workspaceId, link.contactId);
+    await phoneOf(userId);
+    await listens(link);
+    const nowhere = sender(
+      async () => "failed",
+      () => false,
+    );
+    expect(await sendPhoneNews({ send: nowhere })).toEqual({ people: 0, sent: 0 });
+    expect(await titles()).toEqual(["Somebody with a bell played your track"]);
+  });
+
+  it("is only the artist's own to turn on, and never for a made-up contact", async () => {
+    const { workspaceId } = await createArtist();
+    const { workspaceId: other } = await createArtist();
+    const { contactId } = await createListenFixture({ workspaceId });
+    expect(await setContactBell(other, contactId, true)).toBe(false);
+    await db().update(contact).set({ isSample: true }).where(eq(contact.id, contactId));
+    expect(await setContactBell(workspaceId, contactId, true)).toBe(false);
+    const [row] = await db().select().from(contact).where(eq(contact.id, contactId));
+    expect(row!.bellSince).toBeNull();
   });
 });

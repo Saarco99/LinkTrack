@@ -36,6 +36,7 @@ const mergeColumns = {
   notes: contact.notes,
   doNotContact: contact.doNotContact,
   lastContactedAt: contact.lastContactedAt,
+  bellSince: contact.bellSince,
 };
 
 /**
@@ -43,7 +44,8 @@ const mergeColumns = {
  * artist confirmed they are one person:
  *
  * - Fields follow `mergeContactRecords`: the kept contact wins, its blanks
- *   are filled, lists combined, "do not contact" kept if either had it.
+ *   are filled, lists combined, "do not contact" and the bell kept if either
+ *   had it.
  * - Campaign history moves to the kept contact. Where both were recipients
  *   of the same campaign, the other's entry stays in the campaign under its
  *   name but is unlinked, which also stops it from being sent: one person
