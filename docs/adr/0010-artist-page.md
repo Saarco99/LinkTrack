@@ -65,16 +65,25 @@ The same function makes the preview in the editor, so the artist sees exactly wh
 - A release can be picked only from the artist's own tracks that are out. One that is taken back later stays in the editor with the words "not out", and is not on the page.
 - The picture of a link is cut to a square of 256 pixels in the browser. It is shown at 48 pixels, so a long list of links stays light.
 
-### 8. The setting
+### 8. Reports, and taking a page down
+
+- Every page has a small link "Report this page" at its end. It leads to `/@name/report`, a plain form that works without JavaScript and sets no cookie. It asks what is wrong (not theirs, pretends to be somebody else, harmful or illegal, something else), takes up to 1,000 letters, and an email address **only from somebody who wants an answer**. LinkTrack sends no email by itself; an admin answers by hand.
+- **Reports cannot fill the database.** One visitor sends five in an hour, counted in memory so that no IP address is stored. One page gets 20 in a day, counted in the database so that many visitors cannot get past it. Somebody over a limit reads the same sentence in both cases and is pointed to trying later.
+- **Nothing happens by itself.** Many reports do not hide a page, or a group could take a rival off the web. A platform admin sees the page as it is now under Admin, Artist pages, and takes it down with a reason or keeps it. Both close all its open reports.
+- **A page that was taken down looks like one that never existed**, also its pictures, its address for bookings and its report form. The artist reads in the editor that it is down and why, and never who reported. They can go on editing, and cannot turn it on. Their address stays theirs.
+- **An admin can bring it back**, and it is then as it was: on if it was on. So a decision that was wrong leaves no trace for visitors, and every step is in the audit log.
+- Reports are deleted 90 days after the decision, and after a year if nobody decided. The reason on the page itself stays until the page is brought back.
+
+### 9. The setting
 
 `ARTIST_PAGES`: `off` (default), `admins`, `open`. While it is off, `/@name` is an address like any other that does not exist, and no menu speaks of it. `admins` is for trying it on the live server: only workspaces with a platform admin among the members can have a page, and search engines are told not to list it.
 
 ## Consequences
 
-- LinkTrack is now a place where strangers can read what somebody typed. Before `open`, the published privacy page and terms have to cover that, and a way to report a page is needed. Until then an admin can only suspend the whole account.
+- LinkTrack is now a place where strangers can read what somebody typed. Before `open`, the published privacy page and terms have to cover that, and somebody has to look at the reports, because LinkTrack sends no email about a new one.
 - HTML of our own has no React and no components of the app. The looks do not follow the themes of the app, which is right for a page that belongs to the artist.
 - The photo is the artist's picture of 512 pixels. It is sharp in "Classic" and on a phone, and soft in "Headliner" on a large screen. A larger original needs a change of the picture upload.
-- Later, each in an issue of its own: a player, a Share button and a QR code, numbers, reports, more looks, sitemap entries.
+- Later, each in an issue of its own: a player, a Share button and a QR code, numbers, more looks, sitemap entries.
 
 ## Alternatives considered
 
