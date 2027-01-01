@@ -10,6 +10,7 @@ import { poolIsThereForSignedIn, requireMember } from "@/server/auth/session";
 import { getArtistPictureId } from "@/server/repositories/artist-picture";
 import { getArtistProfile } from "@/server/repositories/artist-profile";
 import { getWorkspaceTimeZone } from "@/server/repositories/workspace-time-zone";
+import { hasArtistPages } from "@/server/services/artist-page-editor";
 import { marksAreOn } from "@/server/services/marked-downloads";
 import { plansEnabled } from "@/server/services/plans";
 import { DeviceClock } from "./device-clock";
@@ -17,14 +18,16 @@ import { SampleDataBanner } from "./sample-data/sample-data-banner";
 
 async function NavForMember() {
   const { user, membership, sessionId } = await requireMember();
-  const [profile, pictureId, timeZone, showAdmin, showLeaks, showPool] = await Promise.all([
-    getArtistProfile(membership.workspaceId),
-    getArtistPictureId(membership.workspaceId),
-    getWorkspaceTimeZone(membership.workspaceId),
-    showsAdminLink(user.id),
-    marksAreOn(),
-    poolIsThereForSignedIn(user),
-  ]);
+  const [profile, pictureId, timeZone, showAdmin, showLeaks, showPool, showArtistPage] =
+    await Promise.all([
+      getArtistProfile(membership.workspaceId),
+      getArtistPictureId(membership.workspaceId),
+      getWorkspaceTimeZone(membership.workspaceId),
+      showsAdminLink(user.id),
+      marksAreOn(),
+      poolIsThereForSignedIn(user),
+      hasArtistPages(membership.workspaceId),
+    ]);
   return (
     <>
       {membership.role === "owner" ? <DeviceClock current={timeZone} /> : null}
@@ -35,6 +38,7 @@ async function NavForMember() {
         pictureId={pictureId}
         showLeaks={showLeaks}
         showPool={showPool}
+        showArtistPage={showArtistPage}
         showPlan={plansEnabled()}
         showAdmin={showAdmin}
       />

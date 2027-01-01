@@ -88,6 +88,7 @@ export const CLIENT_MESSAGES = {
     "admin.tickets",
     "admin.user",
     "appearance",
+    "artistPage",
     "auth.errors",
     "auth.fields",
     "auth.resetPassword",
