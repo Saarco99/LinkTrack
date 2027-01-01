@@ -1,7 +1,8 @@
 "use client";
 
+import { useServerAction } from "@/components/use-server-action";
 import { useTranslations } from "next-intl";
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import { FormError } from "@/components/form-error";
 import { Button } from "@/components/ui/button";
 import {
@@ -81,7 +82,7 @@ export function ChangeDownloads({
   marksOn: boolean;
 }) {
   const t = useTranslations("tracks.pool.downloads");
-  const [answer, send, pending] = useActionState(action, "idle");
+  const [answer, send, pending, notReached] = useServerAction(action, "idle");
   // The answer belongs to the choice that was sent, not to one made since.
   const [isChanged, setChanged] = useState(false);
   const state = isChanged ? "idle" : answer;
@@ -106,7 +107,7 @@ export function ChangeDownloads({
           {t("save")}
         </Button>
         <span role="status" className="text-sm text-muted-foreground">
-          {state === "saved" && !pending ? t("saved") : null}
+          {state === "saved" && !pending && !notReached ? t("saved") : null}
         </span>
       </div>
       <FormError message={state === "error" ? t("failed") : null} />

@@ -1,7 +1,7 @@
 "use client";
 
+import { useServerAction } from "@/components/use-server-action";
 import { useTranslations } from "next-intl";
-import { useActionState } from "react";
 import type { WillPlay } from "@/server/domain/listening/feedback";
 import { AnswerButton } from "./answer-button";
 import { useListenVisit } from "./listen-visit";
@@ -44,7 +44,7 @@ export function OwnQuestions({
   const t = useTranslations("listen.ownQuestions");
   const tAnswers = useTranslations("ownAnswers.answers");
   const visit = useListenVisit();
-  const [state, formAction, pending] = useActionState(action, idleOwnQuestions);
+  const [state, formAction, pending, notReached] = useServerAction(action, idleOwnQuestions);
   const changed = state.status === "changed";
   if (questions.length === 0 && !changed) return null;
   return (
@@ -75,7 +75,7 @@ export function OwnQuestions({
               ))}
             </div>
             <p role="status" className="mt-3 text-sm text-muted-foreground empty:hidden">
-              {about?.status === "saved" ? t("saved") : null}
+              {about?.status === "saved" && !notReached ? t("saved") : null}
               {about?.status === "error" ? (
                 <span className="text-destructive">{t(`errors.${about.error}`)}</span>
               ) : null}

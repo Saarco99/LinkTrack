@@ -1,7 +1,7 @@
 "use client";
 
+import { useServerAction } from "@/components/use-server-action";
 import { useTranslations } from "next-intl";
-import { useActionState } from "react";
 import { FormError } from "@/components/form-error";
 import { TextareaField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
@@ -26,7 +26,7 @@ export function LegalForm({
   body: string;
 }) {
   const t = useTranslations("admin.legal");
-  const [state, formAction, pending] = useActionState<LegalFormState, FormData>(
+  const [state, formAction, pending, notReached] = useServerAction<LegalFormState>(
     action,
     idleFormState,
   );
@@ -54,8 +54,8 @@ export function LegalForm({
           {t("publish")}
         </Button>
         <p role="status" className="text-sm text-muted-foreground">
-          {state.status === "saved" ? t("draftSaved") : null}
-          {state.status === "published" ? t("publishedNow") : null}
+          {state.status === "saved" && !notReached ? t("draftSaved") : null}
+          {state.status === "published" && !notReached ? t("publishedNow") : null}
         </p>
       </div>
       <p className="max-w-prose text-xs text-muted-foreground">{t("publishHint")}</p>

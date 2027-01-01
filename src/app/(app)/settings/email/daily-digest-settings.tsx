@@ -1,7 +1,7 @@
 "use client";
 
+import { useServerAction } from "@/components/use-server-action";
 import { useTranslations } from "next-intl";
-import { useActionState } from "react";
 import { Button } from "@/components/ui/button";
 import { saveDailyDigestAction, type DailyDigestState } from "./actions";
 
@@ -15,7 +15,7 @@ export function DailyDigestSettings({
   canChange: boolean;
 }) {
   const t = useTranslations("emailAccount.dailyDigest");
-  const [state, saveAction, saving] = useActionState(saveDailyDigestAction, idleState);
+  const [state, saveAction, saving] = useServerAction(saveDailyDigestAction, idleState);
   return (
     <section
       aria-labelledby="daily-digest-heading"

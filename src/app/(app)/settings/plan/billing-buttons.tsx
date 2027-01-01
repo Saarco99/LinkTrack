@@ -1,7 +1,8 @@
 "use client";
 
+import { useServerAction } from "@/components/use-server-action";
 import { useTranslations } from "next-intl";
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import { FormError } from "@/components/form-error";
 import { Button } from "@/components/ui/button";
 import type { BillingInterval } from "@/server/domain/billing";
@@ -26,7 +27,7 @@ export function BuyButtons({
   intervals: BillingInterval[];
 }) {
   const t = useTranslations("planSettings.buy");
-  const [state, action, pending] = useActionState(buyPlanAction, idle);
+  const [state, action, pending] = useServerAction(buyPlanAction, idle);
   const [pressed, setPressed] = useState<BillingInterval | null>(null);
   return (
     <form action={action} className="mt-auto flex flex-col gap-2">
@@ -52,7 +53,7 @@ export function BuyButtons({
 
 export function ManageBillingButton() {
   const t = useTranslations("planSettings");
-  const [state, action, pending] = useActionState(manageBillingAction, idle);
+  const [state, action, pending] = useServerAction(manageBillingAction, idle);
   return (
     <form action={action} className="flex flex-col items-start gap-2">
       <Button type="submit" variant="outline" pending={pending}>

@@ -1,3 +1,4 @@
+import { ActionForm } from "@/components/action-form";
 import { X } from "lucide-react";
 import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
@@ -542,17 +543,17 @@ async function SentMessageCard({
           )}
           <div className="flex flex-wrap gap-2">
             {row.errorCode === "delivery_unknown" ? (
-              <form action={markMessageSentAction.bind(null, row.id)}>
+              <ActionForm action={markMessageSentAction.bind(null, row.id)}>
                 <Button type="submit" size="sm">
                   {tReview?.("markSent")}
                 </Button>
-              </form>
+              </ActionForm>
             ) : null}
-            <form action={reopenMessageAction.bind(null, row.id)}>
+            <ActionForm action={reopenMessageAction.bind(null, row.id)}>
               <Button type="submit" size="sm" variant="outline">
                 {tReview?.("reopen")}
               </Button>
-            </form>
+            </ActionForm>
           </div>
         </div>
       ) : null}

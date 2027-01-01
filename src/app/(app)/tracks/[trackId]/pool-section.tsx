@@ -1,3 +1,4 @@
+import { ActionForm } from "@/components/action-form";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
@@ -112,11 +113,13 @@ export async function PoolSection({
                 <p role="status" className="text-sm">
                   {t(standing.takesMessages ? "messages.on" : "messages.off")}
                 </p>
-                <form action={setTakesMessagesAction.bind(null, trackId, !standing.takesMessages)}>
+                <ActionForm
+                  action={setTakesMessagesAction.bind(null, trackId, !standing.takesMessages)}
+                >
                   <PendingButton variant="outline" size="sm" aria-describedby="pool-messages-hint">
                     {t(standing.takesMessages ? "messages.turnOff" : "messages.turnOn")}
                   </PendingButton>
-                </form>
+                </ActionForm>
                 <p id="pool-messages-hint" className="text-xs text-muted-foreground">
                   {t("messages.goOn")}
                 </p>
@@ -188,7 +191,7 @@ export async function PoolSection({
                         {t("disagree")}
                       </Link>
                       {standing.returnsUntil ? (
-                        <form
+                        <ActionForm
                           action={takeOutOfPoolAction.bind(null, trackId)}
                           className="flex flex-col items-start gap-2"
                         >
@@ -198,7 +201,7 @@ export async function PoolSection({
                             })}
                           </p>
                           <PendingButton variant="outline">{t("keepOut")}</PendingButton>
-                        </form>
+                        </ActionForm>
                       ) : null}
                     </>
                   )}

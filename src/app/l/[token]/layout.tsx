@@ -1,3 +1,5 @@
+import { getTranslations } from "next-intl/server";
+import { PressNotice } from "@/components/press-notice";
 import type { Viewport } from "next";
 import { connection } from "next/server";
 import { ClientMessages } from "@/components/client-messages";
@@ -30,10 +32,12 @@ export async function generateViewport({
 export default async function ListeningLayout({ children, params }: LayoutProps<"/l/[token]">) {
   await connection();
   const { token } = await params;
+  const t = await getTranslations("forms");
   return (
     <>
       <OwnLookPage />
       <LookStyle look={await lookOfListenToken(token)} withBackdrop />
+      <PressNotice text={t("noAnswer")} />
       <ClientMessages area="listen">{children}</ClientMessages>
     </>
   );

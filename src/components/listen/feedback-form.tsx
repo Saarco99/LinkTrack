@@ -1,7 +1,8 @@
 "use client";
 
+import { useServerAction } from "@/components/use-server-action";
 import { useTranslations } from "next-intl";
-import { useActionState, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { FormField, SelectField, TextareaField } from "@/components/form-field";
 import { FormError } from "@/components/form-error";
 import { Button } from "@/components/ui/button";
@@ -158,7 +159,7 @@ export function FeedbackForm({
   const visit = useListenVisit();
   const word = usePageWord();
   const errorText = useErrorText();
-  const [state, formAction, pending] = useActionState(action, idleFeedbackState);
+  const [state, formAction, pending, notReached] = useServerAction(action, idleFeedbackState);
   const form = useFirstError(state);
   const { asked: shown, keep } = useAsked(
     { comment: commentQuestion ?? word("comment", t("comment")), written: questionsNow },
@@ -316,7 +317,7 @@ export function FeedbackForm({
           {pending ? t("pending") : hasFeedback ? t("update") : t("submit")}
         </Button>
         <p role="status" className="text-sm text-muted-foreground">
-          {state.status === "saved" ? t("saved") : null}
+          {state.status === "saved" && !notReached ? t("saved") : null}
         </p>
       </div>
     </form>

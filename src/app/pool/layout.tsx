@@ -1,3 +1,5 @@
+import { getTranslations } from "next-intl/server";
+import { PressNotice } from "@/components/press-notice";
 import type { Metadata } from "next";
 import { ClientMessages } from "@/components/client-messages";
 import { TellVisit } from "@/components/notifications/tell-visit";
@@ -18,9 +20,11 @@ export const instant = false;
  */
 export default async function PoolLayout({ children }: LayoutProps<"/pool">) {
   const { user, workspaceId, listener, sessionId } = await requireInbox();
+  const t = await getTranslations("forms");
   const count = await countNew({ userId: user.id, workspaceId });
   return (
     <ClientMessages area="pool">
+      <PressNotice text={t("noAnswer")} />
       <div className="flex min-h-dvh flex-col [--pool-bar:3.25rem] md:[--pool-bar:3.75rem]">
         <TellVisit sessionId={sessionId} />
         <PoolBar count={count} isArtist={workspaceId !== null} isListener={listener !== null} />

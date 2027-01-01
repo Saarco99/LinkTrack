@@ -1,3 +1,4 @@
+import { ActionForm } from "@/components/action-form";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
@@ -66,11 +67,11 @@ async function ReleaseDetail({
         </Link>
         <div className="flex flex-wrap items-center justify-between gap-4">
           <PageTitle tagline="release">{release.title}</PageTitle>
-          <form action={setReleaseArchivedAction.bind(null, release.id, !archived)}>
+          <ActionForm action={setReleaseArchivedAction.bind(null, release.id, !archived)}>
             <Button type="submit" variant="outline">
               {archived ? t("unarchive") : t("archive")}
             </Button>
-          </form>
+          </ActionForm>
         </div>
       </div>
       {created === "1" && !archived ? (
@@ -103,13 +104,13 @@ async function ReleaseDetail({
               {t("send.start")}
             </Link>
             {presets.map((preset) => (
-              <form key={preset.id} action={draftFromPresetAction}>
+              <ActionForm key={preset.id} action={draftFromPresetAction}>
                 <input type="hidden" name="presetId" value={preset.id} />
                 <input type="hidden" name="trackId" value={subject} />
                 <Button type="submit" variant="secondary" className="max-w-full">
                   <span className="truncate">{t("send.withPreset", { preset: preset.name })}</span>
                 </Button>
-              </form>
+              </ActionForm>
             ))}
           </div>
         </section>

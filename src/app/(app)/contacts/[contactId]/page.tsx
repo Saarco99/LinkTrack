@@ -1,3 +1,4 @@
+import { ActionForm } from "@/components/action-form";
 import { PageTitle } from "@/components/page-title";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -142,11 +143,11 @@ async function ContactDetail({
             {contact.isSample ? <SampleBadge /> : null}
           </div>
           {contact.isSample ? null : (
-            <form action={setContactArchivedAction.bind(null, contact.id, !archived)}>
+            <ActionForm action={setContactArchivedAction.bind(null, contact.id, !archived)}>
               <Button type="submit" variant="outline">
                 {archived ? t("unarchive") : t("archive")}
               </Button>
-            </form>
+            </ActionForm>
           )}
         </div>
         <ContactWays contact={contact} />

@@ -1,3 +1,4 @@
+import { ActionForm } from "@/components/action-form";
 import { z } from "zod";
 import { Suspense, type ReactNode } from "react";
 import { TriangleAlert } from "lucide-react";
@@ -774,14 +775,14 @@ async function MessageBody({
         {recipient.state === "approved" ||
         recipient.state === "queued" ||
         recipient.state === "awaiting_manual" ? (
-          <form action={cancelMessageAction.bind(null, recipient.messageId)}>
+          <ActionForm action={cancelMessageAction.bind(null, recipient.messageId)}>
             <Button type="submit" variant="outline">
               {t("cancel")}
             </Button>
-          </form>
+          </ActionForm>
         ) : null}
         {!readOnly && recipient.state === "sent" && recipient.reply === null ? (
-          <form action={markRepliedAction.bind(null, recipient.messageId)}>
+          <ActionForm action={markRepliedAction.bind(null, recipient.messageId)}>
             <Button
               type="submit"
               variant="outline"
@@ -790,10 +791,10 @@ async function MessageBody({
             >
               {t("markReplied")}
             </Button>
-          </form>
+          </ActionForm>
         ) : null}
         {recipient.state === "failed" && recipient.errorCode === "delivery_unknown" ? (
-          <form action={markMessageSentAction.bind(null, recipient.messageId)}>
+          <ActionForm action={markMessageSentAction.bind(null, recipient.messageId)}>
             <Button
               type="submit"
 
@@ -801,21 +802,21 @@ async function MessageBody({
             >
               {t("markSent")}
             </Button>
-          </form>
+          </ActionForm>
         ) : null}
         {recipient.state === "failed" || recipient.state === "cancelled" ? (
-          <form action={reopenMessageAction.bind(null, recipient.messageId)}>
+          <ActionForm action={reopenMessageAction.bind(null, recipient.messageId)}>
             <Button type="submit" variant="outline">
               {t("reopen")}
             </Button>
-          </form>
+          </ActionForm>
         ) : null}
         {isDraft && recipient.kind === "initial" ? (
-          <form action={resetMessageTextAction.bind(null, recipient.messageId)}>
+          <ActionForm action={resetMessageTextAction.bind(null, recipient.messageId)}>
             <Button type="submit" variant="ghost">
               {t("reset")}
             </Button>
-          </form>
+          </ActionForm>
         ) : null}
       </div>
 

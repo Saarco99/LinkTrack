@@ -1,3 +1,4 @@
+import { PressNotice } from "@/components/press-notice";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { Logo } from "@/components/brand/logo";
@@ -19,12 +20,14 @@ export const instant = false;
 
 export default async function AuthLayout({ children }: LayoutProps<"/">) {
   const t = await getTranslations("privacyPolicy");
+  const tForms = await getTranslations("forms");
   return (
     <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-8 p-6">
       <TellVisitSignedOut />
       <Link href="/" className="tap-room self-center">
         <Logo />
       </Link>
+      <PressNotice text={tForms("noAnswer")} />
       <ClientMessages area="auth">{children}</ClientMessages>
       <div className="flex flex-wrap justify-center gap-x-4 gap-y-2 pointer-coarse:gap-y-0">
         <Link href="/privacy" className={LINK}>

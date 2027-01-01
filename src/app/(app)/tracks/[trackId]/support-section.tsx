@@ -1,3 +1,4 @@
+import { ActionForm } from "@/components/action-form";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { Disclosure } from "@/components/disclosure";
@@ -145,7 +146,7 @@ export async function SupportSection({
                   >
                     {t("edit")}
                   </Link>
-                  <form action={deleteSupportEntryAction.bind(null, entry.id)}>
+                  <ActionForm action={deleteSupportEntryAction.bind(null, entry.id)}>
                     <Button
                       type="submit"
                       variant="ghost"
@@ -157,7 +158,7 @@ export async function SupportSection({
                     >
                       {t("delete")}
                     </Button>
-                  </form>
+                  </ActionForm>
                 </li>
               ))}
             </ul>
@@ -268,7 +269,7 @@ export async function ReportLinksSection({
                               : t("noEnd")}
                         </p>
                       </div>
-                      <form action={revokeReportLinkAction.bind(null, link.id)}>
+                      <ActionForm action={revokeReportLinkAction.bind(null, link.id)}>
                         <Button
                           type="submit"
                           variant="outline"
@@ -277,7 +278,7 @@ export async function ReportLinksSection({
                         >
                           {t("revoke")}
                         </Button>
-                      </form>
+                      </ActionForm>
                     </li>
                   );
                 })}

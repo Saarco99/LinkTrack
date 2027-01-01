@@ -1,5 +1,6 @@
 "use client";
 
+import { ActionForm } from "@/components/action-form";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -41,7 +42,7 @@ export function DeleteListForm({
     );
   }
   return (
-    <form
+    <ActionForm
       action={action}
       role="group"
       aria-labelledby="delete-list-question"
@@ -65,6 +66,6 @@ export function DeleteListForm({
           {t("deleteNo")}
         </Button>
       </div>
-    </form>
+    </ActionForm>
   );
 }

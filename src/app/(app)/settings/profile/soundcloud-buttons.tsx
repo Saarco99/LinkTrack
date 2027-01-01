@@ -1,7 +1,7 @@
 "use client";
 
+import { useServerAction } from "@/components/use-server-action";
 import { useFormatter, useTranslations } from "next-intl";
-import { useActionState } from "react";
 import { useDeviceTimeZone } from "@/components/device-time";
 import { FormError } from "@/components/form-error";
 import { Button } from "@/components/ui/button";
@@ -21,7 +21,7 @@ function ErrorOf({ state }: { state: SoundCloudActionState }) {
 
 export function SoundCloudConnectButton() {
   const t = useTranslations("soundcloud");
-  const [state, action, pending] = useActionState(startSoundCloudConnectAction, idle);
+  const [state, action, pending] = useServerAction(startSoundCloudConnectAction, idle);
   return (
     <form action={action} className="flex flex-col gap-3">
       <ErrorOf state={state} />
@@ -37,7 +37,7 @@ export function SoundCloudCheckButton({ allowedAt }: { allowedAt: string | null 
   const t = useTranslations("soundcloud");
   const format = useFormatter();
   const timeZone = useDeviceTimeZone() ?? undefined;
-  const [state, action, pending] = useActionState(checkSoundCloudNowAction, idle);
+  const [state, action, pending] = useServerAction(checkSoundCloudNowAction, idle);
   const waitUntil = state.status === "cooldown" ? state.allowedAt : allowedAt;
   return (
     <form action={action} className="flex flex-col items-start gap-2">
@@ -58,7 +58,7 @@ export function SoundCloudCheckButton({ allowedAt }: { allowedAt: string | null 
 
 export function SoundCloudDisconnectButton() {
   const t = useTranslations("soundcloud.disconnect");
-  const [state, action, pending] = useActionState(disconnectSoundCloudAction, idle);
+  const [state, action, pending] = useServerAction(disconnectSoundCloudAction, idle);
   return (
     <form action={action} className="flex flex-col items-start gap-2">
       <Button type="submit" variant="outline" pending={pending}>

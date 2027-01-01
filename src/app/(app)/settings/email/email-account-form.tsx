@@ -1,7 +1,8 @@
 "use client";
 
+import { useServerAction } from "@/components/use-server-action";
 import { useTranslations } from "next-intl";
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import { FormError } from "@/components/form-error";
 import { FormField, SelectField } from "@/components/form-field";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -41,7 +42,7 @@ export function EmailAccountForm({
 }) {
   const t = useTranslations("emailAccount.form");
   const errorText = useEmailAccountErrorText();
-  const [state, formAction, pending] = useActionState(saveEmailAccountAction, idleFormState);
+  const [state, formAction, pending] = useServerAction(saveEmailAccountAction, idleFormState);
   const form = useFirstError(state);
   // Only to show the warning next to an unencrypted choice.
   const [smtpSecurity, setSmtpSecurity] = useState(initial.smtpSecurity);

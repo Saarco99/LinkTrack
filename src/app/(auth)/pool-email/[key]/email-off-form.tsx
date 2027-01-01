@@ -1,7 +1,8 @@
 "use client";
 
+import { useServerAction } from "@/components/use-server-action";
 import { useTranslations } from "next-intl";
-import { useActionState, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { FormError } from "@/components/form-error";
 import { Button } from "@/components/ui/button";
 import type { EmailOffState } from "./actions";
@@ -12,7 +13,7 @@ export function EmailOffForm({
   action: (state: EmailOffState) => Promise<EmailOffState>;
 }) {
   const t = useTranslations("pool.emailOff");
-  const [state, turnOff, pending] = useActionState<EmailOffState>(action, { status: "idle" });
+  const [state, turnOff, pending] = useServerAction<EmailOffState>(action, { status: "idle" });
   const done = state.status === "done";
   const heading = useRef<HTMLHeadingElement>(null);
   // The button that had the focus is gone; this also makes a screen reader say it.

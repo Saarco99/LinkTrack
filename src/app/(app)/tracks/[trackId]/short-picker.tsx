@@ -1,7 +1,8 @@
 "use client";
 
+import { useServerAction } from "@/components/use-server-action";
 import { useTranslations } from "next-intl";
-import { useActionState, useEffect, useId, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useId, useRef, useState, type PointerEvent } from "react";
 import { PlayButton } from "@/components/audio/play-button";
 import {
   useOptionalAppPlayer,
@@ -180,10 +181,10 @@ export function MoveShort({
   const t = useTranslations("tracks.pool.short");
   const [chosen, setChosen] = useState(start);
   // The answer belongs to the place that was sent, not to one chosen since.
-  const [answer, send, pending] = useActionState<
-    { state: SavedState; start: number | null },
-    FormData
-  >(
+  const [answer, send, pending, notReached] = useServerAction<{
+    state: SavedState;
+    start: number | null;
+  }>(
     async (previous, formData) => ({
       state: await action(previous.state, formData),
       start: Number(formData.get("clipStart")),
@@ -201,7 +202,7 @@ export function MoveShort({
           {t("save")}
         </Button>
         <span role="status" className="text-sm text-muted-foreground">
-          {state === "saved" && !pending ? t("saved") : null}
+          {state === "saved" && !pending && !notReached ? t("saved") : null}
         </span>
       </div>
       <FormError message={state === "error" ? t("failed") : null} />

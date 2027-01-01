@@ -1,3 +1,4 @@
+import { ActionForm } from "@/components/action-form";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
@@ -123,9 +124,9 @@ export default async function AdminUserPage({ params }: PageProps<"/admin/users/
               {subscription.cancelAtPeriodEnd ? t("stopsPaying") : t("stillPaying")}
             </p>
           ) : null}
-          <form action={unsuspendUserAction.bind(null, target.id)}>
+          <ActionForm action={unsuspendUserAction.bind(null, target.id)}>
             <Button type="submit">{t("unsuspend")}</Button>
-          </form>
+          </ActionForm>
         </div>
       ) : isSelf ? (
         <p className="text-muted-foreground">{t("cannotSuspendSelf")}</p>
@@ -140,11 +141,11 @@ export default async function AdminUserPage({ params }: PageProps<"/admin/users/
       <PoolBlockSection userId={target.id} />
 
       {target.canBeSignedOut && !isSelf ? (
-        <form action={signOutEverywhereAction.bind(null, target.id)}>
+        <ActionForm action={signOutEverywhereAction.bind(null, target.id)}>
           <Button type="submit" variant="outline">
             {t("signOutEverywhere")}
           </Button>
-        </form>
+        </ActionForm>
       ) : null}
 
       <Link

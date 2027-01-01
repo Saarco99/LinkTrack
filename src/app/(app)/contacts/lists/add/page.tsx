@@ -1,3 +1,4 @@
+import { ActionForm } from "@/components/action-form";
 import { PageTitle } from "@/components/page-title";
 import { PageLoading } from "@/components/pixel/page-loading";
 import Link from "next/link";
@@ -52,7 +53,7 @@ async function AddPeople({ searchParams }: Pick<PageProps<"/contacts/lists/add">
       {others.length === 0 ? (
         <p className="text-muted-foreground">{t("everyoneOnList")}</p>
       ) : (
-        <form action={addMembersAction.bind(null, list.name)} className="flex flex-col gap-4">
+        <ActionForm action={addMembersAction.bind(null, list.name)} className="flex flex-col gap-4">
           <PeoplePicker people={others} label={t("addHeading")} />
           <div className="flex flex-wrap gap-2">
             <Button type="submit">{t("addSelected")}</Button>
@@ -60,7 +61,7 @@ async function AddPeople({ searchParams }: Pick<PageProps<"/contacts/lists/add">
               {t("addCancel")}
             </Link>
           </div>
-        </form>
+        </ActionForm>
       )}
     </>
   );

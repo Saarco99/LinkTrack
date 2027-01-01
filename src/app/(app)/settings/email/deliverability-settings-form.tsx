@@ -1,8 +1,9 @@
 "use client";
 
+import { useServerAction } from "@/components/use-server-action";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import { CheckboxField, TextareaField } from "@/components/form-field";
 import { idleFormState } from "@/lib/form";
 import { UNSUBSCRIBE_URL_PLACEHOLDER } from "@/server/domain/deliverability-settings";
@@ -29,12 +30,12 @@ export function DeliverabilitySettingsForm({
 }) {
   const t = useTranslations("emailAccount.deliverability");
   const errorText = useErrorText();
-  const [values, saveAction, saving] = useActionState(
+  const [values, saveAction, saving, notReached] = useServerAction(
     saveDeliverabilitySettingsAction,
     idleFormState,
   );
   const form = useFirstError(values);
-  const [dns, checkDnsAction, checkingDns] = useActionState(checkSenderDnsAction, idleDnsState);
+  const [dns, checkDnsAction, checkingDns] = useServerAction(checkSenderDnsAction, idleDnsState);
   const [line, setLine] = useState(optOutLine);
   const [headerEnabled, setHeaderEnabled] = useState(account.listUnsubscribeHeader);
   const [lineEnabled, setLineEnabled] = useState(optOutLineEnabled);
@@ -128,7 +129,7 @@ export function DeliverabilitySettingsForm({
             {formError}
           </p>
         ) : null}
-        {values.status === "saved" ? (
+        {values.status === "saved" && !notReached ? (
           <p role="status" className="text-sm text-success">
             {t("saved")}
           </p>

@@ -1,5 +1,6 @@
 "use client";
 
+import { askServer } from "@/components/press-notice";
 import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { HoldButton } from "@/components/hold-button";
@@ -18,7 +19,7 @@ export function TakeOutOfPool({ action }: { action: () => Promise<void> }) {
         question={t("takeOutQuestion")}
         onHoldStart={() => setLetGo(false)}
         onShortPress={() => setLetGo(true)}
-        onHold={() => startTransition(action)}
+        onHold={() => startTransition(async () => void (await askServer(action)))}
       >
         {t("takeOut")}
       </HoldButton>

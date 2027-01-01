@@ -1,8 +1,9 @@
 "use client";
 
+import { useServerAction } from "@/components/use-server-action";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { startTransition, useActionState, useEffect, useState, type ReactNode } from "react";
+import { startTransition, useEffect, useState, type ReactNode } from "react";
 import { FormField, SelectField } from "@/components/form-field";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -32,7 +33,10 @@ export function AddToListForm({
 }) {
   const t = useTranslations("contacts.addToList");
   const errorText = useListErrorText();
-  const [state, formAction, pending] = useActionState(addContactsToListAction, idleAddToListState);
+  const [state, formAction, pending, notReached] = useServerAction(
+    addContactsToListAction,
+    idleAddToListState,
+  );
   const { ref, picked, allPicked, recount, setAll, tickAll, resetCount } = useSelection(people);
   useFirstError(state, ref);
   const failed = state.status === "error" ? state : null;
@@ -69,7 +73,7 @@ export function AddToListForm({
       className="flex flex-col gap-3"
       noValidate
     >
-      {state.status === "added" ? (
+      {state.status === "added" && !notReached ? (
         <Alert role="status">
           <AlertDescription className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span>{t("added", { count: state.added, list: state.list })}</span>

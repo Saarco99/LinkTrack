@@ -1,8 +1,10 @@
 "use client";
 
+import { reachServer } from "@/lib/reach-server";
+import { useServerAction } from "@/components/use-server-action";
 import { AlertDialog } from "@base-ui/react/alert-dialog";
 import { useTranslations } from "next-intl";
-import { useActionState, useId, useState, useTransition } from "react";
+import { useId, useState, useTransition } from "react";
 import { PixelEqualizer } from "@/components/pixel/equalizer";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -52,7 +54,7 @@ export function CopyCampaign({
   const [step, setStep] = useState<"explain" | "confirm">("explain");
   const [data, setData] = useState<CopyDialogData | "failed" | null>(null);
   const [loading, startLoading] = useTransition();
-  const [state, formAction, pending] = useActionState(action, idleRunAgainState);
+  const [state, formAction, pending] = useServerAction(action, idleRunAgainState);
 
   function openChange(next: boolean) {
     setOpen(next);
@@ -62,7 +64,8 @@ export function CopyCampaign({
     }
     // Counted when asked, so the campaign list does not count every campaign.
     startLoading(async () => {
-      setData((await copyDialogDataAction(campaignId)) ?? "failed");
+      const result = await reachServer(() => copyDialogDataAction(campaignId));
+      setData((result.reached && result.answer) || "failed");
     });
   }
 

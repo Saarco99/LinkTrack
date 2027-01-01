@@ -1,8 +1,9 @@
 "use client";
 
+import { useServerAction } from "@/components/use-server-action";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useActionState, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { PersonalCopyNote } from "@/components/plans/personal-copy-note";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { saveEmailButtonsAction, type EmailButtonsState } from "./actions";
@@ -21,7 +22,7 @@ export function EmailButtonsSettings({
   personalCopy: boolean;
 }) {
   const t = useTranslations("emailAccount.buttons");
-  const [state, saveAction, saving] = useActionState(saveEmailButtonsAction, idleState);
+  const [state, saveAction, saving] = useServerAction(saveEmailButtonsAction, idleState);
   const planNeeded = state.status === "error";
   const planNote = useRef<HTMLDivElement>(null);
   useEffect(() => {

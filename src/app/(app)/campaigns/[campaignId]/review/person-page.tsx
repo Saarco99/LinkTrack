@@ -1,5 +1,6 @@
 "use client";
 
+import { askServer } from "@/components/press-notice";
 import { Dialog } from "@base-ui/react/dialog";
 import { useTranslations } from "next-intl";
 import { createContext, use, useId, useState, useTransition, type ReactNode } from "react";
@@ -151,9 +152,10 @@ export function PersonPage({
                 disabled={picked === keyOf(choice)}
                 onClick={() =>
                   startTransition(async () => {
-                    const saved = await action(choiceOf(picked));
-                    setFailed(!saved.ok);
-                    if (saved.ok) setOpen(false);
+                    const result = await askServer(() => action(choiceOf(picked)));
+                    if (!result.reached) return setFailed(false);
+                    setFailed(!result.answer.ok);
+                    if (result.answer.ok) setOpen(false);
                   })
                 }
               >

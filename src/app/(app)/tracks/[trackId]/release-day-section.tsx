@@ -1,3 +1,4 @@
+import { ActionForm } from "@/components/action-form";
 import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { Disclosure } from "@/components/disclosure";
@@ -121,11 +122,11 @@ export async function ReleaseDaySection({
               {isSet ? t("change") : t("start")}
             </Link>
             {isSet ? (
-              <form action={undoReleaseDayAction.bind(null, trackId)}>
+              <ActionForm action={undoReleaseDayAction.bind(null, trackId)}>
                 <Button type="submit" variant="ghost">
                   {t("undo")}
                 </Button>
-              </form>
+              </ActionForm>
             ) : null}
           </div>
           {isSet ? <p className="text-xs text-muted-foreground">{t("undoHint")}</p> : null}

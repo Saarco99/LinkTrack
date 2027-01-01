@@ -1,5 +1,6 @@
 "use client";
 
+import { askServer } from "@/components/press-notice";
 import { useTranslations } from "next-intl";
 import { useRef, useState, useTransition } from "react";
 import { ContactAvatar } from "@/components/contact-avatar";
@@ -49,7 +50,9 @@ export function SoundCloudProfileField({
     const value = input.current?.value.trim() ?? "";
     if (value === "") return;
     startCheck(async () => {
-      const result = await lookupSoundCloudProfileAction(value);
+      const asked = await askServer(() => lookupSoundCloudProfileAction(value));
+      if (!asked.reached) return;
+      const result = asked.answer;
       if (result.status === "found") {
         pictureOf.current = value;
         setAvatar(result.profile.avatarUrl);

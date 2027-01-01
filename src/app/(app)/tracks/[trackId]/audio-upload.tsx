@@ -1,5 +1,6 @@
 "use client";
 
+import { askServer } from "@/components/press-notice";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState, useTransition, type DragEvent } from "react";
@@ -88,7 +89,10 @@ export function AudioUpload({
 
   const remove = (audioId: string, agreedPeople: number) =>
     startRemoving(async () => {
-      const result = await removeTrackAudioAction(trackId, agreedPeople);
+      const asking = await askServer(() => removeTrackAudioAction(trackId, agreedPeople));
+      // The question stays, if there was one.
+      if (!asking.reached) return;
+      const result = asking.answer;
       setAsked(result.status === "confirm" ? { audioId, people: result.people } : null);
     });
 

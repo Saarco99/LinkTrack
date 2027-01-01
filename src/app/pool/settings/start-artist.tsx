@@ -1,7 +1,7 @@
 "use client";
 
+import { useServerAction } from "@/components/use-server-action";
 import { useTranslations } from "next-intl";
-import { useActionState } from "react";
 import { FormError } from "@/components/form-error";
 import { Button } from "@/components/ui/button";
 import { startArtistAction, type StartArtistState } from "../actions";
@@ -9,7 +9,7 @@ import { startArtistAction, type StartArtistState } from "../actions";
 /** For a listener who has no artist side yet. */
 export function StartArtist() {
   const t = useTranslations("pool.becomeArtist");
-  const [state, action, pending] = useActionState<StartArtistState>(startArtistAction, {
+  const [state, action, pending] = useServerAction<StartArtistState>(startArtistAction, {
     status: "idle",
   });
   return (

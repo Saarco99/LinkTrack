@@ -1,7 +1,7 @@
 "use client";
 
+import { useServerAction } from "@/components/use-server-action";
 import { useTranslations } from "next-intl";
-import { useActionState } from "react";
 import { FormError } from "@/components/form-error";
 import { TextareaField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
@@ -24,7 +24,7 @@ function isKnown(code: string): code is KnownError {
 /** `action` is suspendUserAction bound to the user (see FormAction). */
 export function SuspendForm({ action }: { action: FormAction }) {
   const t = useTranslations("admin.user");
-  const [state, formAction, pending] = useActionState(action, idleFormState);
+  const [state, formAction, pending] = useServerAction(action, idleFormState);
   const form = useFirstError(state);
   const failed = state.status === "error" ? state : null;
   const code = failed?.fieldErrors.reason ?? failed?.formError ?? null;

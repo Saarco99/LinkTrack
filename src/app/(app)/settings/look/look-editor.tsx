@@ -1,5 +1,6 @@
 "use client";
 
+import { askServer } from "@/components/press-notice";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
@@ -433,7 +434,8 @@ export function LookEditor({
                   onHold={() => {
                     edit();
                     startRemoving(async () => {
-                      await removeLookAction();
+                      const result = await askServer(removeLookAction);
+                      if (!result.reached) return;
                       startOver();
                       setNotice("removed");
                     });

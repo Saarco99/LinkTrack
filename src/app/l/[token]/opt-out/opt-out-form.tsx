@@ -1,7 +1,8 @@
 "use client";
 
+import { useServerAction } from "@/components/use-server-action";
 import { useTranslations } from "next-intl";
-import { useActionState, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { FormError } from "@/components/form-error";
 import { Button } from "@/components/ui/button";
 import type { OptOutState } from "./actions";
@@ -19,7 +20,7 @@ export function OptOutForm({
   backHref: string | null;
 }) {
   const t = useTranslations("optOut");
-  const [state, formAction, pending] = useActionState(action, idle);
+  const [state, formAction, pending] = useServerAction(action, idle);
 
   if (state.status === "done") return <Done backHref={backHref} />;
 

@@ -1,3 +1,4 @@
+import { ActionForm } from "@/components/action-form";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { PendingButton } from "@/components/pending-button";
 import { poolIsOff } from "@/server/services/listeners";
@@ -23,9 +24,9 @@ export async function PoolBlockSection({ userId }: { userId: string }) {
             })}
           </p>
           <p className="wrap-anywhere">{t("reasonWas", { reason: block.reason })}</p>
-          <form action={unblockFromPoolAction.bind(null, userId)}>
+          <ActionForm action={unblockFromPoolAction.bind(null, userId)}>
             <PendingButton>{t("poolUnblock")}</PendingButton>
-          </form>
+          </ActionForm>
         </>
       ) : (
         <>

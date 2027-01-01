@@ -1,6 +1,13 @@
 import type { AbstractIntlMessages } from "next-intl";
 
 /**
+ * The one text every page sends to the browser: an error page has to be there
+ * before something fails. An area below has a provider of its own, so it lists
+ * this again when it has an `error.tsx`.
+ */
+export const ROOT_MESSAGES = ["errorPage"] as const;
+
+/**
  * The messages each area sends to the browser: only what its client
  * components read. Server Components read the full catalog on the server and
  * need no entry here. A path covers everything below it.
@@ -14,6 +21,7 @@ import type { AbstractIntlMessages } from "next-intl";
 export const CLIENT_MESSAGES = {
   /** Recipients' listening pages, `/l/[token]`. */
   listen: [
+    "errorPage",
     "forms.errors",
     "listen.feedback",
     "listen.outNow",
@@ -28,6 +36,7 @@ export const CLIENT_MESSAGES = {
   ],
   /** Recipients' catalogs, `/c/[token]`. */
   catalog: [
+    "errorPage",
     "catalog.page",
     "listen.outNow",
     "listen.player",
@@ -44,6 +53,7 @@ export const CLIENT_MESSAGES = {
     "auth.errors",
     "auth.fields",
     "auth.resetPassword",
+    "errorPage",
     "forms",
     "genres",
     "notifications",
@@ -100,6 +110,7 @@ export const CLIENT_MESSAGES = {
     "dashboard.squares",
     "deliverability",
     "emailAccount",
+    "errorPage",
     "forms",
     "genres",
     "heatMap",

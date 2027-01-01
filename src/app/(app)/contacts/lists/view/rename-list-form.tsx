@@ -1,7 +1,7 @@
 "use client";
 
+import { useServerAction } from "@/components/use-server-action";
 import { useTranslations } from "next-intl";
-import { useActionState } from "react";
 import { FormError } from "@/components/form-error";
 import { FormField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
@@ -18,7 +18,7 @@ export function RenameListForm({
 }) {
   const t = useTranslations("contacts.lists");
   const errorText = useListErrorText();
-  const [state, formAction, pending] = useActionState(action, idleFormState);
+  const [state, formAction, pending] = useServerAction(action, idleFormState);
   const form = useFirstError(state);
   const failed = state.status === "error" ? state : null;
   return (

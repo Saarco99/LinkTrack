@@ -1,7 +1,7 @@
 "use client";
 
+import { useServerAction } from "@/components/use-server-action";
 import { useTranslations } from "next-intl";
-import { useActionState } from "react";
 import { FormField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
 import { useFirstError } from "@/components/use-first-error";
@@ -13,7 +13,7 @@ import { useListErrorText } from "../use-list-error-text";
 export function NewListForm({ people }: { people: Person[] }) {
   const t = useTranslations("contacts.lists");
   const errorText = useListErrorText();
-  const [state, formAction, pending] = useActionState(createListAction, idleFormState);
+  const [state, formAction, pending] = useServerAction(createListAction, idleFormState);
   const form = useFirstError(state);
   const failed = state.status === "error" ? state : null;
   const pickError = errorText(failed?.fieldErrors.contactId);

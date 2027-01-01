@@ -1,17 +1,10 @@
 "use client";
 
+import { useServerAction } from "@/components/use-server-action";
 import { GripVertical, X } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import {
-  startTransition,
-  useActionState,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type PointerEvent,
-} from "react";
+import { startTransition, useEffect, useId, useRef, useState, type PointerEvent } from "react";
 import { FormError } from "@/components/form-error";
 import { FormField } from "@/components/form-field";
 import { CatalogTrackRow } from "@/components/listen/catalog-track-row";
@@ -90,7 +83,7 @@ export function CatalogEditor({
   const t = useTranslations("catalog.editor");
   const tCatalog = useTranslations("catalog");
   const tTags = useTranslations("campaigns.tags");
-  const [state, formAction, pending] = useActionState(action, idle);
+  const [state, formAction, pending, notReached] = useServerAction(action, idle);
   const [tracks, setTracks] = useState<Row[]>(initial.tracks);
   const [inEmails, setInEmails] = useState(initial.inEmails);
   const [audience, setAudience] = useState(initial.audience);
@@ -298,7 +291,7 @@ export function CatalogEditor({
             <Button type="submit" pending={pending}>
               {pending ? t("saving") : t("save")}
             </Button>
-            {state.status === "saved" && !pending ? (
+            {state.status === "saved" && !pending && !notReached ? (
               <span role="status" className="text-sm text-muted-foreground">
                 {t("saved")}
               </span>

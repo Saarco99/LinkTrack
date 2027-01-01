@@ -1,14 +1,7 @@
 "use client";
 
-import {
-  createContext,
-  useActionState,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-  type ReactNode,
-} from "react";
+import { useServerAction } from "@/components/use-server-action";
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { ReleaseTracker } from "@/components/listen/listen-tracker";
 import { useBeacons } from "@/components/listen/use-beacons";
 import { soundIsOn } from "./feed/the-sound";
@@ -82,25 +75,30 @@ function useVisit(): Visit {
 export const usePoolTrackers = (): ReleaseTracker => useVisit().tracker;
 
 /**
- * useActionState that knows the newest answer of this visit, unless the page
+ * useServerAction that knows the newest answer of this visit, unless the page
  * was read after it. Presses wait in line, and each one starts from what the
- * one before it left.
+ * one before it left. The fourth value: the last press got no answer, so
+ * nothing changed here.
  */
 export function useDoing<Kind extends keyof Doings>(
   kind: Kind,
   entryId: string,
   action: (state: Doings[Kind], formData: FormData) => Promise<Answered<Doings[Kind]>>,
   initial: Doings[Kind],
-): [Doings[Kind], (formData: FormData) => void, boolean] {
+): [Doings[Kind], (formData: FormData) => void, boolean, boolean] {
   const { newest, asOf } = useVisit();
   const current = () => {
     const kept = newest[kind].get(entryId);
     return kept && kept.at > asOf ? kept.state : initial;
   };
   // Its state only says that there is a new answer; `newest` holds it.
-  const [, press, pending] = useActionState<number, FormData>(async (presses, formData) => {
-    newest[kind].set(entryId, await action(current(), formData));
-    return presses + 1;
-  }, 0);
-  return [current(), press, pending];
+  const [, press, pending, notReached] = useServerAction<number>(
+    async (presses, formData) => {
+      newest[kind].set(entryId, await action(current(), formData));
+      return presses + 1;
+    },
+    0,
+    { quiet: true },
+  );
+  return [current(), press, pending, notReached];
 }

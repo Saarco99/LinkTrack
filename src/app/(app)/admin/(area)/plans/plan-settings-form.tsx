@@ -1,7 +1,8 @@
 "use client";
 
+import { useServerAction } from "@/components/use-server-action";
 import { useTranslations } from "next-intl";
-import { useActionState, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { FormError } from "@/components/form-error";
 import { CheckboxField, FormField, SelectField, TextareaField } from "@/components/form-field";
 import { PlanCard } from "@/components/plans/plan-card";
@@ -60,7 +61,7 @@ export function PlanSettingsForm({
   plansOn: boolean;
 }) {
   const t = useTranslations("admin.plans");
-  const [state, formAction, pending] = useActionState(planSettingsAction, IDLE);
+  const [state, formAction, pending, notReached] = useServerAction(planSettingsAction, IDLE);
   const form = useFirstError(state);
 
   if (state.status === "preview") {
@@ -169,7 +170,7 @@ export function PlanSettingsForm({
           {t("preview")}
         </Button>
         <p role="status" className="text-sm text-muted-foreground">
-          {state.status === "saved" ? t(plansOn ? "saved" : "savedPlansOff") : null}
+          {state.status === "saved" && !notReached ? t(plansOn ? "saved" : "savedPlansOff") : null}
         </p>
       </div>
     </form>

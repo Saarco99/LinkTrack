@@ -1,8 +1,9 @@
 "use client";
 
+import { useServerAction } from "@/components/use-server-action";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { startTransition, useActionState, useEffect, useId, useRef, useState } from "react";
+import { startTransition, useEffect, useId, useRef, useState } from "react";
 import { FormError } from "@/components/form-error";
 import { FormField, SelectField, type SelectOption } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
@@ -61,7 +62,7 @@ export function CampaignSettingsForm({
   const errorText = useErrorText();
   // Unlike a plain id, not shared with a form on a page Next.js keeps hidden.
   const id = useId();
-  const [state, formAction, pending] = useActionState(createCampaignAction, idleFormState);
+  const [state, formAction, pending] = useServerAction(createCampaignAction, idleFormState);
   const form = useFirstError(state);
   const nameField = useRef<HTMLInputElement>(null);
   const subjectField = useRef<HTMLDivElement>(null);

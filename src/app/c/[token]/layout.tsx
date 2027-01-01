@@ -1,3 +1,5 @@
+import { getTranslations } from "next-intl/server";
+import { PressNotice } from "@/components/press-notice";
 import type { Viewport } from "next";
 import { connection } from "next/server";
 import { ClientMessages } from "@/components/client-messages";
@@ -20,10 +22,12 @@ export async function generateViewport({
 export default async function CatalogLayout({ children, params }: LayoutProps<"/c/[token]">) {
   await connection();
   const { token } = await params;
+  const t = await getTranslations("forms");
   return (
     <>
       <OwnLookPage />
       <LookStyle look={await lookOfCatalogToken(token)} withBackdrop />
+      <PressNotice text={t("noAnswer")} />
       <ClientMessages area="catalog">{children}</ClientMessages>
     </>
   );

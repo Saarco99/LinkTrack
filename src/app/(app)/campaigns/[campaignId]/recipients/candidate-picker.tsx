@@ -1,15 +1,8 @@
 "use client";
 
+import { useServerAction } from "@/components/use-server-action";
 import { useTranslations } from "next-intl";
-import {
-  startTransition,
-  useActionState,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { startTransition, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { ListPager } from "@/components/list-pager";
 import { PixelIcon } from "@/components/pixel/icons";
@@ -93,7 +86,7 @@ export function CandidatePicker({
   const t = useTranslations("campaigns.recipients");
   const formId = useId();
   const pickedId = useId();
-  const [, formAction, pending] = useActionState(
+  const [, formAction, pending] = useServerAction(
     (_previous: void, formData: FormData) => action(formData),
     undefined,
   );

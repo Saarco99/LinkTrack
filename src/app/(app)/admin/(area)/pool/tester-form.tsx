@@ -1,17 +1,18 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useActionState, useId } from "react";
+import { useId } from "react";
 import { FieldShell, describedBy } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useFirstError } from "@/components/use-first-error";
+import { useServerAction } from "@/components/use-server-action";
 import { idleFormState, type FormAction } from "@/lib/form";
 
 export function TesterForm({ action }: { action: FormAction }) {
   const t = useTranslations("admin.pool.testers");
   const id = `${useId()}-email`;
-  const [state, send, pending] = useActionState(action, idleFormState);
+  const [state, send, pending] = useServerAction(action, idleFormState);
   const form = useFirstError(state);
   const failed = state.status === "error" ? state : null;
   const code = failed?.fieldErrors.email;

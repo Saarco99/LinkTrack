@@ -1,7 +1,8 @@
 "use client";
 
+import { useServerAction } from "@/components/use-server-action";
 import { useTranslations } from "next-intl";
-import { useActionState, useId } from "react";
+import { useId } from "react";
 import { cn } from "@/lib/utils";
 import { AnswerButton } from "./answer-button";
 import { useListenVisit } from "./listen-visit";
@@ -34,7 +35,7 @@ export function WillPlay({
   const t = useTranslations("listen.willPlay");
   const visit = useListenVisit();
   const word = usePageWord();
-  const [state, formAction, pending] = useActionState(action, {
+  const [state, formAction, pending, notReached] = useServerAction(action, {
     status: "idle",
     answer: initial,
   });
@@ -66,7 +67,7 @@ export function WillPlay({
         })}
       </div>
       <p role="status" className="text-sm text-muted-foreground empty:hidden">
-        {state.status === "saved" ? t("saved") : null}
+        {state.status === "saved" && !notReached ? t("saved") : null}
         {state.status === "error" ? (
           <span className="text-destructive">{t(`errors.${state.error}`)}</span>
         ) : null}

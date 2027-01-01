@@ -1,7 +1,7 @@
 "use client";
 
+import { useServerAction } from "@/components/use-server-action";
 import { useTranslations } from "next-intl";
-import { useActionState } from "react";
 import { FormError } from "@/components/form-error";
 import { FormField, TextareaField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
@@ -19,7 +19,10 @@ function isKnown(code: string): code is KnownError {
 
 export function ReportForm({ page }: { page: string }) {
   const t = useTranslations("tickets");
-  const [state, formAction, pending] = useActionState(submitTicketAction, idleFormState);
+  const [state, formAction, pending, notReached] = useServerAction(
+    submitTicketAction,
+    idleFormState,
+  );
   const form = useFirstError(state);
   const failed = state.status === "error" ? state : null;
   const errorText = (code: string | undefined) =>
@@ -53,7 +56,7 @@ export function ReportForm({ page }: { page: string }) {
           {t("send")}
         </Button>
         <p role="status" className="text-sm text-success">
-          {state.status === "saved" ? t("sent") : null}
+          {state.status === "saved" && !notReached ? t("sent") : null}
         </p>
       </div>
     </form>

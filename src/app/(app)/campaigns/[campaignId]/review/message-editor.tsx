@@ -1,5 +1,6 @@
 "use client";
 
+import { askServer } from "@/components/press-notice";
 import { useTranslations } from "next-intl";
 import { useCallback, useRef, useState, useTransition } from "react";
 import { FormError } from "@/components/form-error";
@@ -68,7 +69,12 @@ export function MessageEditor({
         if (subjectEnabled) data.set("subject", sent.subject);
         data.set("body", sent.body);
         startSaving(async () => {
-          const result = await action(idleTemplateState, data);
+          const asked = await askServer(() => action(idleTemplateState, data));
+          if (!asked.reached) {
+            setState(idleTemplateState);
+            return resolve(false);
+          }
+          const result = asked.answer;
           setState(result);
           if (result.status === "saved") {
             setSaved(sent);

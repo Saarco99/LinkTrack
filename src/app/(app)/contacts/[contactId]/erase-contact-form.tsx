@@ -1,7 +1,7 @@
 "use client";
 
+import { useServerAction } from "@/components/use-server-action";
 import { useTranslations } from "next-intl";
-import { useActionState } from "react";
 import { Disclosure } from "@/components/disclosure";
 import { FormError } from "@/components/form-error";
 import { CheckboxField } from "@/components/form-field";
@@ -19,7 +19,7 @@ export function EraseContactForm({
 }) {
   const t = useTranslations("contacts.erase");
   const errorText = useContactErrorText();
-  const [state, formAction, pending] = useActionState(action, idleFormState);
+  const [state, formAction, pending] = useServerAction(action, idleFormState);
   const form = useFirstError(state);
 
   return (

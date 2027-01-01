@@ -1,3 +1,4 @@
+import { ActionForm } from "@/components/action-form";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 import Link from "next/link";
@@ -193,7 +194,7 @@ async function RecipientList({ recipients }: { recipients: CampaignRecipientView
               <Badge variant="outline">{t("byHand")}</Badge>
             ) : null}
             {recipient.removable ? (
-              <form
+              <ActionForm
                 action={removeRecipientAction.bind(null, recipient.recipientId)}
                 className="ms-auto"
               >
@@ -208,7 +209,7 @@ async function RecipientList({ recipients }: { recipients: CampaignRecipientView
                 >
                   {t("recipients.remove")}
                 </Button>
-              </form>
+              </ActionForm>
             ) : null}
           </div>
           {recipient.access ? (
