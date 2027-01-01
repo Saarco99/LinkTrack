@@ -3269,6 +3269,14 @@
         "notDeleted": "It was not deleted. Please try again."
       },
       "useSaved": "Use the saved one"
+    },
+    "poolLine": {
+      "title": "After an answer",
+      "description": "One quiet line under your feedback form, \"Hear more new music. Free.\", leads to the track pool. It shows only after an answer. LinkTrack never writes to your contacts about it.",
+      "on": "The line shows on your listening pages.",
+      "off": "The line is off.",
+      "turnOn": "Show the line",
+      "turnOff": "Turn it off"
     }
   },
   "appearance": {
@@ -5413,7 +5421,8 @@
       "opensNewTab": "(opens in a new tab)",
       "artistPreview": "You are looking at a recipient's Out now page. Your visits and presses are not counted.",
       "buttonsFor": "Where to find {track}"
-    }
+    },
+    "poolLine": "Hear more new music. Free."
   },
   "player": {
     "play": "Play {track}",

@@ -105,6 +105,8 @@ export async function submitWillPlayAction(
     headers: await headers(),
   });
   if (!result.ok) return { status: "error", answer: previous.answer, error: result.error };
+  // What the page shows only to somebody who answered.
+  refresh();
   return { status: "saved", answer };
 }
 

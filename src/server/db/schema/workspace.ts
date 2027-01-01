@@ -44,6 +44,11 @@ export const workspace = pgTable(
      * off by default). The plain text stays the same.
      */
     emailButtons: boolean().notNull().default(false),
+    /**
+     * After an answer, a listening page has one line that leads to the track
+     * pool (services/pool-line.ts). The artist may turn it off, on every plan.
+     */
+    poolLine: boolean().notNull().default(true),
     dailyDigestEnabled: boolean().notNull().default(false),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp({ withTimezone: true })
