@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   listedBenefits,
+  type OpenToArtists,
   DEFAULT_PLAN_STORAGE_MB,
   PLAN_IDS,
   type PlanBenefit,
@@ -352,7 +353,7 @@ export interface ShownPlan {
  */
 export function shownPlans(
   { plans, currency, showPrices }: PlanCatalog,
-  has: { artistPages: boolean },
+  has: OpenToArtists,
 ): ShownPlan[] {
   return PLAN_IDS.map((id) => {
     const { name, description, storageMb, monthlyPriceMinor, yearlyPriceMinor } = plans[id];

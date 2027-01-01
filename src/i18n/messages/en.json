@@ -1245,7 +1245,8 @@
       "pageVersions": "Page versions: other words and your own questions for DJs, labels, producers and press on your listening pages",
       "catalog": "A private catalog page for each contact, with more of your music",
       "emailButtons": "Links in your emails as buttons, if you want them",
-      "ownAddress": "The name in the address of your artist page, chosen by you"
+      "ownAddress": "The name in the address of your artist page, chosen by you",
+      "sentToYou": "Every promo that comes to your own email through LinkTrack, in one list to play and answer"
     },
     "teams": {
       "heading": "Teams and groups",
@@ -6548,11 +6549,14 @@
       "poolSignIn": "Track pool, with an account: they sign in and open <link>{address}</link>",
       "artistPagesSignUp": "Artist page, without an account: they sign up as an artist with exactly this address at <link>{address}</link>",
       "artistPagesSignIn": "Artist page, with an artist account: they sign in and open <link>{address}</link>. Admins can do that without being on the list.",
+      "sentToYouSignUp": "Sent to you, without an account: they sign up as an artist with exactly this address at <link>{address}</link>",
+      "sentToYouSignIn": "Sent to you, with an artist account: they sign in and open <link>{address}</link>. Where LinkTrack has plans, they need Pro or Max too: open the person under Users to give it to them. Admins need no place on the list.",
       "email": "Email address",
       "tries": "What they try",
       "features": {
         "pool": "Track pool",
-        "artistPages": "Artist page"
+        "artistPages": "Artist page",
+        "sentToYou": "Sent to you"
       },
       "none": "Tick at least one.",
       "add": "Add tester",

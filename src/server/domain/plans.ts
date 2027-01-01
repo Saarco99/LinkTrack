@@ -128,6 +128,7 @@ export const PLAN_BENEFITS = [
   "catalog",
   "emailButtons",
   "ownAddress",
+  "sentToYou",
 ] as const;
 export type PlanBenefit = (typeof PLAN_BENEFITS)[number];
 
@@ -147,6 +148,8 @@ const BENEFIT_FROM: Record<PlanBenefit, GivenPlanId> = {
   emailButtons: "pro",
   // The name in the address of the artist page (ADR-0010). Every plan has the page.
   ownAddress: "pro",
+  // The promos that came to one's own address, in one list (ADR-0011).
+  sentToYou: "pro",
 };
 
 export const lowestPlanWith = (benefit: PlanBenefit): GivenPlanId => BENEFIT_FROM[benefit];
@@ -160,7 +163,16 @@ export function benefitsOf(plan: PlanId): PlanBenefit[] {
   return PLAN_BENEFITS.filter((benefit) => includesBenefit(plan, benefit));
 }
 
+/** The parts of LinkTrack that a server has for every artist only when it is told to. */
+export interface OpenToArtists {
+  artistPages: boolean;
+  sentToYou: boolean;
+}
+
 /** What a plan's card says it gives: only what this server has for artists. */
-export function listedBenefits(plan: PlanId, has: { artistPages: boolean }): PlanBenefit[] {
-  return benefitsOf(plan).filter((benefit) => benefit !== "ownAddress" || has.artistPages);
+export function listedBenefits(plan: PlanId, has: OpenToArtists): PlanBenefit[] {
+  return benefitsOf(plan).filter(
+    (benefit) =>
+      (benefit !== "ownAddress" || has.artistPages) && (benefit !== "sentToYou" || has.sentToYou),
+  );
 }
