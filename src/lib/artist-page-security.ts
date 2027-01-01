@@ -10,8 +10,11 @@ export const ARTIST_PAGE_FOLDER = "/artist-page";
 
 /** Some browsers and apps write the at sign as %40. */
 const ARTIST_PAGE_PATH = /^\/(?:@|%40)(?=.)/i;
-/** A name, and the picture or the booking form of one of its parts. There is nothing else. */
-const KNOWN = /^[A-Za-z0-9][A-Za-z0-9._-]*(?:\/(?:picture|booking)\/[A-Za-z0-9-]+)?$/;
+/**
+ * A name, the form of a report, and the picture or the booking form of one of
+ * its parts. There is nothing else.
+ */
+const KNOWN = /^[A-Za-z0-9][A-Za-z0-9._-]*(?:\/(?:report|(?:picture|booking)\/[A-Za-z0-9-]+))?$/;
 /** No artist can have this name, so its route says what it says for every unknown one. */
 const NOBODY = "-";
 
