@@ -11,21 +11,33 @@ const TABS = [
   { key: "users", href: "/admin/users" },
   { key: "tickets", href: "/admin/tickets" },
   { key: "pool", href: "/admin/pool" },
+  { key: "artistPages", href: "/admin/artist-pages" },
   { key: "plans", href: "/admin/plans" },
   { key: "legal", href: "/admin/legal" },
   { key: "audit", href: "/admin/audit" },
 ] as const;
 
-/** `showPlans`: false on a personal copy, which has no plans (ADR 0005). */
-export function AdminTabs({ showPlans }: { showPlans: boolean }) {
+/**
+ * `showPlans`: false on a personal copy, which has no plans (ADR 0005).
+ * `showArtistPages`: false while this server has none.
+ */
+export function AdminTabs({
+  showPlans,
+  showArtistPages,
+}: {
+  showPlans: boolean;
+  showArtistPages: boolean;
+}) {
   const t = useTranslations("admin.tabs");
   const pathname = usePathname();
+  const isThere = (key: (typeof TABS)[number]["key"]) =>
+    key === "plans" ? showPlans : key === "artistPages" ? showArtistPages : true;
   const isActive = (href: string) =>
     href === "/admin" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
   return (
     <nav aria-label={t("label")}>
       <ul className="flex flex-wrap gap-2">
-        {TABS.filter((tab) => showPlans || tab.key !== "plans").map((tab) => {
+        {TABS.filter((tab) => isThere(tab.key)).map((tab) => {
           const active = isActive(tab.href);
           return (
             <li key={tab.key}>
