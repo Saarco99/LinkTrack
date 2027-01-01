@@ -7,7 +7,7 @@ import {
   track,
   trackReleaseLink,
 } from "@/server/db/schema";
-import { createArtistPage, linkPicture, withDatabase } from "./support/artist-page";
+import { createArtistPage, linkPicture, squarePicture, withDatabase } from "./support/artist-page";
 import { unreadableText } from "./support/readable";
 
 // The public page of an artist, linktrack.app/@name (ADR-0010).
@@ -18,26 +18,6 @@ const COMPUTER = { width: 1280, height: 860 };
 
 const dayFromNow = (days: number) =>
   new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
-
-/** A small square in two colours, as the artist's browser would send it. */
-async function squarePicture(page: Page): Promise<Buffer> {
-  const data = await page.evaluate(() => {
-    const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = 512;
-    const context = canvas.getContext("2d")!;
-    const sky = context.createLinearGradient(0, 0, 0, 512);
-    sky.addColorStop(0, "#2a1450");
-    sky.addColorStop(1, "#ff8a4c");
-    context.fillStyle = sky;
-    context.fillRect(0, 0, 512, 512);
-    context.fillStyle = "#ffd166";
-    context.beginPath();
-    context.arc(256, 230, 120, 0, 7);
-    context.fill();
-    return canvas.toDataURL("image/webp", 0.8);
-  });
-  return Buffer.from(data.slice(data.indexOf(",") + 1), "base64");
-}
 
 const shows = [
   { date: dayFromNow(-20), place: "Long Gone Club", city: "Berlin", url: null },

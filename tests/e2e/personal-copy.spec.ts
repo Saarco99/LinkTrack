@@ -17,6 +17,8 @@ test("the first visitor signs up and gets everything in Basic", async ({ page })
 
   // No plans here: no Plan link, and the look editor points to linktrack.app.
   await expect(page.getByRole("link", { name: "Plan", exact: true })).toHaveCount(0);
+  // Nor a word of artist pages, which are off here.
+  await expect(page.getByRole("link", { name: "Artist page" })).toHaveCount(0);
   await page.goto("/settings/look");
   await expect(
     page.getByText("On your own server, your listeners see the LinkTrack look."),
