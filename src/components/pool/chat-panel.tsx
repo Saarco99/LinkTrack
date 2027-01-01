@@ -403,6 +403,11 @@ function ChatOptions({
 const PAUSE_MS = 60 * 60 * 1000;
 /** So near to the end somebody reads what comes in. */
 const NEAR_THE_END_PX = 120;
+const isNearTheEnd = (box: HTMLElement) =>
+  box.scrollTop + box.clientHeight >= box.scrollHeight - NEAR_THE_END_PX;
+const sizesOf = (box: HTMLElement) => `${box.clientHeight} ${box.scrollHeight}`;
+const placeOf = (box: HTMLElement) => ({ sizes: sizesOf(box), top: box.scrollTop });
+const NOWHERE = { sizes: "", top: 0 };
 
 function Talk({
   name,
@@ -437,6 +442,8 @@ function Talk({
   const last = messages.at(-1)?.id;
   const first = messages[0]?.id;
   const shown = useRef<{ first?: string; last?: string; height: number }>({ height: 0 });
+  /** The place, the room there was and what was in it, when they last went together. */
+  const settled = useRef(NOWHERE);
   useLayoutEffect(() => {
     const box = log.current;
     if (!box) return;
@@ -445,24 +452,40 @@ function Talk({
     const isNew = last !== before.last;
     if (isNew && (before.last === undefined || isMine || (isAtTheEnd && !isReporting))) {
       box.scrollTop = box.scrollHeight;
+      settled.current = placeOf(box);
     } else if (first !== before.first) {
       box.scrollTop += box.scrollHeight - before.height;
+      settled.current = placeOf(box);
     }
     // A report form stays where it is. What came meanwhile is new after it.
     const waits = isNew && isReporting && !isMine;
     shown.current = { first, last: waits ? before.last : last, height: box.scrollHeight };
   }, [first, last, messages, chat.side, isAtTheEnd, isReporting]);
 
-  // A turned phone, its keyboard or a longer draft leaves less room: the newest
-  // message stays in view then as well.
+  // A turned phone, its keyboard or a longer draft leaves less room, and a font
+  // that comes late makes the messages longer: the newest one stays in view
+  // then as well.
   const stayAtTheEnd = useEffectEvent((box: HTMLElement) => {
-    if (isAtTheEnd && !isReporting) box.scrollTop = box.scrollHeight;
+    // Without any room, the page with the chat has been left.
+    if (box.clientHeight === 0 || sizesOf(box) === settled.current.sizes) return;
+    shown.current.height = box.scrollHeight;
+    // A change of size alone never leads further up than this.
+    const highest = Math.min(settled.current.top, box.scrollHeight - box.clientHeight);
+    const hasScrolledUp = box.scrollTop < highest - 1;
+    if (hasScrolledUp) setAtTheEnd(isNearTheEnd(box));
+    else if (isAtTheEnd && !isReporting) box.scrollTop = box.scrollHeight;
+    // With more room the end can come into view without any scrolling.
+    else if (isNearTheEnd(box)) setAtTheEnd(true);
+    settled.current = placeOf(box);
   });
   useEffect(() => {
     const box = log.current;
-    if (!box) return;
+    if (!box?.firstElementChild) return;
+    // A page that was left and is shown again looks at its place once in any case.
+    settled.current = NOWHERE;
     const observer = new ResizeObserver(() => stayAtTheEnd(box));
     observer.observe(box);
+    observer.observe(box.firstElementChild);
     return () => observer.disconnect();
   }, []);
 
@@ -473,123 +496,135 @@ function Talk({
       aria-label={t("log", { name })}
       // Older messages and the report forms are no news.
       aria-live={older === "loading" || older === "added" || isReporting ? "off" : "polite"}
-      onScroll={({ currentTarget: box }) =>
-        setAtTheEnd(box.scrollTop + box.clientHeight >= box.scrollHeight - NEAR_THE_END_PX)
-      }
+      onScroll={({ currentTarget: box }) => {
+        // Told after a change of size, it may be no sign that somebody scrolled:
+        // the observer looks at that in the same frame.
+        if (sizesOf(box) !== settled.current.sizes) return;
+        settled.current.top = box.scrollTop;
+        setAtTheEnd(isNearTheEnd(box));
+      }}
       // It scrolls, so the keyboard has to get in.
       tabIndex={0}
-      className="flex min-h-40 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
+      className={cn(
+        "min-h-40 flex-1 overflow-y-auto overscroll-contain p-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset",
+        // At the end, the browser's own way to hold the place looks like somebody scrolling up.
+        isAtTheEnd && !isReporting && "[overflow-anchor:none]",
+      )}
     >
-      {hasOlder ? (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="self-center"
-          pending={older === "loading"}
-          onClick={async () => {
-            setOlder("loading");
-            const worked = await loadOlder();
-            setOlder(worked ? "added" : "failed");
-            // Later than the messages, so that a screen reader leaves them alone.
-            if (worked) setTimeout(() => setOlder((now) => (now === "added" ? null : now)), 500);
-            // The button may be gone, and the focus with it.
-            log.current?.focus({ preventScroll: true });
-          }}
-        >
-          {t("older")}
-        </Button>
-      ) : null}
-      {older === "failed" ? <p className="self-center text-sm">{t("failed")}</p> : null}
-      {messages.length === 0 ? (
-        <p className="mx-auto max-w-sm text-center text-sm text-muted-foreground">
-          {t(chat.side === "listener" ? "privacyListener" : "privacyArtist", { name })}
-        </p>
-      ) : (
-        <ul className="flex flex-col gap-2">
-          {messages.map((message, at) => {
-            const before = messages[at - 1];
-            const isMine = message.from === chat.side;
-            const pause = before ? Date.parse(message.at) - Date.parse(before.at) > PAUSE_MS : true;
-            // Not again after each answer, which names no track.
-            const named = messages.slice(0, at).findLast(({ track }) => track !== null)?.track;
-            // A question names its track itself.
-            const about =
-              message.track !== null && message.track !== named && message.question === null;
-            return (
-              <Fragment key={message.id}>
-                {pause || about ? (
-                  <li className="mt-2 text-center text-xs wrap-anywhere text-muted-foreground">
-                    {pause ? <DeviceTime at={new Date(message.at)} className="block" /> : null}
-                    {about ? (
-                      <span>{t.rich("about", { track: () => <bdi>{message.track}</bdi> })}</span>
-                    ) : null}
-                  </li>
-                ) : null}
-                <li
-                  className={cn(
-                    "flex max-w-[85%] flex-col gap-2",
-                    isMine ? "items-end self-end" : "items-start self-start",
-                  )}
-                >
-                  {message.question === null ? null : (
-                    <p className="flex items-start gap-2 border px-3 py-2 text-sm wrap-anywhere">
-                      <PixelIcon name="download" className="mt-0.5 shrink-0 text-signal" />
-                      <span>
+      <div className="flex flex-col gap-3">
+        {hasOlder ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="self-center"
+            pending={older === "loading"}
+            onClick={async () => {
+              setOlder("loading");
+              const worked = await loadOlder();
+              setOlder(worked ? "added" : "failed");
+              // Later than the messages, so that a screen reader leaves them alone.
+              if (worked) setTimeout(() => setOlder((now) => (now === "added" ? null : now)), 500);
+              // The button may be gone, and the focus with it.
+              log.current?.focus({ preventScroll: true });
+            }}
+          >
+            {t("older")}
+          </Button>
+        ) : null}
+        {older === "failed" ? <p className="self-center text-sm">{t("failed")}</p> : null}
+        {messages.length === 0 ? (
+          <p className="mx-auto max-w-sm text-center text-sm text-muted-foreground">
+            {t(chat.side === "listener" ? "privacyListener" : "privacyArtist", { name })}
+          </p>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {messages.map((message, at) => {
+              const before = messages[at - 1];
+              const isMine = message.from === chat.side;
+              const pause = before
+                ? Date.parse(message.at) - Date.parse(before.at) > PAUSE_MS
+                : true;
+              // Not again after each answer, which names no track.
+              const named = messages.slice(0, at).findLast(({ track }) => track !== null)?.track;
+              // A question names its track itself.
+              const about =
+                message.track !== null && message.track !== named && message.question === null;
+              return (
+                <Fragment key={message.id}>
+                  {pause || about ? (
+                    <li className="mt-2 text-center text-xs wrap-anywhere text-muted-foreground">
+                      {pause ? <DeviceTime at={new Date(message.at)} className="block" /> : null}
+                      {about ? (
+                        <span>{t.rich("about", { track: () => <bdi>{message.track}</bdi> })}</span>
+                      ) : null}
+                    </li>
+                  ) : null}
+                  <li
+                    className={cn(
+                      "flex max-w-[85%] flex-col gap-2",
+                      isMine ? "items-end self-end" : "items-start self-start",
+                    )}
+                  >
+                    {message.question === null ? null : (
+                      <p className="flex items-start gap-2 border px-3 py-2 text-sm wrap-anywhere">
+                        <PixelIcon name="download" className="mt-0.5 shrink-0 text-signal" />
+                        <span>
+                          <span className="sr-only">
+                            {isMine ? t("fromYou") : t("from", { name })}{" "}
+                          </span>
+                          {message.track === null
+                            ? t("question.ask")
+                            : t.rich("question.askTrack", {
+                                track: () => <bdi className="font-medium">{message.track}</bdi>,
+                              })}
+                        </span>
+                      </p>
+                    )}
+                    {message.text === "" ? null : (
+                      <p
+                        dir="auto"
+                        className={cn(
+                          "px-3 py-2 text-base wrap-anywhere whitespace-pre-wrap",
+                          message.text === null
+                            ? "border border-dashed text-muted-foreground"
+                            : isMine
+                              ? "bg-primary text-primary-foreground"
+                              : "bg-secondary text-secondary-foreground",
+                        )}
+                      >
                         <span className="sr-only">
                           {isMine ? t("fromYou") : t("from", { name })}{" "}
                         </span>
-                        {message.track === null
-                          ? t("question.ask")
-                          : t.rich("question.askTrack", {
-                              track: () => <bdi className="font-medium">{message.track}</bdi>,
-                            })}
-                      </span>
-                    </p>
-                  )}
-                  {message.text === "" ? null : (
-                    <p
-                      dir="auto"
-                      className={cn(
-                        "px-3 py-2 text-base wrap-anywhere whitespace-pre-wrap",
-                        message.text === null
-                          ? "border border-dashed text-muted-foreground"
-                          : isMine
-                            ? "bg-primary text-primary-foreground"
-                            : "bg-secondary text-secondary-foreground",
-                      )}
-                    >
-                      <span className="sr-only">
-                        {isMine ? t("fromYou") : t("from", { name })}{" "}
-                      </span>
-                      {message.text === null ? t("deleted") : <Words text={message.text} />}
-                    </p>
-                  )}
-                  {message.question === null ? null : (
-                    <Question
-                      messageId={message.id}
-                      state={message.question}
-                      track={message.track}
-                      isMine={isMine}
-                      mayAnswer={chat.problem === null || chat.problem === "wait"}
-                      change={change}
-                    />
-                  )}
-                  {isReporting && !isMine && message.text ? (
-                    <ReportForm
-                      // Made after a press, never on the server, so the id can be bound here.
-                      action={reportMessageAction.bind(null, message.id)}
-                      about="message"
-                      title={message.text.slice(0, 60)}
-                      reported={message.reported}
-                    />
-                  ) : null}
-                </li>
-              </Fragment>
-            );
-          })}
-        </ul>
-      )}
+                        {message.text === null ? t("deleted") : <Words text={message.text} />}
+                      </p>
+                    )}
+                    {message.question === null ? null : (
+                      <Question
+                        messageId={message.id}
+                        state={message.question}
+                        track={message.track}
+                        isMine={isMine}
+                        mayAnswer={chat.problem === null || chat.problem === "wait"}
+                        change={change}
+                      />
+                    )}
+                    {isReporting && !isMine && message.text ? (
+                      <ReportForm
+                        // Made after a press, never on the server, so the id can be bound here.
+                        action={reportMessageAction.bind(null, message.id)}
+                        about="message"
+                        title={message.text.slice(0, 60)}
+                        reported={message.reported}
+                      />
+                    ) : null}
+                  </li>
+                </Fragment>
+              );
+            })}
+          </ul>
+        )}
+      </div>
     </div>
   );
   return (
