@@ -105,7 +105,7 @@ test("an artist builds a campaign and approves every message", async ({ page }) 
   // The row says in words how it goes out; with one way there is nothing to change.
   const wrenRow = page.getByRole("listitem").filter({ hasText: `Wren Sample ${suffix}` });
   await expect(wrenRow.getByText("Email", { exact: true })).toBeVisible();
-  await expect(wrenRow.getByRole("button")).toHaveCount(0);
+  await expect(wrenRow.getByRole("button")).toHaveAccessibleName(/^Tell me when /);
   await page.getByLabel(`Juno Sample ${suffix}`, { exact: true }).check();
   await page.getByRole("button", { name: "Add 2 and pick more" }).click();
   await expect(page.getByRole("status").filter({ hasText: "2 messages added." })).toBeVisible();

@@ -138,8 +138,9 @@ export function PersonRow({
           <div
             role="group"
             aria-label={t("ways.title", { name: person.name })}
-            // Never wider than three fifths beside the name, so the name keeps its room.
-            className="flex flex-wrap gap-2 ps-11 pe-3 pb-2.5 sm:max-w-3/5 sm:justify-end sm:py-1.5 sm:ps-0"
+            // Never wider than three fifths beside the name, and half where the sidebar
+            // takes its part of a tablet, so the name keeps its room.
+            className="flex flex-wrap gap-2 ps-11 pe-3 pb-2.5 sm:max-w-3/5 sm:justify-end md:max-w-1/2 lg:max-w-3/5 sm:py-1.5 sm:ps-0"
           >
             {choices.map((channel) => (
               <ChannelBox

@@ -227,10 +227,10 @@ test("an artist downloads the filtered contacts and imports the file again", asy
   expect(header).toBe(
     '"Name","Nickname","Role","Email","SoundCloud","Trackstack","Instagram","WhatsApp","Country",' +
       '"Genres","Lists","Priority","Preferred channel","How they take demos","Notes",' +
-      '"Do not contact","Opted out"',
+      '"Do not contact","Opted out","Tell me when they listen"',
   );
   expect(row).toBe(
-    '"Ines Example","","dj","ines@example.com","","","","","","","house","A","","","","no","no"',
+    '"Ines Example","","dj","ines@example.com","","","","","","","house","A","","","","no","no","no"',
   );
   expect(rest).toEqual([""]);
 
