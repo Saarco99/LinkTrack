@@ -285,6 +285,31 @@ test("a second window does not undo what the first one saved", async ({ page }) 
   await expect(partNames(second)).toHaveText(["From the first window"]);
 });
 
+test("what is typed while a save runs is not lost", async ({ page }) => {
+  await signInAsArtist(page);
+  await makePage(page);
+  await addLink(page, "First words", "https://example.com/first");
+  let answerNow = () => {};
+  const held = new Promise<void>((resolve) => (answerNow = resolve));
+  await page.route(`**${EDITOR}`, async (route) => {
+    if (route.request().method() === "POST") await held;
+    await route.continue();
+  });
+  const sent = page.waitForRequest((request) => request.method() === "POST");
+  await button(page, "Save").click();
+  await sent;
+  const words = page.getByLabel("Words on the button");
+  await words.fill("Better words");
+  const answered = page.waitForResponse((response) => response.request().method() === "POST");
+  answerNow();
+  await answered;
+  await expect(button(page, "Save")).toBeEnabled();
+  await expect(words).toHaveValue("Better words");
+  await save(page);
+  await page.reload();
+  await expect(partNames(page)).toHaveText(["Better words"]);
+});
+
 test("on a phone, a small one and from right to left", async ({ page }) => {
   await page.setViewportSize(PHONE);
   await signInAsArtist(page);

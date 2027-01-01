@@ -273,19 +273,25 @@ export function PageEditor({
       return false;
     }
     for (const { src, blob } of Object.values(draft.pictures)) if (blob) URL.revokeObjectURL(src);
-    const now: Draft = {
-      ...draft,
-      parts: draft.parts.map((part) =>
-        part.kind === "link" ? { ...part, picture: "keep" } : part,
-      ),
-      pictures: {
-        ...draft.pictures,
-        ...Object.fromEntries(
-          Object.entries(answer.pictures).map(([id, pictureId]) => [id, savedPicture(pictureId)]),
+    /** A draft after this save. A picture chosen while it ran is still to be saved. */
+    const settled = (current: Draft): Draft => {
+      const isSaved = (id: string) => current.pictures[id] === draft.pictures[id];
+      return {
+        ...current,
+        parts: current.parts.map((part) =>
+          part.kind === "link" && isSaved(part.id) ? { ...part, picture: "keep" } : part,
         ),
-      },
+        pictures: Object.fromEntries(
+          Object.entries(current.pictures).map(([id, picture]) => {
+            const pictureId = answer.pictures[id];
+            return [id, pictureId && isSaved(id) ? savedPicture(pictureId) : picture];
+          }),
+        ),
+      };
     };
-    setDraft(now);
+    const now = settled(draft);
+    // What was typed while the save ran stays, and is not saved yet.
+    setDraft((current) => (current === draft ? now : settled(current)));
     setSaved({ draft: now, version: answer.version });
     setJustSaved(true);
     return true;
