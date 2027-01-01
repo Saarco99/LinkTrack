@@ -233,7 +233,7 @@ test("signing in without a connection says so and can be tried again", async ({
 });
 
 /** Makes the page fail when it next draws the list with this item, until `mendList`. */
-const breakList = (page: Page, item: unknown) =>
+const breakList = (page: Page, item: string) =>
   page.evaluate((known) => {
     const { map } = Array.prototype;
     Object.assign(window, { mendList: () => (Array.prototype.map = map) });
@@ -280,7 +280,7 @@ test("a recipient's page that fails has no link into the app", async ({ page, co
   const { token } = await seedListenLink();
   await page.goto(`/l/${token}`);
   await expect(page.getByRole("button", { name: "Send feedback" })).toBeEnabled();
-  await breakList(page, 5);
+  await breakList(page, "5");
   await context.setOffline(true);
   await page.getByRole("button", { name: "Send feedback" }).click();
   await expect(page.getByRole("heading", { name: "Something went wrong" })).toBeVisible();
