@@ -8,7 +8,7 @@ import type { ArtistPageMode } from "@/server/domain/artist-page/mode";
 import {
   claimAddress,
   deleteOldPageDays,
-  readPageVisitors,
+  readPageNumbers,
 } from "@/server/repositories/artist-pages";
 import { addTester, setTesterFeature } from "@/server/repositories/testers";
 import { countPageVisit } from "./artist-page-visits";
@@ -131,17 +131,24 @@ describe("the visitors of an artist page", () => {
   it("are shown to the artist for today and for 28 days", async () => {
     const { workspaceId } = await createPage();
     const other = await createPage();
-    expect(await readPageVisitors(workspaceId, "2026-06-28")).toEqual({ today: 0, month: 0 });
+    const none = { today: 0, month: 0 };
+    expect(await readPageNumbers(workspaceId, "2026-06-28")).toEqual({
+      visitors: none,
+      plays: none,
+    });
     await db()
       .insert(artistPageDay)
       .values([
         { workspaceId, day: "2026-05-31", visitors: 1000 },
-        { workspaceId, day: "2026-06-01", visitors: 100 },
+        { workspaceId, day: "2026-06-01", visitors: 100, plays: 7 },
         { workspaceId, day: "2026-06-27", visitors: 20 },
-        { workspaceId, day: "2026-06-28", visitors: 3 },
+        { workspaceId, day: "2026-06-28", visitors: 3, plays: 1 },
         { workspaceId: other.workspaceId, day: "2026-06-28", visitors: 5000 },
       ]);
-    expect(await readPageVisitors(workspaceId, "2026-06-28")).toEqual({ today: 3, month: 123 });
+    expect(await readPageNumbers(workspaceId, "2026-06-28")).toEqual({
+      visitors: { today: 3, month: 123 },
+      plays: { today: 1, month: 8 },
+    });
   });
 
   it("leave a number for 400 days", async () => {

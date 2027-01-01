@@ -10,6 +10,7 @@ import { useErrorText } from "@/components/use-error-text";
 import {
   MAX_NEW_PICTURES_BYTES,
   type EditorTrack,
+  type ListenTrack,
   type PartDraft,
   type PartDraftOf,
   type PartErrors,
@@ -41,6 +42,7 @@ export function PartForm({
   part,
   errors,
   tracks,
+  listenTracks,
   picture,
   newPictureBytes,
   onChange,
@@ -49,6 +51,7 @@ export function PartForm({
   part: PartDraft;
   errors: PartErrors;
   tracks: EditorTrack[];
+  listenTracks: ListenTrack[];
   picture: DraftPicture | null;
   /** How much the pictures weigh that are not saved yet. */
   newPictureBytes: number;
@@ -239,7 +242,63 @@ export function PartForm({
           {days}
         </>
       );
+    case "listen":
+      return (
+        <>
+          <FormField
+            id="part-title"
+            label={t("heading")}
+            value={part.title}
+            error={errorText(errors.title)}
+            maxLength={partLimits.title}
+            onChange={(event) => onChange({ ...part, title: event.currentTarget.value })}
+          />
+          <p className="max-w-prose text-sm">{t("soundHint")}</p>
+          <ShortsNow tracks={listenTracks} />
+          {days}
+        </>
+      );
   }
+}
+
+/** Which tracks visitors hear now, and why the others with a short are not among them. */
+function ShortsNow({ tracks }: { tracks: ListenTrack[] }) {
+  const t = useTranslations("artistPage.form");
+  const list = (missing: ListenTrack["missing"]) => {
+    const some = tracks.filter((track) => track.missing === missing);
+    return some.length > 0 ? (
+      <div>
+        <p className="text-sm font-medium">{t(`shorts.${missing ?? "heard"}`)}</p>
+        <ul className="list-disc ps-5 text-sm wrap-anywhere">
+          {some.map((track) => (
+            <li key={track.trackId}>
+              <Link
+                href={`/tracks/${track.trackId}`}
+                className="tap-room underline underline-offset-4"
+              >
+                <bdi>{track.title}</bdi>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </div>
+    ) : null;
+  };
+  return (
+    <div className="flex flex-col gap-3">
+      {tracks.some((track) => track.heard) ? null : (
+        <p className="text-sm">
+          {t("shorts.none")}{" "}
+          <Link href="/tracks" className="tap-room underline underline-offset-4">
+            {t("toTracks")}
+          </Link>
+        </p>
+      )}
+      {list(null)}
+      {list("notOut")}
+      {list("otherName")}
+    </div>
+  );
 }
 
 const NEW_SHOW = { date: "", place: "", city: "", url: "" };

@@ -202,6 +202,7 @@ describe("saving", () => {
       { ...link("Shop"), showFrom: "2026-06-01", hideAfter: "2026-06-30" },
       text("Hello\nyou"),
       { ...every(), kind: "booking", title: "Book me", email: "bookings@example.com" },
+      { ...every(), kind: "listen", title: "Listen" },
     ];
     expect(await save(workspaceId, parts)).toMatchObject({ ok: true });
     expect((await editorOf(workspaceId)).parts).toEqual(parts);

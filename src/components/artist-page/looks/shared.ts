@@ -1,8 +1,8 @@
 import { inkOn } from "@/server/domain/artist-page/looks";
 import type { Show, ShownPart, ShownPartOf } from "@/server/domain/artist-page/parts";
-import { pagePath, type ArtistPageView } from "@/server/domain/artist-page/view";
+import { heardPath, pagePath, type ArtistPageView } from "@/server/domain/artist-page/view";
 import { cssUrl, html, type Child, type Html } from "../html";
-import { PROFILE_ICONS } from "../icons";
+import { PAUSE, PLAY, PROFILE_ICONS } from "../icons";
 import type { PageFont } from "../fonts";
 import { showDay, yearIfOther, type PageTexts } from "../texts";
 
@@ -90,6 +90,32 @@ function showRow(show: Show, { texts, now }: PageContext): Html {
 export const showList = (part: ShownPartOf<"shows">, context: PageContext): Html =>
   html`<div class="shows">${part.shows.map((show) => showRow(show, context))}</div>`;
 
+const minutes = (seconds: number): string =>
+  `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
+
+/** The shorts of the part that plays them, one button each. It needs a script (`SOUND_SCRIPT`). */
+export const soundList = ({ tracks }: ShownPartOf<"listen">, { view, texts }: PageContext): Html =>
+  html`<div class="sounds">
+    ${tracks.map(
+      ({ id, title, sound, seconds }) =>
+        html`<button
+          type="button"
+          aria-label="${texts.play(title)}"
+          data-play="${texts.play(title)}"
+          data-pause="${texts.pause(title)}"
+          data-sound="${sound}"
+          data-heard="${heardPath(view.address, id)}"
+        >
+          <i>${PLAY}${PAUSE}</i><b>${own(title)}</b><u>${minutes(seconds)}</u>
+        </button>`,
+    )}
+    <p role="status" data-failed="${texts.noSound}"></p>
+  </div>`;
+
+/** That visits are counted, and plays where there is something to play. */
+export const countedNote = ({ view, texts }: PageContext): string =>
+  view.parts.some((part) => part.kind === "listen") ? texts.countedPlays : texts.counted;
+
 /** The picture that glows behind the page: of the first part with one, or the artist's. */
 function glowOf(view: ArtistPageView): string {
   const first = view.parts.find((part) => "picture" in part && part.picture !== null);
@@ -132,6 +158,18 @@ body{margin:0;min-height:100svh}
 .pg .shows b{display:block;line-height:1.25;overflow-wrap:anywhere}
 .pg .shows em{font-style:normal;font-size:15px;opacity:.8;overflow-wrap:anywhere}
 .pg .shows u{text-decoration:none;font-weight:600;font-size:15px;padding:9px 14px}
+.pg .sounds{display:grid;gap:8px}
+.pg .sounds button{--done:0;position:relative;display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;min-height:60px;padding:8px 14px 8px 8px;overflow:hidden;background:var(--sound);border-radius:var(--round)}
+[dir=rtl] .sounds button{padding:8px 8px 8px 14px}
+.pg .sounds button::after{content:"";position:absolute;inset:auto 0 0;height:3px;background:var(--accent);transform:scaleX(var(--done));transform-origin:0 0}
+[dir=rtl] .sounds button::after{transform-origin:100% 0}
+.pg .sounds button:hover{background:color-mix(in srgb,currentColor 14%,var(--sound))}
+.pg .sounds i{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;background:var(--accent);color:var(--on-accent)}
+.pg .sounds svg{width:20px;height:20px;fill:currentColor}
+.pg .sounds button:not(.on) svg+svg,.pg .sounds .on svg:first-child{display:none}
+.pg .sounds b{font-weight:600;line-height:1.25;overflow-wrap:anywhere}
+.pg .sounds u{text-decoration:none;font-size:14px;opacity:.74;font-variant-numeric:tabular-nums}
+.pg .sounds p:empty{display:none}
 .pg .made{margin:auto auto 0;display:flex;flex-wrap:wrap;justify-content:center;font-size:14px}
 .pg .made p{width:100%;text-align:center;padding:2px 0 6px}
 .pg .made a{text-decoration:underline;text-underline-offset:3px;padding-block:10px}

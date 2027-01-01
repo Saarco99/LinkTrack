@@ -5,6 +5,7 @@ import {
   visitPath,
   type ArtistPageView,
 } from "@/server/domain/artist-page/view";
+import type { PartKind } from "@/server/domain/artist-page/parts";
 import { html, raw, type Html } from "./html";
 import { SHARE } from "./icons";
 import { LOOK_DESIGNS } from "./looks";
@@ -98,6 +99,64 @@ for (const form of document.querySelectorAll("form")) {
   });
 }`;
 
+/**
+ * Plays the shorts, one at a time. Nothing loads before somebody presses. What
+ * was really heard is added up, so a jump or a pause is no play.
+ */
+const SOUND_SCRIPT = `
+const sound = new Audio();
+const players = document.querySelectorAll(".sounds button");
+const counted = new Set();
+let playing = null;
+let heard = 0;
+let last = 0;
+const show = () => {
+  for (const one of players) {
+    const isOn = one === playing && !sound.paused;
+    one.classList.toggle("on", isOn);
+    one.setAttribute("aria-label", isOn ? one.dataset.pause : one.dataset.play);
+    if (one !== playing) one.style.setProperty("--done", 0);
+  }
+};
+const say = (button, failed) => {
+  const line = button.parentElement.querySelector("[role=status]");
+  line.textContent = failed ? line.dataset.failed : "";
+};
+const failed = () => {
+  if (!playing) return;
+  say(playing, true);
+  playing = null;
+  sound.pause();
+  show();
+};
+for (const one of players) {
+  one.addEventListener("click", () => {
+    say(one, false);
+    if (one !== playing) {
+      playing = one;
+      heard = last = 0;
+      sound.src = one.dataset.sound;
+    } else if (!sound.paused) return sound.pause();
+    sound.play().catch((error) => error.name !== "AbortError" && one === playing && failed());
+  });
+}
+for (const event of ["play", "pause", "ended"]) sound.addEventListener(event, show);
+sound.addEventListener("error", failed);
+sound.addEventListener("timeupdate", () => {
+  const now = sound.currentTime;
+  if (now > last && now - last < 1.5) heard += now - last;
+  last = now;
+  if (!playing) return;
+  playing.style.setProperty("--done", sound.duration ? now / sound.duration : 0);
+  const { heard: address } = playing.dataset;
+  if (heard <= 5 || counted.has(address)) return;
+  counted.add(address);
+  fetch(address, { method: "POST", keepalive: true }).catch(() => {});
+});`;
+
+/** Without a script there is nothing to hear. */
+const NO_SOUND_CSS = ".hear{display:none}";
+
 export const pageBody = (context: PageContext): Html => {
   const design = LOOK_DESIGNS[context.view.look];
   const { parts } = context.view;
@@ -134,6 +193,7 @@ export function artistPageDocument(view: ArtistPageView, options: DocumentOption
   const { texts, now, visit, booking = null } = options;
   const title = `${view.name} (@${view.address})`;
   const address = visit.origin + pagePath(view.address);
+  const has = (kind: PartKind) => view.parts.some((part) => part.kind === kind);
   const styles = raw((pageStyles(view) + SHARE_CSS).replace(INDENT, ""));
   return html`<!doctype html>
     <html lang="${texts.locale}" dir="${pageDirection(view, options.dir)}">
@@ -168,6 +228,15 @@ export function artistPageDocument(view: ArtistPageView, options: DocumentOption
         <style nonce="${visit.nonce}">
           ${styles}
         </style>
+        ${
+          has("listen")
+            ? html`<noscript
+                ><style nonce="${visit.nonce}">
+                  ${raw(NO_SOUND_CSS)}
+                </style></noscript
+              >`
+            : null
+        }
       </head>
       <body>
         <div
@@ -185,7 +254,8 @@ export function artistPageDocument(view: ArtistPageView, options: DocumentOption
           ${raw(
             SHARE_SCRIPT +
               VISIT_SCRIPT +
-              (view.parts.some((part) => part.kind === "booking") ? BOOKING_SCRIPT : ""),
+              (has("booking") ? BOOKING_SCRIPT : "") +
+              (has("listen") ? SOUND_SCRIPT : ""),
           )};
         </script>
       </body>

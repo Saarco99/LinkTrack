@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  bigint,
   boolean,
   check,
   date,
@@ -204,7 +205,7 @@ export const artistPageReport = pgTable(
 );
 
 /**
- * How many people were on a page on one day of the artist's clock. Nothing
+ * How many people were on a page on one day of the artist's clock, and what they heard. Nothing
  * says who: that is known in memory for the day, and nowhere else
  * (domain/artist-page/visitors.ts). Deleted after a time.
  */
@@ -215,11 +216,18 @@ export const artistPageDay = pgTable(
       .notNull()
       .references(() => artistPage.workspaceId, { onDelete: "cascade" }),
     day: date({ mode: "string" }).notNull(),
-    visitors: integer().notNull(),
+    visitors: integer().notNull().default(0),
+    /** How often a short was heard for more than 5 seconds, once for each visitor and track. */
+    plays: integer().notNull().default(0),
+    /** What its sound weighed, for the limit of a day. */
+    soundBytes: bigint({ mode: "number" }).notNull().default(0),
   },
   (table) => [
     primaryKey({ columns: [table.workspaceId, table.day] }),
     index("artist_page_day_day_idx").on(table.day),
-    check("artist_page_day_visitors_check", sql`${table.visitors} > 0`),
+    check(
+      "artist_page_day_numbers_check",
+      sql`${table.visitors} >= 0 and ${table.plays} >= 0 and ${table.soundBytes} >= 0`,
+    ),
   ],
 );

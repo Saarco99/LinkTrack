@@ -8,7 +8,7 @@ import type { TrackStatus } from "../tracks";
  * for the preview in the editor: what shows today, and what never does.
  */
 
-export const PART_KINDS = ["link", "release", "shows", "text", "booking"] as const;
+export const PART_KINDS = ["link", "release", "shows", "text", "booking", "listen"] as const;
 export type PartKind = (typeof PART_KINDS)[number];
 
 export const partLimits = {
@@ -61,6 +61,15 @@ export interface PartTrack {
   stores: { name: string | null; url: string }[];
 }
 
+/** A track that visitors can hear a short of. */
+export interface HeardTrack {
+  id: string;
+  title: string;
+  /** Where its sound comes from, on this server. */
+  sound: string;
+  seconds: number;
+}
+
 /** A part as it is stored, and as the editor holds it. */
 export interface PagePart {
   id: string;
@@ -80,6 +89,8 @@ export interface PagePart {
   /** Where its picture is, for a link or a release. */
   picture: string | null;
   track: PartTrack | null;
+  /** What can be heard at this moment. Nothing of it is stored with the part. */
+  heard: HeardTrack[];
 }
 
 interface ShownBase<Kind extends PartKind> {
@@ -104,7 +115,8 @@ export type ShownPart =
   | (ShownBase<"shows"> & { title: string; shows: Show[] })
   | (ShownBase<"text"> & { title: string | null; text: string })
   /** The address itself stays on the server until somebody asks for it. */
-  | (ShownBase<"booking"> & { title: string });
+  | (ShownBase<"booking"> & { title: string })
+  | (ShownBase<"listen"> & { title: string; tracks: HeardTrack[] });
 export type ShownPartOf<Kind extends PartKind> = Extract<ShownPart, { kind: Kind }>;
 
 /** Whether a part is on the page on this day. */
@@ -187,6 +199,8 @@ export function shownParts(
         return note ? [{ id, kind, title, text: note }] : [];
       case "booking":
         return title && part.email ? [{ id, kind, title }] : [];
+      case "listen":
+        return title && part.heard.length > 0 ? [{ id, kind, title, tracks: part.heard }] : [];
     }
   });
 }

@@ -6,6 +6,7 @@ import { html, type Child, type Html } from "../html";
 import { ARROW, ARROW_DOWN, CALENDAR, ENVELOPE } from "../icons";
 import {
   bookingPath,
+  countedNote,
   cover,
   mailto,
   own,
@@ -14,6 +15,7 @@ import {
   shopButtons,
   showList,
   small,
+  soundList,
   type LookDesign,
   type PageContext,
 } from "./shared";
@@ -61,6 +63,11 @@ function part(one: ShownPart, context: PageContext): Html {
         ${one.title ? html`<h2>${own(one.title)}</h2>` : null}
         <p class="words">${own(one.text)}</p>
       </section>`;
+    case "listen":
+      return html`<section class="hear">
+        <h2>${own(one.title)}</h2>
+        ${soundList(one, context)}
+      </section>`;
     case "booking":
       return booking?.partId === one.id
         ? html`<a class="rw" id="booking" href="${mailto(booking.email)}"
@@ -88,13 +95,15 @@ export const classic: LookDesign = {
     </header>`;
   },
   part,
-  footer: ({ view, texts }) =>
-    html`<footer class="made">
+  footer: (context) => {
+    const { view, texts } = context;
+    return html`<footer class="made">
       <span><a href="/">${texts.made}</a></span
       ><a href="/privacy">${texts.privacy}</a
       ><a href="${reportPath(view.address)}" rel="nofollow">${texts.report}</a>
-      <p>${texts.counted}</p>
-    </footer>`,
+      <p>${countedNote(context)}</p>
+    </footer>`;
+  },
   css: `
 .pg::before{content:"";position:absolute;inset:-120px -120px auto;height:900px;z-index:-1;background:var(--art) center/cover;filter:blur(90px) saturate(1.15);opacity:.42;-webkit-mask:linear-gradient(#000 30%,transparent);mask:linear-gradient(#000 30%,transparent)}
 .head{display:grid;justify-items:center;text-align:center;padding:48px 24px 0}
@@ -131,6 +140,8 @@ summary{border-radius:14px}
 .shows u{border-radius:10px;background:#ffffff1f}
 .say{padding:14px 12px;text-align:center}
 .say h2{font:700 20px/1.2 "Instrument Sans",system-ui,sans-serif;letter-spacing:-.01em;margin-bottom:6px}
+.hear{--sound:var(--btn);--round:14px;padding-top:6px}
+.hear h2{font:700 20px/1.2 "Instrument Sans",system-ui,sans-serif;letter-spacing:-.01em;margin-bottom:10px;text-align:center}
 .pg .made{gap:4px 18px;padding:20px 20px 24px;color:#ffffffc4}
 .made span{flex-basis:100%;display:grid;justify-items:center}
 .pg .made span a{background:#fff;color:#0b0a0d;text-decoration:none;font-weight:600;font-size:15.5px;padding:12px 22px;border-radius:30px}

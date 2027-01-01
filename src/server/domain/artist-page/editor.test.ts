@@ -33,6 +33,7 @@ const shows: PartDraftOf<"shows"> = {
 };
 const release: PartDraft = { ...every, kind: "release", trackId: OTHER, note: "" };
 const booking: PartDraft = { ...every, kind: "booking", title: "Book me", email: "a@example.com" };
+const listen: PartDraft = { ...every, kind: "listen", title: "Listen" };
 const track: EditorTrack = {
   trackId: OTHER,
   title: "Night Drive",
@@ -40,6 +41,8 @@ const track: EditorTrack = {
   artworkUrl: "https://covers.example.com/1.jpg",
   stores: [],
 };
+
+const HEARD = { id: "t1", title: "Slow Tide", sound: "/@nova/sound/t1?v=1", seconds: 45 };
 
 const errorsOf = (draft: PartDraft) => {
   const read = readParts([draft]);
@@ -112,13 +115,15 @@ describe("what an artist typed", () => {
       ]),
     ).toBe(false);
     expect(ok([link, link])).toBe(false);
+    expect(ok([listen])).toBe(true);
+    expect(ok([listen, { ...listen, id: OTHER }])).toBe(false);
     expect(ok([], { accent: "red;}" })).toBe(false);
     expect(ok([], { look: "sleeve" })).toBe(false);
   });
 });
 
 it("a stored part comes back as it was typed", () => {
-  for (const draft of [link, text, shows, release, booking]) {
+  for (const draft of [link, text, shows, release, booking, listen]) {
     const read = partInputSchema.parse(draft);
     const stored = {
       standsOut: false,
@@ -129,6 +134,7 @@ it("a stored part comes back as it was typed", () => {
       shows: [],
       picture: null,
       track: null,
+      heard: [],
       trackId: null,
       ...read,
     };
@@ -139,7 +145,7 @@ it("a stored part comes back as it was typed", () => {
 
 describe("the preview", () => {
   const shown = (draft: PartDraft, of: EditorTrack | null = null) =>
-    shownParts([previewPart(draft, { picture: null, track: of })], {
+    shownParts([previewPart(draft, { picture: null, track: of, heard: [HEARD] })], {
       today: "2027-01-01",
       now: new Date("2027-01-01T12:00:00Z"),
     });
@@ -162,12 +168,22 @@ describe("the preview", () => {
     expect(shown(release, { ...track, isOut: false })).toEqual([]);
     expect(shown(release)).toEqual([]);
   });
+
+  it("shows what can be heard in the part that plays it, and nowhere else", () => {
+    expect(shown(listen)).toMatchObject([{ kind: "listen", tracks: [HEARD] }]);
+    expect(previewPart(link, { picture: null, track: null, heard: [HEARD] }).heard).toEqual([]);
+  });
 });
 
 describe("what the list says about a part", () => {
   const now = new Date("2027-01-10T12:00:00Z");
-  const standing = (draft: PartDraft, of: EditorTrack | null = null) =>
-    standingOf(draft, { track: of, today: "2027-01-10", now });
+  const standing = (draft: PartDraft, of: EditorTrack | null = null, hasSound = true) =>
+    standingOf(draft, { track: of, hasSound, today: "2027-01-10", now });
+
+  it("says of a player whether there is something to hear", () => {
+    expect(standing(listen)).toEqual({ is: "shown" });
+    expect(standing(listen, null, false)).toEqual({ is: "noSound" });
+  });
 
   it.each<[PartDraft, EditorTrack | null, object]>([
     [link, null, { is: "shown" }],

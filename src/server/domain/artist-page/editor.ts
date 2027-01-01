@@ -8,6 +8,7 @@ import {
   isShownOn,
   partLimits,
   publicUrlSchema,
+  type HeardTrack,
   type PagePart,
   type PartKind,
   type PartTrack,
@@ -100,6 +101,11 @@ export const partInputSchema = z
         .pipe(filled)
         .pipe(z.email({ error: "invalidEmail" })),
     }),
+    z.object({
+      ...everyPart,
+      kind: z.literal("listen"),
+      title: line(partLimits.title).pipe(filled),
+    }),
   ])
   .refine((part) => !part.showFrom || !part.hideAfter || part.showFrom <= part.hideAfter, {
     path: ["hideAfter"],
@@ -118,7 +124,9 @@ export const pageInputSchema = z
     parts: z.array(partInputSchema).max(partLimits.parts),
   })
   .refine(({ parts }) => new Set(parts.map((part) => part.id)).size === parts.length)
-  .refine(({ parts }) => parts.filter((part) => part.kind === "link" && part.standsOut).length < 2);
+  .refine(({ parts }) => parts.filter((part) => part.kind === "link" && part.standsOut).length < 2)
+  // It plays all there is.
+  .refine(({ parts }) => parts.filter((part) => part.kind === "listen").length < 2);
 export type PageInput = z.output<typeof pageInputSchema>;
 
 /** What is wrong with a part: a word of `forms.errors` or of the editor for each field. */
@@ -179,6 +187,8 @@ export function draftOf(part: PagePart & { trackId: string | null }): PartDraft 
       return { ...shared, kind: "text", title, note };
     case "booking":
       return { ...shared, kind: "booking", title, email: part.email ?? "" };
+    case "listen":
+      return { ...shared, kind: "listen", title };
   }
 }
 
@@ -188,13 +198,29 @@ export interface EditorTrack extends PartTrack {
   artworkUrl: string | null;
 }
 
+/**
+ * A track for the part that plays shorts, which is out or has a short. It is
+ * heard only with both, and only under the name of the artist's profile.
+ */
+export interface ListenTrack {
+  trackId: string;
+  title: string;
+  /** Null when it is heard; else the first thing that keeps it away. */
+  missing: "notOut" | "otherName" | null;
+  heard: HeardTrack | null;
+}
+
 /** Stands in the preview for a link that is not typed yet. Nobody can follow it there. */
 const NOT_TYPED_YET = "https://example.com/";
 
 /** A draft as a part for the preview, which shows what is there while the rest is typed. */
 export function previewPart(
   draft: PartDraft,
-  { picture, track }: { picture: string | null; track: EditorTrack | null },
+  {
+    picture,
+    track,
+    heard,
+  }: { picture: string | null; track: EditorTrack | null; heard: HeardTrack[] },
 ): PagePart {
   const typed = {
     title: "title" in draft ? draft.title.trim() || null : null,
@@ -213,6 +239,7 @@ export function previewPart(
     shows: draft.kind === "shows" ? readyShows(draft) : [],
     picture: draft.kind === "release" ? (track?.artworkUrl ?? null) : picture,
     track,
+    heard: draft.kind === "listen" ? heard : [],
   };
 }
 
@@ -225,12 +252,17 @@ const readyShows = (draft: PartDraftOf<"shows">) =>
 
 /** Why a part is not on the page today, or what is special about it. */
 export type PartStanding =
-  | { is: "off" | "empty" | "notOut" | "noDates" | "standsOut" | "shown" }
+  | { is: "off" | "empty" | "notOut" | "noDates" | "noSound" | "standsOut" | "shown" }
   | { is: "waits" | "over" | "until"; day: string };
 
 export function standingOf(
   draft: PartDraft,
-  { track, today, now }: { track: EditorTrack | null; today: string; now: Date },
+  {
+    track,
+    hasSound,
+    today,
+    now,
+  }: { track: EditorTrack | null; hasSound: boolean; today: string; now: Date },
 ): PartStanding {
   if (!draft.isOn) return { is: "off" };
   if (draft.kind === "release" && track === null) return { is: "empty" };
@@ -238,6 +270,7 @@ export function standingOf(
   if (draft.kind === "shows" && comingShows(readyShows(draft), now).length === 0) {
     return { is: "noDates" };
   }
+  if (draft.kind === "listen" && !hasSound) return { is: "noSound" };
   const days = { showFrom: draft.showFrom || null, hideAfter: draft.hideAfter || null };
   if (!isShownOn({ isOn: true, ...days }, today)) {
     return days.showFrom !== null && days.showFrom > today

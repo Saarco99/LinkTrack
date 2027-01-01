@@ -33,6 +33,8 @@ export const ENVELOPE = icon(
 export const SHARE = icon(
   '<path d="m12 2 5 5-1.5 1.5L13 6v10h-2V6L8.5 8.5 7 7zM5 10h3v2H7v8h10v-8h-1v-2h3v12H5z"/>',
 );
+export const PLAY = icon('<path d="M7 4v16l13-8z"/>');
+export const PAUSE = icon('<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>');
 const arrow = (name: string): Html =>
   raw(`<svg class="${name}" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>`);
 /** This row leads somewhere else. */

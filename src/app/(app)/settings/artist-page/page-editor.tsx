@@ -67,6 +67,8 @@ function newPart(kind: PartKind, title: string): PartDraft {
       return { ...every, kind, title, note: "" };
     case "booking":
       return { ...every, kind, title, email: "" };
+    case "listen":
+      return { ...every, kind, title };
   }
 }
 
@@ -80,17 +82,21 @@ export function PageEditor({
   site,
   mustConfirm,
   addressChoice,
+  canPlayShorts,
 }: {
   data: PageEditorData;
   now: Date;
   site: { host: string; pageUrl: string };
   mustConfirm: boolean;
   addressChoice: AddressChoice;
+  /** The artist has the track pool, where the shorts come from. */
+  canPlayShorts: boolean;
 }) {
   const t = useTranslations("artistPage");
   const format = useFormatter();
   const preview = usePhonePreview();
-  const { page, profile, tracks, today } = data;
+  const { page, profile, tracks, listenTracks, today } = data;
+  const heard = useMemo(() => listenTracks.flatMap((one) => one.heard ?? []), [listenTracks]);
   const [draft, setDraft] = useState<Draft>(() => ({
     look: page.look,
     accent: page.accent,
@@ -176,7 +182,12 @@ export function PageEditor({
     return part.title.trim() || kind;
   };
   const aboutOf = (part: PartDraft): string => {
-    const standing = standingOf(part, { track: trackOf(part), today, now });
+    const standing = standingOf(part, {
+      track: trackOf(part),
+      hasSound: heard.length > 0,
+      today,
+      now,
+    });
     const kind = t(`kinds.${part.kind}.name`);
     if (standing.is === "shown") return kind === nameOf(part) ? "" : kind;
     const day =
@@ -203,6 +214,7 @@ export function PageEditor({
         draft.parts.map((part) =>
           previewPart(part, {
             picture: draft.pictures[part.id]?.src ?? null,
+            heard,
             track:
               (part.kind === "release" && tracks.find((track) => track.trackId === part.trackId)) ||
               null,
@@ -211,11 +223,12 @@ export function PageEditor({
         { today, now },
       ),
     }),
-    [page.address, profile, draft, tracks, today, now],
+    [page.address, profile, draft, tracks, heard, today, now],
   );
 
   const add = (kind: PartKind) => {
-    const title = kind === "shows" || kind === "booking" ? t(`kinds.${kind}.title`) : "";
+    const title =
+      kind === "shows" || kind === "booking" || kind === "listen" ? t(`kinds.${kind}.title`) : "";
     const part = newPart(kind, title);
     change({ parts: [...draft.parts, part] });
     setDeleted(null);
@@ -317,7 +330,8 @@ export function PageEditor({
           isOn={page.isOn}
           takenDownReason={page.takenDownReason}
           url={site.pageUrl}
-          visitors={data.visitors}
+          numbers={data.numbers}
+          playsSomething={draft.parts.some((part) => part.kind === "listen")}
           mustConfirm={mustConfirm}
           pending={turning}
           disabled={busy}
@@ -385,6 +399,7 @@ export function PageEditor({
                       part={openPart}
                       errors={errors[openPart.id] ?? {}}
                       tracks={tracks}
+                      listenTracks={listenTracks}
                       picture={draft.pictures[openPart.id] ?? null}
                       newPictureBytes={Object.entries(draft.pictures).reduce(
                         (sum, [id, { blob }]) =>
@@ -397,7 +412,16 @@ export function PageEditor({
                   ) : null}
                 </PartList>
               </div>
-              <AddPart count={draft.parts.length} onAdd={add} />
+              <AddPart
+                count={draft.parts.length}
+                // One is enough: it plays all there is.
+                hides={
+                  canPlayShorts && !draft.parts.some((part) => part.kind === "listen")
+                    ? []
+                    : ["listen"]
+                }
+                onAdd={add}
+              />
             </section>
           </Tabs.Panel>
           <Tabs.Panel value="look" className="outline-none">
