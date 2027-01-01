@@ -150,12 +150,15 @@ export interface PoolTrackOptions {
   artwork?: boolean;
 }
 
-/** Puts a track in the pool as an artist and the worker do; track-pool.spec.ts does it with the form. */
-export async function putInFeed(
+/** A track of an artist with a file that can be heard, as an upload and the worker leave it. */
+export async function storeTrack(
   workspaceId: string,
-  options: PoolTrackOptions,
-): Promise<{ entryId: string; trackId: string }> {
-  const { title, seconds = 60, clipStart = 0, clipFile = false, genres = ["techno"] } = options;
+  options: Pick<
+    PoolTrackOptions,
+    "title" | "version" | "artist" | "bpm" | "musicalKey" | "artwork" | "seconds"
+  >,
+): Promise<{ trackId: string; audioId: string }> {
+  const { title, seconds = 60 } = options;
   const [track] = await queryMail<{ id: string }>(
     `insert into track (workspace_id, title, version, artist_display, bpm, musical_key, artwork_url)
      values ($1, $2, $3, $4, $5, $6, $7) returning id`,
@@ -183,6 +186,16 @@ export async function putInFeed(
     ],
   );
   await storeStreamCopy(workspaceId, trackId, quietMp3(seconds), queryMail);
+  return { trackId, audioId: audio!.id };
+}
+
+/** Puts a track in the pool as an artist and the worker do; track-pool.spec.ts does it with the form. */
+export async function putInFeed(
+  workspaceId: string,
+  options: PoolTrackOptions,
+): Promise<{ entryId: string; trackId: string }> {
+  const { title, clipStart = 0, clipFile = false, genres = ["techno"] } = options;
+  const { trackId, audioId } = await storeTrack(workspaceId, options);
   const [entry] = await queryMail<{ id: string }>(
     `insert into pool_entry
        (workspace_id, track_id, title, genres, clip_start_seconds, starts_at, ends_at)
@@ -198,7 +211,7 @@ export async function putInFeed(
     await queryMail(
       `insert into pool_clip (entry_id, workspace_id, audio_id, start_seconds, storage_key)
        values ($1, $2, $3, $4, $5)`,
-      [entryId, workspaceId, audio!.id, clipStart, key],
+      [entryId, workspaceId, audioId, clipStart, key],
     );
   }
   return { entryId, trackId };
