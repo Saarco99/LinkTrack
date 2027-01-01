@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { getTranslations } from "next-intl/server";
 import { z } from "zod";
@@ -42,7 +43,7 @@ export default async function PoolPage({ searchParams }: PageProps<"/pool">) {
 }
 
 async function Pool({ searchParams }: Pick<PageProps<"/pool">, "searchParams">) {
-  const [{ user, profile, open, blocked }, t, query] = await Promise.all([
+  const [{ user, profile, open, inPrivatePools, blocked }, t, query] = await Promise.all([
     requireListener(),
     getTranslations("pool"),
     searchParams,
@@ -68,6 +69,8 @@ async function Pool({ searchParams }: Pick<PageProps<"/pool">, "searchParams">) 
       </>
     );
   }
+  // The pool for everybody is not there for them, and the private ones are.
+  if (inPrivatePools) redirect("/pool/private");
   return (
     <>
       <PageTitle tagline="pool">{t("title")}</PageTitle>

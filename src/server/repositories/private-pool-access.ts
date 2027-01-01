@@ -21,7 +21,7 @@ import { PLATFORM_ADMIN_ROLE } from "@/server/domain/admin-access";
 import type { PrivatePoolRole } from "@/server/domain/private-pool";
 import { hasPlayableFile } from "./playable-file";
 import { ownerShutOutOf } from "./shut-out";
-import { testerCondition } from "./testers";
+import { isTester, testerCondition } from "./testers";
 
 type Reader = Pick<ReturnType<typeof db>, "select">;
 
@@ -49,14 +49,25 @@ function isLetIn(): SQL {
     and ${tries}`;
 }
 
+export const privatePoolsAreOff = (): boolean => env().PRIVATE_POOLS === "off";
+
 /** Whether somebody may make a pool or join one. */
 export async function takesPartNow(userId: string, reader: Reader = db()): Promise<boolean> {
-  if (env().PRIVATE_POOLS === "off") return false;
+  if (privatePoolsAreOff()) return false;
   const [row] = await reader
     .select({ id: user.id })
     .from(user)
     .where(and(eq(user.id, userId), isLetIn()));
   return row !== undefined;
+}
+
+/**
+ * Whether an account with this address could take part once it is confirmed.
+ * For signing up, when there is no account yet to ask.
+ */
+export async function privatePoolsAreFor(email: string): Promise<boolean> {
+  const mode = env().PRIVATE_POOLS;
+  return mode === "open" || (mode === "testers" && (await isTester(email, "privatePools", db())));
 }
 
 /**

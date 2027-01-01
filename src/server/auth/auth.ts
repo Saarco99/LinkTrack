@@ -34,6 +34,7 @@ import {
 import { visitorAppearance } from "@/server/domain/app-theme";
 import { SITE_THEME_COOKIE } from "@/server/domain/site-theme";
 import { saveAppearance } from "@/server/repositories/appearance";
+import { privatePoolsAreFor } from "@/server/repositories/private-pool-access";
 import { poolIsOpenTo } from "@/server/services/listeners";
 import { hasDevice, moveDevice } from "@/server/services/phone-devices";
 import { sendAccountEmail, systemMailAccount } from "@/server/services/system-mail";
@@ -235,9 +236,9 @@ function createAuth() {
       user: {
         create: {
           before: async (newUser, context) => {
-            // Until the pool opens, there are no listener accounts to sign up for.
+            // Until a pool opens, there are no listener accounts to sign up for.
             const listener = await signUpAsListener(context);
-            if (listener && !(await poolIsOpenTo(newUser.email))) {
+            if (listener && !(await hasPoolFor(newUser.email))) {
               throw new APIError("FORBIDDEN", SIGN_UP_REFUSALS.signup_closed);
             }
             const decision = await currentSignUpDecision(newUser.email);
@@ -289,6 +290,10 @@ function createAuth() {
     plugins: [twoFactor({ issuer: "LinkTrack" }), nextCookies()],
   });
 }
+
+/** The pool for everybody, or private ones: a listener account is for either. */
+const hasPoolFor = async (email: string): Promise<boolean> =>
+  (await poolIsOpenTo(email)) || privatePoolsAreFor(email);
 
 const SIGN_UP_REFUSALS = {
   signup_closed: { code: SIGNUP_CLOSED_CODE, message: "Sign-up is closed on this instance." },

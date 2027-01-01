@@ -3,12 +3,12 @@ import { PressNotice } from "@/components/press-notice";
 import type { Metadata } from "next";
 import { ClientMessages } from "@/components/client-messages";
 import { TellVisit } from "@/components/notifications/tell-visit";
-import { requireInbox } from "@/server/auth/session";
+import { requireInbox, type CurrentListener } from "@/server/auth/session";
 import { countNew } from "@/server/services/pool-news";
 import { getArtistPictureId } from "@/server/repositories/artist-picture";
 import { getArtistProfile } from "@/server/repositories/artist-profile";
 import { hasArtistPages } from "@/server/services/artist-page-editor";
-import { PoolNav } from "./pool-nav";
+import { PoolNav, type PoolKinds } from "./pool-nav";
 
 /** Tracks in the pool are for signed-in listeners, never for a search engine. */
 export const metadata: Metadata = { robots: { index: false, follow: false } };
@@ -16,6 +16,12 @@ export const metadata: Metadata = { robots: { index: false, follow: false } };
 // Pages wait for the check below, so that somebody who may not be here gets
 // "Page not found" and no part of the pool before it.
 export const instant = false;
+
+/** Somebody whose pool closed still has its place: it says so, and leads to what they kept. */
+const kindsOf = ({ open, inPrivatePools }: CurrentListener): PoolKinds => ({
+  hasFeed: open || !inPrivatePools,
+  hasPrivate: inPrivatePools,
+});
 
 /**
  * The listener side (ADR-0007), and the inbox, which an artist also has without it.
@@ -43,7 +49,7 @@ export default async function PoolLayout({ children }: LayoutProps<"/pool">) {
           pictureId={pictureId}
           count={count}
           isArtist={workspaceId !== null}
-          isListener={listener !== null}
+          kinds={listener && kindsOf(listener)}
           hasArtistPage={hasArtistPage}
           hasSentToYou={sentToYou === "on"}
         />

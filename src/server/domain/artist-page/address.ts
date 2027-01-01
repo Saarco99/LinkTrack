@@ -37,6 +37,7 @@ const PAGES_OF_THE_APP = [
   "guide",
   "help",
   "icons",
+  "join",
   "launch",
   "leaks",
   "no-workspace",

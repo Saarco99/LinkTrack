@@ -7,7 +7,11 @@ import { AppTexts } from "@/components/app-texts";
 import { NavBarsWaiting } from "@/components/nav/nav-bars";
 import { TellVisit } from "@/components/notifications/tell-visit";
 import { showsAdminLink } from "@/server/auth/admin";
-import { poolIsThereForSignedIn, requireMember } from "@/server/auth/session";
+import {
+  poolIsThereForSignedIn,
+  privatePoolsAreThereForSignedIn,
+  requireMember,
+} from "@/server/auth/session";
 import { getArtistPictureId } from "@/server/repositories/artist-picture";
 import { getArtistProfile } from "@/server/repositories/artist-profile";
 import { getWorkspaceTimeZone } from "@/server/repositories/workspace-time-zone";
@@ -20,17 +24,27 @@ import { SampleDataBanner } from "./sample-data/sample-data-banner";
 
 async function NavForMember() {
   const { user, membership, sessionId } = await requireMember();
-  const [profile, pictureId, timeZone, showAdmin, showLeaks, showPool, showArtistPage, sentToYou] =
-    await Promise.all([
-      getArtistProfile(membership.workspaceId),
-      getArtistPictureId(membership.workspaceId),
-      getWorkspaceTimeZone(membership.workspaceId),
-      showsAdminLink(user.id),
-      marksAreOn(),
-      poolIsThereForSignedIn(user),
-      hasArtistPages(membership.workspaceId),
-      sentToYouStanding(user.id, membership.workspaceId),
-    ]);
+  const [
+    profile,
+    pictureId,
+    timeZone,
+    showAdmin,
+    showLeaks,
+    showPool,
+    showPrivatePools,
+    showArtistPage,
+    sentToYou,
+  ] = await Promise.all([
+    getArtistProfile(membership.workspaceId),
+    getArtistPictureId(membership.workspaceId),
+    getWorkspaceTimeZone(membership.workspaceId),
+    showsAdminLink(user.id),
+    marksAreOn(),
+    poolIsThereForSignedIn(user),
+    privatePoolsAreThereForSignedIn(user),
+    hasArtistPages(membership.workspaceId),
+    sentToYouStanding(user.id, membership.workspaceId),
+  ]);
   return (
     <>
       {membership.role === "owner" ? <DeviceClock current={timeZone} /> : null}
@@ -41,6 +55,7 @@ async function NavForMember() {
         pictureId={pictureId}
         showLeaks={showLeaks}
         showPool={showPool}
+        showPrivatePools={showPrivatePools}
         showInbox={sentToYou === "on"}
         showArtistPage={showArtistPage}
         showPlan={plansEnabled()}

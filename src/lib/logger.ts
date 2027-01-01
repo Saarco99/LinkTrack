@@ -14,6 +14,8 @@ const STRING_RULES: ReadonlyArray<readonly [RegExp, string]> = [
   [/\/c\/[A-Za-z0-9_-]+/g, `/c/${REDACTED}`],
   // Shared report tokens: /r/<token>
   [/\/r\/[A-Za-z0-9_-]+/g, `/r/${REDACTED}`],
+  // Invitations to a private pool: /join/<token>
+  [/\/join\/[A-Za-z0-9_-]+/g, `/join/${REDACTED}`],
   // SoundCloud secret-link tokens: soundcloud.com/artist/track/s-AbC123
   [/\/s-[A-Za-z0-9]+/g, `/s-${REDACTED}`],
   // Query strings carry signed URLs, Dropbox keys and tokens.

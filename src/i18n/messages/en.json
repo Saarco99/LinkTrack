@@ -1506,6 +1506,7 @@
     "contacts": "Contacts",
     "leaks": "Find the leak",
     "pool": "Feed",
+    "privatePools": "Private pools",
     "inbox": "Inbox",
     "profile": "Profile",
     "look": "Listening page",
@@ -2149,6 +2150,7 @@
       "inbox": "Inbox",
       "mine": "Saved",
       "feed": "Feed",
+      "private": "Private",
       "you": "Listener account"
     },
     "invite": {
@@ -2158,9 +2160,14 @@
     "signUp": {
       "title": "Create a listener account",
       "description": "In the pool, artists let everybody hear a new track for a few days. It is for DJs, producers, labels, press and music lovers, and it is free. You must be at least 16 years old.",
+      "age": "You must be at least 16 years old.",
       "testers": "For now this is only for invited people. If your address was not invited, you will not get an email.",
       "artist": "Do you want to send your own music?",
       "artistLink": "Create an artist account",
+      "invited": {
+        "title": "An invitation on LinkTrack",
+        "text": "You are invited to a private pool. Create a free listener account, and you can join right after."
+      },
       "shared": {
         "title": "A track in the LinkTrack pool",
         "text": "Somebody shared a new track with you. Join for free to hear it, or sign in if you have an account."
@@ -6674,6 +6681,38 @@
     "leftOut": "{count, plural, one {# visit is not on this map, because it played a version of the track with another length.} other {# visits are not on this map, because they played a version of the track with another length.}}",
     "notEnough": "The heat map appears once {needed} people have listened. So far: {listeners}.",
     "noLength": "Upload the track's file, or add its length in the track's details, to see where people listened."
+  },
+  "join": {
+    "metaTitle": "An invitation on LinkTrack",
+    "metaDescription": "Somebody invites you to hear music that is not out yet. Joining is free.",
+    "invites": "{name} invites you to",
+    "inside": "{people, plural, one {# person} other {# people}} · {tracks, plural, =0 {no tracks yet} one {# track} other {# tracks}}",
+    "what": "A private pool: music that is not out yet, only for the people in it.",
+    "learn": {
+      "title": "Before you join",
+      "people": "Everybody in the pool sees your listener name, what you do with music and which tracks you like.",
+      "artist": "The artist of a track sees your name and how far you listened, also after you leave.",
+      "promise": "You promise not to record what you hear, and not to pass it on."
+    },
+    "trying": "Private pools are still being tried out. You can join only with an email address that is on the list.",
+    "account": "You need a free listener account.",
+    "signUp": "Join, it is free",
+    "signIn": "I have an account",
+    "as": "You join as {name}.",
+    "who": "Who are you?",
+    "submit": "Join the pool",
+    "isIn": "You are in this pool already.",
+    "open": "Open the pool",
+    "notThere": {
+      "title": "You cannot join yet",
+      "text": "Your account, {email}, is not on the list. Ask whoever invited you, or sign in with another address."
+    },
+    "over": {
+      "title": "This invitation does not work",
+      "text": "It was used already, was taken back, or is more than {days} days old. Ask whoever sent it for a new one.",
+      "isIn": "Are you in the pool already?",
+      "open": "Open your private pools"
+    }
   },
   "report": {
     "metaTitle": "Track report",

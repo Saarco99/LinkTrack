@@ -22,6 +22,7 @@ type NavKey =
   | "contacts"
   | "leaks"
   | "pool"
+  | "privatePools"
   | "inbox"
   | "profile"
   | "look"
@@ -59,6 +60,12 @@ const POOL = { key: "pool", href: "/pool", icon: "headphones" } as const satisfi
   href: string;
   icon: PixelIconName;
 };
+// Private pools for whoever has no feed, which has them among its places (ADR-0012).
+const PRIVATE_POOLS = {
+  key: "privatePools",
+  href: "/pool/private",
+  icon: "users",
+} as const satisfies (typeof MAIN)[number];
 // "Sent to you" for whoever has no pool, which has the inbox among its places (ADR-0011).
 const INBOX = { key: "inbox", href: "/pool/inbox", icon: "chat" } as const satisfies {
   key: NavKey;
@@ -100,6 +107,7 @@ export function AppNav({
   pictureId,
   showLeaks = false,
   showPool = false,
+  showPrivatePools = false,
   showInbox = false,
   showArtistPage = false,
   showPlan = false,
@@ -110,6 +118,7 @@ export function AppNav({
   pictureId: string | null;
   showLeaks?: boolean;
   showPool?: boolean;
+  showPrivatePools?: boolean;
   showInbox?: boolean;
   showArtistPage?: boolean;
   showPlan?: boolean;
@@ -128,8 +137,14 @@ export function AppNav({
   const player = useOptionalAppPlayer();
   const setArtistName = player?.setArtistName;
   useEffect(() => setArtistName?.(userName), [setArtistName, userName]);
-  // The pool has the inbox among its places, so the two never stand side by side.
-  const side = showPool ? POOL : showInbox ? INBOX : undefined;
+  // The first one that is there has the others among its places.
+  const side = showPool
+    ? POOL
+    : showPrivatePools
+      ? PRIVATE_POOLS
+      : showInbox
+        ? INBOX
+        : undefined;
   const placeOf = ({ key, href, icon }: (typeof MAIN)[number]): NavPlace => ({
     href,
     icon,

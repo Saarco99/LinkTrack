@@ -14,6 +14,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { env } from "@/lib/env";
+import { privatePoolsAreOff } from "@/server/repositories/private-pool-access";
 import { CheckInboxInstead } from "../../check-inbox";
 import { GoogleSignInSection } from "../../google-sign-in-section";
 import { SignUpForm } from "../sign-up-form";
@@ -24,14 +25,23 @@ export const instant = false;
 
 type Props = PageProps<"/sign-up/listener">;
 
-/** Somebody opened a track that a listener shared (lib/pool-link.ts). */
-const isShared = async ({ searchParams }: Props) => (await searchParams).shared === "1";
+/**
+ * Somebody opened a track that a listener shared (lib/pool-link.ts), or an
+ * invitation to a private pool (lib/join-link.ts).
+ */
+async function cameFor({ searchParams }: Props): Promise<"shared" | "invited" | null> {
+  const { shared, invited } = await searchParams;
+  if (invited === "1" && !privatePoolsAreOff()) return "invited";
+  return shared === "1" ? "shared" : null;
+}
 
 /** Also what a messenger shows for a shared track, so it names neither the track nor the artist. */
 export async function generateMetadata(props: Props): Promise<Metadata> {
+  await connection();
   const robots = { index: false };
-  if (!(await isShared(props))) return { robots };
-  const t = await getTranslations("pool.signUp.shared");
+  const reason = await cameFor(props);
+  if (!reason) return { robots };
+  const t = await getTranslations(`pool.signUp.${reason}`);
   const words = { title: t("title"), description: t("text") };
   return { ...words, robots, openGraph: words };
 }
@@ -39,17 +49,17 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 /** For people who only listen (ADR-0007): an account without a workspace. */
 export default async function ListenerSignUpPage(props: Props) {
   await connection();
-  const mode = env().POOL_MODE;
+  const reason = await cameFor(props);
+  const mode = reason === "invited" ? env().PRIVATE_POOLS : env().POOL_MODE;
   if (mode === "off") notFound();
-  const [shared, hasDoors, t, tAuth, tInbox] = await Promise.all([
-    isShared(props),
+  const [hasDoors, t, tAuth, tInbox] = await Promise.all([
     signUpHasDoors(),
     getTranslations("pool.signUp"),
     getTranslations("auth.signUp"),
     getTranslations("auth.checkInbox"),
   ]);
-  // Somebody with a shared track came for that one, and is not asked what brings them.
-  const choseDoor = hasDoors && !shared;
+  // Somebody with a shared track or an invitation came for that, and is not asked what brings them.
+  const choseDoor = hasDoors && reason === null;
   return (
     <CheckInboxInstead
       title={
@@ -66,8 +76,8 @@ export default async function ListenerSignUpPage(props: Props) {
               {t("title")}
             </PageTitle>
           </CardTitle>
-          {shared ? <p className="text-sm">{t("shared.text")}</p> : null}
-          <CardDescription>{t("description")}</CardDescription>
+          {reason ? <p className="text-sm">{t(`${reason}.text`)}</p> : null}
+          <CardDescription>{t(reason === "invited" ? "age" : "description")}</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           {/* A refused address gets the same answer as an accepted one, so it is said up front. */}

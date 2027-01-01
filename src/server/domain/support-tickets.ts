@@ -24,7 +24,7 @@ export const TICKET_UPDATE_FIELDS = ["reply", "status"] as const;
 
 const HIDDEN = "…";
 // Public pages whose first path part is a secret: listening and shared report links.
-const SECRET_ROUTES = new Set(["l", "r"]);
+const SECRET_ROUTES = new Set(["l", "r", "join"]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** A long base64url run with capitals or digits reads as a token, not a page name. */

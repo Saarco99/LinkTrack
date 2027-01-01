@@ -59,7 +59,7 @@ export function listeningPageCsp(nonce: string, { dev }: { dev: boolean }): stri
   ].join("; ");
 }
 
-/** Sent with every listening response, pages and media alike, except what an opt-out page changes. */
+/** Sent with every listening response, pages and media alike, except what a page with a form changes. */
 export const LISTEN_RESPONSE_HEADERS: Readonly<Record<string, string>> = {
   // The URL holds the token: never hand it to another site.
   "Referrer-Policy": "no-referrer",
@@ -67,38 +67,49 @@ export const LISTEN_RESPONSE_HEADERS: Readonly<Record<string, string>> = {
   "X-Content-Type-Options": "nosniff",
 };
 
-const OPT_OUT_PAGE = /^\/[lc]\/[^/]+\/opt-out\/?$/;
+const PAGE_WITH_FORM = /^\/(?:[lc]\/[^/]+\/opt-out|join\/[^/]+)\/?$/;
 
 /**
- * An opt-out page names its origin to this server. Until its scripts are there
- * the browser sends the form by itself, and under "no-referrer" it does so with
- * `Origin: null`, which Next.js refuses. Other sites still get nothing.
+ * An opt-out page and an invitation name their origin to this server. Until
+ * their scripts are there the browser sends the form by itself, and under
+ * "no-referrer" it does so with `Origin: null`, which Next.js refuses. Other
+ * sites still get nothing.
  */
 export const listenResponseHeaders = (pathname: string): Readonly<Record<string, string>> =>
-  OPT_OUT_PAGE.test(pathname)
+  PAGE_WITH_FORM.test(pathname)
     ? { ...LISTEN_RESPONSE_HEADERS, "Referrer-Policy": "same-origin" }
     : LISTEN_RESPONSE_HEADERS;
 
 /** Shared track reports (`/r/[token]`): read-only, so stricter still. */
 export const REPORT_PATH_PREFIX = "/r/";
 
-/**
- * Strict CSP for shared reports: nothing third-party at all, no frames, no
- * media and no form posts. Images only from this origin (the artist's picture).
- */
-export function reportPageCsp(nonce: string, { dev }: { dev: boolean }): string {
-  return [
+/** Nothing third-party at all, and no frames. */
+const ownPageCsp = (
+  nonce: string,
+  { dev, media, forms }: { dev: boolean; media: string; forms: string },
+): string =>
+  [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`,
     `style-src 'self' ${dev ? "'unsafe-inline'" : `'nonce-${nonce}'`}`,
     "img-src 'self' data:",
-    "media-src 'none'",
+    `media-src ${media}`,
     "connect-src 'self'",
     "frame-src 'none'",
     "font-src 'self'",
     "object-src 'none'",
     "base-uri 'none'",
-    "form-action 'none'",
+    `form-action ${forms}`,
     "frame-ancestors 'none'",
   ].join("; ");
-}
+
+/** Shared reports have no media and no form. Images only from this origin (the artist's picture). */
+export const reportPageCsp = (nonce: string, { dev }: { dev: boolean }): string =>
+  ownPageCsp(nonce, { dev, media: "'none'", forms: "'none'" });
+
+/**
+ * An invitation to a private pool. Its form leads into the pool without a new
+ * document, so this also holds there, and lets LinkTrack's own sound through.
+ */
+export const joinPageCsp = (nonce: string, { dev }: { dev: boolean }): string =>
+  ownPageCsp(nonce, { dev, media: "'self' blob:", forms: "'self'" });

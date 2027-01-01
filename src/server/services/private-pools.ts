@@ -204,6 +204,8 @@ export async function inviteToPrivatePool(input: {
 }
 
 export interface Invitation {
+  /** Not for the page: it only answers whether the visitor is in there already. */
+  poolId: string;
   poolName: string;
   /** The listener name of whoever made the link. */
   inviter: string;
@@ -222,7 +224,8 @@ export async function readInvitation(token: string): Promise<Invitation | null> 
     countInPrivatePool(found.poolId),
   ]);
   if (rests || inside.people >= limits.people) return null;
-  return { poolName: found.poolName, inviter: found.inviter, ...inside };
+  const { poolId, poolName, inviter } = found;
+  return { poolId, poolName, inviter, ...inside };
 }
 
 export type JoinResult =
