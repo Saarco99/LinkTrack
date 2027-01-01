@@ -236,7 +236,10 @@ test("every address without a page gets the same answer", async ({ page, request
       .where(eq(artistPage.workspaceId, off.workspaceId));
   });
   const answers = [];
-  for (const path of ["/@nobody-has-this", "/@admin", "/@x", "/@%F0%9F%8E%B5", off.path]) {
+  const unknown = ["/@nobody-has-this", "/@admin", "/@x", "/@%F0%9F%8E%B5", off.path];
+  // Nor does one of them lead to another page of the app.
+  const elsewhere = ["/@../sign-in", "/@%2e%2e/sign-in", "/%40../l/nobody", "/@nobody/settings"];
+  for (const path of [...unknown, ...elsewhere]) {
     const response = await request.get(path);
     const headers = Object.keys(response.headers()).sort();
     const body = (await response.text()).replaceAll(/nonce="[^"]+"/g, "");
