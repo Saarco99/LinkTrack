@@ -11,11 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { useErrorText } from "@/components/use-error-text";
-import {
-  normalizeLineBreaks,
-  type MessageValues,
-  type StartTexts,
-} from "@/server/domain/message-compose";
+import { normalizeLineBreaks, type MessageValues } from "@/server/domain/message-compose";
 import { replaceNeedsConfirm, templateLimits } from "@/server/domain/message-templates";
 import { saveAsTemplateAction } from "../../templates/actions";
 import { idleSaveAsTemplateState, type SaveAsTemplateState } from "../../templates/state";
@@ -31,19 +27,20 @@ const popup =
   "fixed inset-x-4 top-1/2 mx-auto flex max-h-[calc(100dvh-2rem)] max-w-lg -translate-y-1/2 flex-col gap-4 overflow-y-auto pixel-box border bg-card p-5 text-card-foreground";
 
 /**
- * The artist's own saved templates: use one, or save the current text as a
- * new one. Using one replaces the text, after asking if the artist wrote
- * words of their own.
+ * The artist's templates, with the three that LinkTrack began them with: use
+ * one, or save the current text as a new one. Using one replaces the text,
+ * after asking if the artist wrote words of their own.
  */
 export function SavedTemplates({
   values,
-  starts,
+  start,
   templates,
   canSave,
   onPick,
 }: {
   values: MessageValues;
-  starts: StartTexts;
+  /** The text that a message begins with by itself. */
+  start: MessageValues;
   templates: readonly TemplateChoice[];
   /** False while the text has problems the composer shows. */
   canSave: boolean;
@@ -65,7 +62,7 @@ export function SavedTemplates({
 
   function use() {
     if (!chosen) return;
-    if (replaceNeedsConfirm(values, starts, templates)) setAsking(chosen);
+    if (replaceNeedsConfirm(values, [start, ...templates])) setAsking(chosen);
     else apply(chosen);
   }
 

@@ -1,12 +1,7 @@
 import { z } from "zod";
 import { campaignLimits } from "./campaigns";
 import { parseTemplate, type TemplatePart } from "./merge-fields";
-import {
-  normalizeLineBreaks,
-  textOverLimit,
-  type MessageValues,
-  type StartTexts,
-} from "./message-compose";
+import { normalizeLineBreaks, textOverLimit, type MessageValues } from "./message-compose";
 
 /*
  * A message template is a subject and a message the artist saved under a
@@ -61,27 +56,25 @@ function sameText(a: MessageValues, b: MessageValues): boolean {
 
 /**
  * Whether using a template would replace words the artist wrote. Empty text,
- * or text that is still a ready-made start or a saved template word for word,
- * is replaced without asking.
+ * or text that is still one of LinkTrack's or a template word for word, is
+ * replaced without asking.
  */
 export function replaceNeedsConfirm(
   current: MessageValues,
-  starts: StartTexts,
-  templates: readonly MessageValues[],
+  notTheirs: readonly MessageValues[],
 ): boolean {
   if (current.subject.trim() === "" && current.body.trim() === "") return false;
-  const unchanged = [...Object.values(starts), ...templates];
-  return !unchanged.some((text) => sameText(current, text));
+  return !notTheirs.some((text) => sameText(current, text));
 }
 
 /**
  * The text a campaign's message step opens with: what the campaign saved,
- * else the template the artist made the default, else the friendly start.
+ * else the template the artist made the default, else the one it has by itself.
  */
 export function openingText(
   saved: MessageValues | null,
   defaultTemplate: MessageValues | null,
-  starts: StartTexts,
+  start: MessageValues,
 ): MessageValues {
   if (saved) return saved;
   if (defaultTemplate) {
@@ -90,5 +83,5 @@ export function openingText(
       body: normalizeLineBreaks(defaultTemplate.body),
     };
   }
-  return starts.friend;
+  return start;
 }

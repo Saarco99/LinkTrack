@@ -10,7 +10,7 @@ import { listPresets, presetStartFrom } from "@/server/repositories/campaign-pre
 import { savePresetAction } from "../actions";
 import { presetFormOptions } from "../load";
 import { settingsValues } from "../../settings-values";
-import { presetText } from "../../start-texts";
+import { presetText } from "@/i18n/start-texts";
 import { PresetForm } from "../preset-form";
 
 export default async function NewPresetPage({ searchParams }: PageProps<"/campaigns/presets/new">) {
@@ -39,7 +39,7 @@ async function NewPreset({
   const [{ from }, { membership }, t, tSettings] = await Promise.all([
     searchParams,
     requireMember(),
-    getTranslations("campaigns.message"),
+    getTranslations("campaigns.message.starts"),
     getTranslations("campaigns.settings"),
   ]);
   // Offered after a campaign was approved: the form starts with what it had.

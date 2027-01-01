@@ -8,11 +8,7 @@ import {
   templateLimits,
 } from "./message-templates";
 
-const starts = {
-  friend: { subject: "Hey {{first_name}}", body: "A friend text\n{{listen_link}}" },
-  dj: { subject: "Hi {{first_name}}", body: "A DJ text\n{{listen_link}}" },
-  label: { subject: "Dear {{first_name}}", body: "A label text\n{{listen_link}}" },
-};
+const start = { subject: "Hey {{first_name}}", body: "A friend text\n{{listen_link}}" };
 
 describe("messageTemplateSchema", () => {
   const valid = {
@@ -72,25 +68,25 @@ describe("messageTemplateSchema", () => {
 
 describe("replaceNeedsConfirm", () => {
   const saved = [{ subject: "Saved {{first_name}}", body: "Saved text\n{{listen_link}}" }];
+  const known = [start, ...saved];
 
   it("does not ask when there is nothing to lose", () => {
-    expect(replaceNeedsConfirm({ subject: "", body: " " }, starts, saved)).toBe(false);
+    expect(replaceNeedsConfirm({ subject: "", body: " " }, known)).toBe(false);
   });
 
-  it("does not ask when the text is still a ready-made or saved one, word for word", () => {
-    expect(replaceNeedsConfirm(starts.dj, starts, saved)).toBe(false);
+  it("does not ask when the text is still LinkTrack's own or a template, word for word", () => {
+    expect(replaceNeedsConfirm(start, known)).toBe(false);
     expect(
       replaceNeedsConfirm(
         { subject: "Saved {{first_name}}", body: "Saved text\r\n{{listen_link}}" },
-        starts,
-        saved,
+        known,
       ),
     ).toBe(false);
   });
 
   it("asks once the artist wrote words of their own", () => {
-    expect(replaceNeedsConfirm({ ...starts.dj, body: "My own words" }, starts, saved)).toBe(true);
-    expect(replaceNeedsConfirm({ subject: "Only a subject", body: "" }, starts, saved)).toBe(true);
+    expect(replaceNeedsConfirm({ ...start, body: "My own words" }, known)).toBe(true);
+    expect(replaceNeedsConfirm({ subject: "Only a subject", body: "" }, known)).toBe(true);
   });
 });
 
@@ -99,17 +95,17 @@ describe("openingText", () => {
 
   it("keeps a message the campaign already saved", () => {
     const saved = { subject: "Saved", body: "Saved text" };
-    expect(openingText(saved, mine, starts)).toEqual(saved);
+    expect(openingText(saved, mine, start)).toEqual(saved);
   });
 
   it("starts a new message with the default template, with LF line breaks", () => {
-    expect(openingText(null, mine, starts)).toEqual({
+    expect(openingText(null, mine, start)).toEqual({
       subject: "{{first_name}}, mine",
       body: "My words\n{{listen_link}}",
     });
   });
 
-  it("starts with the built-in friend text when no template is the default", () => {
-    expect(openingText(null, null, starts)).toEqual(starts.friend);
+  it("starts with LinkTrack's own text when no template is the default", () => {
+    expect(openingText(null, null, start)).toEqual(start);
   });
 });

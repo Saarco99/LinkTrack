@@ -1,5 +1,10 @@
 import { expect, test, type Locator } from "@playwright/test";
-import { query, seedCampaign } from "./support/campaign-message";
+import {
+  giveStarterTemplates,
+  query,
+  seedCampaign,
+  takeTemplate,
+} from "./support/campaign-message";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
 import { showPreview } from "./support/phone-preview";
 
@@ -87,6 +92,32 @@ test("an artist writes another text for WhatsApp, and each person gets theirs", 
     { body: "Yo Theo {{listen_link}}" },
     { body: "Dear Zoe, the long story: {{listen_link}}" },
   ]);
+});
+
+test("a template brings its subject to the text for emails, and to no other", async ({ page }) => {
+  const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
+  await giveStarterTemplates(workspaceId);
+  const campaignId = await seedCampaign(workspaceId, [
+    { name: "Maya Stone" },
+    { name: "Theo Sample", channel: "whatsapp" },
+  ]);
+  await page.goto(`/campaigns/${campaignId}/message`);
+  const choices = page.getByRole("group", { name: "Who gets this text" });
+  const body = page.getByRole("textbox", { name: "Message" });
+  const subject = page.getByRole("textbox", { name: "Subject" });
+  await expect(subject).toContainText("what do you think of");
+
+  await choices.getByRole("button", { name: "WhatsApp" }).click();
+  await page.getByRole("button", { name: "Write another text for WhatsApp" }).click();
+  await takeTemplate(page, "A label");
+  await expect(body).toContainText("Would you sign it?");
+
+  await choices.getByRole("button", { name: "Email" }).click();
+  await page.getByRole("button", { name: "Write another text for Email" }).click();
+  await expect(subject).toContainText("what do you think of");
+  await takeTemplate(page, "A label");
+  await expect(body).toContainText("Would you sign it?");
+  await expect(subject).toContainText("a demo from");
 });
 
 test("a typed text for a platform is there again after Back", async ({ page }) => {

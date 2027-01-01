@@ -128,16 +128,6 @@ export function messageParts(text: MessageValues, trackTitle: string): MessagePa
   };
 }
 
-/** The texts offered under "Start from". */
+/** The templates that a new workspace begins with. */
 export const START_KEYS = ["friend", "dj", "label"] as const;
 export type StartKey = (typeof START_KEYS)[number];
-export type StartTexts = Record<StartKey, MessageValues>;
-
-/** The starting text the message still is, word for word; null once it is the artist's own. */
-export function chosenStart(text: MessageValues, starts: StartTexts): StartKey | null {
-  const subject = normalizeLineBreaks(text.subject);
-  const body = normalizeLineBreaks(text.body);
-  return (
-    START_KEYS.find((key) => starts[key].subject === subject && starts[key].body === body) ?? null
-  );
-}

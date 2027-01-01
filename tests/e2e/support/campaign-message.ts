@@ -1,3 +1,4 @@
+import { expect, type Page } from "@playwright/test";
 import { Pool } from "pg";
 import { E2E_DATABASE_URL } from "../config";
 
@@ -21,6 +22,30 @@ async function insert(text: string, values: unknown[]): Promise<string> {
   const [row] = await query<{ id: string }>(`${text} returning id`, values);
   if (!row) throw new Error("insert returned no row");
   return row.id;
+}
+
+/** Two of the templates that an account which signs up begins with; a seeded workspace has none. */
+export async function giveStarterTemplates(workspaceId: string): Promise<void> {
+  await query(
+    `insert into message_template (workspace_id, name, subject, body) values
+       ($1, 'A DJ I don''t know', '{{first_name}}, {{track}} for your sets',
+        E'Hi {{first_name}},\\n\\nI''m {{artist}}, and this is {{track}}:\\n{{listen_link}}'),
+       ($1, 'A label', '{{first_name}}, a demo from {{artist}}',
+        E'Hi {{first_name}},\\n\\nWould you sign it?\\n{{listen_link}}')`,
+    [workspaceId],
+  );
+}
+
+/** Puts a template's text into the message, as far as the page asks nothing first. */
+export async function takeTemplate(page: Page, name: string): Promise<void> {
+  const use = page.getByRole("button", { name: "Use template" });
+  // A choice from before the page's scripts run does nothing.
+  await expect(async () => {
+    await page.getByRole("combobox", { name: "Pick a template" }).selectOption("");
+    await page.getByRole("combobox", { name: "Pick a template" }).selectOption(name);
+    await expect(use).toBeEnabled({ timeout: 1_000 });
+  }).toPass();
+  await use.click();
 }
 
 export interface SeedOptions {

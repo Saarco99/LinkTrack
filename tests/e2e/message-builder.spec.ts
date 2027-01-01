@@ -1,5 +1,12 @@
 import { devices, expect, test, type Locator, type Page } from "@playwright/test";
-import { query, seedCampaign, type Person, type SeedOptions } from "./support/campaign-message";
+import {
+  giveStarterTemplates,
+  query,
+  seedCampaign,
+  takeTemplate,
+  type Person,
+  type SeedOptions,
+} from "./support/campaign-message";
 import { openMessage as openRow } from "./support/campaign-review";
 import { openDisclosure } from "./support/disclosure";
 import { showPreview } from "./support/phone-preview";
@@ -35,11 +42,7 @@ test("an artist writes a message with tags and sees what each person gets", asyn
   ]);
 
   // A new campaign starts from a text that is ready to send.
-  await expect(page.getByRole("button", { name: "A friend" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-  await expect(preview).toContainText("Maya, Night Drive (Extended Mix) before it's out");
+  await expect(preview).toContainText("Maya, what do you think of Night Drive (Extended Mix)?");
   await expect(page.getByText("Has a name, a track and a listening link")).toBeVisible();
 
   // Typed, inserted and typed-as-code fields all become tags.
@@ -50,11 +53,6 @@ test("an artist writes a message with tags and sees what each person gets", asyn
   await page.keyboard.type(", from {{artist}}");
   await expect(subject).toHaveText("For Name, from My name");
   await expect(subject.locator("[data-field]")).toHaveCount(2);
-  // The own words no longer match a starting text.
-  await expect(page.getByRole("button", { name: "A friend" })).toHaveAttribute(
-    "aria-pressed",
-    "false",
-  );
 
   await body.click();
   await selectAll(body);
@@ -387,30 +385,28 @@ test("a track with a SoundCloud link offers it under More", async ({ page }) => 
   await expect(preview).toContainText(/\/l\/•+\/soundcloud/);
 });
 
-test("starting texts fill the message and never replace own words without asking", async ({
+test("a template fills the message and never replaces own words without asking", async ({
   page,
 }) => {
-  const { subject, body, preview } = await openMessage(page, []);
-  const dj = page.getByRole("button", { name: "A DJ I don't know" });
-  const label = page.getByRole("button", { name: "A label" });
+  const { workspaceId, subject, body, preview } = await openMessage(page, []);
+  await giveStarterTemplates(workspaceId);
+  await page.reload();
 
   // Nobody is in the campaign yet: the preview says that it is an example.
   await expect(preview).toContainText("Nobody is in this campaign yet");
   await expect(preview).toContainText("Hi Sam,");
   await expect(page.getByRole("button", { name: "Next: pick people" })).toBeEnabled();
 
-  await dj.click();
-  await expect(dj).toHaveAttribute("aria-pressed", "true");
-  await expect(body).toContainText("I'm My name. Track isn't released yet");
+  await takeTemplate(page, "A DJ I don't know");
+  await expect(body).toContainText("I'm My name, and this is Track");
 
   await subject.fill("My own subject");
-  await label.click();
+  await takeTemplate(page, "A label");
   const dialog = page.getByRole("alertdialog", { name: "Replace your text?" });
   await dialog.getByRole("button", { name: "Keep my text" }).click();
   await expect(subject).toHaveText("My own subject");
-  await label.click();
+  await takeTemplate(page, "A label");
   await dialog.getByRole("button", { name: "Replace my text" }).click();
-  await expect(label).toHaveAttribute("aria-pressed", "true");
   await expect(subject).toHaveText("Name, a demo from My name");
 });
 

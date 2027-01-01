@@ -4,20 +4,29 @@ import messages from "@/i18n/messages/en.json";
 import { campaignLimits } from "@/server/domain/campaigns";
 import { checkDeliverability } from "@/server/domain/deliverability";
 import { parseTemplate } from "@/server/domain/merge-fields";
-import { START_KEYS, messageParts, textOverLimit } from "@/server/domain/message-compose";
-import { presetText, startTexts } from "./start-texts";
+import { messageParts, textOverLimit } from "@/server/domain/message-compose";
+import {
+  messageTemplateNameSchema,
+  messageTemplateSchema,
+} from "@/server/domain/message-templates";
+import { openingStart, presetText, starterTemplates } from "./start-texts";
 
-const starts = startTexts(
-  createTranslator({ locale: "en", messages, namespace: "campaigns.message.starts" }),
-);
+const t = createTranslator({ locale: "en", messages, namespace: "campaigns.message.starts" });
+const templates = starterTemplates(t);
 
 const texts = [
-  ...START_KEYS.map((key) => [key, starts[key]] as const),
-  [
-    "a preset",
-    presetText(createTranslator({ locale: "en", messages, namespace: "campaigns.message" })),
-  ] as const,
+  ...templates.map((template) => [template.name, template] as const),
+  ["a preset", presetText(t)] as const,
 ];
+
+it("a new workspace gets three templates it could have saved itself", () => {
+  expect(templates.map(({ name }) => name)).toEqual(["A friend", "A DJ I don't know", "A label"]);
+  for (const template of templates) {
+    expect(messageTemplateSchema.safeParse(template).success).toBe(true);
+    expect(messageTemplateNameSchema.safeParse(template.name).success).toBe(true);
+  }
+  expect(openingStart(t)).toEqual({ subject: templates[0]?.subject, body: templates[0]?.body });
+});
 
 describe.each(texts)("the starting text for %s", (_key, { subject, body }) => {
   it("has no problems and fits the limits", () => {
@@ -47,7 +56,7 @@ describe.each(texts)("the starting text for %s", (_key, { subject, body }) => {
   });
 
   it("is short and asks for one thing", () => {
-    expect(body.split(/\s+/).length).toBeLessThanOrEqual(45);
+    expect(body.split(/\s+/).length).toBeLessThanOrEqual(25);
     expect((body.match(/\?/g) ?? []).length).toBe(1);
   });
 
