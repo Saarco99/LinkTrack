@@ -42,7 +42,7 @@ export async function saveReleaseDayAction(
   if (!idSchema.safeParse(trackId).success) {
     return { status: "error", values: {}, fieldErrors: {}, formError: "notFound" };
   }
-  const { values, input: sent } = readForm(formData, RELEASE_DAY_FIELDS);
+  const { values, input: sent } = readForm(formData, [...RELEASE_DAY_FIELDS, "tellListeners"]);
   const parsed = releaseDayInputSchema.safeParse(sent);
   if (!parsed.success) return { status: "error", values, fieldErrors: fieldErrorsOf(parsed.error) };
   // The box about listeners of the pool is there only for some tracks.
