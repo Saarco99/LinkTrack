@@ -62,6 +62,7 @@ POOL_MODE=testers
 POOL_TESTERS=wren@example.com,avery@example.com
 ARTIST_PAGES=open
 SENT_TO_YOU=open
+PRIVATE_POOLS=open
 GOOGLE_CLIENT_ID=made-up
 GOOGLE_CLIENT_SECRET=made-up
 GMAIL_CONNECT_ENABLED=true

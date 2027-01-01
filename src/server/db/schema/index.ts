@@ -16,5 +16,6 @@ export * from "./support";
 export * from "./tickets";
 export * from "./soundcloud";
 export * from "./pool";
+export * from "./private-pool";
 export * from "./push";
 export * from "./artist-page";

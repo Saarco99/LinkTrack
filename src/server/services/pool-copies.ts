@@ -6,8 +6,9 @@ import { POOL_KBITS, type StreamEncoder } from "@/server/audio/stream-encoder";
 import { db } from "@/server/db/client";
 import { poolCopy, poolEntry, track, trackAudio } from "@/server/db/schema";
 import { audioFormatOf } from "@/server/domain/audio";
+import { hasPlayableFile } from "@/server/repositories/playable-file";
 import { packedKeyOf, uploadPath } from "@/server/storage/uploads";
-import { copyFits, hasPlayableFile, isIn } from "./pool";
+import { copyFits, isIn } from "./pool";
 import { isMissing, tendPoolFiles, type PoolFileKind, type PoolFileResult } from "./pool-files";
 
 /*

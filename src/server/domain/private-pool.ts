@@ -1,0 +1,68 @@
+import { z } from "zod";
+import type { EffectivePlan } from "./plans";
+
+/**
+ * Private pools (ADR-0012). `off`: none exist for anybody. `testers`: only for
+ * platform admins and the people on the list of testers. `open`: for everybody.
+ */
+export const PRIVATE_POOLS_MODES = ["off", "testers", "open"] as const;
+export type PrivatePoolsMode = (typeof PRIVATE_POOLS_MODES)[number];
+
+/** Who may add tracks to a pool. Whoever made it and the managers always may. */
+export const PRIVATE_POOL_ADDERS = ["everybody", "managers"] as const;
+export type PrivatePoolAdders = (typeof PRIVATE_POOL_ADDERS)[number];
+
+export const PRIVATE_POOL_NAME_MAX = 40;
+export const privatePoolNameSchema = z.string().trim().min(1).max(PRIVATE_POOL_NAME_MAX);
+
+/** An invitation works for this long. */
+export const INVITE_DAYS = 14;
+
+export interface PrivatePoolLimits {
+  pools: number;
+  /** In one pool, with the one who made it. */
+  people: number;
+}
+
+const LIMITS: Record<EffectivePlan, PrivatePoolLimits> = {
+  basic: { pools: 0, people: 0 },
+  personal: { pools: 0, people: 0 },
+  pro: { pools: 1, people: 50 },
+  max: { pools: 5, people: 200 },
+  unlimited: { pools: 5, people: 200 },
+};
+/** What a workspace may make. Being in somebody else's pool is free on every plan. */
+export const privatePoolLimits = (plan: EffectivePlan): PrivatePoolLimits => LIMITS[plan];
+
+export type PrivatePoolRole = "maker" | "manager" | "member";
+
+/** Everything somebody may do in a pool besides hearing it, which all of them may. */
+export interface PrivatePoolRights {
+  addTracks: boolean;
+  /** Any track, not only their own. */
+  takeOutTracks: boolean;
+  /** Invite, and take an invitation back. */
+  invite: boolean;
+  /** Name managers, rename the pool, say who may add, and close it. */
+  run: boolean;
+  /** Whoever made the pool closes it instead. */
+  leave: boolean;
+}
+
+export function privatePoolRights(
+  role: PrivatePoolRole,
+  adders: PrivatePoolAdders,
+): PrivatePoolRights {
+  const manages = role !== "member";
+  return {
+    addTracks: manages || adders === "everybody",
+    takeOutTracks: manages,
+    invite: manages,
+    run: role === "maker",
+    leave: role !== "maker",
+  };
+}
+
+/** Whether one person may take another out of the pool. Leaving is not this. */
+export const mayTakeOut = (role: PrivatePoolRole, other: PrivatePoolRole): boolean =>
+  (role === "maker" && other !== "maker") || (role === "manager" && other === "member");

@@ -6635,7 +6635,8 @@
       "features": {
         "pool": "Track pool",
         "artistPages": "Artist page",
-        "sentToYou": "Sent to you"
+        "sentToYou": "Sent to you",
+        "privatePools": "Private pools"
       },
       "none": "Tick at least one.",
       "add": "Add tester",

@@ -49,8 +49,9 @@ import {
   type WriteProblem,
 } from "@/server/domain/pool-chat";
 import { createContact } from "@/server/repositories/contacts";
+import { ownerShutOutOf } from "@/server/repositories/shut-out";
 import { poolIsThereFor } from "./listeners";
-import { canBeHeard, ownerShutOutOf, titleForListener } from "./pool";
+import { canBeHeard, titleForListener } from "./pool";
 import { lockForListener } from "./pool-results";
 
 /*

@@ -16,9 +16,10 @@ import { AUDIO_CONTENT_TYPES } from "@/server/domain/audio";
 import { agreedToAiRule } from "@/server/domain/pool";
 import { REPORTS_A_DAY, type ReportInput, type ReportReason } from "@/server/domain/pool-reports";
 import { recordAdminAudit } from "@/server/repositories/admin-audit";
+import { hasPlayableFile } from "@/server/repositories/playable-file";
 import { listAlertAdmins } from "@/server/repositories/server-alerts";
 import { counted, unavailableResponse } from "./listening-media";
-import { canBeHeard, hasPlayableFile, stayGoesOn } from "./pool";
+import { canBeHeard, stayGoesOn } from "./pool";
 import type { Person } from "./pool-emails";
 import { audioResponse } from "./track-audio";
 

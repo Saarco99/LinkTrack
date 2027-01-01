@@ -30,8 +30,9 @@ import {
 } from "@/server/domain/pool-news";
 import { getsSecondChance } from "@/server/domain/pool";
 import { CHART_IS_SHOWN } from "@/server/domain/pool-chart";
+import { ownerShutOutOf } from "@/server/repositories/shut-out";
 import { poolIsOff, poolIsThereFor } from "./listeners";
-import { canBeHeard, couldGoInAgain, lastStay, ownerShutOutOf, titleForListener } from "./pool";
+import { canBeHeard, couldGoInAgain, lastStay, titleForListener } from "./pool";
 import { topTenEntries } from "./pool-chart";
 import { unreadMessages, type ChatReader } from "./pool-chats";
 import { noticeStands, storeButtonsOf, type StoreButton } from "./pool-out-now";

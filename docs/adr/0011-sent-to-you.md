@@ -1,6 +1,6 @@
 # ADR-0011: "Sent to you": promos are found by the confirmed email address
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2027-01-01
 - **Deciders:** maintainer (the list, its design, and that it comes with Pro and Max of the person who receives); the rest is a proposal with the pull request
 

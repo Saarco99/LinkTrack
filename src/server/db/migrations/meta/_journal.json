@@ -750,6 +750,13 @@
       "when": 1798825853691,
       "tag": "0106_artist_page_listen",
       "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "7",
+      "when": 1798830285146,
+      "tag": "0107_private_pools",
+      "breakpoints": true
     }
   ]
 }
