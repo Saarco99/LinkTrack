@@ -22,6 +22,8 @@ const FIELDS = [
   "secondGenre",
   "thirdGenre",
   "days",
+  "bpm",
+  "musicalKey",
   "clipStart",
   "messages",
   "downloads",

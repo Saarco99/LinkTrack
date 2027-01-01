@@ -48,10 +48,21 @@ describe("putInPoolSchema", () => {
     expect(putInPoolSchema.parse({ ...sent, secondGenre: "techno", thirdGenre: "house" })).toEqual({
       genres: ["house", "techno"],
       days: 14,
+      bpm: null,
+      musicalKey: null,
       takesMessages: false,
       downloads: "ask",
       downloadFile: "mp3",
     });
+  });
+
+  it("takes a tempo and a key as the track's own page does, and needs neither", () => {
+    expect(putInPoolSchema.parse({ ...sent, bpm: "124", musicalKey: "F# minor" })).toMatchObject({
+      bpm: 124,
+      musicalKey: "F# minor",
+    });
+    // A key nobody knows is still what the artist says about the track.
+    expect(putInPoolSchema.parse({ ...sent, musicalKey: "D dorian" }).musicalKey).toBe("D dorian");
   });
 
   it("takes the start of the short in full seconds, or none", () => {
@@ -70,6 +81,9 @@ describe("putInPoolSchema", () => {
     ["a file there is not", { downloadFile: "stems" }],
     ["a statement nobody made", { rights: undefined }],
     ["the statement of a page from before the rule about AI", { rights: "yes" }],
+    ["a tempo that is none", { bpm: "fast" }],
+    ["a tempo no track has", { bpm: "400" }],
+    ["a key that is a whole sentence", { musicalKey: "A minor, and then C major" }],
     ["a start before the beginning", { clipStart: "-1" }],
     ["half a second", { clipStart: "1.5" }],
     ["no number", { clipStart: "soon" }],

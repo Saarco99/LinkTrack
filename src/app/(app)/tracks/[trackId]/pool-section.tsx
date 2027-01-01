@@ -55,6 +55,8 @@ export async function PoolSection({
     genre: string | null;
     artworkUrl: string | null;
     highlightSeconds: number | null;
+    bpm: number | null;
+    musicalKey: string | null;
   };
   audio: TrackAudioView | null;
   /** Whether the pool is open to this artist. */
@@ -175,6 +177,8 @@ export async function PoolSection({
                   action={putInPoolAction.bind(null, trackId)}
                   suggested={closestGenre(track.genre)}
                   again={again}
+                  bpm={track.bpm}
+                  musicalKey={track.musicalKey}
                   allowed={standing.allowed ?? 1}
                   marksOn={marksOn}
                   short={

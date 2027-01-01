@@ -2971,6 +2971,11 @@
       "thirdGenre": "Third genre (optional)",
       "pickGenre": "Choose one",
       "noGenre": "None",
+      "bpm": "BPM (optional)",
+      "bpmHint": "From 40 to 250.",
+      "key": "Key (optional)",
+      "keyHint": "Like Am, F# minor or 8A.",
+      "keyUnknown": "We do not know this key. Like Am, F# minor or 8A. You can also leave it.",
       "howLong": "How long",
       "days": "{count, plural, one {# day} other {# days}}",
       "short": {

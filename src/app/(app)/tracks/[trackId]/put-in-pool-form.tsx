@@ -2,12 +2,14 @@
 
 import { useServerAction } from "@/components/use-server-action";
 import { useTranslations } from "next-intl";
+import { useState } from "react";
 import { FormError } from "@/components/form-error";
-import { CheckboxField, SelectField } from "@/components/form-field";
+import { CheckboxField, FormField, SelectField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
 import { useErrorText } from "@/components/use-error-text";
 import { useFirstError } from "@/components/use-first-error";
 import { GENRES, type Genre } from "@/server/domain/genres";
+import { keyPlaceOf } from "@/server/domain/musical-key";
 import { DEFAULT_POOL_DAYS, POOL_DAYS, STATEMENT_VERSION } from "@/server/domain/pool";
 import type { SecondChance } from "@/server/services/pool";
 import { DownloadFields } from "./download-fields";
@@ -19,6 +21,8 @@ export function PutInPoolForm({
   action,
   suggested,
   again,
+  bpm,
+  musicalKey,
   allowed,
   short,
   marksOn,
@@ -27,6 +31,9 @@ export function PutInPoolForm({
   suggested: Genre | null;
   /** In again at once after a stay that few people heard: it starts as it was then. */
   again: SecondChance | null;
+  /** What the track has already. */
+  bpm: number | null;
+  musicalKey: string | null;
   /** How many tracks the plan lets in at once. */
   allowed: number;
   /** Null for a track with nothing to choose: too short, or without a waveform. */
@@ -46,10 +53,14 @@ export function PutInPoolForm({
     secondGenre: again?.genres[1] ?? "",
     thirdGenre: again?.genres[2] ?? "",
     days: String(DEFAULT_POOL_DAYS),
+    bpm: bpm?.toString() ?? "",
+    musicalKey: musicalKey ?? "",
     messages: again?.takesMessages === false ? "" : "yes",
     downloads: again?.downloads ?? "ask",
     downloadFile: again?.downloadFile ?? "mp3",
   };
+  const [typedKey, setTypedKey] = useState(musicalKey ?? "");
+  const isUnknownKey = typedKey.trim() !== "" && keyPlaceOf(typedKey) === null;
   const error = (name: string) => errorText(failed?.fieldErrors[name]);
   const options = GENRES.map((genre) => ({ value: genre, label: tGenres(genre) }));
   const select = (id: "mainGenre" | "secondGenre" | "thirdGenre", none: string) => (
@@ -69,6 +80,31 @@ export function PutInPoolForm({
       <div className="grid gap-5 sm:grid-cols-2">
         {select("secondGenre", t("noGenre"))}
         {select("thirdGenre", t("noGenre"))}
+      </div>
+      {/* The page has both fields a second time, in the track's details. */}
+      <div className="grid grid-cols-2 gap-5">
+        <FormField
+          id="pool-bpm"
+          name="bpm"
+          label={t("bpm")}
+          hint={t("bpmHint")}
+          defaultValue={values.bpm}
+          error={error("bpm")}
+          inputMode="numeric"
+          maxLength={20}
+        />
+        <FormField
+          id="pool-key"
+          name="musicalKey"
+          label={t("key")}
+          // A word of help, never a refusal: some music is in no key of the list.
+          hint={t(isUnknownKey ? "keyUnknown" : "keyHint")}
+          defaultValue={values.musicalKey}
+          error={error("musicalKey")}
+          onBlur={(event) => setTypedKey(event.target.value)}
+          autoComplete="off"
+          maxLength={20}
+        />
       </div>
       <fieldset>
         <legend className="text-sm font-medium">{t("howLong")}</legend>
