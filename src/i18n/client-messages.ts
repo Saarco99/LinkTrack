@@ -91,6 +91,7 @@ export const CLIENT_MESSAGES = {
     "admin.plan",
     "admin.plans",
     "admin.pool",
+    "admin.testers",
     "admin.tabs",
     "admin.tickets",
     "admin.user",

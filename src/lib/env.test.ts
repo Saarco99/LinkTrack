@@ -113,10 +113,12 @@ describe("parseEnv", () => {
     expect(parseEnv({ ...testers, ...mailer, ...support }).POOL_MODE).toBe("testers");
   });
 
-  it("keeps the artist pages off until they are turned on, and needs nothing else for them", () => {
-    expect(parseEnv(valid).ARTIST_PAGES).toBe("off");
-    expect(parseEnv({ ...valid, ARTIST_PAGES: "" }).ARTIST_PAGES).toBe("off");
-    expect(parseEnv({ ...valid, ARTIST_PAGES: "admins" }).ARTIST_PAGES).toBe("admins");
+  it("has artist pages for testers until they are opened, and needs nothing else for them", () => {
+    expect(parseEnv(valid).ARTIST_PAGES).toBe("testers");
+    expect(parseEnv({ ...valid, ARTIST_PAGES: "" }).ARTIST_PAGES).toBe("testers");
+    // Its name from before there was a list.
+    expect(parseEnv({ ...valid, ARTIST_PAGES: "admins" }).ARTIST_PAGES).toBe("testers");
+    expect(parseEnv({ ...valid, ARTIST_PAGES: "off" }).ARTIST_PAGES).toBe("off");
     expect(parseEnv({ ...valid, ARTIST_PAGES: "open" }).ARTIST_PAGES).toBe("open");
     expect(() => parseEnv({ ...valid, ARTIST_PAGES: "true" })).toThrow("ARTIST_PAGES");
   });

@@ -5,8 +5,9 @@ import { workspacePlanGrant } from "@/server/db/schema";
 import { createArtistPage, withDatabase } from "./support/artist-page";
 import { signInAsNewMember } from "./support/member";
 
-// The second instance runs with ARTIST_PAGES=admins: the maintainer tries the
-// pages on the live server before artists and search engines see them.
+// The second instance runs with ARTIST_PAGES=testers: admins try the pages on
+// the live server before artists and search engines see them. The people on the
+// list have their own spec, testers.spec.ts.
 
 test("only the page of an admin is there, and no search engine may list it", async ({
   request,

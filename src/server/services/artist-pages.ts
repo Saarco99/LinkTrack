@@ -22,7 +22,7 @@ export interface PublicPage {
   view: ArtistPageView;
   /** The artist's own picture, which `view` has as an address. */
   pictureId: string | null;
-  /** Whether search engines may list it: not while only admins try the pages. */
+  /** Whether search engines may list it: not while only admins and testers have pages. */
   listed: boolean;
 }
 

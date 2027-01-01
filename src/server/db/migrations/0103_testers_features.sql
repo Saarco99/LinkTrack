@@ -1,0 +1,2 @@
+ALTER TYPE "public"."admin_audit_action" ADD VALUE 'pool_tester_changed' BEFORE 'artist_page_taken_down';--> statement-breakpoint
+ALTER TABLE "pool_tester" ADD COLUMN "features" text[] DEFAULT '{"pool"}' NOT NULL;

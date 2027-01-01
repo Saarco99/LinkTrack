@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { idleFormState } from "@/lib/form";
 
-const { requireAdmin, sendPoolEmails, decideAboutMessage, service, testers } = vi.hoisted(() => ({
+const { requireAdmin, sendPoolEmails, decideAboutMessage, service } = vi.hoisted(() => ({
   requireAdmin: vi.fn(),
   sendPoolEmails: vi.fn(),
   decideAboutMessage: vi.fn(),
@@ -12,14 +12,12 @@ const { requireAdmin, sendPoolEmails, decideAboutMessage, service, testers } = v
     blockFromPool: vi.fn(),
     unblockFromPool: vi.fn(),
   },
-  testers: { addPoolTester: vi.fn(), removePoolTester: vi.fn() },
 }));
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 vi.mock("next/server", () => ({ after: (task: () => unknown) => task() }));
 vi.mock("@/server/auth/admin", () => ({ requireAdmin }));
 vi.mock("@/server/services/pool-emails", () => ({ sendPoolEmails }));
 vi.mock("@/server/services/pool-reports", () => service);
-vi.mock("@/server/repositories/pool-testers", () => testers);
 vi.mock("@/server/services/pool-message-reports", () => ({ decideAboutMessage }));
 
 const actions = await import("./actions");
@@ -32,12 +30,6 @@ const track = "Night Drive";
 function withReason(reason: string): FormData {
   const formData = new FormData();
   formData.set("reason", reason);
-  return formData;
-}
-
-function withEmail(email: string): FormData {
-  const formData = new FormData();
-  formData.set("email", email);
   return formData;
 }
 
@@ -57,12 +49,10 @@ it("does nothing for someone who is not an admin", async () => {
     () => actions.unblockFromPoolAction(ID),
     () => actions.deleteMessageAction(ID, idleFormState, form),
     () => actions.keepMessageAction(ID),
-    () => actions.addTesterAction(idleFormState, withEmail("mara@example.com")),
-    () => actions.removeTesterAction(ID),
   ]) {
     await expect(press()).rejects.toThrow("not found");
   }
-  for (const work of Object.values({ ...service, ...testers })) {
+  for (const work of Object.values(service)) {
     expect(work).not.toHaveBeenCalled();
   }
   expect(decideAboutMessage).not.toHaveBeenCalled();
@@ -170,41 +160,5 @@ describe("a reported message", () => {
     decideAboutMessage.mockResolvedValue({ writer: null, reporter: artist });
     await actions.keepMessageAction(ID);
     expect(sendPoolEmails.mock.calls).toEqual([[[artist], { kind: "messageStays" }]]);
-  });
-});
-
-describe("testers", () => {
-  it("are added by address, however it was pasted, and nobody gets an email", async () => {
-    testers.addPoolTester.mockResolvedValue(true);
-    expect(
-      await actions.addTesterAction(idleFormState, withEmail(" Mara Voss <Mara@Example.com> ")),
-    ).toEqual({ status: "saved" });
-    expect(testers.addPoolTester).toHaveBeenCalledWith({
-      email: "mara@example.com",
-      adminUserId: "admin-1",
-    });
-    expect(sendPoolEmails).not.toHaveBeenCalled();
-  });
-
-  it("keeps what was typed when it is no address, or is on the list already", async () => {
-    for (const typed of ["", "mara@example"]) {
-      expect(await actions.addTesterAction(idleFormState, withEmail(typed))).toEqual({
-        status: "error",
-        values: { email: typed },
-        fieldErrors: { email: "invalid" },
-      });
-    }
-    expect(testers.addPoolTester).not.toHaveBeenCalled();
-    testers.addPoolTester.mockResolvedValue(false);
-    expect(
-      await actions.addTesterAction(idleFormState, withEmail("mara@example.com")),
-    ).toMatchObject({ status: "error", fieldErrors: { email: "already" } });
-  });
-
-  it("are taken off by id", async () => {
-    await actions.removeTesterAction("not-an-id");
-    expect(testers.removePoolTester).not.toHaveBeenCalled();
-    await actions.removeTesterAction(ID);
-    expect(testers.removePoolTester).toHaveBeenCalledWith({ id: ID, adminUserId: "admin-1" });
   });
 });

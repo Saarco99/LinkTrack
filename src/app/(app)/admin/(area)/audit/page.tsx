@@ -6,6 +6,7 @@ import { requireAdmin } from "@/server/auth/admin";
 import { LEGAL_PAGE_SLUGS } from "@/server/domain/legal-pages";
 import { planChangeSchema } from "@/server/domain/plan-settings";
 import { PLAN_IDS } from "@/server/domain/plans";
+import { TESTED_FEATURES } from "@/server/domain/testing";
 import { listAuditEvents, type AdminAuditRow } from "@/server/repositories/admin-users";
 import { planNames } from "@/server/services/plan-names";
 import { PlanChanges } from "../plans/plan-changes";
@@ -26,8 +27,9 @@ export default async function AdminAuditPage({ searchParams }: PageProps<"/admin
   const target = z.uuid().safeParse(first(params.target));
   const pageNumber = Number(first(params.page));
   const page = Number.isInteger(pageNumber) && pageNumber > 0 ? Math.min(pageNumber, 10_000) : 1;
-  const [t, legalTitles, names, format, result] = await Promise.all([
+  const [t, tFeatures, legalTitles, names, format, result] = await Promise.all([
     getTranslations("admin.audit"),
+    getTranslations("admin.testers.features"),
     getTranslations("legalPages.titles"),
     planNames(),
     getFormatter(),
@@ -41,6 +43,11 @@ export default async function AdminAuditPage({ searchParams }: PageProps<"/admin
     return search ? `/admin/audit?${search}` : "/admin/audit";
   };
 
+  const triedIn = (features: string): string =>
+    TESTED_FEATURES.filter((feature) => features.split(", ").includes(feature))
+      .map((feature) => tFeatures(feature))
+      .join(", ") || t("triesNothing");
+
   /** What the action was about: a legal page, a plan and the account it went to, or a track. */
   const subjectOf = (row: AdminAuditRow): string => {
     const slug = legalSlugSchema.safeParse(row.targetType === "legal_page" ? row.targetId : null);
@@ -51,6 +58,7 @@ export default async function AdminAuditPage({ searchParams }: PageProps<"/admin
       row.targetEmail,
       row.trackTitle,
       row.pageAddress && `@${row.pageAddress}`,
+      row.features === null ? null : triedIn(row.features),
     ]
       .filter((part) => part !== null)
       .map((part) => ` · ${part}`)

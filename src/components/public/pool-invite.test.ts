@@ -11,8 +11,8 @@ vi.mock("next-intl/server", () => ({
 }));
 
 // Nobody was added in Admin: only the settings count here.
-vi.mock("@/server/repositories/pool-testers", () => ({
-  isPoolTester: () => Promise.resolve(false),
+vi.mock("@/server/repositories/testers", () => ({
+  isTester: () => Promise.resolve(false),
 }));
 
 const signUps = vi.hoisted(() => ({ allowed: true }));

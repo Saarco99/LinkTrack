@@ -39,7 +39,7 @@ const external = process.env.E2E_EXTERNAL_BASE_URL;
 // Connect Gmail on against a fake Google, Connect SoundCloud on against a fake
 // SoundCloud, and without the programs that mark downloads. They run only against the instances this config starts.
 const SECOND_INSTANCE_SPECS =
-  /(?:account-emails|artist-page-admins|billing|catalog|listener-account|listening-look|listening-pro-extras|page-versions|phone-notifications|plans|server-alerts|without-marks|gmail-connect|soundcloud-connect|guide-pictures-second|pool-artist|pool-downloads|pool-feed|pool-full-track|pool-inbox|pool-line|pool-links|pool-live|pool-mine|pool-navigation|pool-offline|pool-out-now|track-pool)\.spec\.ts/;
+  /(?:account-emails|artist-page-admins|billing|catalog|listener-account|listening-look|listening-pro-extras|page-versions|phone-notifications|plans|server-alerts|without-marks|gmail-connect|soundcloud-connect|guide-pictures-second|pool-artist|pool-downloads|pool-feed|pool-full-track|pool-inbox|pool-line|pool-links|pool-live|pool-mine|pool-navigation|pool-offline|pool-out-now|testers|track-pool)\.spec\.ts/;
 
 // Runs only against the personal-copy instance this config starts.
 const PERSONAL_COPY_SPECS = /personal-copy\.spec\.ts/;
@@ -94,8 +94,8 @@ const serverEnv = {
   LAUNCH_VIDEO_PATH: "",
   // And no word about backups, except on the main instance.
   BACKUP_STATUS_FILE: "",
-  // Off is what a server starts with. Open on the main instance, and only for
-  // admins on the second.
+  // Off, except on the main instance, where they are open, and on the second,
+  // where they are for admins and testers, as on a new server.
   ARTIST_PAGES: "off",
 };
 
@@ -147,7 +147,7 @@ export default defineConfig({
                 ALLOW_SIGNUP: "true",
                 PLANS_ENABLED: "true",
                 POOL_MODE: "open",
-                ARTIST_PAGES: "admins",
+                ARTIST_PAGES: "testers",
                 SUPPORT_EMAIL: "support@example.com",
                 POLAR_ACCESS_TOKEN: "e2e-only-polar-key",
                 POLAR_FAKE_URL: E2E_FAKE_POLAR_URL,
