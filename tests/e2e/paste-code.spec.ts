@@ -3,6 +3,7 @@ import * as OTPAuth from "otpauth";
 import { AUTH_COOKIE_PREFIX } from "@/server/auth/constants";
 import { E2E_BASE_URL } from "./config";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
+import { signOut } from "./support/person-menu";
 
 const PASSWORD = "correct horse battery staple";
 const baseURL = process.env.E2E_EXTERNAL_BASE_URL ?? E2E_BASE_URL;
@@ -272,7 +273,7 @@ test.describe("an artist with two-step sign-in", () => {
     await page.getByRole("button", { name: "Turn on two-step sign-in" }).click();
     await expect(page.getByText("Two-step sign-in is on.")).toBeVisible();
 
-    await page.getByRole("button", { name: "Sign out" }).first().click();
+    await signOut(page);
     await expect(page).toHaveURL(/\/sign-in$/);
     await page.getByLabel("Email").fill(email);
     await page.getByLabel("Password").fill(PASSWORD);

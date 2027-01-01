@@ -6,6 +6,7 @@ import {
   DEFAULT_APPEARANCE,
   storedAppearanceSchema,
   type Appearance,
+  type AppTheme,
 } from "@/server/domain/app-theme";
 
 /** How the app looks to this person; the default for an account that never chose. */
@@ -26,4 +27,9 @@ export async function saveAppearance(userId: string, appearance: Appearance): Pr
       pixelFont: appearance.pixelFont,
     })
     .where(eq(user.id, userId));
+}
+
+/** Another theme, with the accent and the font as they are. */
+export async function saveTheme(userId: string, theme: AppTheme): Promise<void> {
+  await db().update(user).set({ appTheme: theme }).where(eq(user.id, userId));
 }

@@ -3,6 +3,7 @@ import { Pool } from "pg";
 import { E2E_DATABASE_URL } from "./config";
 import { emailOf, setPlatformAccess } from "./support/admin";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
+import { signOut } from "./support/person-menu";
 
 test.skip(!canReachDatabase, "needs the e2e database");
 
@@ -110,7 +111,7 @@ test("an open tab goes to the sign-in page when another one signs out", async ({
   await openAdminAsAdmin(page);
   const secondTab = await context.newPage();
   await secondTab.goto("/dashboard");
-  await secondTab.getByRole("button", { name: "Sign out" }).first().click();
+  await signOut(secondTab);
   await expect(secondTab).toHaveURL(/\/sign-in$/);
   await expect(page).toHaveURL(/\/sign-in/);
 });

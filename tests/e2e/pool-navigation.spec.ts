@@ -5,6 +5,7 @@ import { pulseWav } from "./support/audio";
 import { becomeListener } from "./support/listener";
 import { queryMail } from "./support/mail-database";
 import { signInAsNewMember } from "./support/member";
+import { menuButton, openMenu, signOut } from "./support/person-menu";
 import { openFeed, putInFeed } from "./support/pool-feed";
 
 // Runs against the second instance (playwright.config.ts), where the pool is
@@ -148,6 +149,9 @@ test("pictures of both sides, on a phone and on a computer", async () => {
 const top = (page: Page) => page.getByRole("banner");
 const tabBar = (page: Page) => page.locator("[data-tab-bar]").filter({ visible: true });
 const side = (page: Page) => page.getByRole("complementary");
+const items = (menu: Locator) => menu.locator("[role^=menuitem]");
+// Artist pages are only there for admins on this instance.
+const ARTIST_MENU = ["Account", "Light", "Dark", "All themes", "Help", "Sign out"];
 const place = async (part: Locator) => {
   await expect(part).toBeVisible();
   const { x, y, width, height } = (await part.boundingBox())!;
@@ -161,9 +165,7 @@ async function barsOnPhone(page: Page, way: string) {
     top: await place(bar),
     logo: await place(bar.getByRole("link").first()),
     way: await place(bar.getByRole("link", { name: way })),
-    help: await place(bar.getByRole("link", { name: "Help" })),
-    person: await place(bar.getByRole("link", { name: "Nova Lights" })),
-    signOut: await place(bar.getByRole("button", { name: "Sign out" })),
+    person: await place(menuButton(page)),
     tabs: await place(tabBar(page)),
     tab: (await place(tabBar(page).getByRole("link").first())).slice(3),
   };
@@ -176,8 +178,7 @@ async function barsOnComputer(page: Page, way: string) {
     first: await place(bar.getByRole("navigation").getByRole("link").first()),
     way: await place(bar.getByRole("link", { name: way })),
     help: await place(bar.getByRole("link", { name: "Help" })),
-    person: await place(bar.getByRole("link", { name: "Nova Lights" })),
-    signOut: await place(bar.getByRole("button", { name: "Sign out" })),
+    person: await place(menuButton(page)),
   };
 }
 
@@ -219,6 +220,34 @@ test("no bar moves or changes its height between the artist app and the pool", a
   expect(await barsOnComputer(computer, "Pool")).toEqual(before);
 });
 
+test("an artist has the same menu on both sides, and a listener can pick light or dark", async () => {
+  await openFeed(phone);
+  const menu = await openMenu(phone);
+  await shot(phone, "2-pool-menu-phone");
+  await expect(items(menu)).toHaveText(ARTIST_MENU);
+  await menu.getByRole("menuitem", { name: "Help" }).tap();
+  await expect(phone).toHaveURL(/\/help\?from=%2Fpool$/);
+  await openFeed(computer);
+  await openMenu(computer);
+  await shot(computer, "2-pool-menu-computer");
+  await computer.keyboard.press("Escape");
+
+  await openFeed(onlyListener);
+  const scheme = () =>
+    onlyListener.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
+  expect(await scheme()).toBe("dark");
+  const theirs = await openMenu(onlyListener);
+  await theirs.getByRole("menuitemradio", { name: "Light" }).tap();
+  await expect.poll(scheme).toBe("light");
+  await shot(onlyListener, "7-only-listener-light-phone");
+  await openFeed(onlyListener);
+  expect(await scheme()).toBe("light");
+  await openMenu(onlyListener);
+  await theirs.getByRole("menuitemradio", { name: "Dark" }).tap();
+  await expect.poll(scheme).toBe("dark");
+  await onlyListener.keyboard.press("Escape");
+});
+
 test("the feed fills what the bars leave", async () => {
   for (const size of [PHONE, SMALL_PHONE, { width: 667, height: 375 }]) {
     await phone.setViewportSize(size);
@@ -255,10 +284,12 @@ test("who has no artist side sees no way to one, and an artist who never listene
     /^You/,
   ]);
   await expect(top(onlyListener).getByRole("link", { name: "My music" })).toHaveCount(0);
-  await expect(top(onlyListener).getByRole("link", { name: "Help" })).toHaveCount(0);
-  await expect(top(onlyListener).getByRole("button", { name: "Sign out" })).toBeVisible();
-  await top(onlyListener).getByRole("link", { name: "Mara Voss" }).click();
+  const menu = await openMenu(onlyListener);
+  await shot(onlyListener, "7-only-listener-menu-phone");
+  await expect(items(menu)).toHaveText(["Listener settings", "Light", "Dark", "Sign out"]);
+  await menu.getByRole("menuitem", { name: "Listener settings" }).click();
   await expect(onlyListener).toHaveURL(/\/pool\/settings$/);
+  await expect(menu).toHaveCount(0);
   await onlyListener.setViewportSize(COMPUTER);
   await expect(side(onlyListener).getByRole("link", { name: "My music" })).toHaveCount(0);
   await expect(side(onlyListener).getByText("Mara Voss")).toBeVisible();
@@ -269,6 +300,9 @@ test("who has no artist side sees no way to one, and an artist who never listene
   await expect(tabBar(onlyArtist).getByRole("link")).toHaveAccessibleName(/1 new/);
   await top(onlyArtist).getByRole("link").first().click();
   await expect(onlyArtist).toHaveURL(/\/pool\/inbox$/);
+  await openMenu(onlyArtist);
+  await expect(items(onlyArtist.getByRole("menu"))).toHaveText(ARTIST_MENU);
+  await onlyArtist.keyboard.press("Escape");
   await top(onlyArtist).getByRole("link", { name: "My music" }).click();
   await expect(onlyArtist).toHaveURL(/\/dashboard$/);
 });
@@ -355,7 +389,7 @@ test("the keyboard goes through the bars in their order", async () => {
   await computer.goto("/pool/mine");
   await side(computer).getByRole("link").first().focus();
   const seen: string[] = [];
-  for (let step = 0; step < 8; step += 1) {
+  for (let step = 0; step < 7; step += 1) {
     await computer.keyboard.press("Tab");
     seen.push(
       await computer.evaluate(() => {
@@ -364,13 +398,7 @@ test("the keyboard goes through the bars in their order", async () => {
       }),
     );
   }
-  expect(seen).toEqual([
-    ...PLACES,
-    "My music",
-    "Help",
-    expect.stringContaining("Nova Lights"),
-    "Sign out",
-  ]);
+  expect(seen).toEqual([...PLACES, "My music", "Help", "Menu for Nova Lights"]);
   await side(computer).getByRole("link", { name: "Pool" }).focus();
   await computer.keyboard.press("Enter");
   await expect(computer.getByRole("feed")).toBeFocused();
@@ -408,10 +436,12 @@ test("signing out in the pool asks about what is not sent or still uploading", a
   await computer.getByRole("link", { name: "You", exact: true }).filter({ visible: true }).click();
   await expect(computer).toHaveURL(/\/pool\/settings$/);
 
-  const signOut = side(computer).getByRole("button", { name: "Sign out" });
-  await signOut.click();
+  await signOut(computer);
   await shot(computer, "10-sign-out-asks");
-  await question("Sign out without sending?").getByRole("button", { name: "Stay here" }).click();
+  const stay = question("Sign out without sending?").getByRole("button", { name: "Stay here" });
+  await expect(computer.getByRole("menu")).toHaveCount(0);
+  await expect(stay).toBeFocused();
+  await stay.click();
   await expect(computer.getByRole("alertdialog")).toHaveCount(0);
   // The button on the page itself asks as well.
   await computer.getByRole("main").getByRole("button", { name: "Sign out", exact: true }).click();
@@ -427,7 +457,7 @@ test("signing out in the pool asks about what is not sent or still uploading", a
     .click();
   await expect(computer.getByLabel("Message to Mara Voss")).toHaveValue("Not yet, but");
   await computer.getByLabel("Message to Mara Voss").fill("");
-  await signOut.click();
+  await signOut(computer);
   await question("Stop the upload?").getByRole("button", { name: "Stop and sign out" }).click();
   await expect(computer).toHaveURL(/\/sign-in$/);
 });

@@ -7,7 +7,8 @@ import { useEffect } from "react";
 import "@/components/add-to-home/home-screen-store";
 import { useOptionalAppPlayer } from "@/components/audio/player-context";
 import { NavBars, SidebarPlaces, type NavPlace } from "@/components/nav/nav-bars";
-import { useHelpHref, useIsActive } from "@/components/nav/use-place";
+import { useArtistPlaces } from "@/components/nav/use-artist-places";
+import { useIsActive } from "@/components/nav/use-place";
 import { PixelIcon, type PixelIconName } from "@/components/pixel/icons";
 import { InboxBadge } from "@/components/pool/inbox-badge";
 import { UploadWidget } from "@/components/uploads/upload-widget";
@@ -28,8 +29,7 @@ type NavKey =
   | "email"
   | "security"
   | "plan"
-  | "admin"
-  | "help";
+  | "admin";
 
 const MAIN: { key: NavKey; href: string; icon: PixelIconName }[] = [
   { key: "dashboard", href: "/dashboard", icon: "home" },
@@ -52,7 +52,7 @@ const LEAKS = { key: "leaks", href: "/leaks", icon: "search" } as const satisfie
   href: string;
   icon: PixelIconName;
 };
-// Shown only to accounts the track pool is there for, next to Help on every screen (ADR-0008).
+// Shown only to accounts the track pool is there for, in one spot on every screen (ADR-0008).
 const POOL = { key: "pool", href: "/pool", icon: "headphones" } as const satisfies {
   key: NavKey;
   href: string;
@@ -76,7 +76,6 @@ const ADMIN = { key: "admin", href: "/admin", icon: "shield" } as const satisfie
   href: string;
   icon: PixelIconName;
 };
-const HELP = { key: "help", href: "/help", icon: "help" } as const satisfies (typeof MAIN)[number];
 
 const TABS: { key: NavKey | "settings"; href: string; icon: PixelIconName }[] = [
   ...MAIN,
@@ -116,7 +115,7 @@ export function AppNav({
     ...(showPlan ? [PLAN] : []),
     ...(showAdmin ? [ADMIN] : []),
   ];
-  const helpHref = useHelpHref();
+  const places = useArtistPlaces(showArtistPage);
   const player = useOptionalAppPlayer();
   const setArtistName = player?.setArtistName;
   useEffect(() => setArtistName?.(userName), [setArtistName, userName]);
@@ -133,7 +132,7 @@ export function AppNav({
         userId={userId}
         label={t("label")}
         home="/dashboard"
-        person={{ name: userName, pictureId, href: "/settings/profile" }}
+        person={{ name: userName, pictureId, places }}
         sidebar={
           <>
             <SidebarPlaces places={[...MAIN, ...(showLeaks ? [LEAKS] : [])].map(placeOf)} />
@@ -145,10 +144,7 @@ export function AppNav({
             </div>
           </>
         }
-        beside={[
-          ...(showPool ? [{ ...placeOf(POOL), news: <InboxBadge /> }] : []),
-          { ...placeOf(HELP), href: helpHref },
-        ]}
+        way={showPool ? { ...placeOf(POOL), news: <InboxBadge /> } : undefined}
         tabs={TABS.map(({ key, href, icon }) => {
           const here = key === "settings" ? inSettings : isActive(href);
           return {

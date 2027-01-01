@@ -3,7 +3,8 @@
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { NavBars, SidebarPlaces, type NavPlace } from "@/components/nav/nav-bars";
-import { useHelpHref, useIsActive } from "@/components/nav/use-place";
+import { useArtistPlaces } from "@/components/nav/use-artist-places";
+import { useIsActive } from "@/components/nav/use-place";
 import type { PixelIconName } from "@/components/pixel/icons";
 import { InboxBadge } from "@/components/pool/inbox-badge";
 import type { InboxCount } from "@/server/services/pool-news";
@@ -22,6 +23,7 @@ export function PoolNav({
   count,
   isArtist,
   isListener,
+  hasArtistPage,
 }: {
   userId: string;
   name: string;
@@ -30,12 +32,12 @@ export function PoolNav({
   isArtist: boolean;
   /** Without a listener side, an artist has only the inbox here. */
   isListener: boolean;
+  hasArtistPage: boolean;
 }) {
   const t = useTranslations("pool.nav");
-  const tNav = useTranslations("nav");
   const pathname = usePathname();
   const isActive = useIsActive();
-  const helpHref = useHelpHref();
+  const artistPlaces = useArtistPlaces(hasArtistPage);
   const places = (isListener ? PLACES : [INBOX]).map(({ key, href, icon }): NavPlace => {
     const isHere = key === "feed" ? pathname === href : isActive(href);
     return {
@@ -51,17 +53,16 @@ export function PoolNav({
       userId={userId}
       label={t("label")}
       home={isListener ? FEED.href : INBOX.href}
-      person={{ name, pictureId, href: isListener ? YOU.href : "/settings/profile" }}
+      person={{
+        name,
+        pictureId,
+        // An artist has the same menu on both sides, and their listener settings under You.
+        places: isArtist
+          ? artistPlaces
+          : { own: [{ href: YOU.href, icon: YOU.icon, label: t("settings") }] },
+      }}
       sidebar={<SidebarPlaces places={places} />}
-      // Help is a page of the artist app, so a listener alone has none to open.
-      beside={
-        isArtist
-          ? [
-              { href: "/dashboard", icon: "disc", label: t("artist") },
-              { href: helpHref, icon: "help", label: tNav("help") },
-            ]
-          : []
-      }
+      way={isArtist ? { href: "/dashboard", icon: "disc", label: t("artist") } : undefined}
       tabs={places}
     />
   );

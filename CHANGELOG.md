@@ -16,6 +16,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- **One menu behind your picture.** On a phone, the top bar had small icons close together, and Sign out was easy to press by mistake. Now your picture is the last thing in the bar, and a press on it opens a menu: your account, your artist page if you have one, light or dark, all themes, Help and Sign out. On a computer, your name at the end of the menu opens the same one. Light and dark change LinkTrack at once, and your accent colour stays.
 - **Help stands at the end of the menu.** On a computer, it is now always right above your name, on every page.
 - **Today on Home.** Under Showing you can pick Today, with the full date. It counts from midnight on your own clock, so this morning is in it, and the next day it starts again at zero. It takes the place of the button “Start from today”. If you had pressed that button, your start stays in the list as “Since” with its date, and counts from the beginning of that day.
 - **Sample data that sounds like real promos.** The sample track, people and comments, the previews and the pictures in the guide have new made-up names.

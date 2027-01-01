@@ -6,6 +6,7 @@ import { E2E_DATABASE_URL } from "./config";
 import { seedListenLink } from "./support/listening";
 import { hidePreview, showPreview } from "./support/phone-preview";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
+import { signOut } from "./support/person-menu";
 
 test.skip(!canReachDatabase, "the recipient-page check sets a theme in the e2e database");
 
@@ -190,7 +191,7 @@ test("signing in brings the account's theme and signing out takes it away, with 
     .poll(() => shownTheme(page))
     .toEqual({ theme: "midnight", background: background("midnight") });
 
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await signOut(page);
   await expect(page).toHaveURL(/\/sign-in$/);
   await expect
     .poll(() => shownTheme(page))

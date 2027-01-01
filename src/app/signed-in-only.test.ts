@@ -14,7 +14,7 @@ const ASKS = /\b(?:requireMember|findMember|requireAdmin)\(/;
 const ASKS_LISTENER = /\b(?:requireListener|findListener|findPoolListener)\(/;
 /** The inbox, and the file with what is in it, are also there for an artist without a listener side (ADR-0008). */
 const ASKS_INBOX = /\b(?:requireInbox|findInbox)\(/;
-/** Both an artist and a listener have notifications, and each sees their own kinds (ADR-0009). */
+/** Both an artist and a listener have notifications (ADR-0009) and a theme. */
 const ASKS_ACCOUNT = /\bfindAccount\(/;
 const isInbox = (file: string) => /^pool\/(?:inbox|my-data)\//.test(file);
 const asksOf = (file: string) =>
@@ -22,7 +22,7 @@ const asksOf = (file: string) =>
     ? ASKS_INBOX
     : file.startsWith("pool/")
       ? ASKS_LISTENER
-      : file.startsWith("notifications/")
+      : /^(?:notifications|theme\.css)\//.test(file)
         ? ASKS_ACCOUNT
         : ASKS;
 
@@ -37,7 +37,7 @@ const PUBLIC = [
   /^artist-page\//, // a page that an artist turned on for everybody (services/artist-pages.ts)
   /^artist-(?:background|logo|picture)\//, // pictures on listening pages
   /^notifications\/browser\//, // the secret address of a browser: it only keeps or ends its own notifications
-  /^(?:icons\/maskable|launch\/video|theme\.css)\//, // the look of the app
+  /^(?:icons\/maskable|launch\/video|theme\.css)\/route\.tsx?$/, // the look of the app
 ];
 
 /** Pages with fixed help texts only. The menu in the layout still sends the account away. */

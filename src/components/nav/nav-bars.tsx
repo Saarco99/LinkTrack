@@ -1,14 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
-import { ArtistAvatar } from "@/components/artist-avatar";
 import { useSignOut } from "@/components/auth/sign-out";
 import { useOneAccount } from "@/components/auth/use-one-account";
 import { Logo } from "@/components/brand/logo";
 import { PixelIcon, type PixelIconName } from "@/components/pixel/icons";
 import { cn } from "@/lib/utils";
+import { PersonMenu, type PersonPlaces } from "./person-menu";
+import { useQuickTheme } from "./use-quick-theme";
 
 export interface NavPlace {
   href: string;
@@ -21,7 +21,10 @@ export interface NavPlace {
 }
 
 const FOCUS = "focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none";
-const ICON_LINK = cn("relative grid size-10 place-items-center hover:text-foreground", FOCUS);
+const BAR_BUTTON = cn(
+  "relative grid size-10 place-items-center hover:text-foreground pointer-coarse:size-11",
+  FOCUS,
+);
 const SIDEBAR = "border-e border-sidebar-border bg-sidebar px-3 py-5";
 const PHONE_LOGO = "gap-1.5 min-[22.5rem]:gap-2.5";
 const TOP_BAR = "h-(--top-bar) border-b border-sidebar-border";
@@ -126,7 +129,7 @@ export function NavBars({
   home,
   person,
   sidebar,
-  beside,
+  way,
   tabs,
   children,
 }: {
@@ -135,33 +138,19 @@ export function NavBars({
   label: string;
   /** Where the logo leads. */
   home: string;
-  person: { name: string; pictureId: string | null; href: string };
+  person: { name: string; pictureId: string | null; places: PersonPlaces };
   sidebar: ReactNode;
-  /** The ways out of these places: last in the sidebar, and icons in the top bar. */
-  beside: NavPlace[];
+  /** The way to the other side: the pool, or back to the artist app. */
+  way?: NavPlace | undefined;
   tabs: NavPlace[];
   /** Between the top bar and the page, on a phone. */
   children?: ReactNode;
 }) {
-  const t = useTranslations("nav");
   useOneAccount(userId);
   const { signOut, pending, question } = useSignOut();
-  const signOutButton = (className: string) => (
-    <button
-      type="button"
-      onClick={signOut}
-      disabled={pending}
-      aria-label={t("signOut")}
-      title={t("signOut")}
-      className={cn(
-        "grid place-items-center text-muted-foreground hover:text-foreground disabled:opacity-50",
-        FOCUS,
-        className,
-      )}
-    >
-      <PixelIcon name="logout" />
-    </button>
-  );
+  const { theme, stylesheet } = useQuickTheme();
+  const menu = { ...person, theme, onSignOut: signOut, isSigningOut: pending };
+  const ways = [...(way ? [way] : []), ...(person.places.help ? [person.places.help] : [])];
 
   return (
     <>
@@ -180,17 +169,17 @@ export function NavBars({
         >
           {sidebar}
           {/* At the end of every sidebar, so the way to the other side stays in one spot. */}
-          <SidebarPlaces places={beside} className="mt-auto" />
+          <SidebarPlaces places={ways} className="mt-auto" />
         </nav>
-        <div className="flex items-center gap-2 border-t border-sidebar-border px-3 pt-4">
-          <Link
-            href={person.href}
-            className={cn("flex min-w-0 flex-1 items-center gap-2 rounded-lg", FOCUS)}
-          >
-            <ArtistAvatar name={person.name} pictureId={person.pictureId} size="sm" />
-            <span className="min-w-0 flex-1 truncate text-sm">{person.name}</span>
-          </Link>
-          {signOutButton("size-8 rounded-lg hover:bg-sidebar-accent")}
+        <div className="border-t border-sidebar-border pt-3">
+          <PersonMenu
+            {...menu}
+            inSidebar
+            className={cn(
+              "flex w-full items-center gap-2 rounded-lg px-3 py-1.5 hover:bg-sidebar-accent data-popup-open:bg-sidebar-accent pointer-coarse:min-h-11",
+              FOCUS,
+            )}
+          />
         </div>
       </aside>
 
@@ -199,25 +188,20 @@ export function NavBars({
           <Link href={home} className={cn("tap-room", FOCUS)}>
             <Logo className={PHONE_LOGO} />
           </Link>
-          {/* Four of them next to the logo have to fit on a small phone. */}
-          <div className="flex items-center min-[22.5rem]:gap-1 pointer-coarse:*:h-11 pointer-coarse:min-[22.5rem]:*:w-11">
-            {beside.map((place) => (
+          <div className="flex items-center gap-2">
+            {way ? (
               <Link
-                key={place.icon}
-                href={place.href}
-                title={place.label}
-                aria-current={place.current}
-                className={cn(ICON_LINK, place.current ? "text-primary" : "text-muted-foreground")}
+                href={way.href}
+                title={way.label}
+                aria-current={way.current}
+                className={cn(BAR_BUTTON, way.current ? "text-primary" : "text-muted-foreground")}
               >
-                <PixelIcon name={place.icon} />
-                <span className="sr-only">{place.label}</span>
-                {place.news ? <span className="absolute end-0 top-0">{place.news}</span> : null}
+                <PixelIcon name={way.icon} />
+                <span className="sr-only">{way.label}</span>
+                {way.news ? <span className="absolute end-0 top-0">{way.news}</span> : null}
               </Link>
-            ))}
-            <Link href={person.href} title={person.name} className={ICON_LINK}>
-              <ArtistAvatar name={person.name} pictureId={person.pictureId} size="sm" />
-            </Link>
-            {signOutButton("size-10")}
+            ) : null}
+            <PersonMenu {...menu} className={BAR_BUTTON} />
           </div>
         </div>
       </header>
@@ -240,6 +224,7 @@ export function NavBars({
       </nav>
 
       {question}
+      {stylesheet}
     </>
   );
 }

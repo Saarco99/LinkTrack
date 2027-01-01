@@ -581,7 +581,8 @@
           "Open Account, then Profile.",
           "Fill in your artist name, a short bio and a signature. The bio shows on listening pages, and the signature can go at the end of your messages.",
           "Add your links: SoundCloud, Instagram, Spotify, Beatport, Bandcamp and your website. They show on every listening page.",
-          "Press Add a photo to add a profile picture. Drag the photo and zoom to choose what shows, then press Save picture. A square photo works best."
+          "Press Add a photo to add a profile picture. Drag the photo and zoom to choose what shows, then press Save picture. A square photo works best.",
+          "Your picture also opens a short menu: your account, a light or a dark app, Help and Sign out. On a phone it is at the top of every page. On a computer, press your name at the end of the menu."
         ]
       },
       "look": {
@@ -1423,6 +1424,12 @@
     "settings": "Account",
     "admin": "Admin",
     "help": "Help",
+    "menuOf": "Menu for {name}",
+    "myPage": "My page",
+    "theme": "Theme",
+    "light": "Light",
+    "dark": "Dark",
+    "allThemes": "All themes",
     "unsent": {
       "title": "Sign out without sending?",
       "text": "You typed a message in a chat and did not send it. If you sign out now, it is lost.",
@@ -2028,7 +2035,8 @@
       "inbox": "Inbox",
       "mine": "My tracks",
       "feed": "Pool",
-      "you": "You"
+      "you": "You",
+      "settings": "Listener settings"
     },
     "invite": {
       "title": "Here to listen?",
