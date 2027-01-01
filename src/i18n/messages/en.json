@@ -531,7 +531,7 @@
           "On the home page, press Create a free account. Enter your name, your email address and a password of at least 12 characters, then press Create account.",
           "If LinkTrack sends you an email to confirm your address, open it and press the link.",
           "If the sign-up page shows Continue with Google, you can use your Google account instead.",
-          "For extra safety, open Account, then Security, and turn on two-step sign-in. You then enter a code from an authenticator app on your phone each time you sign in. Keep the backup codes somewhere safe.",
+          "For extra safety, open Account, then Security, and turn on two-step sign-in. You then enter a code from an authenticator app on your phone each time you sign in. On an iPhone, press Set it up on this phone: it then offers the code above the keyboard. With another app, copy the code there and press Paste code. Keep the backup codes somewhere safe.",
           "After you sign in, Home shows a short checklist called Send your first track, with a button for the next step."
         ]
       },
@@ -1318,7 +1318,14 @@
       "submit": "Verify",
       "pending": "Verifying…",
       "useBackupCode": "Use a backup code instead",
-      "useAuthenticator": "Use your authenticator app instead"
+      "useAuthenticator": "Use your authenticator app instead",
+      "startAgain": "Go back to sign-in"
+    },
+    "code": {
+      "paste": "Paste code",
+      "sixDigits": "Six digits",
+      "noCode": "There is no code in what you copied.",
+      "notAllowed": "LinkTrack was not allowed to read what you copied. Paste or type the code in the field."
     },
     "errors": {
       "signupClosed": "Sign-up is closed on this site. Ask the person who runs it for access.",
@@ -1952,6 +1959,9 @@
       "starting": "Preparing…",
       "scan": "Scan this QR code with your authenticator app, or enter the setup key by hand.",
       "qrAlt": "QR code for your authenticator app",
+      "onThisPhone": "Set it up on this phone",
+      "onThisIphoneHint": "Your iPhone or iPad then offers the code above the keyboard each time you sign in.",
+      "onThisPhoneHint": "Opens your app for sign-in codes.",
       "setupKey": "Setup key",
       "backupCodesHeading": "Backup codes",
       "backupCodesHint": "Store these somewhere safe. Each one signs you in once if you lose your phone.",

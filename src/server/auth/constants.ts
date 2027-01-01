@@ -1,5 +1,11 @@
 // Kept apart from auth.ts so the proxy can import it without the server auth stack.
 export const AUTH_COOKIE_PREFIX = "linktrack";
+/**
+ * Set by Better Auth for ten minutes, between the password and the code of a
+ * two-step sign-in. Anybody can send one: it says where to lead a visitor,
+ * never who they are.
+ */
+export const TWO_FACTOR_COOKIE = { cookiePrefix: AUTH_COOKIE_PREFIX, cookieName: "two_factor" };
 export const SIGNUP_CLOSED_CODE = "SIGNUP_CLOSED";
 /** A copy without a licence that already has its one account (ADR 0005). */
 export const PERSONAL_COPY_CODE = "PERSONAL_COPY";

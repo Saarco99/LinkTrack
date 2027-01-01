@@ -33,20 +33,26 @@ export async function signInAsNewMember(
     emailVerified?: boolean;
     name?: string;
   } = {},
-): Promise<{ workspaceId: string; userId: string }> {
-  const pool = new Pool({
-    connectionString: options.secondInstance ? E2E_MAIL_DATABASE_URL : E2E_DATABASE_URL,
-    max: 2,
-  });
-  let member: { userId: string; workspaceId: string };
-  try {
-    member = await insertMember(
+): Promise<{ workspaceId: string; userId: string; email: string }> {
+  const member = await withPool(options, (pool) =>
+    insertMember(
       pool,
       options.ownWorkspace ?? false,
       options.emailVerified ?? false,
       options.name ?? "Robin Example",
-    );
-    const { userId } = member;
+    ),
+  );
+  await signInAs(page, member.userId, options);
+  return member;
+}
+
+/** Signs in an account that is in the database already, such as the owner of a made-up page. */
+export async function signInAs(
+  page: Page,
+  userId: string,
+  options: { secondInstance?: boolean } = {},
+): Promise<void> {
+  const cookies = await withPool(options, async (pool) => {
     const auth = betterAuth({
       baseURL: options.secondInstance
         ? E2E_MAIL_BASE_URL
@@ -61,14 +67,26 @@ export async function signInAsNewMember(
       plugins: [testUtils()],
     });
     const { test } = await auth.$context;
-    await page.context().addCookies(await test.getCookies({ userId }));
+    return test.getCookies({ userId });
+  });
+  await page.context().addCookies(cookies);
+  await page.goto("/dashboard");
+  await expect(page).toHaveURL(/\/dashboard$/);
+}
+
+async function withPool<T>(
+  options: { secondInstance?: boolean },
+  work: (pool: Pool) => Promise<T>,
+): Promise<T> {
+  const pool = new Pool({
+    connectionString: options.secondInstance ? E2E_MAIL_DATABASE_URL : E2E_DATABASE_URL,
+    max: 2,
+  });
+  try {
+    return await work(pool);
   } finally {
     await pool.end();
   }
-
-  await page.goto("/dashboard");
-  await expect(page).toHaveURL(/\/dashboard$/);
-  return { workspaceId: member.workspaceId, userId: member.userId };
 }
 
 /**
@@ -81,7 +99,8 @@ async function insertMember(
   ownWorkspace: boolean,
   emailVerified: boolean,
   name: string,
-): Promise<{ userId: string; workspaceId: string }> {
+): Promise<{ userId: string; workspaceId: string; email: string }> {
+  const email = `member-${randomUUID()}@example.com`;
   const client = await pool.connect();
   try {
     await client.query("begin");
@@ -99,7 +118,7 @@ async function insertMember(
     }
     const user = await client.query<{ id: string }>(
       `insert into "user" (name, email, email_verified) values ($1, $2, $3) returning id`,
-      [name, `member-${randomUUID()}@example.com`, emailVerified],
+      [name, email, emailVerified],
     );
     const userId = user.rows[0]?.id;
     if (!userId || !workspaceId) throw new Error("could not create the e2e member");
@@ -108,7 +127,7 @@ async function insertMember(
       [workspaceId, userId, role],
     );
     await client.query("commit");
-    return { userId, workspaceId };
+    return { userId, workspaceId, email };
   } catch (error) {
     await client.query("rollback");
     throw error;

@@ -50,6 +50,7 @@ export const CLIENT_MESSAGES = {
   /** The listener side, `/pool`. */
   pool: [
     "addToHome",
+    "auth.code",
     "auth.errors",
     "auth.fields",
     "auth.resetPassword",
@@ -94,6 +95,7 @@ export const CLIENT_MESSAGES = {
     "admin.user",
     "appearance",
     "artistPage",
+    "auth.code",
     "auth.errors",
     "auth.fields",
     "auth.resetPassword",
