@@ -1,8 +1,7 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { serverAnswers } from "@/lib/reach-server";
+import { useRefresh } from "@/components/use-refresh";
 
 /** The pace once a wait turns out to be long: sending can take hours. */
 const SLOW_MS = 30_000;
@@ -36,31 +35,27 @@ export function AutoRefresh({
   slowAfterMs?: number;
   stopAfterMs?: number;
 }) {
-  const router = useRouter();
+  const refresh = useRefresh();
   useEffect(() => {
     if (!active) return;
     const startedAt = Date.now();
     let askedAt = startedAt;
-    let isOver = false;
-    const ask = async () => {
+    const ask = () => {
       const now = Date.now();
       if (stopAfterMs !== undefined && now - startedAt >= stopAfterMs) return stop();
       if (document.visibilityState !== "visible") return;
       const age = { waitingMs: now - startedAt, askedMs: now - askedAt };
       if (!isRefreshDue(age, { intervalMs, slowAfterMs })) return;
       askedAt = now;
-      // Without a connection, Next.js would leave the page for the browser's own error page.
-      if ((await serverAnswers()) && !isOver) router.refresh();
+      void refresh();
     };
-    const askNow = () => void ask();
-    const timer = window.setInterval(askNow, intervalMs);
-    document.addEventListener("visibilitychange", askNow);
+    const timer = window.setInterval(ask, intervalMs);
+    document.addEventListener("visibilitychange", ask);
     const stop = () => {
-      isOver = true;
       window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", askNow);
+      document.removeEventListener("visibilitychange", ask);
     };
     return stop;
-  }, [active, intervalMs, slowAfterMs, stopAfterMs, router]);
+  }, [active, intervalMs, slowAfterMs, stopAfterMs, refresh]);
   return null;
 }

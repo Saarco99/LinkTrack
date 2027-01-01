@@ -107,6 +107,45 @@ test("Like, “I'd play it” and a double tap are undone and say so, and the so
   expect(await reactions()).toEqual([{ liked: true, wouldPlay: false }]);
 });
 
+test("the sound comes back with the connection, and the word about the press stays", async () => {
+  const titles = ["Glasshouse", "Low Tide"];
+  let lowTide = "";
+  for (const [index, title] of titles.entries()) {
+    const { entryId } = await putInFeed(workspaceId, {
+      title,
+      artist: "Avery Bloom",
+      hoursAgo: index + 2,
+      seconds: 90,
+    });
+    lowTide = entryId;
+  }
+  await openFeed(page);
+  await inFeed(page, "Night Drive").getByText("Tap to listen").click();
+  await expectSound(page, nightDrive);
+  await page.context().setOffline(true);
+  for (const title of titles) {
+    await page.keyboard.press("ArrowDown");
+    await expect(inFeed(page, title)).toBeVisible();
+    await page.waitForTimeout(300);
+  }
+  const track = inFeed(page, "Low Tide");
+  const like = track.getByRole("button", { name: /Like$/ });
+  const noSound = track.getByText("This track did not load. Press Play to try again.");
+  await expect(noSound).toBeVisible();
+  await like.click();
+  await expect(track.getByText(FAILED)).toBeVisible();
+
+  await page.context().setOffline(false);
+  await expectSound(page, lowTide);
+  await expect(track.getByText(FAILED)).toBeVisible();
+  await expect(like).toHaveAttribute("aria-pressed", "false");
+  await like.click();
+  await expect(like).toHaveAttribute("aria-pressed", "true");
+  await expect(track.getByText(FAILED)).toHaveCount(0);
+  await expect(noSound).toHaveCount(0);
+  await expectSound(page, lowTide);
+});
+
 test("a report keeps its words until it is sent", async () => {
   await inFeed(page, "Night Drive").getByRole("button", { name: /^More/ }).click();
   const sheet = page.getByRole("dialog");

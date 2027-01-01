@@ -1,5 +1,6 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent } from "react";
+import { useRefresh } from "@/components/use-refresh";
 import { loadPage } from "@/lib/full-page-load";
 import { noticePathOr } from "@/lib/notice-paths";
 import { hearPresses, openPathOf } from "@/lib/notification-press";
@@ -23,6 +24,7 @@ const pageNow = () => window.location.pathname + window.location.search;
  */
 export function useVisit(sessionId: string | null, ask?: (go: () => void) => void): void {
   const router = useRouter();
+  const refresh = useRefresh();
 
   // Without storage or a connection, the next page says it.
   const tell = useEffectEvent(async (pressed: boolean) => {
@@ -33,7 +35,7 @@ export function useVisit(sessionId: string | null, ask?: (go: () => void) => voi
   const onPress = useEffectEvent(async (pressed: unknown) => {
     const path = pageOf(pressed);
     const signedIn = await tell(true);
-    if (signedIn !== false && pageNow() === path) return router.refresh();
+    if (signedIn !== false && pageNow() === path) return refresh();
     const go = () =>
       signedIn === false || sessionId === null
         ? // Over the sign-in, which keeps the page for after it.
