@@ -13,6 +13,7 @@ import { FormError } from "@/components/form-error";
 import { Button } from "@/components/ui/button";
 import { formatPlayTime } from "@/server/domain/audio";
 import { CLIP_SECONDS, lastClipStart } from "@/server/domain/pool-clip";
+import { sameUpload } from "@/server/domain/stream-copy";
 import type { SavedState } from "./pool-actions";
 
 /** A track that is long enough to choose a part of, with a waveform to choose on. */
@@ -140,8 +141,9 @@ function Preview({
 }) {
   const t = useTranslations("tracks.pool.short");
   const [heardFrom, setHeardFrom] = useState<number | null>(null);
+  // Its MP3 copy may have come while the player went on with the upload.
   const mine =
-    heardFrom !== null && player.track?.id === track.id && player.track.src === track.src;
+    heardFrom !== null && player.track?.id === track.id && sameUpload(player.track.src, track.src);
   const playing = mine && player.isPlaying;
   const { position, togglePlayback } = player;
   useEffect(() => {

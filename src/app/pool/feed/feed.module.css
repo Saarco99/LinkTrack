@@ -122,6 +122,13 @@
   }
 }
 
+/* On a tall phone the cover stays with the title, and the room that is left is above both. */
+@media (min-height: 26.89rem) and (max-width: 47.99rem) {
+  .art {
+    place-items: end center;
+  }
+}
+
 /* Small phones, and phones with the browser's bars open. */
 @media (max-height: 37.5rem) and (max-width: 47.99rem) {
   .slide {

@@ -288,6 +288,13 @@ test("the Top 10 shows places, and says how they are worked out", async () => {
   await listener.reload();
   const card = inFeed(listener, "Night Drive");
   await expect(card.getByText("Place 1", { exact: true })).toBeVisible();
+  // The same ten for everybody, so nobody takes one out.
+  await card.getByRole("button", { name: "More for Night Drive" }).click();
+  const more = listener.getByRole("dialog");
+  await expect(more.getByRole("button", { name: "Share" })).toBeVisible();
+  await expect(more.getByRole("button", { name: /^Not for me/ })).toHaveCount(0);
+  await shot(listener, "top-more");
+  await listener.keyboard.press("Escape");
   await listener.getByRole("feed").press("ArrowDown");
   await expect(listener.getByRole("heading", { name: "That was the Top 10" })).toBeInViewport();
   await expect(listener.getByText(/^Worked out every hour, the last time/)).toBeVisible();
@@ -504,13 +511,24 @@ test("the artist chooses the short before and after the track goes in", async ({
     buffer: pulseWav(120),
   });
   await expect(page.getByRole("slider", { name: "Position in Low Tide" })).toBeVisible();
+  // Played before its copy is there: the player goes on with the upload.
+  await page.getByRole("button", { name: "Play Low Tide" }).first().click();
+  await expect.poll(() => heardAt(page)).toBeGreaterThan(0);
   // The suite runs no worker. A browser plays a WAV under any name.
   await storeStreamCopy(workspaceId, trackId, quietMp3(120), queryMail);
   await queryMail("update track set highlight_seconds = 60 where id = $1", [trackId]);
-  await page.reload();
-
+  await page.getByRole("link", { name: "Tracks", exact: true }).first().click();
+  await expect(page).toHaveURL(/\/tracks$/);
+  await page.getByRole("link", { name: "Low Tide" }).first().click();
   const row = await openDisclosure(page, "Track pool");
   const short = row.getByRole("slider", { name: /^The short/ });
+  await row.getByRole("button", { name: "Hear the short" }).click();
+  await expect(row.getByRole("button", { name: "Stop" })).toBeVisible();
+  await expect.poll(() => heardAt(page)).toBeGreaterThan(60);
+  await row.getByRole("button", { name: "Stop" }).click();
+  await expect.poll(() => heardAt(page)).toBeNull();
+  await page.reload();
+  await openDisclosure(page, "Track pool");
   // It starts at the best moment, and stops where 45 seconds still fit.
   await expect(row.getByText("From 1:00 to 1:45")).toBeVisible();
   await short.press("ArrowRight");

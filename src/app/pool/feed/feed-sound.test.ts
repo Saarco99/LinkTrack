@@ -12,6 +12,7 @@ class FakeAudio extends EventTarget {
   readyState = 0;
   error: object | null = null;
   loads = 0;
+  plays = 0;
   duration = Number.NaN;
   /** The name of the error `play()` is refused with. */
   refuse: string | null = null;
@@ -46,6 +47,7 @@ class FakeAudio extends EventTarget {
     this.#time = 0;
   }
   play(): Promise<void> {
+    this.plays += 1;
     if (this.refuse !== null) return Promise.reject(new DOMException("no", this.refuse));
     // As a browser does it: at its very end, a sound begins again.
     if (!this.loop && this.#time >= this.duration) this.#time = 0;
@@ -113,7 +115,9 @@ const holding = (src: string) => {
   if (!found) throw new Error(`Nothing loaded ${src}`);
   return found;
 };
-const audible = () => players.filter((player) => !player.paused).map((player) => player.src);
+const isSilence = ({ src }: FakeAudio) => src.startsWith("data:");
+const audible = () =>
+  players.filter((player) => !player.paused && !isSilence(player)).map((player) => player.src);
 
 beforeEach(() => {
   players = [new FakeAudio(), new FakeAudio()];
@@ -154,31 +158,51 @@ describe("the first press", () => {
     expect(holding(short("one")).loop).toBe(true);
   });
 
-  it("touches both players, so that the next track may start by itself", () => {
+  it("starts both players, and loads the next short only when the first one is heard", async () => {
     sound.select(ONE, TWO);
     sound.play();
-    expect(holding(short("two")).loads).toBe(1);
+    expect(players.every((player) => player.plays > 0)).toBe(true);
+    // Something tiny in the code itself, so that nothing shares the line with the first sound.
+    expect(players.filter(isSilence)).toHaveLength(1);
+    expect(holding(short("one")).paused).toBe(false);
+    await settle();
+    expect(players.map(({ src }) => src)).not.toContain(short("two"));
+
+    await holding(short("one")).arrive();
+    expect(holding(short("two")).loads).toBeGreaterThan(0);
+    expect(audible()).toEqual([short("one")]);
+    expect(heard).toEqual(["play one 60"]);
   });
 
-  it("touches both players when nothing follows", () => {
+  it("starts both players when nothing follows", () => {
     sound.select(ONE, null);
     sound.play();
-    expect(players.every((player) => player.loads > 0)).toBe(true);
+    expect(players.every((player) => player.plays > 0)).toBe(true);
   });
 
-  it("touches a player that had its track before the press, and keeps its place", async () => {
-    sound.select(ONE, BARE);
-    sound.select(BARE, ONE);
-    sound.select(ONE, BARE);
-    const next = holding(cut("bare"));
-    await next.arrive();
-    next.playTo(7);
-    const { loads } = next;
+  it("says nothing of the tiny sound, also when the browser refuses it", async () => {
+    sound.select(ONE, null);
     sound.play();
-    expect(next.loads).toBe(loads + 1);
-    await next.arrive();
-    expect(next.currentTime).toBe(7);
-    expect(audible()).toEqual([short("one")]);
+    const tiny = players.find(isSilence)!;
+    await tiny.arrive();
+    expect(tiny.paused).toBe(true);
+    await tiny.end(0);
+    await tiny.fail();
+    expect(heard).toEqual([]);
+    expect(sound.state()).toMatchObject({ entryId: "one", waiting: true, failed: false });
+  });
+
+  it("keeps the place of a track that the second player had before the press", async () => {
+    sound.select(ONE, TWO);
+    await holding(short("one")).arrive();
+    sound.seek(67);
+    sound.pause();
+    sound.select(TWO, ONE);
+    sound.play();
+    await holding(short("two")).arrive();
+    await holding(short("one")).arrive();
+    expect(holding(short("one")).currentTime).toBe(7);
+    expect(audible()).toEqual([short("two")]);
   });
 
   it("asks for a press again when the browser refuses", async () => {
@@ -230,10 +254,11 @@ describe("moving on", () => {
     const next = holding(short("two"));
     await next.arrive();
     expect(next.paused).toBe(true);
+    const { loads } = next;
 
     sound.select(TWO, null);
     expect(audible()).toEqual([short("two")]);
-    expect(next.loads).toBe(1);
+    expect(next.loads).toBe(loads);
     await settle();
     expect(heard).toEqual(["play one 60", "pause one", "play two 60"]);
     expect(sound.state()).toMatchObject({ entryId: "two", playing: true });
@@ -586,6 +611,107 @@ it("leaves no sound and no loading behind", async () => {
   expect(audible()).toEqual([]);
   expect(players.map((player) => player.src)).toEqual(["", ""]);
   expect(heard.at(-1)).toBe("pause one");
+});
+
+describe("coming back to the page", () => {
+  it("leaves a track silent that was paused, and plays the next one", async () => {
+    const player = await playing(ONE, TWO);
+    player.playTo(12);
+    sound.pause();
+    sound.leave();
+    sound.select(ONE, TWO);
+    const again = holding(short("one"));
+    await again.arrive();
+    expect(audible()).toEqual([]);
+    expect(sound.state()).toMatchObject({ entryId: "one", playing: false, waiting: false });
+    expect(again.currentTime).toBe(12);
+
+    sound.select(TWO, ONE);
+    expect(audible()).toEqual([short("two")]);
+  });
+
+  it("leaves it silent after a pause from outside, such as a phone call", async () => {
+    const player = await playing(ONE, TWO);
+    player.pause();
+    await settle();
+    sound.leave();
+    sound.select(ONE, TWO);
+    expect(audible()).toEqual([]);
+  });
+
+  it("leaves it silent while the page is not done with its first look", async () => {
+    await playing(ONE, TWO);
+    sound.pause();
+    sound.leave();
+    // The track is there a moment before the one after it.
+    sound.select(ONE, null);
+    sound.select(ONE, TWO);
+    expect(audible()).toEqual([]);
+  });
+
+  it.each(["in the middle of a track", "in the middle of a swipe"])(
+    "plays on when it was left %s",
+    async (when) => {
+      await playing(ONE, TWO);
+      if (when === "in the middle of a swipe") sound.quiet();
+      sound.leave();
+      sound.select(ONE, TWO);
+      expect(audible()).toEqual([short("one")]);
+    },
+  );
+
+  it("plays the next track when a pause was long ago", async () => {
+    await playing(ONE, TWO);
+    sound.pause();
+    sound.play();
+    await settle();
+    sound.leave();
+    sound.select(ONE, TWO);
+    expect(audible()).toEqual([short("one")]);
+  });
+});
+
+describe("the connection is back", () => {
+  /** Without a connection, neither address of the short comes. */
+  const lose = async (entryId: string) => {
+    await holding(short(entryId)).fail();
+    await holding(cut(entryId)).fail();
+  };
+
+  it("plays the track that was waited for", async () => {
+    await playing(ONE, null);
+    sound.select(TWO, null);
+    await lose("two");
+    expect(sound.state()).toMatchObject({ playing: false, failed: true });
+    sound.online();
+    await holding(short("two")).arrive();
+    expect(audible()).toEqual([short("two")]);
+    expect(sound.state()).toMatchObject({ playing: true, failed: false });
+  });
+
+  it("stays silent before the first press, and after a pause", async () => {
+    sound.select(ONE, null);
+    await lose("one");
+    sound.online();
+    await settle();
+    expect(audible()).toEqual([]);
+
+    sound.play();
+    await lose("one");
+    sound.pause();
+    sound.online();
+    await settle();
+    expect(audible()).toEqual([]);
+  });
+
+  it("leaves alone what plays", async () => {
+    const player = await playing(ONE, TWO);
+    const { loads } = player;
+    player.playTo(9);
+    sound.online();
+    expect(player.loads).toBe(loads);
+    expect(audible()).toEqual([short("one")]);
+  });
 });
 
 describe("a full track that is refused", () => {

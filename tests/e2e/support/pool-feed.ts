@@ -39,7 +39,8 @@ export async function watchSound(page: Page): Promise<void> {
     const look = () => {
       const tracks = new Set(
         players
-          .filter((audio) => !audio.paused)
+          // The first press also plays a moment of silence, to open the second player.
+          .filter((audio) => !audio.paused && !audio.src.startsWith("data:"))
           .map((audio) => /tracks\/([^/]+)\//.exec(audio.src)?.[1] ?? audio.src),
       );
       if (tracks.size > 1) clashes.push([...tracks].join(" and "));
@@ -72,7 +73,7 @@ export async function soundOf(page: Page): Promise<Sounding | null> {
   const playing = await watched(page, ({ players }) =>
     players
       // One that could not load is not paused, and still makes no sound.
-      .filter((audio) => !audio.paused && audio.error === null)
+      .filter((audio) => !audio.paused && audio.error === null && !audio.src.startsWith("data:"))
       .map((audio) => ({ src: audio.src, at: audio.currentTime })),
   );
   const [first] = playing;
