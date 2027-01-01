@@ -6,12 +6,22 @@ import { requirePrivatePools } from "@/server/auth/session";
 import { myPrivatePools } from "@/server/services/private-pools";
 
 /** The private pools somebody is in (ADR-0012), and the way to make one. */
-export default async function PrivatePoolsPage() {
+export default async function PrivatePoolsPage({ searchParams }: PageProps<"/pool/private">) {
   const { user, membership } = await requirePrivatePools();
-  const [t, pools] = await Promise.all([getTranslations("pool.private"), myPrivatePools(user.id)]);
+  const [t, pools, { left, closed }] = await Promise.all([
+    getTranslations("pool.private"),
+    myPrivatePools(user.id),
+    searchParams,
+  ]);
+  const ended = left === "1" ? "left" : closed === "1" ? "closed" : null;
   return (
     <>
       <PageTitle tagline="privatePools">{t("title")}</PageTitle>
+      {ended ? (
+        <p role="status" className="max-w-xl text-success">
+          {t(ended)}
+        </p>
+      ) : null}
       <p className="max-w-xl text-sm text-muted-foreground">{t("intro")}</p>
       {/* A pool belongs to a workspace, which somebody who only listens has not. */}
       {membership ? (

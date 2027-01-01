@@ -12,10 +12,13 @@ import { leavePoolAction } from "../actions";
 export function LeavePool({
   isArtist,
   closes,
+  leaves,
 }: {
   isArtist: boolean;
   /** The private pools they made, which close for everybody in them (ADR-0012). */
   closes: readonly string[];
+  /** Whether they are in private pools of others. */
+  leaves: boolean;
 }) {
   const t = useTranslations("pool.leave");
   const format = useFormatter();
@@ -46,6 +49,7 @@ export function LeavePool({
           {t("closes", { count: closes.length, names: format.list(closes) })}
         </p>
       ) : null}
+      {leaves ? <p className="text-sm">{t("leaves")}</p> : null}
       <HoldButton
         variant="outline"
         pending={pending}

@@ -7,7 +7,7 @@ import { PageTitle } from "@/components/page-title";
 import { PageLoading } from "@/components/pixel/page-loading";
 import { buttonVariants } from "@/components/ui/button";
 import { requireListener } from "@/server/auth/session";
-import { namesOfOwnPools } from "@/server/services/private-pools";
+import { poolsLeftBehind } from "@/server/services/private-pools";
 import { getActiveMembership } from "@/server/services/workspaces";
 import { ListenerForm } from "../listener-form";
 import { FeedLearning } from "./feed-learning";
@@ -37,10 +37,10 @@ export default async function PoolSettingsPage() {
 async function Settings() {
   const { user, profile } = await requireListener();
   if (!profile) redirect("/pool");
-  const [t, membership, closes] = await Promise.all([
+  const [t, membership, pools] = await Promise.all([
     getTranslations("pool.settings"),
     getActiveMembership(user.id),
-    namesOfOwnPools(user.id),
+    poolsLeftBehind(user.id),
   ]);
   return (
     <>
@@ -68,7 +68,7 @@ async function Settings() {
       <HiddenTracks userId={user.id} />
       <ShownToArtists userId={user.id} />
       {membership === null ? <StartArtist /> : null}
-      <LeavePool isArtist={membership !== null} closes={closes} />
+      <LeavePool isArtist={membership !== null} {...pools} />
     </>
   );
 }

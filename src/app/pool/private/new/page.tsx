@@ -33,7 +33,11 @@ export default async function NewPrivatePoolPage() {
       </div>
       {limits.pools === 0 ? (
         <NeedsPlan />
-      ) : made >= limits.pools ? (
+      ) : made > limits.pools ? (
+        <p className="max-w-xl">
+          {t("plan.over", { count: made, limit: limits.pools, close: made - limits.pools + 1 })}
+        </p>
+      ) : made === limits.pools ? (
         <p className="max-w-xl">{t("plan.full", { count: made })}</p>
       ) : (
         <>

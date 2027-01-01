@@ -157,16 +157,21 @@ export async function myPrivatePools(userId: string): Promise<(PrivatePoolInside
 }
 
 /**
- * The pools that close when somebody leaves LinkTrack as a listener. Also
- * those they cannot open now: they close all the same.
+ * What becomes of somebody's pools when they leave LinkTrack as a listener:
+ * their own close, and they leave those of others. Also those they cannot open
+ * now: it happens all the same.
  */
-export async function namesOfOwnPools(userId: string): Promise<string[]> {
+export async function poolsLeftBehind(
+  userId: string,
+): Promise<{ closes: string[]; leaves: boolean }> {
   const rows = await db()
-    .select({ name: privatePool.name })
-    .from(privatePool)
-    .where(eq(privatePool.makerId, userId))
+    .select({ name: privatePool.name, makerId: privatePool.makerId })
+    .from(privatePoolMember)
+    .innerJoin(privatePool, eq(privatePool.id, privatePoolMember.poolId))
+    .where(eq(privatePoolMember.userId, userId))
     .orderBy(asc(privatePool.createdAt), asc(privatePool.id));
-  return rows.map(({ name }) => name);
+  const own = rows.filter(({ makerId }) => makerId === userId);
+  return { closes: own.map(({ name }) => name), leaves: rows.length > own.length };
 }
 
 /** What a pool's maker may still make, for the page that makes one. */
@@ -508,6 +513,7 @@ export async function listPeople(userId: string, poolId: string): Promise<Privat
 export interface OpenInvitation {
   id: string;
   forWhom: string | null;
+  inviterId: string;
   inviter: string;
   createdAt: Date;
   expiresAt: Date;
@@ -523,6 +529,7 @@ export async function privatePoolDesk(userId: string, poolId: string) {
       .select({
         id: privatePoolInvite.id,
         forWhom: privatePoolInvite.forWhom,
+        inviterId: privatePoolInvite.invitedBy,
         inviter: listenerProfile.publicName,
         createdAt: privatePoolInvite.createdAt,
         expiresAt: privatePoolInvite.expiresAt,

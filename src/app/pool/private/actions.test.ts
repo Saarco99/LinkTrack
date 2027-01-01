@@ -150,9 +150,9 @@ describe("the other presses", () => {
     expect(pools.takeOutOfPrivatePool).toHaveBeenCalledWith({ ...mine, otherId: OTHER });
     expect(await actions.setManagerAction(POOL, OTHER, true)).toBe(true);
     expect(pools.setManager).toHaveBeenCalledWith({ ...mine, otherId: OTHER, isManager: true });
-    await expect(actions.leaveAction(POOL)).rejects.toThrow("to /pool/private");
+    await expect(actions.leaveAction(POOL)).rejects.toThrow("to /pool/private?left=1");
     expect(pools.leavePrivatePool).toHaveBeenCalledWith(mine);
-    await expect(actions.closePoolAction(POOL)).rejects.toThrow("to /pool/private");
+    await expect(actions.closePoolAction(POOL)).rejects.toThrow("to /pool/private?closed=1");
     expect(pools.closePrivatePool).toHaveBeenCalledWith(mine);
   });
 

@@ -164,7 +164,7 @@ export async function leaveAction(poolId: string): Promise<boolean> {
     refresh();
     return false;
   }
-  redirect("/pool/private");
+  redirect("/pool/private?left=1");
 }
 
 export async function closePoolAction(poolId: string): Promise<boolean> {
@@ -173,5 +173,5 @@ export async function closePoolAction(poolId: string): Promise<boolean> {
     refresh();
     return false;
   }
-  redirect("/pool/private");
+  redirect("/pool/private?closed=1");
 }

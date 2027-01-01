@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useId, useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { FormError } from "@/components/form-error";
 import { FormField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
@@ -27,11 +27,27 @@ export function InviteForm({
   const [state, send, pending] = useServerAction<InviteState>(action, { status: "idle" });
   const form = useFirstError(state);
   const failed = state.status === "error" ? state : null;
+  const ready = state.status === "ready" ? state : null;
+  // The last link takes the form away, and the keyboard focus with it.
+  const noRoom = useRef<HTMLParagraphElement>(null);
+  const hasMade = ready !== null;
+  useEffect(() => {
+    const isLost = document.activeElement === document.body;
+    if (full && hasMade && isLost) noRoom.current?.focus();
+  }, [full, hasMade]);
   return (
     <div className="flex flex-col gap-4">
-      {state.status === "ready" ? <Ready url={state.url} forWhom={state.forWhom} /> : null}
+      {/* A second link for nobody in particular has the same words: the key has them read out again. */}
+      <p role="status" className="text-sm wrap-anywhere empty:-mb-4">
+        {ready ? (
+          <span key={ready.url}>{t("ready", { name: ready.forWhom ?? "none" })}</span>
+        ) : null}
+      </p>
+      {ready ? <Ready url={ready.url} /> : null}
       {full ? (
-        <p className="text-sm">{full}</p>
+        <p ref={noRoom} tabIndex={-1} className="text-sm outline-none">
+          {full}
+        </p>
       ) : (
         <form ref={form} action={send} className="flex flex-col items-start gap-4" noValidate>
           <FormError message={failed?.refused ? t("refused") : null} />
@@ -57,7 +73,7 @@ export function InviteForm({
 
 const neverChanges = () => () => {};
 
-function Ready({ url, forWhom }: { url: string; forWhom: string | null }) {
+function Ready({ url }: { url: string }) {
   const t = useTranslations("pool.private.invite");
   const id = useId();
   const [copied, setCopied] = useState<{ url: string; worked: boolean } | null>(null);
@@ -77,9 +93,6 @@ function Ready({ url, forWhom }: { url: string; forWhom: string | null }) {
   };
   return (
     <div className="flex flex-col gap-3 pixel-box border border-success p-4">
-      <p role="status" className="text-sm wrap-anywhere">
-        {t("ready", { name: forWhom ?? "none" })}
-      </p>
       <Label htmlFor={id}>{t("link")}</Label>
       <Input
         id={id}

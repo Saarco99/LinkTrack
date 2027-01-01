@@ -296,15 +296,22 @@ test("people leave, and the maker closes the pool for everybody", async () => {
   await expect(friend.getByText("You are in.")).toBeVisible();
   await friend.goto(`${pool}/people`);
   await hold(friend, "Leave the pool");
-  await expect(friend).toHaveURL(/\/pool\/private$/);
+  await expect(friend).toHaveURL(/\/pool\/private\?left=1$/);
+  await expect(friend.getByText("You left the pool.")).toBeVisible();
   await expect(main(friend).getByRole("link", { name: "Late Crew" })).toHaveCount(0);
 
-  // Who leaves the listener side reads before that their pool closes with it.
+  // Who leaves the listener side reads before that their pool closes with it,
+  // and that they leave those of others.
   await artist.goto("/pool/settings");
   await expect(artist.getByText("Late Crew")).toBeVisible();
+  const leaves = "You also leave the private pools of others";
+  await expect(artist.getByText(leaves)).toHaveCount(0);
+  await guest.goto("/pool/settings");
+  await expect(guest.getByText(leaves)).toBeVisible();
   await artist.goto(`${pool}/settings`);
   await hold(artist, "Close the pool");
-  await expect(artist).toHaveURL(/\/pool\/private$/);
+  await expect(artist).toHaveURL(/\/pool\/private\?closed=1$/);
+  await expect(artist.getByText("The pool is closed.")).toBeVisible();
   await expect(artist.getByText("You are not in a private pool yet.")).toBeVisible();
   await expectNoPool(guest, pool);
   await guest.goto("/pool/private");

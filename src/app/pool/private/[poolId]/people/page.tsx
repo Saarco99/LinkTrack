@@ -56,7 +56,10 @@ export default async function PrivatePoolPeoplePage({
           </h2>
           <p className="text-sm text-muted-foreground">
             {t("invite.text", { days: INVITE_DAYS })}{" "}
-            {t("invite.room", { people: desk.people, room: desk.room })}
+            {t(desk.people > desk.room ? "invite.over" : "invite.room", {
+              people: desk.people,
+              room: desk.room,
+            })}
           </p>
           <InviteForm
             action={inviteAction.bind(null, pool.id)}
@@ -72,7 +75,7 @@ export default async function PrivatePoolPeoplePage({
           ) : (
             <ul className="flex flex-col divide-y border-y">
               {open.map((one) => (
-                <Invited key={one.id} poolId={pool.id} invitation={one} />
+                <Invited key={one.id} poolId={pool.id} invitation={one} rests={desk.rests} />
               ))}
             </ul>
           )}
@@ -89,7 +92,7 @@ export default async function PrivatePoolPeoplePage({
               pool={pool}
               person={person}
               isYou={person.userId === user.id}
-              open={open.length}
+              open={open.filter((one) => one.inviterId !== person.userId).length}
             />
           ))}
         </ul>
@@ -109,7 +112,16 @@ export default async function PrivatePoolPeoplePage({
   );
 }
 
-async function Invited({ poolId, invitation }: { poolId: string; invitation: OpenInvitation }) {
+async function Invited({
+  poolId,
+  invitation,
+  rests,
+}: {
+  poolId: string;
+  invitation: OpenInvitation;
+  /** The link lets nobody in while the pool does. */
+  rests: boolean;
+}) {
   const t = await getTranslations("pool.private.open");
   const name = invitation.forWhom ?? t("somebody");
   return (
@@ -121,7 +133,13 @@ async function Invited({ poolId, invitation }: { poolId: string; invitation: Ope
         <p className="text-sm wrap-anywhere text-muted-foreground">
           {t("from", { name: invitation.inviter })}
           {" · "}
-          {t("until")} <DeviceTime at={invitation.expiresAt} dayOnly />
+          {rests ? (
+            t("waits")
+          ) : (
+            <>
+              {t("until")} <DeviceTime at={invitation.expiresAt} dayOnly />
+            </>
+          )}
         </p>
       </div>
       <TakeBack
@@ -145,7 +163,7 @@ async function Person({
   pool: PrivatePoolInside;
   person: PrivatePoolPerson;
   isYou: boolean;
-  /** Invitations that somebody who is taken out could still have. */
+  /** Invitations that they could still have when they are taken out. Their own end with that. */
   open: number;
 }) {
   const [t, tRoles] = await Promise.all([

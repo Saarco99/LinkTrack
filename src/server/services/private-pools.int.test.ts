@@ -28,7 +28,7 @@ import {
   listPeople,
   makePrivatePool,
   myPrivatePools,
-  namesOfOwnPools,
+  poolsLeftBehind,
   privatePoolDesk,
   readInvitation,
   setManager,
@@ -170,8 +170,8 @@ describe("the list of somebody's pools", () => {
     const poolId = await makePool(maker);
     const friend = await bringIn(maker, poolId);
     setting.mode = "off";
-    expect(await namesOfOwnPools(maker.userId)).toEqual(["Night Crew"]);
-    expect(await namesOfOwnPools(friend)).toEqual([]);
+    expect(await poolsLeftBehind(maker.userId)).toEqual({ closes: ["Night Crew"], leaves: false });
+    expect(await poolsLeftBehind(friend)).toEqual({ closes: [], leaves: true });
   });
 });
 
@@ -456,7 +456,7 @@ describe("who may do what", () => {
     const { maker, poolId, manager, member, guest } = await createFull();
     await linkFrom(manager, poolId, "Kim");
     expect((await privatePoolDesk(maker.userId, poolId))?.open).toMatchObject([
-      { forWhom: "Kim", inviter: "Mara" },
+      { forWhom: "Kim", inviter: "Mara", inviterId: manager },
     ]);
     expect(await privatePoolDesk(manager, poolId)).not.toBeNull();
     expect(await privatePoolDesk(member, poolId)).toBeNull();
