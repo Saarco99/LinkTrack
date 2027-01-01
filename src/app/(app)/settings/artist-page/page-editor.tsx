@@ -175,7 +175,7 @@ export function PageEditor({
   const aboutOf = (part: PartDraft): string => {
     const standing = standingOf(part, { track: trackOf(part), today, now });
     const kind = t(`kinds.${part.kind}.name`);
-    if (standing.is === "shown") return kind;
+    if (standing.is === "shown") return kind === nameOf(part) ? "" : kind;
     const day =
       "day" in standing
         ? format.dateTime(new Date(`${standing.day}T00:00:00Z`), {
@@ -400,9 +400,13 @@ export function PageEditor({
           </Tabs.Panel>
         </Tabs.Root>
 
+        {/* On a computer it stands still when there is nothing to save or to tell. */}
         <div
+          data-step-bar
           className={cn(
             "sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom)+var(--dock-space))] z-10 flex flex-wrap items-center gap-3 border-t border-border bg-background py-3 md:bottom-[var(--dock-space)]",
+            !isUnsaved && !problem && !justSaved && "lg:static",
+            tab === "address" && !isUnsaved && !problem && "hidden",
           )}
         >
           <Button
@@ -420,7 +424,10 @@ export function PageEditor({
           </Button>
           <ShowPreview preview={preview} />
           <p role="status" className="text-sm text-muted-foreground empty:hidden">
-            {isUnsaved && !problem ? t("save.unsaved") : null}
+            {isUnsaved && !problem ? (
+              // On a small phone the button says it, and the bar stays one line high.
+              <span className="max-[22.5rem]:sr-only">{t("save.unsaved")}</span>
+            ) : null}
             {justSaved && !isUnsaved ? t(page.isOn ? "save.savedOn" : "save.savedOff") : null}
           </p>
           {problem ? (

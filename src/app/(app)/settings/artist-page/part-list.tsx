@@ -1,8 +1,9 @@
 "use client";
 
-import { GripVertical } from "lucide-react";
+import { ChevronDown, GripVertical } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Fragment, useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { PixelIcon, type PixelIconName } from "@/components/pixel/icons";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -147,12 +148,14 @@ export function PartList({
                   >
                     <span className={cn("min-w-0 flex-1", part.isOn || "opacity-60")}>
                       <bdi className="block truncate font-medium">{part.name}</bdi>
-                      <span className="block text-sm text-muted-foreground">{part.about}</span>
+                      <span className="block text-sm text-muted-foreground empty:hidden">
+                        {part.about}
+                      </span>
                     </span>
-                    <PixelIcon
-                      name="down"
+                    <ChevronDown
+                      aria-hidden
                       className={cn(
-                        "size-3 shrink-0 text-muted-foreground",
+                        "size-5 shrink-0 text-muted-foreground",
                         isOpen && "rotate-180",
                       )}
                     />
@@ -228,15 +231,29 @@ export function AddPart({ count, onAdd }: { count: number; onAdd: (kind: PartKin
   const kinds = useTranslations("artistPage.kinds");
   const [isOpen, setIsOpen] = useState(false);
   const menu = useRef<HTMLDivElement>(null);
+  const opener = useRef<HTMLButtonElement>(null);
+  const close = () => {
+    flushSync(() => setIsOpen(false));
+    opener.current?.focus();
+  };
   useEffect(() => {
-    if (isOpen) menu.current?.querySelector("button")?.focus();
+    if (!isOpen) return;
+    menu.current?.querySelector("button")?.focus({ preventScroll: true });
+    // All the choices, clear of the bar at the bottom.
+    menu.current?.scrollIntoView({ block: "center" });
   }, [isOpen]);
   if (count >= partLimits.parts) {
     return <p className="text-sm text-muted-foreground">{t("full", { max: partLimits.parts })}</p>;
   }
   if (!isOpen) {
     return (
-      <Button type="button" variant="secondary" size="lg" onClick={() => setIsOpen(true)}>
+      <Button
+        ref={opener}
+        type="button"
+        variant="secondary"
+        size="lg"
+        onClick={() => setIsOpen(true)}
+      >
         <PixelIcon name="plus" />
         {t("add")}
       </Button>
@@ -249,7 +266,7 @@ export function AddPart({ count, onAdd }: { count: number; onAdd: (kind: PartKin
       aria-label={t("add")}
       className="grid w-full gap-2 sm:grid-cols-2"
       onKeyDown={(event) => {
-        if (event.key === "Escape") setIsOpen(false);
+        if (event.key === "Escape") close();
       }}
     >
       {PART_KINDS.map((kind) => (
@@ -269,12 +286,7 @@ export function AddPart({ count, onAdd }: { count: number; onAdd: (kind: PartKin
           </span>
         </button>
       ))}
-      <Button
-        type="button"
-        variant="ghost"
-        className="justify-self-start"
-        onClick={() => setIsOpen(false)}
-      >
+      <Button type="button" variant="ghost" className="justify-self-start" onClick={close}>
         {t("cancel")}
       </Button>
     </div>

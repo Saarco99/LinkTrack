@@ -341,6 +341,7 @@ function PictureField({
 }) {
   const t = useTranslations("artistPage.picture");
   const input = useRef<HTMLInputElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
   const [error, setError] = useState<PartPictureError | "saveFirst" | null>(null);
   const choose = async (file: File) => {
     setError(null);
@@ -359,7 +360,7 @@ function PictureField({
           // eslint-disable-next-line @next/next/no-img-element -- a small file of our own, or one that is not saved yet
           <img src={picture.src} alt="" className="size-12 border object-cover" />
         ) : null}
-        <Button type="button" variant="outline" onClick={() => input.current?.click()}>
+        <Button ref={button} type="button" variant="outline" onClick={() => input.current?.click()}>
           {picture ? t("change") : t("add")}
         </Button>
         {picture ? (
@@ -369,6 +370,7 @@ function PictureField({
             onClick={() => {
               setError(null);
               onPicture(null);
+              button.current?.focus();
             }}
           >
             {t("remove")}

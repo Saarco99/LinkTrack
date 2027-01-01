@@ -76,7 +76,7 @@ export function AddressTab({ address, host }: { address: string; host: string })
         <Label htmlFor="address">{t("label")}</Label>
         {/* A web address runs from left to right in every language. */}
         <div dir="ltr" className="flex items-center gap-1">
-          <span className="shrink-0 text-sm text-muted-foreground max-[22.5rem]:max-w-24 max-[22.5rem]:truncate">
+          <span className="shrink-0 text-sm text-muted-foreground max-[22.5rem]:max-w-28 max-[22.5rem]:truncate">
             {host}/@
           </span>
           <Input

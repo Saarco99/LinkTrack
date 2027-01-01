@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 
 async function copy(text: string): Promise<boolean> {
@@ -33,12 +33,25 @@ export function PageStatus({
 }) {
   const t = useTranslations("artistPage.status");
   const [copied, setCopied] = useState<"copied" | "byHand" | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const shown = useRef(isOn);
+  useEffect(() => {
+    if (shown.current === isOn) return;
+    shown.current = isOn;
+    // The button that was pressed is gone. The heading says what it did.
+    heading.current?.focus({ preventScroll: true });
+  }, [isOn]);
   return (
     <section
       aria-labelledby="page-status"
       className="flex flex-col items-start gap-3 pixel-box border bg-card p-5"
     >
-      <h2 id="page-status" className="flex items-center gap-2 font-pixel text-xl">
+      <h2
+        ref={heading}
+        id="page-status"
+        tabIndex={-1}
+        className="flex items-center gap-2 font-pixel text-xl outline-none"
+      >
         <span aria-hidden className={isOn ? "size-3 bg-success" : "size-3 border"} />
         {t(isOn ? "on" : "off")}
       </h2>
