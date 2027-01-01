@@ -38,13 +38,12 @@ import {
   sameText,
   withBody,
   type MessageValues,
-  type StartTexts,
 } from "@/server/domain/message-compose";
 import { openingText } from "@/server/domain/message-templates";
 import type { PreviewSettings } from "@/server/domain/message-preview";
 import type { PreviewData } from "@/server/services/campaign-preview";
+import { openingStart } from "@/i18n/start-texts";
 import { MessageFields, messageIsValid, partIsValid } from "../../message-fields";
-import { startTexts } from "../../start-texts";
 import { StepBar, stepButtonClass } from "../../step-bar";
 import { useStepGuard, type LeaveAnswer } from "../../step-guard";
 import { idleTemplateState, type TemplateState } from "../../template-state";
@@ -59,9 +58,8 @@ import { ChannelTabs, SharedText } from "./channel-tabs";
 import { MessagePreviewPanel } from "./message-preview";
 import { useMessageVisit } from "./message-visit";
 import { SavedTemplates, type TemplateChoice } from "./saved-templates";
-import { StartFrom } from "./start-from";
 
-const STARTS_ID = "texts-to-start-from";
+const TEMPLATES_ID = "message-templates";
 
 export function ComposeForm({
   campaignId,
@@ -92,16 +90,16 @@ export function ComposeForm({
   const errorText = useErrorText();
   const phonePreview = usePhonePreview();
   // On a phone, somebody who comes back to change a word wants the message, not
-  // the texts to start from.
-  const { cameToSaved: foldsStarts, saving } = useMessageVisit();
-  const [startsOpen, setStartsOpen] = useState(false);
+  // the templates.
+  const { cameToSaved: foldsTemplates, saving } = useMessageVisit();
+  const [templatesOpen, setTemplatesOpen] = useState(false);
   const text = useTemplateText();
-  const starts = useMemo(() => startTexts(tStarts), [tStarts]);
+  const start = useMemo(() => openingStart(tStarts), [tStarts]);
   const [state, formAction, pending, notReached] = useServerAction(action, idleTemplateState);
   const form = useFirstError(state);
   // Controlled, so React's reset after the action leaves the text in place.
   const defaultTemplate = templates.find((template) => template.isDefault) ?? null;
-  const opening = openingText(saved, defaultTemplate, starts);
+  const opening = openingText(saved, defaultTemplate, start);
   // Text typed here that the server is not known to have, also from before
   // pressing Back or from a save that never got an answer.
   const stored = useSyncExternalStore(
@@ -145,10 +143,7 @@ export function ComposeForm({
   const pickText = (text: MessageValues) =>
     setTyped({
       ...current,
-      text:
-        channel === null
-          ? { ...values, subject: text.subject, body: text.body }
-          : withBody(values, channel, text.body),
+      text: withBody({ ...values, subject: text.subject }, channel, text.body),
       putBack: false,
     });
   // Any other saved message than these is newer than what the artist saw here.
@@ -217,14 +212,9 @@ export function ComposeForm({
   const sharedIsEmptyElsewhere =
     (channel !== null && values.body.trim() === "") ||
     (!withSubject && values.subject.trim() === "");
-  /** A platform has only a message, so a subject tells nothing about its text. */
+  /** Only an email has a subject: on the other platforms a template leaves it as it is. */
   const withShownSubject = <Text extends MessageValues>(text: Text): Text =>
-    channel === null ? text : { ...text, subject: values.subject };
-  const comparable = (texts: StartTexts): StartTexts => ({
-    friend: withShownSubject(texts.friend),
-    dj: withShownSubject(texts.dj),
-    label: withShownSubject(texts.label),
-  });
+    channel === null || channel === "email" ? text : { ...text, subject: values.subject };
   const broken: (RecipientChannel | null)[] = [
     ...(!sharedIsEmptyElsewhere &&
     messageIsValid({ subject: values.subject, body: values.body }, options)
@@ -408,35 +398,29 @@ export function ComposeForm({
               focusText={focusText}
             />
           )}
-          {foldsStarts && (channel === null || isOwn) ? (
+          {foldsTemplates && (channel === null || isOwn) ? (
             <button
               type="button"
-              aria-expanded={startsOpen}
-              aria-controls={STARTS_ID}
-              onClick={() => setStartsOpen(!startsOpen)}
+              aria-expanded={templatesOpen}
+              aria-controls={TEMPLATES_ID}
+              onClick={() => setTemplatesOpen(!templatesOpen)}
               className="group flex first:-mt-5 min-h-11 items-center gap-3 border-b border-border py-2 text-start text-sm hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none sm:hidden"
             >
               <PixelIcon name="down" className="size-3 shrink-0 group-aria-expanded:rotate-180" />
-              {t("textsAndTemplates")}
+              {t("templates")}
             </button>
           ) : null}
           <div
-            id={STARTS_ID}
+            id={TEMPLATES_ID}
             className={cn(
               "flex flex-col gap-6",
-              foldsStarts && !startsOpen && "max-sm:hidden",
+              foldsTemplates && !templatesOpen && "max-sm:hidden",
               channel !== null && !isOwn && "hidden",
             )}
           >
-            <StartFrom
-              values={shown}
-              starts={comparable(starts)}
-              templates={templates.map(withShownSubject)}
-              onPick={pickText}
-            />
             <SavedTemplates
               values={shown}
-              starts={comparable(starts)}
+              start={withShownSubject(start)}
               templates={templates.map(withShownSubject)}
               canSave={messageIsValid(shown, options)}
               onPick={pickText}

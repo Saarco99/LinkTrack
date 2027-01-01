@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { campaignLimits } from "./campaigns";
 import {
   bodyFor,
-  chosenStart,
   editable,
   isOneOf,
   messageParts,
@@ -69,16 +68,6 @@ describe("messageParts", () => {
 
   it("does not count a listening link in the subject, where it is refused", () => {
     expect(messageParts({ subject: "{{listen_link}}", body: "" }, "X").listenLink).toBe(false);
-  });
-});
-
-describe("starting texts", () => {
-  it("a starting text is chosen only while the message matches it", () => {
-    expect(chosenStart(starts.dj, starts)).toBe("dj");
-    expect(
-      chosenStart({ ...starts.friend, body: "Hey {{first_name}},\r\n\r\n{{listen_link}}" }, starts),
-    ).toBe("friend");
-    expect(chosenStart({ ...starts.dj, subject: "Mine" }, starts)).toBeNull();
   });
 });
 

@@ -1,7 +1,12 @@
 import { and, count, eq, ne, sql } from "drizzle-orm";
+import { createTranslator } from "use-intl/core";
+import { defaultLocale } from "@/i18n/config";
+import messages from "@/i18n/messages/en.json";
+import { starterTemplates } from "@/i18n/start-texts";
 import { db, type Database } from "@/server/db/client";
 import {
   artistProfile,
+  messageTemplate,
   user,
   workspace,
   workspaceMember,
@@ -109,6 +114,17 @@ async function insertOwnedWorkspace(tx: Transaction, input: NewOwner) {
   if (displayName) {
     await tx.insert(artistProfile).values({ workspaceId: created.id, displayName });
   }
+  // Theirs to change or delete; nothing puts them back.
+  const starters = starterTemplates(
+    createTranslator({
+      locale: defaultLocale,
+      messages,
+      namespace: "campaigns.message.starts",
+    }),
+  );
+  await tx
+    .insert(messageTemplate)
+    .values(starters.map((starter) => ({ workspaceId: created.id, ...starter })));
   return created;
 }
 

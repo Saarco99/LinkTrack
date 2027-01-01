@@ -15,6 +15,7 @@ import {
 } from "@/server/db/schema";
 import { SITE_THEME_COOKIE } from "@/server/domain/site-theme";
 import { getAppearance } from "@/server/repositories/appearance";
+import { listMessageTemplates } from "@/server/repositories/message-templates";
 import {
   addPoolTester,
   listPoolTesters,
@@ -237,6 +238,13 @@ describe("a listener who starts sending music", () => {
       role: "owner",
     });
     expect(await getListenerProfile(owner.userId)).toEqual({ ...input, feedLearns: true });
+    const [workspace] = await workspacesOf(owner.userId);
+    const templates = await listMessageTemplates(workspace?.id ?? "");
+    expect(templates.map(({ name, isDefault }) => [name, isDefault])).toEqual([
+      ["A DJ I don't know", false],
+      ["A friend", false],
+      ["A label", false],
+    ]);
 
     // Leaving the pool later takes the listener side only.
     const now = new Date();

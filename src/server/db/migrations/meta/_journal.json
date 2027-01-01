@@ -715,6 +715,13 @@
       "when": 1798808242131,
       "tag": "0101_contact_bell",
       "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "7",
+      "when": 1798808790127,
+      "tag": "0102_starter_templates",
+      "breakpoints": true
     }
   ]
 }

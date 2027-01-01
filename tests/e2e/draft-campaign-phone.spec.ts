@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { query, seedCampaign } from "./support/campaign-message";
+import { giveStarterTemplates, query, seedCampaign } from "./support/campaign-message";
 import { canReachDatabase, signInAsNewMember } from "./support/member";
 
 test.skip(
@@ -72,7 +72,7 @@ test.describe("a draft campaign on a phone", () => {
   });
 });
 
-test.describe("the texts to start from on a phone", () => {
+test.describe("the templates on a phone", () => {
   test.use({ viewport: PHONE, hasTouch: true, isMobile: true });
 
   test("stay open for a first message, and take one line after that", async ({
@@ -80,14 +80,15 @@ test.describe("the texts to start from on a phone", () => {
   }, testInfo) => {
     const { workspaceId } = await signInAsNewMember(page, { ownWorkspace: true });
     const campaignId = await seedCampaign(workspaceId, [{ name: "Mara" }]);
-    const starts = page.getByRole("group", { name: "Start from" });
-    const line = page.getByRole("button", { name: "Texts and templates" });
+    await giveStarterTemplates(workspaceId);
+    const templates = page.getByRole("region", { name: "Your templates" });
+    const line = page.getByRole("button", { name: "Templates", exact: true });
 
     await query("update campaign set subject_template = null, body_template = '' where id = $1", [
       campaignId,
     ]);
     await page.goto(`/campaigns/${campaignId}/message`);
-    await expect(starts).toBeVisible();
+    await expect(templates).toBeVisible();
     await expect(line).toHaveCount(0);
     const title = page.getByRole("heading", { level: 2, name: "Write your message" });
     await expect.poll(async () => (await title.boundingBox())?.height).toBeGreaterThan(10);
@@ -103,16 +104,17 @@ test.describe("the texts to start from on a phone", () => {
       .first()
       .tap();
     await expect(page).toHaveURL(/\/message/);
-    await expect(starts).toBeVisible();
+    await expect(templates).toBeVisible();
 
     // A first save moves nothing; coming back from the next step does.
-    await starts.getByRole("button", { name: "A label" }).tap();
-    const place = (await starts.boundingBox())?.y;
+    await templates.getByRole("combobox", { name: "Pick a template" }).selectOption("A label");
+    await templates.getByRole("button", { name: "Use template" }).tap();
+    const place = (await templates.boundingBox())?.y;
     await page.getByRole("button", { name: "Save", exact: true }).tap();
     await expect(page.getByRole("status").filter({ hasText: "Message saved." })).toBeVisible();
     await page.waitForTimeout(500);
     await expect(line).toHaveCount(0);
-    expect((await starts.boundingBox())?.y).toBe(place);
+    expect((await templates.boundingBox())?.y).toBe(place);
     await page.getByRole("button", { name: /^Next: review/ }).tap();
     await expect(page).toHaveURL(/\/review/);
     await page
@@ -121,7 +123,7 @@ test.describe("the texts to start from on a phone", () => {
       .tap();
     await expect(page).toHaveURL(/\/message/);
     await expect(line).toHaveAttribute("aria-expanded", "false");
-    await expect(starts).toBeHidden();
+    await expect(templates).toBeHidden();
 
     await query(
       `update campaign set subject_template = 'A track for you',
@@ -130,13 +132,13 @@ test.describe("the texts to start from on a phone", () => {
     );
     await page.goto(`/campaigns/${campaignId}/message`);
     await expect(line).toHaveAttribute("aria-expanded", "false");
-    await expect(starts).toBeHidden();
+    await expect(templates).toBeHidden();
     await line.tap();
-    await expect(starts).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Your templates" })).toBeVisible();
+    await expect(templates).toBeVisible();
 
     // The artist's own words are still asked about first.
-    await starts.getByRole("button", { name: "A label" }).tap();
+    await templates.getByRole("combobox", { name: "Pick a template" }).selectOption("A label");
+    await templates.getByRole("button", { name: "Use template" }).tap();
     await page.getByRole("alertdialog").getByRole("button", { name: "Keep my text" }).tap();
     await expect(page.getByRole("textbox", { name: "Message" })).toContainText("my own words");
 
@@ -145,7 +147,7 @@ test.describe("the texts to start from on a phone", () => {
     await page.evaluate(() => document.documentElement.setAttribute("dir", "rtl"));
     await page.screenshot({ path: testInfo.outputPath("open-right-to-left.png"), fullPage: true });
     await line.press("Enter");
-    await expect(starts).toBeHidden();
+    await expect(templates).toBeHidden();
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
     ).toBeLessThanOrEqual(0);

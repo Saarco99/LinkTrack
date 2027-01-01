@@ -760,7 +760,7 @@
       "message": {
         "title": "Write your message",
         "do": [
-          "Pick a starting text under Start from.",
+          "Pick a text under Your templates and press Use template.",
           "Change any word you like.",
           "Keep the Listening link tag: it gives each person their own private link.",
           "Check the preview for each person.",
@@ -769,7 +769,7 @@
         "alt": "The message step, with the coloured tags and a preview for one person.",
         "intro": "You write one message, and LinkTrack fills in the details for each person. It goes out as plain text, like a personal email, not a newsletter.",
         "steps": [
-          "Pick a starting text under Start from: A friend, A DJ I don’t know or A label. You can change every word.",
+          "Pick a text under Your templates, such as A friend, A DJ I don’t know or A label, and press Use template. You can change every word.",
           "The coloured tags are the parts LinkTrack fills in: the name, the track and the link. Every person gets their own.",
           "To add a tag, press a button above the message: Name, Track or Listening link. More… has the rest, like Nickname, BPM, Key, Best moment and My signature. To take a tag out or swap it, press the tag, then Remove or Change to….",
           "Keep the Listening link tag in your message. It gives each person their own private link, and that is how you see who listened. Don’t paste a listening link by hand.",
@@ -785,7 +785,7 @@
         "do": [
           "On a campaign’s Message step, press Save as template.",
           "Give it a name and press Save template.",
-          "Next time, pick it under Your templates and press Use template."
+          "Next time, pick it under Your templates and press Use template. Three short ones are there from the start: for a friend, for a DJ you don’t know and for a label."
         ],
         "alt": "The Templates page, where your saved messages are.",
         "intro": "Wrote a message you like? Keep it, and use it again in your next campaign.",
@@ -794,7 +794,7 @@
           "In another campaign, pick it under Your templates and press Use template.",
           "It takes the place of the text that is there. If you wrote that text yourself, LinkTrack asks first.",
           "The tags are saved too, so the new campaign fills in its own names, track and links.",
-          "To rename or delete a template, open Campaigns and press Templates.",
+          "To rename or delete a template, also one of the three you began with, open Campaigns and press Templates.",
           "There, Use for new campaigns makes one template the default: every new campaign’s message starts with it. Stop using for new campaigns brings back LinkTrack’s own text."
         ]
       },
@@ -4401,30 +4401,27 @@
       }
     },
     "message": {
-      "defaultSubject": "{firstName}, {track} before it's out",
-      "defaultBody": "Hi {firstName},\n\n{track} isn't released yet, and I'd like you to hear it.\n\nYou can listen here:\n{listenLink}\n\nWhat do you think of it?\n\nThank you,\n{artist}",
       "title": "Write your message",
       "intro": "Write it once. Everyone gets their own name and their own link. You can still change the message for one person on the next step.",
       "subject": "Subject",
       "body": "Message",
       "bodyHint": "Plain text. Recipients see it as a personal email, not a newsletter.",
-      "startFrom": "Start from",
-      "textsAndTemplates": "Texts and templates",
+      "templates": "Templates",
       "starts": {
         "friend": {
           "label": "A friend",
-          "subject": "{firstName}, {track} before it's out",
-          "body": "Hi {firstName},\n\n{track} isn't released yet, and I'd value your opinion on it.\n\nYou can listen here:\n{listenLink}\n\nWhat do you think of it?\n\nThanks,\n{artist}"
+          "subject": "{firstName}, what do you think of {track}?",
+          "body": "Hi {firstName},\n\nHere is {track}:\n{listenLink}\n\nWhat do you think, and would you play it?\n\n{artist}"
         },
         "dj": {
           "label": "A DJ I don't know",
           "subject": "{firstName}, {track} for your sets",
-          "body": "Hi {firstName},\n\nI'm {artist}. {track} isn't released yet, and I think it could suit your sets.\n\nYou can listen here:\n{listenLink}\n\nWould you play it? A one-line reply is enough.\n\nThank you,\n{artist}"
+          "body": "Hi {firstName},\n\nI'm {artist}, and this is {track}:\n{listenLink}\n\nIf you like it, would you play it?\n\n{artist}"
         },
         "label": {
           "label": "A label",
           "subject": "{firstName}, a demo from {artist}",
-          "body": "Hi {firstName},\n\nI'm {artist}, and I'd like to submit {track} for your label. It isn't released yet.\n\nYou can listen here:\n{listenLink}\n\nCould you let me know whether it is a fit?\n\nThank you for your time,\n{artist}"
+          "body": "Hi {firstName},\n\nI'm {artist}, and I'd like to release {track} with you:\n{listenLink}\n\nWould you sign it?\n\n{artist}"
         }
       },
       "replace": {
@@ -4959,7 +4956,7 @@
     "templatesButton": "Templates",
     "templates": {
       "title": "Templates",
-      "description": "A template keeps a subject and a message, with its fields, so a new campaign’s message can start from it. Save one from the message step of any campaign. To keep the people and the link settings too, save a preset.",
+      "description": "A template keeps a subject and a message, with its fields, so a new campaign’s message can start from it. You begin with three short ones; rename or delete them as you like. Save your own from the message step of any campaign. To keep the people and the link settings too, save a preset.",
       "empty": "No templates yet. Write a message in a campaign, then choose “Save as template”.",
       "emptyAction": "Open your campaigns",
       "listLabel": "Your templates",
