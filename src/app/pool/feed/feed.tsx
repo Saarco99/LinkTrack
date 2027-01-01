@@ -175,6 +175,17 @@ export function Feed({
     }
   }, [at, heardId]);
 
+  // Nobody has to press again for what they were waiting for.
+  const onLine = useEffectEvent(() => {
+    theSound().online();
+    void need(at);
+  });
+  useEffect(() => {
+    const back = () => onLine();
+    window.addEventListener("online", back);
+    return () => window.removeEventListener("online", back);
+  }, []);
+
   const still = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(
     () => () => {
