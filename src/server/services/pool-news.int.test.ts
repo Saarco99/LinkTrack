@@ -96,6 +96,8 @@ describe("news for the artist", () => {
         number: 10,
         trackId: track.trackId,
         entryId: null,
+        artist: null,
+        links: [],
         at: expect.any(Date),
         isNew: true,
       },

@@ -58,6 +58,7 @@ describe("a listener's own tracks", () => {
         title: "Second",
         artist: "Nova Lights",
         inPool: true,
+        links: [],
         like: false,
         wouldPlay: true,
       },
