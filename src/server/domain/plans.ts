@@ -129,6 +129,7 @@ export const PLAN_BENEFITS = [
   "emailButtons",
   "ownAddress",
   "sentToYou",
+  "privatePools",
 ] as const;
 export type PlanBenefit = (typeof PLAN_BENEFITS)[number];
 
@@ -150,6 +151,8 @@ const BENEFIT_FROM: Record<PlanBenefit, GivenPlanId> = {
   ownAddress: "pro",
   // The promos that came to one's own address, in one list (ADR-0011).
   sentToYou: "pro",
+  // Making private pools, as many as domain/private-pool.ts says. Joining one is free (ADR-0012).
+  privatePools: "pro",
 };
 
 export const lowestPlanWith = (benefit: PlanBenefit): GivenPlanId => BENEFIT_FROM[benefit];
@@ -167,12 +170,15 @@ export function benefitsOf(plan: PlanId): PlanBenefit[] {
 export interface OpenToArtists {
   artistPages: boolean;
   sentToYou: boolean;
+  privatePools: boolean;
 }
 
 /** What a plan's card says it gives: only what this server has for artists. */
 export function listedBenefits(plan: PlanId, has: OpenToArtists): PlanBenefit[] {
   return benefitsOf(plan).filter(
     (benefit) =>
-      (benefit !== "ownAddress" || has.artistPages) && (benefit !== "sentToYou" || has.sentToYou),
+      (benefit !== "ownAddress" || has.artistPages) &&
+      (benefit !== "sentToYou" || has.sentToYou) &&
+      (benefit !== "privatePools" || has.privatePools),
   );
 }

@@ -22,11 +22,14 @@ import {
   type PrivatePoolRole,
 } from "@/server/domain/private-pool";
 import {
-  countInPrivatePool,
+  countInPrivatePools,
   findOpenInvitation,
   findPrivatePool,
-  takesPartNow,
+  listPrivatePools,
   roleInPool,
+  takesPartNow,
+  type PoolNumbers,
+  type PrivatePoolInside,
 } from "@/server/repositories/private-pool-access";
 import { effectivePlan } from "./plans";
 
@@ -142,6 +145,29 @@ export async function makePrivatePool(input: {
   });
 }
 
+/** The pools somebody is in, each with what is inside. */
+export async function myPrivatePools(userId: string): Promise<(PrivatePoolInside & PoolNumbers)[]> {
+  const pools = await listPrivatePools(userId);
+  const numbers = await countInPrivatePools(pools.map((pool) => pool.id));
+  return pools.map((pool) => ({
+    ...pool,
+    ...(numbers.get(pool.id) ?? { people: 0, tracks: 0 }),
+  }));
+}
+
+/**
+ * The pools that close when somebody leaves LinkTrack as a listener. Also
+ * those they cannot open now: they close all the same.
+ */
+export async function namesOfOwnPools(userId: string): Promise<string[]> {
+  const rows = await db()
+    .select({ name: privatePool.name })
+    .from(privatePool)
+    .where(eq(privatePool.makerId, userId))
+    .orderBy(asc(privatePool.createdAt), asc(privatePool.id));
+  return rows.map(({ name }) => name);
+}
+
 /** What a pool's maker may still make, for the page that makes one. */
 export async function roomForPools(
   workspaceId: string,
@@ -219,11 +245,12 @@ export async function readInvitation(token: string): Promise<Invitation | null> 
   const found = await findOpenInvitation(hashListenToken(token));
   if (!found) return null;
   const limits = await limitsOf(found.workspaceId);
-  const [rests, inside] = await Promise.all([
+  const [rests, numbers] = await Promise.all([
     poolRests(db(), { id: found.poolId, workspaceId: found.workspaceId }, limits),
-    countInPrivatePool(found.poolId),
+    countInPrivatePools([found.poolId]),
   ]);
-  if (rests || inside.people >= limits.people) return null;
+  const inside = numbers.get(found.poolId);
+  if (rests || !inside || inside.people >= limits.people) return null;
   const { poolId, poolName, inviter } = found;
   return { poolId, poolName, inviter, ...inside };
 }
@@ -510,7 +537,5 @@ export async function tidyPrivatePools(): Promise<void> {
     .where(lte(privatePoolInvite.expiresAt, sql`now()`));
   await db()
     .delete(privatePoolTakenOut)
-    .where(
-      lt(privatePoolTakenOut.takenOutAt, sql`now() - make_interval(days => ${INVITE_DAYS})`),
-    );
+    .where(lt(privatePoolTakenOut.takenOutAt, sql`now() - make_interval(days => ${INVITE_DAYS})`));
 }

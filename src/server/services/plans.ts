@@ -70,6 +70,7 @@ export async function planCatalog(plansOn: boolean = plansEnabled()): Promise<Pl
 /** What artists can have on this server now. A plan's card promises nothing else. */
 export const openToArtists = (): OpenToArtists => ({
   artistPages: env().ARTIST_PAGES === "open",
+  privatePools: env().PRIVATE_POOLS === "open",
   sentToYou: env().SENT_TO_YOU === "open",
 });
 

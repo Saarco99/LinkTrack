@@ -61,7 +61,8 @@ export function TakeBack({
   size,
   children,
 }: {
-  action: () => Promise<void>;
+  /** False when it was not done after all. */
+  action: () => Promise<void | boolean>;
   /** Names the track for a screen reader; the button's own words are in it. */
   label?: string;
   /** What the list says afterwards. */
@@ -78,7 +79,7 @@ export function TakeBack({
   const run = () =>
     startTransition(async () => {
       try {
-        await action();
+        if ((await action()) === false) return setMessage("failed");
         setMessage(null);
         say(done);
       } catch {

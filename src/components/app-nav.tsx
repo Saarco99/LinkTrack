@@ -138,13 +138,7 @@ export function AppNav({
   const setArtistName = player?.setArtistName;
   useEffect(() => setArtistName?.(userName), [setArtistName, userName]);
   // The first one that is there has the others among its places.
-  const side = showPool
-    ? POOL
-    : showPrivatePools
-      ? PRIVATE_POOLS
-      : showInbox
-        ? INBOX
-        : undefined;
+  const side = showPool ? POOL : showPrivatePools ? PRIVATE_POOLS : showInbox ? INBOX : undefined;
   const placeOf = ({ key, href, icon }: (typeof MAIN)[number]): NavPlace => ({
     href,
     icon,

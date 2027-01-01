@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { plainWord } from "./page-words";
 import type { EffectivePlan } from "./plans";
 
 /**
@@ -13,7 +14,20 @@ export const PRIVATE_POOL_ADDERS = ["everybody", "managers"] as const;
 export type PrivatePoolAdders = (typeof PRIVATE_POOL_ADDERS)[number];
 
 export const PRIVATE_POOL_NAME_MAX = 40;
-export const privatePoolNameSchema = z.string().trim().min(1).max(PRIVATE_POOL_NAME_MAX);
+/** On one line, and short enough for a phone and a messenger. */
+const poolName = plainWord(PRIVATE_POOL_NAME_MAX).min(1, { error: "required" });
+export const privatePoolInputSchema = z.object({
+  name: poolName,
+  adders: z.enum(PRIVATE_POOL_ADDERS, { error: "required" }),
+});
+
+/** For whom an invitation is, in the words of whoever makes it. */
+export const INVITED_NAME_MAX = 40;
+export const invitedNameSchema = plainWord(INVITED_NAME_MAX).min(1);
+
+/** What somebody sends to a person they invite. */
+export const joinPageUrl = (appUrl: string, token: string): string =>
+  `${appUrl.replace(/\/+$/, "")}/join/${token}`;
 
 /** An invitation works for this long. */
 export const INVITE_DAYS = 14;

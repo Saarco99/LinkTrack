@@ -1,5 +1,18 @@
 import "server-only";
-import { and, asc, count, desc, eq, gt, isNull, not, or, sql, type SQL } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gt,
+  inArray,
+  isNull,
+  not,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import { env } from "@/lib/env";
 import { db } from "@/server/db/client";
@@ -239,21 +252,36 @@ export async function findOpenInvitation(tokenHash: string, reader: Reader = db(
   return found ?? null;
 }
 
-/** How many people are in a pool, and how many tracks they can hear. Two numbers, for an invitation. */
-export async function countInPrivatePool(
-  poolId: string,
-): Promise<{ people: number; tracks: number }> {
-  const [[members], [tracks]] = await Promise.all([
+export interface PoolNumbers {
+  people: number;
+  tracks: number;
+}
+
+/** How many people are in each of these pools, and how many tracks they can hear. */
+export async function countInPrivatePools(
+  poolIds: readonly string[],
+): Promise<Map<string, PoolNumbers>> {
+  if (poolIds.length === 0) return new Map();
+  const [members, tracks] = await Promise.all([
     db()
-      .select({ value: count() })
+      .select({ poolId: privatePoolMember.poolId, value: count() })
       .from(privatePoolMember)
-      .where(eq(privatePoolMember.poolId, poolId)),
+      .where(inArray(privatePoolMember.poolId, [...poolIds]))
+      .groupBy(privatePoolMember.poolId),
     db()
-      .select({ value: count() })
+      .select({ poolId: privatePoolTrack.poolId, value: count() })
       .from(privatePoolTrack)
       .innerJoin(track, joinTrack)
       .innerJoin(trackAudio, joinAudio)
-      .where(and(eq(privatePoolTrack.poolId, poolId), canBeHeard())),
+      .where(and(inArray(privatePoolTrack.poolId, [...poolIds]), canBeHeard()))
+      .groupBy(privatePoolTrack.poolId),
   ]);
-  return { people: members?.value ?? 0, tracks: tracks?.value ?? 0 };
+  const numberOf = (rows: typeof members, poolId: string) =>
+    rows.find((row) => row.poolId === poolId)?.value ?? 0;
+  return new Map(
+    poolIds.map((poolId) => [
+      poolId,
+      { people: numberOf(members, poolId), tracks: numberOf(tracks, poolId) },
+    ]),
+  );
 }

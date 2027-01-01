@@ -1291,7 +1291,8 @@
       "catalog": "A private catalog page for each contact, with more of your music",
       "emailButtons": "Links in your emails as buttons, if you want them",
       "ownAddress": "The name in the address of your artist page, chosen by you",
-      "sentToYou": "Every promo that comes to your own email through LinkTrack, in one list to play and answer"
+      "sentToYou": "Every promo that comes to your own email through LinkTrack, in one list to play and answer",
+      "privatePools": "{pools, plural, one {A private pool for up to {people} people} other {# private pools for up to {people} people each}}: only the people you invite hear what is in it"
     },
     "teams": {
       "heading": "Teams and groups",
@@ -2228,6 +2229,7 @@
       "hint": "Hold the button until the bar is full.",
       "signInAgain": "For your safety, sign out, sign in again and then try once more.",
       "failed": "That did not work. Nothing was deleted. Try again.",
+      "closes": "{count, plural, one {Your private pool closes for everybody in it: {names}.} other {Your private pools close for everybody in them: {names}.}}",
       "listener": {
         "title": "Delete my account",
         "text": "This deletes your account and everything you did in the pool, at once. It cannot be undone.",
@@ -2559,6 +2561,109 @@
         "text": "\"Clear my history\" deletes what you played and how far, and the tracks you swiped past. Artists keep their numbers, without anything about you. Your likes, the tracks you keep, messages and downloads stay: an artist still sees what you downloaded. How much sound you got today is kept for up to two days, for the daily limit.",
         "question": "Delete what you played, how far, and what you swiped past? This cannot be undone.",
         "done": "Your history is deleted."
+      }
+    },
+    "private": {
+      "title": "Private pools",
+      "intro": "A pool that only the people you invite can hear. For your crew, your label or your favourite DJs.",
+      "new": "New private pool",
+      "yours": "Your private pools",
+      "noneArtist": "You are not in a private pool yet. Make one, or open an invitation link that somebody sends you.",
+      "noneListener": "You are not in a private pool yet. An artist makes one and sends you an invitation link.",
+      "inside": "{people, plural, one {# person} other {# people}} · {tracks, plural, =0 {no tracks yet} one {# track} other {# tracks}}",
+      "roles": {
+        "maker": "made this pool",
+        "manager": "manager"
+      },
+      "you": "you",
+      "all": "All private pools",
+      "parts": "Parts of this pool",
+      "tabs": {
+        "tracks": "Tracks",
+        "people": "People",
+        "settings": "Settings"
+      },
+      "made": "The pool is there. Nobody is in it before you invite them.",
+      "joined": "You are in. From now on you find this pool under Private.",
+      "noTracks": "No tracks in here yet.",
+      "make": {
+        "name": "Name of the pool",
+        "nameHint": "Everybody in it sees the name, and everybody you invite.",
+        "adders": "Who may add tracks?",
+        "everybody": {
+          "title": "Everybody in it",
+          "text": "Artists in the pool share new music with each other."
+        },
+        "managers": {
+          "title": "Only me and the managers",
+          "text": "The others listen."
+        },
+        "submit": "Make the pool",
+        "later": "You can change this later, or close the pool.",
+        "refused": "That did not work. Read this page again and try once more."
+      },
+      "plan": {
+        "title": "Private pools come with {plan}",
+        "text": "On {pro} you make {proPools, plural, one {# pool} other {# pools}} for up to {proPeople} people. On {max} you make {maxPools, plural, one {# pool} other {# pools}} for up to {maxPeople} people each. Joining a pool is free on every plan.",
+        "link": "See the plans",
+        "full": "You have {count, plural, one {# private pool} other {# private pools}}, as many as your plan has. Close one, and you can make another."
+      },
+      "rests": "This pool rests, because your plan has fewer pools now. Everybody in it still hears what is there. Nobody new comes in, and no track is added.",
+      "restsForManager": "This pool rests. Everybody in it still hears what is there. Nobody new comes in, and no track is added.",
+      "invite": {
+        "title": "Invite people",
+        "text": "Each link lets one person in and works for {days} days.",
+        "forWhom": "Who is it for?",
+        "forWhomHint": "Only you and the managers see it. So you notice when somebody else used the link.",
+        "submit": "Make an invitation link",
+        "ready": "{name, select, none {Send this link yourself, for example in WhatsApp. You see it only now.} other {Send this link to {name} yourself, for example in WhatsApp. You see it only now.}}",
+        "link": "Invitation link",
+        "copy": "Copy",
+        "copied": "Copied.",
+        "byHand": "Copying did not work. Select the link and copy it.",
+        "share": "Share",
+        "full": "This pool is full: {room} people, and open invitations count too. Take one back, or take somebody out.",
+        "room": "{people} of {room} people are in.",
+        "refused": "That did not work. Read this page again and try once more."
+      },
+      "open": {
+        "title": "Not here yet",
+        "somebody": "Somebody",
+        "from": "Invited by {name}",
+        "until": "The link works until",
+        "takeBack": "Take back",
+        "takeBackLabel": "Take back the invitation for {name}",
+        "done": "Taken back. That link opens nothing any more."
+      },
+      "people": {
+        "title": "In the pool",
+        "cameWith": "{how, select, both {Came with the link for {forWhom} that {inviter} made} forWhom {Came with the link for {forWhom}} other {Came with a link that {inviter} made}}",
+        "makeManager": "Make manager",
+        "makeManagerLabel": "Make {name} a manager",
+        "isManagerNow": "{name} can now invite people, take them out and take tracks out.",
+        "endManager": "Not a manager",
+        "endManagerLabel": "{name}: not a manager any more",
+        "isNoManagerNow": "{name} is not a manager any more. Their open invitation links ended.",
+        "takeOut": "Take out",
+        "takeOutLabel": "Take out {name}",
+        "takeOutQuestion": "Take {name} out of this pool? They hear nothing any more, at once, and the tracks they added go too.",
+        "isOut": "{open, plural, =0 {{name} is out and hears nothing any more.} one {{name} is out and hears nothing any more. # invitation is still open: take it back if they could have the link.} other {{name} is out and hears nothing any more. # invitations are still open: take them back if they could have a link.}}",
+        "hint": "A manager can invite people, take them out and take tracks out."
+      },
+      "leave": {
+        "title": "Leave this pool",
+        "text": "You hear nothing of it any more, and the tracks you added go out of it. To come back you need a new invitation.",
+        "question": "Leave this pool? The tracks you added go out of it, and you need a new invitation to come back.",
+        "button": "Leave the pool"
+      },
+      "settings": {
+        "save": "Save",
+        "close": {
+          "title": "Close this pool",
+          "text": "It closes for everybody in it, at once and for good. The tracks stay with their artists.",
+          "question": "Close this pool for everybody in it? This cannot be undone.",
+          "button": "Close the pool"
+        }
       }
     },
     "takeBack": {
@@ -5942,6 +6047,8 @@
     "unmute": "Unmute"
   },
   "taglines": {
+    "privatePools": "bring your crew..",
+    "privatePool": "only for you lot..",
     "artistPage": "your name in lights..",
     "pool": "dive in..",
     "poolWelcome": "nice to meet you..",
@@ -7134,6 +7241,7 @@
   },
   "personalCopy": {
     "tryItOut": "Try any look here. On your own server, your listeners see the LinkTrack look. Your own look is available on linktrack.app.",
+    "privatePools": "Private pools are available on linktrack.app. LinkTrack on your own server has everything in Basic.",
     "catalogTryItOut": "Set up your catalog and see the preview here. Saving it is available on linktrack.app.",
     "versionsTryItOut": "Try page versions here. On your own server, everyone sees your normal page. Page versions are available on linktrack.app.",
     "title": "Available on linktrack.app",

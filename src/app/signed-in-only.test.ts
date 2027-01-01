@@ -27,8 +27,8 @@ const asksOf = (file: string) =>
       : file.startsWith("pool/")
         ? ASKS_LISTENER
         : /^(?:notifications|theme\.css)\//.test(file)
-        ? ASKS_ACCOUNT
-        : ASKS;
+          ? ASKS_ACCOUNT
+          : ASKS;
 
 /** What people without an account reach, and what guards it instead. */
 const PUBLIC = [

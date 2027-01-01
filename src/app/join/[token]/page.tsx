@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { getTranslations } from "next-intl/server";
@@ -59,10 +60,9 @@ export default async function JoinPage({ params }: PageProps<"/join/[token]">) {
       {isIn ? (
         <>
           <p>{t("isIn")}</p>
-          {/* A new document: this page's rules are stricter than the app's. */}
-          <a href={`/pool/private/${poolId}`} className={buttonVariants({ size: "lg" })}>
+          <Link href={`/pool/private/${poolId}`} className={buttonVariants({ size: "lg" })}>
             {t("open")}
-          </a>
+          </Link>
         </>
       ) : visitor && !visitor.inPrivatePools ? (
         <div className="flex flex-col gap-2 border-t pt-5">
@@ -124,9 +124,13 @@ async function Over() {
       <p className="text-muted-foreground">{t("text", { days: INVITE_DAYS })}</p>
       <p className="text-sm">
         {t("isIn")}{" "}
-        <a href="/pool/private" className="inline-block py-3 underline underline-offset-4">
+        <Link
+          href="/pool/private"
+          prefetch={false}
+          className="inline-block py-3 underline underline-offset-4"
+        >
           {t("open")}
-        </a>
+        </Link>
       </p>
     </Box>
   );

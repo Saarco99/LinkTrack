@@ -556,11 +556,7 @@ describe("leaving LinkTrack as a listener", () => {
     const poolId = await makePool(maker);
     let leaving: ReturnType<typeof leave> | undefined;
     await db().transaction(async (tx) => {
-      await tx
-        .select()
-        .from(privatePool)
-        .where(eq(privatePool.id, poolId))
-        .for("no key update");
+      await tx.select().from(privatePool).where(eq(privatePool.id, poolId)).for("no key update");
       leaving = leave(maker.userId);
       await vi.waitFor(async () => {
         const waiting = await db().execute(

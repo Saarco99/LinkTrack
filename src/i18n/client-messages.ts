@@ -77,6 +77,8 @@ export const CLIENT_MESSAGES = {
     "pool.forYou",
     "pool.leave",
     "pool.nav",
+    "pool.private.invite",
+    "pool.private.make",
     "pool.profile",
     "pool.report",
     "pool.sent",

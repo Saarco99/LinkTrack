@@ -25,7 +25,12 @@ const {
   sentToYouStanding: vi.fn(),
   takesPartNow: vi.fn(),
   /** Who the pool is open to is asked for real, with these settings. */
-  pool: { POOL_MODE: "off", POOL_TESTERS: [] as string[], SENT_TO_YOU: "off", PRIVATE_POOLS: "off" },
+  pool: {
+    POOL_MODE: "off",
+    POOL_TESTERS: [] as string[],
+    SENT_TO_YOU: "off",
+    PRIVATE_POOLS: "off",
+  },
 }));
 vi.mock("@/lib/env", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/env")>()),
