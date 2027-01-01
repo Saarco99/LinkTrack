@@ -1,17 +1,14 @@
 import { getTranslations } from "next-intl/server";
 import { signListenSession } from "@/server/crypto/listening";
-import type { Genre } from "@/server/domain/genres";
-import type { PoolOrder } from "@/server/domain/pool";
 import { FEED_BATCH } from "@/server/domain/pool-feed";
 import { listPoolGenres } from "@/server/services/pool";
-import { feedOrder, feedTracks } from "@/server/services/pool-feed";
+import { feedOrder, feedTracks, offersFit } from "@/server/services/pool-feed";
 import { readFullTrackAccess } from "@/server/services/pool-sound";
 import { Feed } from "./feed/feed";
+import type { FeedAddress } from "./feed/feed-address";
 import { PoolVisit } from "./pool-visit";
 
-export interface PoolView {
-  genre: Genre | null;
-  order: PoolOrder;
+export interface PoolView extends FeedAddress {
   /** One track, from the listener's own list or a link: the feed opens at it. */
   track: string | null;
 }
@@ -28,10 +25,15 @@ export async function PoolFeed({
 }) {
   // Before anything is read: an answer that is older than this is in it.
   const now = new Date();
-  const [t, genres, { entryIds: order, workedOutAt }, access] = await Promise.all([
+  const [t, genres, hasFit, { entryIds: order, workedOutAt }, access] = await Promise.all([
     getTranslations("pool"),
     listPoolGenres(),
-    feedOrder(userId, { order: view.order, genres: view.genre ? [view.genre] : null }),
+    offersFit(),
+    feedOrder(userId, {
+      order: view.order,
+      genres: view.genre ? [view.genre] : null,
+      fit: view.fit,
+    }),
     readFullTrackAccess(userId),
   ]);
   const wanted = view.track ? await feedTracks(userId, [view.track]) : [];
@@ -53,6 +55,7 @@ export async function PoolFeed({
         entryIds={entryIds}
         first={first}
         genres={genres}
+        offersFit={hasFit}
         workedOutAt={workedOutAt}
         access={access ?? { state: "promise" }}
         listenerName={listenerName}

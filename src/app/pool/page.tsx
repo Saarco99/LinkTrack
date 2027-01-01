@@ -7,20 +7,29 @@ import { env } from "@/lib/env";
 import { requireListener } from "@/server/auth/session";
 import { GENRES } from "@/server/domain/genres";
 import { POOL_ORDERS } from "@/server/domain/pool";
+import { fitOf } from "@/server/domain/pool-fit";
 import { ListenerForm } from "./listener-form";
 import { PoolFeed, type PoolView } from "./pool-feed";
 
 const viewSchema = z.object({
   genre: z.enum(GENRES).nullable().catch(null),
+  bpm: z.string().catch(""),
+  key: z.string().catch(""),
   order: z.enum(POOL_ORDERS).catch(POOL_ORDERS[0]),
   track: z.uuid().nullable().catch(null),
 });
 
 /** One track is looked for in the whole pool, and has no place in front of a Top 10. */
 function viewOf(query: unknown): PoolView {
-  const view = viewSchema.parse(query);
+  const { bpm, key, ...rest } = viewSchema.parse(query);
+  const view = { ...rest, fit: fitOf({ bpm, key }) };
   if (!view.track) return view;
-  return { ...view, genre: null, order: view.order === "top" ? POOL_ORDERS[0] : view.order };
+  return {
+    ...view,
+    genre: null,
+    fit: null,
+    order: view.order === "top" ? POOL_ORDERS[0] : view.order,
+  };
 }
 
 export default async function PoolPage({ searchParams }: PageProps<"/pool">) {

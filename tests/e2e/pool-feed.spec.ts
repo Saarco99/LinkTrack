@@ -1020,6 +1020,91 @@ test("more tracks come before the end, each of them once", async () => {
   await queryMail("delete from pool_entry where title like 'Sketch %'");
 });
 
+test("a filter for tempo and key leaves what mixes, and can be taken off", async () => {
+  const filter = (page: Page) => page.getByRole("button", { name: "Filter", exact: true });
+  await openFeed(phone);
+  await expect(phone.getByRole("button", { name: "Genre", exact: true })).toBeVisible();
+  // Two tracks say both: eight more, and the filter is there.
+  await expect(filter(phone)).toHaveCount(0);
+  for (let index = 1; index <= 8; index += 1) {
+    await putInFeed(workspaceId, {
+      title: `Loop ${index}`,
+      bpm: index === 1 ? 62 : 90,
+      musicalKey: index === 1 ? "8B" : "F# major",
+      genres: ["house"],
+      seconds: 60,
+      hoursAgo: 5 + index,
+    });
+  }
+  // Heard before, as the others are: the newest comes first.
+  await queryMail(
+    `insert into pool_listen (entry_id, workspace_id, user_id, day, played, counted)
+     select id, workspace_id, $1, current_date - 1, true, true from pool_entry where title like 'Loop %'`,
+    [listenerId],
+  );
+  await openFeed(phone);
+  await filter(phone).click();
+  const sheet = phone.getByRole("dialog");
+  await expect(sheet.getByRole("link", { name: /^House/ })).toBeVisible();
+  await shot(phone, "filter-phone");
+  await phone.setViewportSize(SMALL_PHONE);
+  await shot(phone, "filter-small");
+  await phone.setViewportSize(PHONE);
+
+  // Error state: what cannot be read is said at its field, and stays there.
+  const [tempo, key] = [sheet.getByLabel("BPM"), sheet.getByLabel("Key")];
+  await tempo.fill("12");
+  await key.fill("loud");
+  await sheet.getByRole("button", { name: "Show these tracks" }).click();
+  await expect(tempo).toBeFocused();
+  await expect(sheet.getByText("Enter a number from 40 to 250.")).toBeVisible();
+  await expect(sheet.getByText("We do not know this key.")).toBeVisible();
+  await shot(phone, "filter-wrong-phone");
+  await tempo.fill("124");
+  await key.fill("a minor");
+  await key.press("Enter");
+
+  // Night Drive is at 124 in A minor, and Loop 1 at half of it in C major.
+  await expect(phone).toHaveURL(/bpm=124&key=8A&order=new/);
+  await expect(phone.getByRole("button", { name: "124 BPM · 8A" })).toBeVisible();
+  await expectOnScreen(phone, /^Night Drive/);
+  await shot(phone, "filtered-phone");
+  await phone.setViewportSize(SMALL_PHONE);
+  await shot(phone, "filtered-small");
+  await phone.evaluate(() => (document.documentElement.dir = "rtl"));
+  await shot(phone, "filtered-small-rtl");
+  await phone.setViewportSize(PHONE);
+  await openFeed(phone, "/pool?bpm=124&key=8A&order=new");
+  await phone.getByRole("feed").press("ArrowDown");
+  await expectOnScreen(phone, "Loop 1");
+  await phone.getByRole("feed").press("ArrowDown");
+  await expectOnScreen(phone, "Those were all the tracks that fit");
+  await shot(phone, "filter-end-phone");
+
+  // The Top 10 leaves it alone and keeps it, and a genre goes together with it.
+  const order = phone.getByRole("navigation", { name: "Order" });
+  await order.getByRole("link", { name: "Top 10" }).click();
+  await expect(phone).toHaveURL(/key=8A&order=top/);
+  await filter(phone).click();
+  await expect(sheet.getByText(/^The Top 10 is the same for everybody/)).toBeVisible();
+  await sheet.getByRole("button", { name: "Close" }).click();
+  await order.getByRole("link", { name: "New" }).click();
+  await phone.getByRole("button", { name: "124 BPM · 8A" }).click();
+  await sheet.getByRole("link", { name: "House", exact: true }).click();
+  await expect(phone.getByRole("button", { name: "House · 124 BPM · 8A" })).toBeVisible();
+  await expectOnScreen(phone, "Loop 1");
+
+  await openFeed(computer, "/pool?bpm=200&order=new");
+  await expectOnScreen(computer, "No track fits right now.");
+  await shot(computer, "filter-none-computer");
+  await computer.getByRole("link", { name: "Any tempo and key" }).click();
+  await expectOnScreen(computer, /^Night Drive/);
+  await expect(computer).toHaveURL(/\/pool\?order=new$/);
+  await filter(computer).click();
+  await shot(computer, "filter-computer");
+  await queryMail("delete from pool_entry where title like 'Loop %'");
+});
+
 test("everything fits, also on the smallest phone, on its side and from right to left", async () => {
   await putInFeed(workspaceId, {
     title: "The Unreasonably Long Night Above Northern Lighthouses",

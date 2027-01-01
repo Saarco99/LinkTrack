@@ -22,6 +22,7 @@ Three rules of ADR-0007 stand in the way: no downloads, one comment that nobody 
 - "Not for me" takes a track out of this listener's feed. It says nothing to the artist and gives the track no bad mark. The settings bring hidden tracks back.
 - **Pages of the pool have a bar of their own at the top** (feed, inbox, my tracks, you) and none at the bottom. In the artist's app, the way in is a Pool button next to Help, with the number of new messages and notifications.
 - `?track=` opens the feed at one track. A track that has left says so.
+- **Tempo and key are a filter that the listener sets** (2027-01-01, #368). They type what they are playing, and the feed leaves out what does not mix with it: up to 5% faster or slower, also at half or double tempo, and the same or the next place on the wheel of keys (`src/server/domain/pool-fit.ts`). It is offered from 10 tracks on that say both. It is in the address and nowhere else, it is never a part of the order "For you", and it leaves the Top 10 alone, which is the same for everybody.
 
 ### 1a. The order "For you" (2026-12-31, #333)
 

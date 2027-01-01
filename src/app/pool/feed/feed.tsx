@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import {
   useEffect,
@@ -16,7 +17,7 @@ import { Disclosure } from "@/components/disclosure";
 import type { ReleaseTracker } from "@/components/listen/listen-tracker";
 import { PixelIcon } from "@/components/pixel/icons";
 import { ChatSheet } from "@/components/pool/chat-sheet";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { Genre } from "@/server/domain/genres";
 import type { FullTrackAccess } from "@/server/domain/pool-full-track";
@@ -32,7 +33,8 @@ import { usePoolTrackers } from "../pool-visit";
 import styles from "./feed.module.css";
 import { DownloadSheet } from "./download-sheet";
 import { FeedSheet } from "./feed-sheet";
-import { FeedTop, type FeedAddress } from "./feed-top";
+import { addressOf, type FeedAddress } from "./feed-address";
+import { FeedTop } from "./feed-top";
 import { FullTrackSheet } from "./full-track-sheet";
 import { LockScreen } from "./lock-screen";
 import { MoreSheet } from "./more-sheet";
@@ -78,6 +80,7 @@ export function Feed({
   entryIds,
   first,
   genres,
+  offersFit,
   workedOutAt,
   notice,
   access: accessBefore,
@@ -88,6 +91,8 @@ export function Feed({
   entryIds: readonly string[];
   first: readonly FeedTrack[];
   genres: readonly { genre: Genre; tracks: number }[];
+  /** Enough tracks say their tempo and key for a filter. */
+  offersFit: boolean;
   /** When the Top 10 was worked out. */
   workedOutAt: Date | null;
   /** Something to know before the first track, such as that the one asked for has left. */
@@ -381,7 +386,7 @@ export function Feed({
 
   return (
     <section aria-label={t("label")} className={styles.feed} onKeyDown={onKeyDown}>
-      <FeedTop view={view} genres={genres} />
+      <FeedTop view={view} genres={genres} offersFit={offersFit} />
       <div
         ref={scroller}
         role="feed"
@@ -602,18 +607,31 @@ function End({
   const tBrowse = useTranslations("pool.browse");
   const tGenres = useTranslations("genres");
   const top = view.order === "top";
+  const fit = top ? null : view.fit;
   return (
     <div className="flex size-full flex-col items-center justify-center gap-4 overflow-y-auto p-7 pt-16 text-center">
       <h2 id={headingId} className="font-pixel text-2xl md:text-3xl">
         {empty
-          ? (top ? tChart : tBrowse)("none")
+          ? fit
+            ? t("fitNone")
+            : (top ? tChart : tBrowse)("none")
           : top
             ? t("topTitle")
-            : view.genre
-              ? t("titleGenre", { genre: tGenres(view.genre) })
-              : t("title")}
+            : fit
+              ? t("titleFit")
+              : view.genre
+                ? t("titleGenre", { genre: tGenres(view.genre) })
+                : t("title")}
       </h2>
       {empty || top ? null : <p className="max-w-sm text-muted-foreground">{t("text")}</p>}
+      {fit ? (
+        <Link
+          href={addressOf({ ...view, fit: null })}
+          className={buttonVariants({ variant: "outline" })}
+        >
+          {t("fitClear")}
+        </Link>
+      ) : null}
       {empty ? null : (
         <Button type="button" onClick={onAgain}>
           {t("again")}

@@ -14,6 +14,7 @@ import {
   feedTracks,
   hiddenCount,
   hideTrack,
+  offersFit,
   showAgain,
   type FeedView,
 } from "./pool-feed";
@@ -70,6 +71,60 @@ it("puts what this listener has not heard first", async () => {
   expect(await titles(jo, { genres: ["trance"] })).toEqual([]);
   expect((await seenBy(mara, fresh)).heard).toBe(true);
   expect((await seenBy(mara, old)).heard).toBe(false);
+});
+
+const says = ({ trackId }: Entry, bpm: number | null, musicalKey: string | null) =>
+  db().update(track).set({ bpm, musicalKey }).where(eq(track.id, trackId));
+
+it("leaves out what does not mix with a tempo and a key, and changes no order", async () => {
+  const [first, half, slow, silent] = [
+    await inThePool("First", ["techno"], 1),
+    await inThePool("Half", ["house"], 2),
+    await inThePool("Slow", ["techno"], 3),
+    await inThePool("Silent", ["techno"], 4),
+  ];
+  await says(first, 140, "A minor");
+  await says(half, 70, "8B");
+  await says(slow, 110, "Am");
+  const mara = await createListener();
+  const fit = { bpm: 140, key: { number: 8, minor: true } };
+  expect(await titles(mara, { fit })).toEqual(["First", "Half"]);
+  expect(await titles(mara, { fit, order: "ending" })).toEqual(["Half", "First"]);
+  expect(await titles(mara, { fit, genres: ["house"] })).toEqual(["Half"]);
+  expect(await titles(mara, { fit: { bpm: null, key: fit.key } })).toEqual([
+    "First",
+    "Half",
+    "Slow",
+  ]);
+  expect(await titles(mara, { fit: { bpm: 200, key: null } })).toEqual([]);
+
+  // A filter that everything passes leaves "For you" as it is.
+  await says(silent, 140, "Am");
+  await says(slow, 140, "Em");
+  expect(await titles(mara, { fit, order: "forYou" })).toEqual(
+    await titles(mara, { order: "forYou" }),
+  );
+  // The Top 10 is the same for everybody.
+  await db().insert(poolChart).values({
+    entryId: silent.entryId,
+    workspaceId: silent.workspaceId,
+    points: 5,
+    workedOutAt: new Date(),
+  });
+  expect(await titles(mara, { fit: { bpm: 200, key: null }, order: "top" })).toEqual(["Silent"]);
+});
+
+it("offers the filter once ten tracks say their tempo and a key it knows", async () => {
+  const entries: Entry[] = [];
+  for (let index = 0; index < 10; index += 1) entries.push(await inThePool(`Track ${index}`));
+  for (const entry of entries.slice(1)) await says(entry, 124, "Am");
+  expect(await offersFit()).toBe(false);
+  await says(entries[0]!, 124, "loud");
+  expect(await offersFit()).toBe(false);
+  await says(entries[0]!, 124, "8A");
+  expect(await offersFit()).toBe(true);
+  await takeOutOfPool(entries[1]!.workspaceId, entries[1]!.trackId);
+  expect(await offersFit()).toBe(false);
 });
 
 it("gives the tracks in the order asked for, without the ones that left meanwhile", async () => {
