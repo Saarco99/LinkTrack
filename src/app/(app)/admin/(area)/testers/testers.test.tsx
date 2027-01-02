@@ -1,5 +1,5 @@
 import { NextIntlClientProvider } from "next-intl";
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderToReadableStream } from "react-dom/server";
 import { createTranslator } from "use-intl/core";
 import { expect, it, vi } from "vitest";
 import messages from "@/i18n/messages/en.json";
@@ -29,16 +29,22 @@ const added: Tester = {
   state: "none",
 };
 
-const show = (element: React.ReactNode) =>
-  renderToStaticMarkup(
+const DISABLED = /<button[^>]* disabled=""/g;
+
+/** As a stream, which waits for the cards inside the list. */
+async function show(element: React.ReactNode): Promise<string> {
+  const stream = await renderToReadableStream(
     <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
       {element}
     </NextIntlClientProvider>,
   );
+  await stream.allReady;
+  return new Response(stream).text();
+}
 
 it("says where to go for each feature that is being tried, and that nobody is on the list", async () => {
   listTesters.mockResolvedValue([]);
-  const both = show(await TesterList({ inTesting: ["pool", "artistPages"] }));
+  const both = await show(await TesterList({ inTesting: ["pool", "artistPages"] }));
   expect(both).toContain("https://app.example.com/sign-up/listener");
   expect(both).toContain('href="https://app.example.com/pool"');
   expect(both).toContain('href="https://app.example.com/sign-up/artist"');
@@ -46,17 +52,17 @@ it("says where to go for each feature that is being tried, and that nobody is on
   expect(both).toContain("Nobody is on the list yet.");
   expect(both.match(/type="checkbox"[^>]*checked/g)).toHaveLength(2);
 
-  const pages = show(await TesterList({ inTesting: ["artistPages"] }));
+  const pages = await show(await TesterList({ inTesting: ["artistPages"] }));
   expect(pages).not.toContain("/sign-up/listener");
   expect(pages).not.toContain("Track pool");
   expect(pages).not.toContain("Sent to you");
 
-  const sentToYou = show(await TesterList({ inTesting: ["sentToYou"] }));
+  const sentToYou = await show(await TesterList({ inTesting: ["sentToYou"] }));
   expect(sentToYou).toContain('href="https://app.example.com/pool/inbox?show=sent"');
   expect(sentToYou).toContain("they need Pro or Max too");
   expect(sentToYou).not.toContain("Artist page");
 
-  const privatePools = show(await TesterList({ inTesting: ["privatePools"] }));
+  const privatePools = await show(await TesterList({ inTesting: ["privatePools"] }));
   expect(privatePools).toContain('href="https://app.example.com/pool/private"');
   expect(privatePools).toContain("Everybody they invite has to be on this list too");
 });
@@ -64,7 +70,7 @@ it("says where to go for each feature that is being tried, and that nobody is on
 it("adds nobody while nothing is being tried, and still takes addresses off", async () => {
   const onServer = { ...added, id: null, email: "wren@example.com", onServer: true };
   listTesters.mockResolvedValue([added, onServer]);
-  const html = show(await TesterList({ inTesting: [] }));
+  const html = await show(await TesterList({ inTesting: [] }));
   expect(html).toContain("this list changes nothing");
   expect(html).not.toContain("Add tester");
   expect(html).not.toContain("aria-pressed");
@@ -75,19 +81,19 @@ it("adds nobody while nothing is being tried, and still takes addresses off", as
 
 it("shows what somebody tries, and what the server keeps", async () => {
   const inTesting = ["pool", "artistPages"] as const;
-  const html = show(await TesterCard({ tester: added, inTesting }));
+  const html = await show(await TesterCard({ tester: added, inTesting }));
   expect(html.match(/aria-pressed="(true|false)"/g)).toEqual([
     'aria-pressed="true"',
     'aria-pressed="false"',
   ]);
   expect(html).toContain("No account yet");
   expect(html).not.toContain("POOL_TESTERS");
-  expect(html).not.toContain("disabled=");
+  expect(html).not.toMatch(DISABLED);
 
-  const onServer = show(
+  const onServer = await show(
     await TesterCard({ tester: { ...added, id: null, onServer: true }, inTesting }),
   );
   expect(onServer).not.toContain("Take mara@example.com off the list");
   expect(onServer).toContain("POOL_TESTERS");
-  expect(onServer.match(/disabled=/g)).toHaveLength(1);
+  expect(onServer.match(DISABLED)).toHaveLength(1);
 });

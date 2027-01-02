@@ -71,7 +71,7 @@ src/
   components/             # shared UI (shadcn/ui lives in components/ui)
   lib/                    # small shared utilities, env parsing (src/lib/env.ts)
 worker/                   # worker entrypoint (runs pg-boss handlers)
-tests/                    # e2e (Playwright); unit tests live next to source as *.test.ts
+tests/                    # e2e (Playwright); unit tests live next to source as *.test.ts or *.test.tsx
 docs/                     # project docs, ADRs in docs/adr/
 ```
 
