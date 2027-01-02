@@ -455,8 +455,9 @@ test("a chat fits the screen, and a phone's keyboard does not lift the tab bar o
 test("the keyboard goes through the bars in their order", async () => {
   await computer.goto("/pool/mine");
   await side(computer).getByRole("link").first().focus();
+  const order = [...PLACES, "Artist account", "My music", "Help", "Menu for Nova Lights"];
   const seen: string[] = [];
-  for (let step = 0; step < PLACES.length + 3; step += 1) {
+  while (seen.length < order.length) {
     await computer.keyboard.press("Tab");
     seen.push(
       await computer.evaluate(() => {
@@ -465,7 +466,7 @@ test("the keyboard goes through the bars in their order", async () => {
       }),
     );
   }
-  expect(seen).toEqual([...PLACES, "My music", "Help", "Menu for Nova Lights"]);
+  expect(seen).toEqual(order);
   await side(computer).getByRole("link", { name: "Feed" }).focus();
   await computer.keyboard.press("Enter");
   await expect(computer.getByRole("feed")).toBeFocused();
