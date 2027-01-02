@@ -1,5 +1,6 @@
 import { PROFILE_LINK_NAMES, type ProfileLinkName } from "../artist-profile";
 import type { HexColor } from "../color";
+import { isPrivateLink } from "../private-links";
 import type { PageLook } from "./looks";
 import type { ShownPart } from "./parts";
 
@@ -30,13 +31,13 @@ export const soundPath = (address: string, entryId: string, version: string): st
 export const heardPath = (address: string, entryId: string): string =>
   `${pagePath(address)}/heard/${entryId}`;
 
-/** The profile links that may be on a public page, as on listening pages. */
+/** The profile links that may be on a public page: nothing that was meant for a few people. */
 export const publicProfiles = (
   links: Partial<Record<ProfileLinkName, string>>,
 ): ArtistPageView["profiles"] =>
   PROFILE_LINK_NAMES.flatMap((name) => {
     const url = links[name];
-    return url?.startsWith("https://") ? [{ name, url }] : [];
+    return url?.startsWith("https://") && !isPrivateLink(url) ? [{ name, url }] : [];
   });
 
 const RTL = /[\p{Script=Hebrew}\p{Script=Arabic}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}]/u;
