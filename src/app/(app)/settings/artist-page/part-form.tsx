@@ -24,10 +24,12 @@ export interface DraftPicture {
   blob: Blob | null;
 }
 
-type EditorErrorCode = "invalidEmail" | "endsBeforeStart";
+type EditorErrorCode = "invalidEmail" | "endsBeforeStart" | "privateLink" | "shortLink";
 const OWN_ERRORS: readonly string[] = [
   "invalidEmail",
   "endsBeforeStart",
+  "privateLink",
+  "shortLink",
 ] satisfies EditorErrorCode[];
 
 function usePartErrorText() {

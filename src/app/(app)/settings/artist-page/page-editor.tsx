@@ -44,7 +44,7 @@ interface Draft {
   parts: PartDraft[];
   pictures: Record<string, DraftPicture>;
 }
-type Problem = Exclude<SavePageAnswer, { ok: true }>["error"] | "check";
+type Problem = Exclude<SavePageAnswer, { ok: true } | { error: "links" }>["error"] | "check";
 
 const without = <Value,>(record: Record<string, Value>, key: string): Record<string, Value> =>
   Object.fromEntries(Object.entries(record).filter(([name]) => name !== key));
@@ -259,15 +259,19 @@ export function PageEditor({
   const save = async (): Promise<boolean> => {
     setProblem(null);
     setDeleted(null);
-    const read = readParts(draft.parts);
-    setErrors(read.ok ? {} : read.errors);
-    if (!read.ok) {
+    const showWrong = (wrong: Record<string, PartErrors>) => {
+      setErrors(wrong);
       setProblem("check");
       setTab("parts");
-      setOpenId(draft.parts.find((part) => read.errors[part.id])?.id ?? null);
+      setOpenId(draft.parts.find((part) => wrong[part.id])?.id ?? null);
       goTo.current = "wrong";
+    };
+    const read = readParts(draft.parts);
+    if (!read.ok) {
+      showWrong(read.errors);
       return false;
     }
+    setErrors({});
     const form = new FormData();
     form.set(
       "page",
@@ -285,7 +289,8 @@ export function PageEditor({
     if (!result.reached) return false;
     const answer = result.answer;
     if (!answer.ok) {
-      setProblem(answer.error);
+      if (answer.error === "links") showWrong(answer.parts);
+      else setProblem(answer.error);
       return false;
     }
     for (const { src, blob } of Object.values(draft.pictures)) if (blob) URL.revokeObjectURL(src);

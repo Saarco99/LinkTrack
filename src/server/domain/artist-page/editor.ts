@@ -44,6 +44,14 @@ const url = z
   .pipe(filled)
   .pipe(publicUrlSchema);
 const nothing = z.literal("").transform(() => null);
+/** What is wrong with it is the first thing that is wrong with the address. */
+const urlIfAny = z.string().transform((typed, ctx) => {
+  if (typed.trim() === "") return null;
+  const read = url.safeParse(typed);
+  if (read.success) return read.data;
+  ctx.addIssue({ code: "custom", message: read.error.issues[0]?.message ?? "invalidUrl" });
+  return z.NEVER;
+});
 
 const isDay = (text: string) => calendarDaySchema.safeParse(text).success;
 const day = z.string().refine(isDay, { error: "invalidDate" });
@@ -52,7 +60,7 @@ const show = z.object({
   date: filled.pipe(day),
   place: line(partLimits.place).pipe(filled),
   city: line(partLimits.place).transform(emptyIsNull),
-  url: z.union([nothing, url], { error: "invalidUrl" }),
+  url: urlIfAny,
 });
 
 const dayIfAny = z.union([nothing, day], { error: "invalidDate" });

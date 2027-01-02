@@ -90,12 +90,20 @@ const text = (note: string): PartDraft => ({ ...every(), kind: "text", title: ""
 async function save(
   workspaceId: string,
   parts: PartDraft[],
-  { files = {}, version }: { files?: Record<string, Blob>; version?: string } = {},
+  {
+    files = {},
+    version,
+    openShort,
+  }: {
+    files?: Record<string, Blob>;
+    version?: string;
+    openShort?: (link: string) => Promise<string>;
+  } = {},
 ) {
   const { page } = await editorOf(workspaceId);
   const { look, accent } = page;
   const input = pageInputSchema.parse({ version: version ?? page.version, look, accent, parts });
-  return savePage(workspaceId, input, new Map(Object.entries(files)));
+  return savePage(workspaceId, input, new Map(Object.entries(files)), openShort);
 }
 
 describe("a new page", () => {
@@ -259,6 +267,64 @@ describe("saving", () => {
       ok: false,
       error: "trackGone",
     });
+  });
+});
+
+describe("a short SoundCloud link", () => {
+  const short = (code: string) => `https://on.soundcloud.com/${code}`;
+  const opensTo: Record<string, string> = {
+    [short("mix")]: "https://soundcloud.com/nova/mix?si=abc&utm_source=clipboard",
+    [short("tickets")]: "https://soundcloud.com/nova",
+    [short("secret")]: "https://soundcloud.com/nova/night-drive/s-SeCrEt42?si=abc",
+  };
+  const openShort = vi.fn((link: string) => Promise.resolve(opensTo[link] ?? link));
+  beforeEach(() => openShort.mockClear());
+  const shows = (url: string): PartDraft => ({
+    ...every(),
+    kind: "shows",
+    title: "Shows",
+    shows: [
+      { date: "2026-07-01", place: "Club Example", city: "", url: "" },
+      { date: "2026-07-02", place: "Club Example", city: "", url },
+    ],
+  });
+
+  it("is stored as the full address, without what says who shared it", async () => {
+    const { workspaceId } = await createPage();
+    const parts = [
+      link("Mix", { url: short("mix") }),
+      shows(short("tickets")),
+      link("Shop", { url: "https://shop.example.com/?item=1" }),
+    ];
+    expect(await save(workspaceId, parts, { openShort })).toMatchObject({ ok: true });
+    expect((await editorOf(workspaceId)).parts).toMatchObject([
+      { url: "https://soundcloud.com/nova/mix" },
+      { shows: [{ url: "" }, { url: "https://soundcloud.com/nova" }] },
+      { url: "https://shop.example.com/?item=1" },
+    ]);
+    expect(openShort).toHaveBeenCalledTimes(2);
+  });
+
+  it("is refused when it opens something private, or nothing, and nothing is saved", async () => {
+    const { workspaceId } = await createPage();
+    const before = text("Before");
+    await save(workspaceId, [before]);
+    const secret = link("Secret", { url: short("secret"), picture: "new" });
+    const gone = shows(short("gone"));
+    const answer = await save(workspaceId, [link("Mix", { url: short("mix") }), secret, gone], {
+      files: { [secret.id]: webp() },
+      openShort,
+    });
+    expect(answer).toEqual({
+      ok: false,
+      error: "links",
+      parts: {
+        [secret.id]: { url: "privateLink" },
+        [gone.id]: { "shows.1.url": "shortLink" },
+      },
+    });
+    expect((await editorOf(workspaceId)).parts).toEqual([before]);
+    expect(await filesOf(workspaceId)).toEqual([]);
   });
 });
 

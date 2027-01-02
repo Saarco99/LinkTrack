@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { calendarDaySchema } from "../calendar-day";
+import { isPrivateLink } from "../private-links";
 import { isOutBy } from "../release-day";
 import type { TrackStatus } from "../tracks";
 
@@ -23,12 +24,17 @@ export const partLimits = {
   parts: 40,
 } as const;
 
-/** An address people may be sent to: https, a real host name, and no name or password in it. */
-export const publicUrlSchema = z
+/** An address on the web: https, a real host name, and no name or password in it. */
+const webAddressSchema = z
   .string()
   .max(partLimits.url, { error: "tooLong" })
   .pipe(z.url({ protocol: /^https$/, hostname: z.regexes.domain, error: "invalidUrl" }))
   .refine((url) => URL.canParse(url) && new URL(url).username === "", { error: "invalidUrl" });
+
+/** One that everybody may be sent to: it opens nothing that was meant for a few. */
+export const publicUrlSchema = webAddressSchema.refine((url) => !isPrivateLink(url), {
+  error: "privateLink",
+});
 
 const isPublicUrl = (url: string | null): url is string => publicUrlSchema.safeParse(url).success;
 
@@ -38,7 +44,7 @@ export const showSchema = z.object({
   place: z.string().min(1).max(partLimits.place),
   city: z.string().max(partLimits.place).nullable(),
   /** Where tickets are sold. */
-  url: publicUrlSchema.nullable(),
+  url: webAddressSchema.nullable(),
 });
 export type Show = z.infer<typeof showSchema>;
 
@@ -192,7 +198,9 @@ export function shownParts(
             ]
           : [];
       case "shows": {
-        const shows = comingShows(part.shows, now);
+        const shows = comingShows(part.shows, now).map((show) =>
+          isPublicUrl(show.url) ? show : { ...show, url: null },
+        );
         return title && shows.length > 0 ? [{ id, kind, title, shows }] : [];
       }
       case "text":

@@ -34,6 +34,8 @@ Next.js gives folders that start with `@` a meaning of its own (parallel routes)
 
 A release on the page is a pointer to a track and holds no title, cover or shop of its own. All of it is read from the track at every view, and only when the track is marked as released, is not archived, is not sample data, and its release date, if it has one, has come on the artist's clock. When the artist takes a release back, it is gone from the page and its cover answers "not found" at the next request. The unreleased title is in no page source, and the server writes it in no log. What the page plays follows the same rule (section 11).
 
+A link that was meant for a few people is refused, and left off the page when it is stored already: a SoundCloud link with its secret, an audio file on Dropbox, and LinkTrack's own pages for one person (`src/server/domain/private-links.ts`). A short `on.soundcloud.com` link does not show what it opens, so it is opened at Save and the full address is stored. A Dropbox folder may be there, because artists keep press photos in one.
+
 An EP or album (`release`) has no state of its own yet that says it is out, so only tracks can be on the page for now.
 
 ### 4. Two looks, and room for more

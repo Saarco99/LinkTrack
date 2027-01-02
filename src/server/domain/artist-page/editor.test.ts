@@ -80,6 +80,11 @@ describe("what an artist typed", () => {
     ["http", { ...link, url: "http://example.com" }, { url: "invalidUrl" }],
     ["a script", { ...link, url: "javascript:alert(1)" }, { url: "invalidUrl" }],
     ["a name in the link", { ...link, url: "https://a:b@example.com" }, { url: "invalidUrl" }],
+    [
+      "a link that opens something private",
+      { ...link, url: "soundcloud.com/nova/slow-tide/s-SeCrEt42" },
+      { url: "privateLink" },
+    ],
     ["no words", { ...text, note: "\n" }, { note: "required" }],
     ["no track", { ...release, trackId: "" }, { trackId: "required" }],
     ["no address", { ...booking, email: "me@" }, { email: "invalidEmail" }],
@@ -93,6 +98,21 @@ describe("what an artist typed", () => {
       "a show without a day and a place",
       { ...shows, shows: [{ date: "", place: "", city: "", url: "tickets" }] },
       { "shows.0.date": "required", "shows.0.place": "required", "shows.0.url": "invalidUrl" },
+    ],
+    [
+      "a private link for tickets",
+      {
+        ...shows,
+        shows: [
+          {
+            date: "2027-02-01",
+            place: "Club Example",
+            city: "",
+            url: "https://app.example.com/l/AbCdEfGhIjKlMnOpQrStUv",
+          },
+        ],
+      },
+      { "shows.0.url": "privateLink" },
     ],
   ])("is refused with %s", (_name, draft, errors) => {
     expect(errorsOf(draft)).toEqual(errors);

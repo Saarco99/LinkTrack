@@ -9,10 +9,12 @@ import {
   type ListenTrack,
   type PageInput,
   type PartDraft,
+  type PartErrors,
 } from "@/server/domain/artist-page/editor";
 import { shortLine } from "@/server/domain/artist-page/looks";
 import { addressFromName } from "@/server/domain/artist-page/made-address";
 import type { PageNumbers } from "@/server/domain/artist-page/numbers";
+import { publicUrlSchema } from "@/server/domain/artist-page/parts";
 import { publicProfiles, type ArtistPageView } from "@/server/domain/artist-page/view";
 import {
   artistPicturePath,
@@ -22,6 +24,7 @@ import {
 } from "@/server/domain/artist-picture";
 import { cleanPicture } from "@/server/domain/picture-container";
 import { localDateIn } from "@/server/domain/release-day";
+import { isSoundCloudShortLink } from "@/server/domain/soundcloud-share";
 import {
   findPartPicture,
   getEditablePage,
@@ -44,6 +47,7 @@ import { newStorageKey, writeUpload } from "@/server/storage/uploads";
 import { listListenTracks } from "./artist-page-tracks";
 import { hasBenefit } from "./plans";
 import { publicImageResponse, removeImageFile } from "./public-image";
+import { expandSoundCloudLink } from "./soundcloud";
 import { systemMailAccount } from "./system-mail";
 
 /* The artist's side of their page (ADR-0010). Callers have checked the sign-in and the workspace. */
@@ -200,14 +204,58 @@ async function keepPicture(workspaceId: string, file: Blob): Promise<PartPicture
 
 export type SavePageResult =
   | { ok: true; version: string; pictures: Record<string, string> }
-  | { ok: false; error: "changed" | "trackGone" | "picture" };
+  | { ok: false; error: "changed" | "trackGone" | "picture" }
+  /** What is wrong with the links of which part, as `readParts` says it. */
+  | { ok: false; error: "links"; parts: Record<string, PartErrors> };
+
+/**
+ * The page with the full address in place of each short SoundCloud link, which
+ * is what the app on a phone gives. Only the full one tells whether the track
+ * is private.
+ */
+async function withFullLinks(
+  input: PageInput,
+  openShort: typeof expandSoundCloudLink,
+): Promise<{ ok: true; input: PageInput } | { ok: false; parts: Record<string, PartErrors> }> {
+  const wrong: Record<string, PartErrors> = {};
+  const full = async <Url extends string | null>(url: Url, partId: string, field: string) => {
+    if (url === null || !isSoundCloudShortLink(url)) return url;
+    const opened = await openShort(url);
+    const read = publicUrlSchema.safeParse(opened);
+    const isShort = isSoundCloudShortLink(opened);
+    if (isShort || !read.success) {
+      wrong[partId] = { ...wrong[partId], [field]: isShort ? "shortLink" : "privateLink" };
+      return url;
+    }
+    const { origin, pathname } = new URL(read.data);
+    return `${origin}${pathname}`;
+  };
+  const parts = await Promise.all(
+    input.parts.map(async (part): Promise<PageInput["parts"][number]> => {
+      if (part.kind === "link") return { ...part, url: await full(part.url, part.id, "url") };
+      if (part.kind !== "shows") return part;
+      const shows = part.shows.map(async (show, index) => ({
+        ...show,
+        url: await full(show.url, part.id, `shows.${index}.url`),
+      }));
+      return { ...part, shows: await Promise.all(shows) };
+    }),
+  );
+  return Object.keys(wrong).length === 0
+    ? { ok: true, input: { ...input, parts } }
+    : { ok: false, parts: wrong };
+}
 
 /** Saves the whole page. `files` has the new picture of each link that says it has one. */
 export async function savePage(
   workspaceId: string,
-  input: PageInput,
+  typed: PageInput,
   files: ReadonlyMap<string, Blob>,
+  openShort: typeof expandSoundCloudLink = expandSoundCloudLink,
 ): Promise<SavePageResult> {
+  const links = await withFullLinks(typed, openShort);
+  if (!links.ok) return { ok: false, error: "links", parts: links.parts };
+  const { input } = links;
   const kept = new Map<string, PartPictureFile>();
   const dropKept = () =>
     Promise.all([...kept.values()].map((file) => removeImageFile(file.pictureStorageKey)));

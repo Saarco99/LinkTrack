@@ -1,0 +1,53 @@
+import { describe, expect, it } from "vitest";
+import { isPrivateLink, mayBePrivate } from "./private-links";
+
+const PRIVATE = [
+  "https://soundcloud.com/nova-lights/night-drive/s-SeCrEt42",
+  "https://m.soundcloud.com/nova-lights/sets/promo/s-SeCrEt42?si=1",
+  "https://soundcloud.com/nova-lights/night-drive?secret_token=s-SeCrEt42",
+  "https://api.soundcloud.com/tracks/42?secret_token=s-SeCrEt42",
+  "https://w.soundcloud.com/player/?url=https%3A//soundcloud.com/nova-lights/night-drive/s-SeCrEt42",
+  "https://w.soundcloud.com/player/?url=https%3A//api.soundcloud.com/tracks/42%3Fsecret_token%3Ds-SeCrEt42",
+  "https://www.dropbox.com/scl/fi/abc/night-drive.wav?rlkey=key",
+  "https://www.dropbox.com/s/abc/Night%20Drive.MP3",
+  "https://dl.dropboxusercontent.com/scl/fi/abc/night-drive.flac",
+  "https://app.example.com/l/AbCdEfGhIjKlMnOpQrStUv",
+  "https://app.example.com/c/AbCdEfGhIjKlMnOpQrStUv?from=mail",
+  "https://app.example.com/r/AbCdEfGhIjKlMnOpQrStUv/",
+  "https://app.example.com/join/AbCdEfGhIjKlMnOpQrStUv#x",
+];
+/** Nobody can tell from these what they open. */
+const UNCLEAR = [
+  "https://on.soundcloud.com/AbC123",
+  "https://www.dropbox.com/scl/fo/abc/press-photos?rlkey=key",
+];
+const PUBLIC = [
+  "https://soundcloud.com/nova-lights",
+  "https://soundcloud.com/nova-lights/night-drive?si=1",
+  // Names that begin like a secret.
+  "https://soundcloud.com/s-tone/night-drive",
+  "https://soundcloud.com/nova-lights/s-bahn",
+  "https://soundcloud.com/nova-lights/sets/s-sides",
+  "https://notsoundcloud.com/a/b/s-SeCrEt42",
+  "https://www.mixcloud.com/mara-example/late-night/",
+  "https://radio.example.com/l/listings",
+  "https://www.youtube.com/c/NovaLightsOfficialShow",
+  "https://app.example.com/blog/c/AbCdEfGhIjKlMnOpQrStUv",
+];
+
+describe("a link that opens something private", () => {
+  it.each(PRIVATE)("is %s", (url) => {
+    expect(isPrivateLink(url)).toBe(true);
+    expect(mayBePrivate(url)).toBe(true);
+  });
+
+  it.each(UNCLEAR)("may be %s", (url) => {
+    expect(isPrivateLink(url)).toBe(false);
+    expect(mayBePrivate(url)).toBe(true);
+  });
+
+  it.each([...PUBLIC, "no link at all", ""])("is not %s", (url) => {
+    expect(isPrivateLink(url)).toBe(false);
+    expect(mayBePrivate(url)).toBe(false);
+  });
+});

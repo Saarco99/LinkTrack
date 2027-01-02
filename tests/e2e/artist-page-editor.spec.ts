@@ -166,6 +166,11 @@ test("the preview follows every letter, and nothing is kept before Save", async 
   await expect(wrong).toBeFocused();
   await expect(wrong).toHaveAttribute("aria-invalid", "true");
   await expect(page.getByRole("alert").filter({ hasText: "Look at the red lines" })).toBeVisible();
+  // A link that was meant for one person is no link for a page.
+  await wrong.fill("https://soundcloud.com/nova-lights/night-drive/s-SeCrEt42");
+  await button(page, "Save").click();
+  await expect(page.getByText("This link is private, and everybody can see")).toBeVisible();
+  await expect(wrong).toBeFocused();
   await wrong.fill("https://shop.example.com/drums");
   await page.getByLabel("Choose a picture").setInputFiles({
     name: "drums.webp",
