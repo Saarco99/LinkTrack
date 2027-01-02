@@ -21,7 +21,7 @@ const addTrackSchema = z.object({
   track: z.uuid({ error: "required" }),
   // The version of the text they read. Whoever agreed to an older one is told so.
   rights: z
-    .string()
+    .string({ error: "required" })
     .regex(/^\d{1,5}$/, { error: "required" })
     .transform(Number),
 });

@@ -68,6 +68,10 @@ describe("adding a track", () => {
       values: { track: "", rights: RIGHTS },
       fieldErrors: { track: "required" },
     });
+    // A box without a tick is not in the form at all.
+    expect(await addTrackAction(POOL, idle, form({ track: TRACK }))).toMatchObject({
+      fieldErrors: { rights: "required" },
+    });
     for (const rights of ["", "on"]) {
       expect(await addTrackAction(POOL, idle, form({ track: TRACK, rights }))).toMatchObject({
         values: { track: TRACK },

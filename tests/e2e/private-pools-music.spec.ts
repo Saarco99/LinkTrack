@@ -121,6 +121,7 @@ test("an artist puts a track of their own in the pool", async () => {
   await artist.getByLabel("Which track?").selectOption({ label: "Short Goodbye" });
   await artist.getByRole("button", { name: "Add to the pool" }).click();
   await expect(artist.getByLabel("I own the rights to this track")).toBeFocused();
+  await expect(artist.getByText("This field is required.")).toBeVisible();
   await expect(artist.getByLabel("Which track?").locator("option:checked")).toHaveText(
     "Short Goodbye",
   );
