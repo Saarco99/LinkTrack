@@ -210,6 +210,8 @@ function tracksFor(userId: string, which?: SQL, reader: Reader = db()) {
       bpm: track.bpm,
       musicalKey: track.musicalKey,
       genre: track.genre,
+      downloadFile: privatePoolTrack.downloadFile,
+      contentType: trackAudio.contentType,
       /** Where the artist keeps the picture. It never leaves the server. */
       artworkUrl: track.artworkUrl,
       audioId: trackAudio.id,

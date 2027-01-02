@@ -126,7 +126,7 @@ export function Feed({
   } | null>(null);
   const [taken, setTaken] = useState<{ track: LoadedTrack; failed: boolean } | null>(null);
   const [access, setAccess] = useState(accessBefore);
-  const downloads = useDownloads();
+  const downloads = useDownloads("pool");
   /** The track that "Undo" brings back, until the feed stands at it. */
   const back = useRef<string | null>(null);
   const sound = useSoundState();
@@ -573,7 +573,7 @@ export function Feed({
           {inSheet.download?.state === "open" ? (
             <DownloadSheet
               key={`download-${inSheet.entryId}`}
-              track={inSheet}
+              title={inSheet.title}
               offer={inSheet.download}
               listenerName={listenerName}
               access={access}

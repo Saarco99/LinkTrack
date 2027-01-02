@@ -1,18 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { STATEMENT_VERSION } from "@/server/domain/pool";
 
-const { findPrivatePools, requirePrivatePools, tracks, countNew, refresh } = vi.hoisted(() => ({
-  findPrivatePools: vi.fn(),
-  requirePrivatePools: vi.fn(),
-  tracks: {
-    addTrackToPrivatePool: vi.fn(),
-    markPrivateTracksSeen: vi.fn(),
-    setPrivateLike: vi.fn(),
-    takeTrackOut: vi.fn(),
-  },
-  countNew: vi.fn(),
-  refresh: vi.fn(),
-}));
+const { findPrivatePools, requirePrivatePools, tracks, whyNoPrivateDownload, countNew, refresh } =
+  vi.hoisted(() => ({
+    findPrivatePools: vi.fn(),
+    requirePrivatePools: vi.fn(),
+    tracks: {
+      addTrackToPrivatePool: vi.fn(),
+      markPrivateTracksSeen: vi.fn(),
+      setPrivateLike: vi.fn(),
+      takeTrackOut: vi.fn(),
+    },
+    whyNoPrivateDownload: vi.fn(),
+    countNew: vi.fn(),
+    refresh: vi.fn(),
+  }));
 vi.mock("next/cache", () => ({ refresh }));
 vi.mock("next/navigation", () => ({
   redirect: (to: string) => {
@@ -21,10 +23,16 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/server/auth/session", () => ({ findPrivatePools, requirePrivatePools }));
 vi.mock("@/server/services/private-pool-tracks", () => tracks);
+vi.mock("@/server/services/private-pool-downloads", () => ({ whyNoPrivateDownload }));
 vi.mock("@/server/services/pool-news", () => ({ countNew }));
 
-const { addTrackAction, likeTrackAction, seenTracksAction, takeTrackOutAction } =
-  await import("./track-actions");
+const {
+  addTrackAction,
+  likeTrackAction,
+  privateDownloadAccessAction,
+  seenTracksAction,
+  takeTrackOutAction,
+} = await import("./track-actions");
 
 const POOL = "7f1d1c4e-2f43-4a59-9d0a-0f4b8a2d6c11";
 const TRACK = "0c7c2d5e-94ab-4f6c-8a55-3f2f0d9b7e21";
@@ -32,9 +40,11 @@ const idle = { status: "idle" } as const;
 const nova = { user: { id: "nova" }, membership: { workspaceId: "ws-1" } };
 const RIGHTS = String(STATEMENT_VERSION);
 
+/** As the form sends it, with "No, they can only listen" chosen at first. */
 function form(values: Record<string, string>): FormData {
   const formData = new FormData();
-  for (const [name, value] of Object.entries(values)) formData.set(name, value);
+  for (const [name, value] of Object.entries({ downloads: "nobody", ...values }))
+    formData.set(name, value);
   return formData;
 }
 
@@ -58,7 +68,27 @@ describe("adding a track", () => {
       poolId: POOL,
       trackId: TRACK,
       statementVersion: STATEMENT_VERSION,
+      downloadFile: null,
     });
+  });
+
+  it("lets people there download it only when the artist chose a file", async () => {
+    const choose = (downloads: string) =>
+      addTrackAction(POOL, idle, form({ track: TRACK, rights: RIGHTS, downloads }));
+    for (const file of ["mp3", "upload"]) {
+      await expect(choose(file)).rejects.toThrow("to /pool/private/");
+      expect(tracks.addTrackToPrivatePool).toHaveBeenLastCalledWith(
+        expect.objectContaining({ downloadFile: file }),
+      );
+    }
+    tracks.addTrackToPrivatePool.mockClear();
+    for (const downloads of ["", "everybody"]) {
+      expect(await choose(downloads)).toMatchObject({
+        values: { track: TRACK, downloads },
+        fieldErrors: { downloads: "invalidChoice" },
+      });
+    }
+    expect(tracks.addTrackToPrivatePool).not.toHaveBeenCalled();
   });
 
   it("asks for a track and for the statement, and keeps what was chosen", async () => {
@@ -169,5 +199,17 @@ describe("seeing what is new", () => {
     findPrivatePools.mockResolvedValue(null);
     expect(await seenTracksAction(POOL, TRACK)).toBeNull();
     expect(tracks.markPrivateTracksSeen).not.toHaveBeenCalled();
+  });
+});
+
+describe("why a download did not start", () => {
+  it("is asked for the person who is signed in alone, and for an id that is one", async () => {
+    whyNoPrivateDownload.mockResolvedValue({ state: "open" });
+    expect(await privateDownloadAccessAction(TRACK)).toEqual({ state: "open" });
+    expect(whyNoPrivateDownload).toHaveBeenCalledExactlyOnceWith("nova", TRACK);
+    expect(await privateDownloadAccessAction("1")).toBeNull();
+    findPrivatePools.mockResolvedValue(null);
+    expect(await privateDownloadAccessAction(TRACK)).toBeNull();
+    expect(whyNoPrivateDownload).toHaveBeenCalledOnce();
   });
 });

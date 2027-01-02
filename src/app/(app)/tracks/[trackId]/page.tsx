@@ -258,7 +258,10 @@ async function TrackDetail({
           <p className="text-sm wrap-anywhere text-muted-foreground">
             {t("privatePools.newFile", {
               pools: format.list(privatePlaces.map(({ name }) => name)),
-            })}
+            })}{" "}
+            {privatePlaces.some(({ downloadFile }) => downloadFile !== null)
+              ? t("privatePools.newFileDownloads")
+              : null}
           </p>
         ) : null}
       </section>
@@ -311,6 +314,7 @@ async function TrackDetail({
         trackId={track.id}
         places={privatePlaces}
         archived={archived}
+        marksOn={marksOn}
       />
 
       <section aria-labelledby="assets-heading" className="flex flex-col gap-4">

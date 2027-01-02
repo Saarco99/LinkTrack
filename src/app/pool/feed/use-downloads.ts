@@ -4,6 +4,14 @@ import { useSyncExternalStore } from "react";
 import type { FullTrackAccess } from "@/server/domain/pool-full-track";
 import type { CopyProgress } from "@/server/services/copy-line";
 import { downloadAccessAction } from "../actions";
+import { privateDownloadAccessAction } from "../private/track-actions";
+
+/** The two kinds of pool: where the file is asked for, and who says why there was none. */
+const PLACES = {
+  pool: { path: "/pool/tracks", access: downloadAccessAction },
+  private: { path: "/pool/private/tracks", access: privateDownloadAccessAction },
+};
+export type DownloadPlace = keyof typeof PLACES;
 
 /** Where the download of one track stands. Each but the first is an end; the listener may try again. */
 export type DownloadStep =
@@ -32,17 +40,17 @@ function save(file: string) {
 }
 
 /** Why there was no file. The answer is the same for every reason, so their own account's is asked for. */
-async function whyNot(entryId: string): Promise<DownloadStep> {
-  const now = await downloadAccessAction(entryId);
+async function whyNot(place: DownloadPlace, id: string): Promise<DownloadStep> {
+  const now = await PLACES[place].access(id);
   if (now === null) return "gone";
   return now.state === "open" ? "failed" : { refused: now };
 }
 
-async function prepare(entryId: string): Promise<DownloadStep> {
+async function prepare(place: DownloadPlace, id: string): Promise<DownloadStep> {
   try {
-    const response = await fetch(`/pool/tracks/${entryId}/download`, { method: "POST" });
+    const response = await fetch(`${PLACES[place].path}/${id}/download`, { method: "POST" });
     if (response.ok) return { file: ((await response.json()) as { location: string }).location };
-    if (response.status === 404) return await whyNot(entryId);
+    if (response.status === 404) return await whyNot(place, id);
     return response.status === 503 ? "not_prepared" : "failed";
   } catch {
     return "failed";
@@ -52,12 +60,16 @@ async function prepare(entryId: string): Promise<DownloadStep> {
 const ASK_EVERY_MS = 1500;
 
 /** Tells how far the copy is until the returned function is called. Without an answer the last one stays. */
-function follow(entryId: string, tell: (progress: CopyProgress) => void): () => void {
+function follow(
+  place: DownloadPlace,
+  id: string,
+  tell: (progress: CopyProgress) => void,
+): () => void {
   let isOver = false;
   const timer = setInterval(async () => {
     if (document.visibilityState !== "visible") return;
     try {
-      const response = await fetch(`/pool/tracks/${entryId}/download/progress`);
+      const response = await fetch(`${PLACES[place].path}/${id}/download/progress`);
       const progress = response.ok ? ((await response.json()) as CopyProgress | null) : null;
       if (progress !== null && !isOver) tell(progress);
     } catch {
@@ -70,6 +82,7 @@ function follow(entryId: string, tell: (progress: CopyProgress) => void): () => 
   };
 }
 
+/** By the track's place in its pool, whichever kind that is. */
 type Steps = ReadonlyMap<string, DownloadStep>;
 const NONE: Steps = new Map();
 
@@ -94,23 +107,23 @@ function put(next: Steps) {
   for (const read of readers) read();
 }
 
-const set = (entryId: string, step: DownloadStep) => put(new Map(steps).set(entryId, step));
+const set = (id: string, step: DownloadStep) => put(new Map(steps).set(id, step));
 
-async function start(entryId: string) {
-  if (copyInMaking(steps.get(entryId))) return;
-  set(entryId, { preparing: null });
-  const stop = follow(entryId, (preparing) => set(entryId, { preparing }));
-  const step = await prepare(entryId).finally(stop);
+async function start(place: DownloadPlace, id: string) {
+  if (copyInMaking(steps.get(id))) return;
+  set(id, { preparing: null });
+  const stop = follow(place, id, (preparing) => set(id, { preparing }));
+  const step = await prepare(place, id).finally(stop);
   // Before the file: nothing is lost any more, so it must not bring up the question.
-  set(entryId, step);
+  set(id, step);
   if (typeof step === "object" && "file" in step) save(step.file);
 }
 
 /** They have read how it ended. One that still runs stays. */
-function forget(entryId: string) {
-  if (!steps.has(entryId) || copyInMaking(steps.get(entryId))) return;
+function forget(id: string) {
+  if (!steps.has(id) || copyInMaking(steps.get(id))) return;
   const after = new Map(steps);
-  after.delete(entryId);
+  after.delete(id);
   put(after);
 }
 
@@ -119,11 +132,11 @@ function subscribe(read: () => void) {
   return () => void readers.delete(read);
 }
 
-export function useDownloads() {
+export function useDownloads(place: DownloadPlace) {
   const now = useSyncExternalStore(
     subscribe,
     () => steps,
     () => NONE,
   );
-  return { steps: now, start, forget };
+  return { steps: now, start: (id: string) => start(place, id), forget };
 }

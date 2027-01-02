@@ -47,11 +47,11 @@ import {
   deleteOldDownloads,
   downloadOffers,
   readDownloadAccess,
-  readDownloadProgress,
   sendPoolDownload,
   startPoolDownload,
   trackDownloads,
 } from "./pool-downloads";
+import { readCopyProgress } from "./listener-copies";
 import { clearHistory } from "./pool-history";
 import { listNews } from "./pool-news";
 import { poolResults } from "./pool-results";
@@ -230,22 +230,22 @@ describe("who may download", () => {
     tool = createFakeMarkingTool({ delayMs: 400 });
     const [first, second] = [await inThePool("everybody"), await inThePool("everybody")];
     const [mara, juno] = [await createRegular(), await createRegular()];
-    expect(readDownloadProgress(mara, first.entryId)).toBeNull();
+    expect(readCopyProgress(mara, first.entryId)).toBeNull();
     const made = start(mara, first.entryId);
     await vi.waitFor(() => expect(tool.added).toHaveLength(1));
     const next = start(juno, second.entryId);
     await vi.waitFor(() =>
-      expect(readDownloadProgress(juno, second.entryId)).toMatchObject({ ahead: 1, percent: 0 }),
+      expect(readCopyProgress(juno, second.entryId)).toMatchObject({ ahead: 1, percent: 0 }),
     );
-    expect(readDownloadProgress(mara, first.entryId)).toMatchObject({ ahead: 0 });
+    expect(readCopyProgress(mara, first.entryId)).toMatchObject({ ahead: 0 });
     // Nobody hears of a copy that is not theirs.
-    expect(readDownloadProgress(juno, first.entryId)).toBeNull();
+    expect(readCopyProgress(juno, first.entryId)).toBeNull();
     expect((await made).ok).toBe(true);
     await vi.waitFor(() =>
-      expect(readDownloadProgress(juno, second.entryId)).toMatchObject({ ahead: 0 }),
+      expect(readCopyProgress(juno, second.entryId)).toMatchObject({ ahead: 0 }),
     );
     expect((await next).ok).toBe(true);
-    expect(readDownloadProgress(mara, first.entryId)).toBeNull();
+    expect(readCopyProgress(mara, first.entryId)).toBeNull();
   });
 
   it("sends the file as it is on a server that marks nothing, and says nothing of marks", async () => {

@@ -29,11 +29,15 @@ import type { Side } from "@/server/domain/pool-chat";
 import { LISTENER_NEWS } from "@/server/domain/pool-news";
 import { forgetListenerMarks } from "@/server/repositories/download-marks";
 import { keepTotalsOf } from "@/server/repositories/pool-totals";
-import { titlesOfPrivateTracks } from "@/server/repositories/private-pool-access";
+import {
+  listAllPrivateTracks,
+  titlesOfPrivateTracks,
+} from "@/server/repositories/private-pool-access";
 import { titlesOfOwnTracks } from "@/server/repositories/tracks";
 import { forgetTester, isTester } from "@/server/repositories/testers";
 import { notificationData } from "./phone-devices";
 import { privatePoolsData } from "./private-pool-data";
+import { privateDownloadsOf } from "./private-pool-downloads";
 import { lockPoolsOf } from "./private-pools";
 
 type Transaction = Parameters<Parameters<ReturnType<typeof db>["transaction"]>[0]>[0];
@@ -195,19 +199,7 @@ export async function listenerData(userId: string, workspaceId: string | null = 
     )
     .where(eq(poolDownload.userId, userId))
     .orderBy(asc(poolDownload.downloadedAt), asc(poolDownload.id));
-  // Outlasts the downloads: which tracks have a copy that leads to this account.
-  const markedCopies = await db()
-    .selectDistinctOn([downloadMark.trackId], { track: poolEntry.title })
-    .from(downloadMark)
-    .innerJoin(
-      poolEntry,
-      and(
-        eq(poolEntry.workspaceId, downloadMark.workspaceId),
-        eq(poolEntry.trackId, downloadMark.trackId),
-      ),
-    )
-    .where(eq(downloadMark.listenerUserId, userId))
-    .orderBy(asc(downloadMark.trackId), desc(poolEntry.startsAt));
+  const markedCopies = await markedCopiesOf(userId);
   // By the title it had in the pool: its artist may call it something else now.
   const notForMe = await db()
     .selectDistinctOn([poolHidden.trackId], {
@@ -262,6 +254,8 @@ export async function listenerData(userId: string, workspaceId: string | null = 
   const chats = await chatsWithArtists(userId);
   const chatsWithListeners = workspaceId === null ? [] : await chatsWithListenersOf(workspaceId);
   const downloadedByListeners = workspaceId === null ? [] : await downloadsOf(workspaceId);
+  const downloadedInPrivatePools =
+    workspaceId === null ? [] : await privateDownloadsOf(workspaceId);
   const blockedWithoutChat = workspaceId === null ? [] : await blocksWithoutChat(workspaceId);
   const email = inboxEmail ?? { turnedOffAt: null, lastSentAt: null };
   return {
@@ -275,6 +269,7 @@ export async function listenerData(userId: string, workspaceId: string | null = 
     chats,
     chatsWithListeners,
     downloadedByListeners,
+    downloadedInPrivatePools,
     blockedWithoutChat,
     notifications,
     inboxEmail: email,
@@ -282,6 +277,39 @@ export async function listenerData(userId: string, workspaceId: string | null = 
     privatePools: await privatePoolsData(userId),
     reports,
   };
+}
+
+/**
+ * Every track with a copy that leads to this account, which outlasts the
+ * downloads. A copy from the track pool has the title it had there. One from a
+ * private pool has a title only while they can hear the track: it may have been
+ * given one since that nobody knows yet (ADR-0012, section 5).
+ */
+async function markedCopiesOf(userId: string): Promise<{ track: string | null }[]> {
+  const lastUsed = sql`coalesce(${downloadMark.lastDownloadedAt}, ${downloadMark.createdAt})`;
+  const marks = await db()
+    .selectDistinctOn([downloadMark.trackId], {
+      trackId: downloadMark.trackId,
+      titleInTrackPool: poolEntry.title,
+    })
+    .from(downloadMark)
+    .leftJoin(
+      poolEntry,
+      and(
+        eq(poolEntry.workspaceId, downloadMark.workspaceId),
+        eq(poolEntry.trackId, downloadMark.trackId),
+        sql`${lastUsed} >= ${poolEntry.startsAt}`,
+        sql`${lastUsed} < least(${poolEntry.closedAt}, ${poolEntry.endsAt})`,
+      ),
+    )
+    .where(eq(downloadMark.listenerUserId, userId))
+    .orderBy(asc(downloadMark.trackId), desc(poolEntry.startsAt));
+  const heard = new Map(
+    (await listAllPrivateTracks(userId)).map(({ trackId, title }) => [trackId, title]),
+  );
+  return marks.map(({ trackId, titleInTrackPool }) => ({
+    track: titleInTrackPool ?? heard.get(trackId) ?? null,
+  }));
 }
 
 /** Who downloaded this artist's tracks in the pool, as the artist sees them. */

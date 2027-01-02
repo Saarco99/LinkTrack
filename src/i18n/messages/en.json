@@ -2624,6 +2624,15 @@
           "statement": "The text about rights and AI is a new one. Read it and tick the box again."
         }
       },
+      "downloads": {
+        "label": "May people in this pool download it?",
+        "nobody": "No, they can only listen",
+        "mp3": "Yes, as an MP3",
+        "upload": "Yes, the file I uploaded",
+        "save": "Save",
+        "saved": "Saved. It counts from now on.",
+        "failed": "That was not saved. Try again."
+      },
       "track": {
         "list": "Tracks in this pool",
         "new": "New",
@@ -3497,9 +3506,13 @@
       "listeners": "Who played it",
       "listenersNote": "In all private pools together, also people who left since. The artist of a track is the only one who sees this.",
       "nobody": "Nobody played it yet.",
+      "downloads": "May people in {pool} download it?",
+      "saveDownloads": "Save for {pool}",
+      "downloadsNote": "In all private pools together, in the last 12 months.",
       "depth": "{depth, select, 0 {heard the beginning} 100 {got to the end} other {got to {depth}%}}",
       "time": "listened for {time}",
       "newFile": "This track is in {pools}. Whatever file you upload here, the people there can hear it.",
+      "newFileDownloads": "Where you allowed downloads, they can download it too.",
       "archive": "Archiving takes it out of {pools, plural, one {its private pool} other {its # private pools}}."
     }
   },
@@ -3548,9 +3561,9 @@
       "fromCatalog": "It was downloaded from their catalog page.",
       "several": "This file carries the marks of more than one copy:",
       "askFirst": "The link may have been forwarded, so ask before you accuse.",
-      "fromPool": "It was downloaded in the track pool.",
-      "poolWithoutTime": "This file came from <person></person>’s copy of <em>{track}</em> from the track pool.",
-      "leftPool": "This file came from a copy of <em>{track}</em> that a listener downloaded in the track pool. They have left the pool since, so LinkTrack does not know any more who it was.",
+      "fromPool": "It was downloaded in a pool.",
+      "poolWithoutTime": "This file came from <person></person>’s copy of <em>{track}</em> from a pool.",
+      "leftPool": "This file came from a copy of <em>{track}</em> that a listener downloaded in a pool. They have deleted their listener account since, so LinkTrack does not know any more who it was.",
       "askFirstPool": "Somebody else may have got the file from them, so ask before you accuse."
     },
     "noMatch": {

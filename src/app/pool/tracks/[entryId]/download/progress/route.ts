@@ -1,5 +1,5 @@
 import { findPoolListener } from "@/server/auth/session";
-import { readDownloadProgress } from "@/server/services/pool-downloads";
+import { readCopyProgress } from "@/server/services/listener-copies";
 
 /** How far the listener's own copy is, for the page that waits for it. Null says nothing about the track. */
 export async function GET(
@@ -10,5 +10,5 @@ export async function GET(
   const listener = await findPoolListener();
   if (!listener) return new Response(null, { status: 401, headers });
   const { entryId } = await context.params;
-  return Response.json(readDownloadProgress(listener.user.id, entryId), { headers });
+  return Response.json(readCopyProgress(listener.user.id, entryId), { headers });
 }

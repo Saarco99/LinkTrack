@@ -5,7 +5,10 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { fieldErrorsOf, readForm, type FieldErrors } from "@/lib/form";
 import { findPrivatePools, requirePrivatePools } from "@/server/auth/session";
+import { privateDownloadsSchema } from "@/server/domain/pool-download";
+import type { FullTrackAccess } from "@/server/domain/pool-full-track";
 import { countNew, type InboxCount } from "@/server/services/pool-news";
+import { whyNoPrivateDownload } from "@/server/services/private-pool-downloads";
 import {
   addTrackToPrivatePool,
   markPrivateTracksSeen,
@@ -24,6 +27,7 @@ const addTrackSchema = z.object({
     .string({ error: "required" })
     .regex(/^\d{1,5}$/, { error: "required" })
     .transform(Number),
+  downloads: privateDownloadsSchema,
 });
 
 export type AddTrackProblem = Extract<AddTrackResult, { ok: false }>["code"];
@@ -31,7 +35,7 @@ export type AddTrackState =
   | { status: "idle" }
   | {
       status: "error";
-      values: { track: string; rights: string };
+      values: { track: string; rights: string; downloads: string };
       fieldErrors: FieldErrors;
       problem: AddTrackProblem | null;
     };
@@ -43,11 +47,15 @@ export async function addTrackAction(
   formData: FormData,
 ): Promise<AddTrackState> {
   const { user, membership } = await requirePrivatePools();
-  const { values } = readForm(formData, ["track", "rights"]);
+  const { values } = readForm(formData, ["track", "rights", "downloads"]);
   const refused = (problem: AddTrackProblem | null, fieldErrors: FieldErrors = {}) =>
     ({
       status: "error",
-      values: { track: values.track ?? "", rights: values.rights ?? "" },
+      values: {
+        track: values.track ?? "",
+        rights: values.rights ?? "",
+        downloads: values.downloads ?? "",
+      },
       fieldErrors,
       problem,
     }) as const;
@@ -61,6 +69,7 @@ export async function addTrackAction(
           poolId,
           trackId: parsed.data.track,
           statementVersion: parsed.data.rights,
+          downloadFile: parsed.data.downloads,
         })
       : { ok: false, code: "not_allowed" };
   if (!result.ok) {
@@ -106,4 +115,12 @@ export async function likeTrackAction(placeId: string, liked: boolean): Promise<
     }));
   refresh();
   return done;
+}
+
+/** Why a download did not start: about their own account, or null when the track gives them none. */
+export async function privateDownloadAccessAction(
+  placeId: string,
+): Promise<FullTrackAccess | null> {
+  const person = await findPrivatePools();
+  return person && areIds(placeId) ? whyNoPrivateDownload(person.user.id, placeId) : null;
 }

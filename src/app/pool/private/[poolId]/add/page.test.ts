@@ -21,6 +21,7 @@ vi.mock("@/server/auth/session", () => ({
   }),
 }));
 vi.mock("@/server/services/private-pool-tracks", () => ({ tracksToAdd }));
+vi.mock("@/server/services/marked-downloads", () => ({ marksAreOn: async () => true }));
 vi.mock("../../pool-head", () => ({ PoolHead: () => null }));
 vi.mock("../../pool-of", () => ({ poolOf: async () => ({ id: "pool-1" }) }));
 vi.mock("../../track-actions", () => ({ addTrackAction: vi.fn() }));

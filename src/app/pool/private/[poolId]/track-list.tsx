@@ -17,8 +17,10 @@ import { SmallCover } from "@/components/pool/small-cover";
 import { askServer } from "@/components/press-notice";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import type { DownloadOffer } from "@/server/domain/pool-download";
 import { TakeBack } from "../../own-list";
 import { likeTrackAction, takeTrackOutAction } from "../track-actions";
+import { DownloadButton } from "./download-button";
 
 const FOCUS = "focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none";
 /** Above the bar with the player, which would cover what the keyboard moves to. */
@@ -43,6 +45,8 @@ export interface PoolRow {
   isNew: boolean;
   /** Its artist can be written to from here. */
   takesMessages: boolean;
+  /** The file they may have. Null while they may only listen. */
+  download: DownloadOffer | null;
   likedByYou: boolean;
   likedBy: string[];
 }
@@ -55,10 +59,13 @@ export interface PoolRow {
 export function TrackList({
   poolId,
   sessionId,
+  listenerName,
   rows,
 }: {
   poolId: string;
   sessionId: string;
+  /** What artists read when this person downloads. */
+  listenerName: string;
   rows: PoolRow[];
 }) {
   const t = useTranslations("pool.private.track");
@@ -106,6 +113,7 @@ export function TrackList({
           <Row
             key={row.placeId}
             poolId={poolId}
+            listenerName={listenerName}
             row={row}
             isCurrent={row === current}
             isPlaying={isPlaying && row === current}
@@ -156,6 +164,7 @@ export function TrackList({
 
 function Row({
   poolId,
+  listenerName,
   row,
   isCurrent,
   isPlaying,
@@ -163,6 +172,7 @@ function Row({
   onWrite,
 }: {
   poolId: string;
+  listenerName: string;
   row: PoolRow;
   isCurrent: boolean;
   isPlaying: boolean;
@@ -171,7 +181,7 @@ function Row({
 }) {
   const t = useTranslations("pool.private.track");
   const { placeId, name, artist, bpm, about, artworkSrc, own, canTakeOut, isNew } = row;
-  const { takesMessages } = row;
+  const { takesMessages, download } = row;
   const facts = [bpm === null ? null : t("bpm", { bpm }), ...about].filter((fact) => fact !== null);
   return (
     <li aria-current={isCurrent ? "true" : undefined} className="flex flex-col gap-2 py-4">
@@ -227,6 +237,15 @@ function Row({
             <PixelIcon name="chat" className="size-4" />
             {t("write")}
           </Button>
+        ) : null}
+        {download ? (
+          <DownloadButton
+            placeId={placeId}
+            title={name}
+            offer={download}
+            listenerName={listenerName}
+            className={CLEAR_OF_BAR}
+          />
         ) : null}
         {own ? (
           <Link

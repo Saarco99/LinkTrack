@@ -76,6 +76,7 @@ describe("what somebody did in private pools", () => {
         },
       ],
       liked: [{ track: "Not out yet", artist: "Nova Lights", likedAt: expect.any(Date) }],
+      downloaded: [],
       openInvitations: [],
     });
     // Somebody else of the pool has none of it.
@@ -172,6 +173,7 @@ it("has the open invitations somebody made, and nothing that opens one", async (
     pools: [],
     heard: [],
     liked: [],
+    downloaded: [],
     openInvitations: [],
   });
 });
