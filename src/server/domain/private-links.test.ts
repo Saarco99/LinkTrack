@@ -16,11 +16,27 @@ const PRIVATE = [
   "https://app.example.com/c/AbCdEfGhIjKlMnOpQrStUg?from=mail",
   "https://app.example.com/r/AbCdEfGhIjKlMnOpQrStUg/",
   "https://app.example.com/join/AbCdEfGhIjKlMnOpQrStUg#x",
+  // The same pages and files, written in another way.
+  "https://soundcloud.com./nova-lights/night-drive/s-SeCrEt42",
+  "https://soundcloud.com/nova-lights/night-drive/s%2DSeCrEt42",
+  "https://soundcloud.com/nova-lights/night-drive/s-SeCrEt42).",
+  "https://soundcloud.com/nova-lights/night-drive?in=nova-lights/sets/promo/s-SeCrEt42",
+  "https://w.soundcloud.com/player/?url=soundcloud%3Atracks%3A42%3Fsecret_token%3Ds-SeCrEt42",
+  "https://www.dropbox.com/s/abc/night-drive.wav/?dl=1",
+  "https://www.dropbox.com/scl/fo/abc/promo?rlkey=key&preview=Night+Drive.wav",
+  "https://app.example.com//l/AbCdEfGhIjKlMnOpQrStUg",
+  "https://app.example.com/%6C/AbCdEfGhIjKl%2DnOpQrStUg",
+  "https://app.example.com/l/AbCdEfGhIjKlMnOpQrStUg.",
+  "https://app.example.com/music/l/AbCdEfGhIjKlMnOpQrStUg",
+  // Google and Instagram put the address of a link into one of their own.
+  "https://www.google.com/url?q=https://soundcloud.com/nova-lights/night-drive/s-SeCrEt42&sa=D",
+  "https://l.instagram.com/?u=https%3A%2F%2Fapp.example.com%2Fl%2FAbCdEfGhIjKlMnOpQrStUg&e=x",
 ];
 /** Nobody can tell from these what they open. */
 const UNCLEAR = [
   "https://on.soundcloud.com/AbC123",
   "https://www.dropbox.com/scl/fo/abc/press-photos?rlkey=key",
+  "https://www.dropbox.com/scl/fo/abc/press-photos?rlkey=key&preview=nova.jpg",
 ];
 const PUBLIC = [
   "https://soundcloud.com/nova-lights",
@@ -29,6 +45,9 @@ const PUBLIC = [
   "https://soundcloud.com/s-tone/night-drive",
   "https://soundcloud.com/nova-lights/s-bahn",
   "https://soundcloud.com/nova-lights/sets/s-sides",
+  "https://soundcloud.com/nova-lights/night-drive?in=s-tone/sets/s-sides",
+  "https://soundcloud.com/nova-lights/50%-off",
+  "https://www.google.com/url?q=https://soundcloud.com/nova-lights/night-drive",
   "https://notsoundcloud.com/a/b/s-SeCrEt42",
   "https://www.mixcloud.com/mara-example/late-night/",
   "https://radio.example.com/l/listings",

@@ -77,6 +77,8 @@ describe("supportEntryInputSchema", () => {
     "https://www.dropbox.com/scl/fi/abc/night-drive.wav?rlkey=key",
     "https://dl.dropboxusercontent.com/scl/fi/abc/night-drive.wav",
     "https://app.example.com/l/AbCdEfGhIjKlMnOpQrStUg",
+    "https://app.example.com//l/AbCdEfGhIjKlMnOpQrStUg",
+    "https://app.example.com/l/AbCdEfGhIjKlMnOpQrStUg.",
     "https://user:pass@radio.example.com/show",
   ])("refuses the private or short link %s", (url) => {
     const result = supportEntryInputSchema.safeParse({
