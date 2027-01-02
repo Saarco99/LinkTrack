@@ -306,6 +306,12 @@ test("who has no artist side sees no way to one, and an artist who never listene
   await menu.getByRole("menuitem", { name: "Listener account" }).click();
   await expect(onlyListener).toHaveURL(/\/pool\/settings$/);
   await expect(menu).toHaveCount(0);
+  // There is no other account where this would be.
+  const main = onlyListener.getByRole("main");
+  await expect(main.getByRole("heading", { name: "Notifications" })).toBeVisible();
+  await expect(main.getByRole("link", { name: "Password and two-step sign-in" })).toBeVisible();
+  await expect(main.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expect(onlyListener.getByRole("navigation", { name: "Your accounts" })).toHaveCount(0);
   await onlyListener.setViewportSize(COMPUTER);
   await expect(side(onlyListener).getByRole("link", { name: "My music" })).toHaveCount(0);
   await expect(side(onlyListener).getByText("Mara Voss")).toBeVisible();

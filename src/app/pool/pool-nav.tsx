@@ -108,7 +108,7 @@ export function PoolNav({
       way={isArtist ? { href: "/dashboard", icon: "disc", label: t("artist") } : undefined}
       tabs={places}
     >
-      {isArtist && inAccount ? (
+      {isArtist && hasListenerAccount && inAccount ? (
         <div className="px-5 pt-4 md:hidden">
           <AccountSwitch here="listener" />
         </div>
