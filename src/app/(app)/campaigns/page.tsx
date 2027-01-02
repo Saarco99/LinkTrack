@@ -96,7 +96,6 @@ async function CampaignList({ searchParams }: Pick<PageProps<"/campaigns">, "sea
               </Link>
               <div className="flex shrink-0 gap-1">
                 {campaign.isSample ? <SampleBadge /> : null}
-                {campaign.isRelease ? <Badge variant="secondary">{t("releaseBadge")}</Badge> : null}
                 <Badge variant="outline">{t(`status.${campaign.status}`)}</Badge>
               </div>
             </div>
@@ -104,7 +103,9 @@ async function CampaignList({ searchParams }: Pick<PageProps<"/campaigns">, "sea
               {t("cardMeta", {
                 track: trackLabel(campaign.trackTitle, campaign.trackVersion),
                 date: format.dateTime(campaign.createdAt, { dateStyle: "medium" }),
-              })}
+              })}{" "}
+              {/* Not beside the state: both together leave a phone no room for the name. */}
+              {campaign.isRelease ? <Badge variant="secondary">{t("releaseBadge")}</Badge> : null}
             </p>
             {campaign.recipients === 0 ? (
               <p className="text-sm text-muted-foreground">{t("noRecipients")}</p>

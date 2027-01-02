@@ -31,21 +31,21 @@ test("make a release, change its order with the keyboard and a finger, and archi
   await seedTracks(workspaceId, ["Night Drive", "Slow Tide", "Glass Harbour"]);
 
   await page.goto("/tracks");
-  await page.getByRole("link", { name: "Releases" }).click();
-  await expect(page.getByText("No releases yet.")).toBeVisible();
-  await page.getByRole("link", { name: "New release" }).click();
+  await page.getByRole("link", { name: "EPs and albums" }).click();
+  await expect(page.getByText("No EPs or albums yet.")).toBeVisible();
+  await page.getByRole("link", { name: "New EP or album" }).click();
 
   // One track and no title is not a release yet.
   await addToRelease(page, "Night Drive");
-  await page.getByRole("button", { name: "Create release" }).click();
+  await page.getByRole("button", { name: "Create EP or album" }).click();
   await expect(page.getByText("This field is required.")).toBeVisible();
   await expect(page.getByText("Add at least 2 tracks.")).toBeVisible();
   await shot(page, "01-new-release-error");
 
-  await page.getByLabel("Release title").fill("Harbour Lights EP");
+  await page.getByLabel("EP or album title").fill("Harbour Lights EP");
   await addToRelease(page, "Slow Tide");
   await addToRelease(page, "Glass Harbour");
-  await expect(page.getByText("All your tracks are on this release.")).toBeVisible();
+  await expect(page.getByText("All your tracks are on it.")).toBeVisible();
 
   // The keyboard: the moved track keeps the focus, also at the end of the list.
   const up = page.getByRole("button", { name: "Move Glass Harbour up" });
@@ -62,10 +62,10 @@ test("make a release, change its order with the keyboard and a finger, and archi
   await expect(down).toBeFocused();
   await expect.poll(() => order(page)).toEqual(["Night Drive", "Glass Harbour", "Slow Tide"]);
 
-  await page.getByRole("button", { name: "Create release" }).click();
+  await page.getByRole("button", { name: "Create EP or album" }).click();
   await expect(page).toHaveURL(/\/tracks\/releases\/[0-9a-f-]{36}\?created=1$/);
   await expect(page.getByRole("heading", { level: 1, name: "Harbour Lights EP" })).toBeVisible();
-  await expect(page.getByText("Your release is saved.")).toBeVisible();
+  await expect(page.getByText("Your EP or album is saved.")).toBeVisible();
 
   // Dragging the handle.
   const handles = page.getByTitle("Drag to change the order");
@@ -93,16 +93,16 @@ test("make a release, change its order with the keyboard and a finger, and archi
     await expect(page.getByRole("link", { name: title })).toBeVisible();
   }
 
-  await page.getByRole("link", { name: "Releases" }).click();
+  await page.getByRole("link", { name: "EPs and albums" }).click();
   await expect(page.getByRole("listitem").filter({ hasText: "Harbour Lights EP" })).toContainText(
     "2 tracks",
   );
   await shot(page, "03-releases");
   await page.getByRole("link", { name: "Harbour Lights EP" }).click();
-  await page.getByRole("button", { name: "Archive release" }).click();
-  await expect(page.getByText("This release is archived.")).toBeVisible();
+  await page.getByRole("button", { name: "Archive this EP or album" }).click();
+  await expect(page.getByText("This EP or album is archived.")).toBeVisible();
   await expect(page.getByRole("link", { name: "Start a campaign" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Restore release" }).click();
+  await page.getByRole("button", { name: "Restore this EP or album" }).click();
   await expect(page.getByRole("link", { name: "Start a campaign" })).toBeVisible();
 });
 
@@ -143,14 +143,14 @@ test("send a release: pick it, write the message, and see it exactly as it goes 
 
   await page.goto(`/tracks/releases/${releaseId}`);
   await page.getByRole("link", { name: "Start a campaign" }).click();
-  await expect(page.getByRole("combobox", { name: "Track or release" })).toHaveValue(
+  await expect(page.getByRole("combobox", { name: "Track, EP or album" })).toHaveValue(
     `release:${releaseId}`,
   );
   await page.getByLabel("Campaign name").fill("EP promo");
   await shot(page, "05-new-campaign");
   await page.getByRole("button", { name: "Next: pick people" }).click();
 
-  await expect(page.getByRole("term").filter({ hasText: "Release:" })).toBeVisible();
+  await expect(page.getByRole("term").filter({ hasText: "EP or album:" })).toBeVisible();
   await page.getByRole("checkbox", { name: "Mara Example" }).check();
   await page.getByRole("button", { name: "Next: write the message" }).click();
 
@@ -169,7 +169,7 @@ test("send a release: pick it, write the message, and see it exactly as it goes 
   await shot(page, "07-release-review");
 
   await page.goto("/campaigns");
-  await expect(page.getByRole("row").filter({ hasText: "EP promo" })).toContainText("Release");
+  await expect(page.getByRole("row").filter({ hasText: "EP promo" })).toContainText("EP or album");
 });
 
 test("the results of a release are shown track by track", async ({ page, browser }) => {

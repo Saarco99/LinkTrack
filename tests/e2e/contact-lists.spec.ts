@@ -227,7 +227,7 @@ test("every empty list has one button in its box, to the next step", async ({ pa
   for (const [path, name, href] of [
     ["/tracks", "Add your first track", "/tracks/new"],
     ["/campaigns", "Start your first campaign", "/campaigns/new"],
-    ["/tracks/releases", "Make your first release", "/tracks/releases/new"],
+    ["/tracks/releases", "Make your first EP or album", "/tracks/releases/new"],
     ["/campaigns/presets", "Make your first preset", "/campaigns/presets/new"],
     ["/campaigns/templates", "Open your campaigns", "/campaigns"],
     ["/campaigns/new", "Add a track", "/tracks/new"],
