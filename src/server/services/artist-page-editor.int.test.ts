@@ -326,6 +326,33 @@ describe("a short SoundCloud link", () => {
     expect((await editorOf(workspaceId)).parts).toEqual([before]);
     expect(await filesOf(workspaceId)).toEqual([]);
   });
+
+  it("is opened once however often it is on the page, and with a few others at a time", async () => {
+    const { workspaceId } = await createPage();
+    let open = 0;
+    let most = 0;
+    const slowly = vi.fn(async (link: string) => {
+      most = Math.max(most, ++open);
+      await new Promise((done) => setTimeout(done, 1));
+      open -= 1;
+      return link.replace("on.soundcloud.com", "soundcloud.com/nova");
+    });
+    const codes = Array.from({ length: 30 }, (_, index) => `mix-${index}`);
+    const parts = [
+      ...codes.map((code) => link(code, { url: short(code) })),
+      shows(short("mix-1")),
+      shows(short("mix-1")),
+    ];
+    expect(await save(workspaceId, parts, { openShort: slowly })).toMatchObject({ ok: true });
+    expect(slowly).toHaveBeenCalledTimes(codes.length);
+    expect(most).toBeLessThanOrEqual(8);
+    const full = (code: string) => `https://soundcloud.com/nova/${code}`;
+    expect((await editorOf(workspaceId)).parts).toMatchObject([
+      ...codes.map((code) => ({ url: full(code) })),
+      { shows: [{ url: "" }, { url: full("mix-1") }] },
+      { shows: [{ url: "" }, { url: full("mix-1") }] },
+    ]);
+  });
 });
 
 describe("the picture of a link", () => {

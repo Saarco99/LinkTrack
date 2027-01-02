@@ -208,6 +208,29 @@ export type SavePageResult =
   /** What is wrong with the links of which part, as `readParts` says it. */
   | { ok: false; error: "links"; parts: Record<string, PartErrors> };
 
+/** A page can have hundreds of links. SoundCloud is asked about this many at a time. */
+const SHORT_LINKS_AT_ONCE = 8;
+
+/** What each short SoundCloud link on the page opens. Every one is opened once. */
+async function openShortLinks(
+  { parts }: PageInput,
+  openShort: typeof expandSoundCloudLink,
+): Promise<ReadonlyMap<string, string>> {
+  const links = parts.flatMap((part) => {
+    if (part.kind === "link") return part.url;
+    return part.kind === "shows" ? part.shows.flatMap((show) => show.url ?? []) : [];
+  });
+  const waiting = [...new Set(links.filter(isSoundCloudShortLink))];
+  const opened = new Map<string, string>();
+  const openNext = async (): Promise<void> => {
+    for (let link = waiting.shift(); link !== undefined; link = waiting.shift()) {
+      opened.set(link, await openShort(link));
+    }
+  };
+  await Promise.all(Array.from({ length: SHORT_LINKS_AT_ONCE }, openNext));
+  return opened;
+}
+
 /**
  * The page with the full address in place of each short SoundCloud link, which
  * is what the app on a phone gives. Only the full one tells whether the track
@@ -217,12 +240,13 @@ async function withFullLinks(
   input: PageInput,
   openShort: typeof expandSoundCloudLink,
 ): Promise<{ ok: true; input: PageInput } | { ok: false; parts: Record<string, PartErrors> }> {
+  const opened = await openShortLinks(input, openShort);
   const wrong: Record<string, PartErrors> = {};
-  const full = async <Url extends string | null>(url: Url, partId: string, field: string) => {
-    if (url === null || !isSoundCloudShortLink(url)) return url;
-    const opened = await openShort(url);
-    const read = publicUrlSchema.safeParse(opened);
-    const isShort = isSoundCloudShortLink(opened);
+  const full = <Url extends string | null>(url: Url, partId: string, field: string) => {
+    const address = url === null ? undefined : opened.get(url);
+    if (address === undefined) return url;
+    const read = publicUrlSchema.safeParse(address);
+    const isShort = isSoundCloudShortLink(address);
     if (isShort || !read.success) {
       wrong[partId] = { ...wrong[partId], [field]: isShort ? "shortLink" : "privateLink" };
       return url;
@@ -230,17 +254,15 @@ async function withFullLinks(
     const { origin, pathname } = new URL(read.data);
     return `${origin}${pathname}`;
   };
-  const parts = await Promise.all(
-    input.parts.map(async (part): Promise<PageInput["parts"][number]> => {
-      if (part.kind === "link") return { ...part, url: await full(part.url, part.id, "url") };
-      if (part.kind !== "shows") return part;
-      const shows = part.shows.map(async (show, index) => ({
-        ...show,
-        url: await full(show.url, part.id, `shows.${index}.url`),
-      }));
-      return { ...part, shows: await Promise.all(shows) };
-    }),
-  );
+  const parts = input.parts.map((part): PageInput["parts"][number] => {
+    if (part.kind === "link") return { ...part, url: full(part.url, part.id, "url") };
+    if (part.kind !== "shows") return part;
+    const shows = part.shows.map((show, index) => ({
+      ...show,
+      url: full(show.url, part.id, `shows.${index}.url`),
+    }));
+    return { ...part, shows };
+  });
   return Object.keys(wrong).length === 0
     ? { ok: true, input: { ...input, parts } }
     : { ok: false, parts: wrong };
