@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
+import { ARTIST_ACCOUNT } from "@/components/nav/accounts";
 import { NotificationsSection } from "@/components/notifications/notifications-section";
 import { PageTitle } from "@/components/page-title";
 import { PageLoading } from "@/components/pixel/page-loading";
@@ -42,6 +43,7 @@ async function Settings() {
     getActiveMembership(user.id),
     poolsLeftBehind(user.id),
   ]);
+  const isArtist = membership !== null;
   return (
     <>
       <ListenerForm initial={profile} submit={t("save")} />
@@ -52,23 +54,27 @@ async function Settings() {
         <p className="text-sm wrap-anywhere text-muted-foreground">
           {t("signedInAs", { email: user.email })}
         </p>
+        {isArtist ? <p className="text-sm">{t("inArtistAccount")}</p> : null}
         <div className="flex flex-wrap gap-3">
-          <Link href="/pool/security" className={buttonVariants({ variant: "outline" })}>
-            {t("security")}
+          <Link
+            href={isArtist ? ARTIST_ACCOUNT : "/pool/security"}
+            className={buttonVariants({ variant: "outline" })}
+          >
+            {t(isArtist ? "openArtistAccount" : "security")}
           </Link>
           {/* A file, not a page: a plain link, so nothing fetches it ahead. */}
           <a href="/pool/my-data" download className={buttonVariants({ variant: "outline" })}>
             {t("download")}
           </a>
-          <SignOut>{t("signOut")}</SignOut>
+          {isArtist ? null : <SignOut>{t("signOut")}</SignOut>}
         </div>
       </section>
-      <NotificationsSection place="pool" />
+      {isArtist ? null : <NotificationsSection place="pool" />}
       <FeedLearning isOn={profile.feedLearns} />
       <HiddenTracks userId={user.id} />
       <ShownToArtists userId={user.id} />
-      {membership === null ? <StartArtist /> : null}
-      <LeavePool isArtist={membership !== null} {...pools} />
+      {isArtist ? null : <StartArtist />}
+      <LeavePool isArtist={isArtist} {...pools} />
     </>
   );
 }

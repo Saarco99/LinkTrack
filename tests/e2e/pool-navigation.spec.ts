@@ -151,7 +151,10 @@ const tabBar = (page: Page) => page.locator("[data-tab-bar]").filter({ visible: 
 const side = (page: Page) => page.getByRole("complementary");
 const items = (menu: Locator) => menu.locator("[role^=menuitem]");
 // Artist pages are only there for admins on this instance.
-const ARTIST_MENU = ["Account", "Light", "Dark", "All themes", "Help", "Sign out"];
+const REST_OF_MENU = ["Light", "Dark", "All themes", "Help", "Sign out"];
+const ARTIST_MENU = ["Account", ...REST_OF_MENU];
+/** Of an artist who also listens. */
+const BOTH_MENU = ["Artist account", "Listener account", ...REST_OF_MENU];
 const place = async (part: Locator) => {
   await expect(part).toBeVisible();
   const { x, y, width, height } = (await part.boundingBox())!;
@@ -236,7 +239,7 @@ test("an artist has the same menu on both sides, and a listener can pick light o
   await openFeed(phone);
   const menu = await openMenu(phone);
   await shot(phone, "2-pool-menu-phone");
-  await expect(items(menu)).toHaveText(ARTIST_MENU);
+  await expect(items(menu)).toHaveText(BOTH_MENU);
   await menu.getByRole("menuitem", { name: "Help" }).tap();
   await expect(phone).toHaveURL(/\/help\?from=%2Fpool$/);
   await openFeed(computer);
@@ -318,6 +321,57 @@ test("who has no artist side sees no way to one, and an artist who never listene
   await onlyArtist.keyboard.press("Escape");
   await top(onlyArtist).getByRole("link", { name: "My music" }).click();
   await expect(onlyArtist).toHaveURL(/\/dashboard$/);
+});
+
+test("one press leads from either account to the other, and two from any page", async () => {
+  const accounts = (page: Page) => page.getByRole("navigation", { name: "Your accounts" });
+  const other = (page: Page, name: string) => accounts(page).getByRole("link", { name });
+  await phone.goto("/settings/profile");
+  await expect(other(phone, "Artist")).toHaveAttribute("aria-current", "true");
+  await shot(phone, "11-account-artist-phone");
+  const spot = await place(accounts(phone));
+  await other(phone, "Listener").tap();
+  await expect(phone).toHaveURL(/\/pool\/settings$/);
+  await expect(other(phone, "Listener")).toHaveAttribute("aria-current", "true");
+  expect(await place(accounts(phone))).toEqual(spot);
+  // What counts for both sides is in one place.
+  const main = phone.getByRole("main");
+  await expect(main.getByRole("heading", { name: "Notifications" })).toHaveCount(0);
+  await expect(main.getByRole("button", { name: "Sign out" })).toHaveCount(0);
+  await shot(phone, "11-account-listener-phone");
+  await main.getByRole("link", { name: "Open artist account" }).tap();
+  await expect(phone).toHaveURL(/\/settings\/profile$/);
+  await expect(main.getByRole("heading", { name: "Notifications" })).toBeVisible();
+
+  // Every page of the account, and no other one, has the switch.
+  await phone.goto("/settings/email");
+  await expect(other(phone, "Listener")).toBeVisible();
+  for (const address of ["/tracks", "/pool/inbox"]) {
+    await phone.goto(address);
+    await expect(phone.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(accounts(phone)).toHaveCount(0);
+    await (await openMenu(phone)).getByRole("menuitem", { name: "Listener account" }).tap();
+    await expect(phone).toHaveURL(/\/pool\/settings$/);
+  }
+
+  // The sidebar has both, on both sides.
+  const link = (name: string) => side(computer).getByRole("link", { name, exact: true });
+  await computer.goto("/contacts");
+  await link("Listener account").click();
+  await expect(computer).toHaveURL(/\/pool\/settings$/);
+  await expect(link("Listener account")).toHaveAttribute("aria-current", "page");
+  await shot(computer, "11-account-listener-computer");
+  await link("Artist account").click();
+  await expect(computer).toHaveURL(/\/settings\/profile$/);
+  await shot(computer, "11-account-artist-computer");
+
+  // Who has one account has nothing to switch.
+  await onlyArtist.goto("/settings/profile");
+  await expect(onlyArtist.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(accounts(onlyArtist)).toHaveCount(0);
+  await onlyListener.goto("/pool/settings");
+  await expect(onlyListener.getByRole("heading", { name: "Notifications" })).toBeVisible();
+  await expect(accounts(onlyListener)).toHaveCount(0);
 });
 
 /** At the very end of a page, nothing of it lies under the tab bar, and nothing goes sideways. */
@@ -459,8 +513,7 @@ test("signing out in the pool asks about what is not sent or still uploading", a
   await expect(stay).toBeFocused();
   await stay.click();
   await expect(computer.getByRole("alertdialog")).toHaveCount(0);
-  // The button on the page itself asks as well.
-  await computer.getByRole("main").getByRole("button", { name: "Sign out", exact: true }).click();
+  await signOut(computer);
   await question("Sign out without sending?").getByRole("button", { name: "Sign out" }).click();
   await question("Stop the upload?").getByRole("button", { name: "Stay signed in" }).click();
   await expect(computer).toHaveURL(/\/pool\/settings$/);

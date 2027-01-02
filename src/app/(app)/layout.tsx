@@ -8,6 +8,7 @@ import { NavBarsWaiting } from "@/components/nav/nav-bars";
 import { TellVisit } from "@/components/notifications/tell-visit";
 import { showsAdminLink } from "@/server/auth/admin";
 import {
+  hasListenerSide,
   poolIsThereForSignedIn,
   privatePoolsAreThereForSignedIn,
   requireMember,
@@ -23,7 +24,8 @@ import { DeviceClock } from "./device-clock";
 import { SampleDataBanner } from "./sample-data/sample-data-banner";
 
 async function NavForMember() {
-  const { user, membership, sessionId } = await requireMember();
+  const member = await requireMember();
+  const { user, membership, sessionId } = member;
   const [
     profile,
     pictureId,
@@ -34,6 +36,7 @@ async function NavForMember() {
     showPrivatePools,
     showArtistPage,
     sentToYou,
+    hasListenerAccount,
   ] = await Promise.all([
     getArtistProfile(membership.workspaceId),
     getArtistPictureId(membership.workspaceId),
@@ -44,6 +47,7 @@ async function NavForMember() {
     privatePoolsAreThereForSignedIn(user),
     hasArtistPages(membership.workspaceId),
     sentToYouStanding(user.id, membership.workspaceId),
+    hasListenerSide(member),
   ]);
   return (
     <>
@@ -57,6 +61,7 @@ async function NavForMember() {
         showPool={showPool}
         showPrivatePools={showPrivatePools}
         showInbox={sentToYou === "on"}
+        hasListenerAccount={hasListenerAccount}
         showArtistPage={showArtistPage}
         showPlan={plansEnabled()}
         showAdmin={showAdmin}

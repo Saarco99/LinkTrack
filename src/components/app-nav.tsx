@@ -6,7 +6,9 @@ import { useEffect } from "react";
 // Loaded with the navigation so Chrome's install prompt is caught on any page.
 import "@/components/add-to-home/home-screen-store";
 import { useOptionalAppPlayer } from "@/components/audio/player-context";
+import { AccountSwitch } from "@/components/nav/account-switch";
 import { NavBars, SidebarPlaces, type NavPlace } from "@/components/nav/nav-bars";
+import { LISTENER_ACCOUNT } from "@/components/nav/accounts";
 import { useArtistPlaces } from "@/components/nav/use-artist-places";
 import { useIsActive } from "@/components/nav/use-place";
 import { PixelIcon, type PixelIconName } from "@/components/pixel/icons";
@@ -109,6 +111,7 @@ export function AppNav({
   showPool = false,
   showPrivatePools = false,
   showInbox = false,
+  hasListenerAccount = false,
   showArtistPage = false,
   showPlan = false,
   showAdmin = false,
@@ -120,6 +123,8 @@ export function AppNav({
   showPool?: boolean;
   showPrivatePools?: boolean;
   showInbox?: boolean;
+  /** Or may have one: the page then asks who they are. */
+  hasListenerAccount?: boolean;
   showArtistPage?: boolean;
   showPlan?: boolean;
   showAdmin?: boolean;
@@ -133,7 +138,7 @@ export function AppNav({
     ...(showPlan ? [PLAN] : []),
     ...(showAdmin ? [ADMIN] : []),
   ];
-  const places = useArtistPlaces(showArtistPage);
+  const places = useArtistPlaces({ hasArtistPage: showArtistPage, hasListenerAccount });
   const player = useOptionalAppPlayer();
   const setArtistName = player?.setArtistName;
   useEffect(() => setArtistName?.(userName), [setArtistName, userName]);
@@ -160,7 +165,12 @@ export function AppNav({
               <p className="px-3 pb-1 font-pixel text-xs tracking-wider text-signal/80 uppercase">
                 {t("settings")}
               </p>
-              <SidebarPlaces places={settingsItems.map(placeOf)} />
+              <SidebarPlaces
+                places={[
+                  ...settingsItems.map(placeOf),
+                  ...places.own.filter(({ href }) => href === LISTENER_ACCOUNT),
+                ]}
+              />
             </div>
           </>
         }
@@ -177,36 +187,39 @@ export function AppNav({
       >
         {/* Phones: it scrolls away with the page, so the choices under it get the screen. */}
         {inSettings ? (
-          <nav aria-label={t("settings")} className="px-5 pt-4 md:hidden">
-            <ul
-              className={cn(
-                "grid gap-2",
-                settingsItems.length === 4 ? "grid-cols-4" : "grid-cols-3",
-              )}
-            >
-              {settingsItems.map((item) => {
-                const active = isActive(item.href);
-                return (
-                  <li key={item.key}>
-                    <Link
-                      href={item.href}
-                      aria-current={active ? "page" : undefined}
-                      className={cn(
-                        "flex h-full min-h-11 items-center justify-center gap-2 pixel-box border px-2 py-1.5 font-pixel text-xs",
-                        "focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
-                        active
-                          ? "bg-signal/15 text-signal"
-                          : "text-muted-foreground hover:text-foreground",
-                      )}
-                    >
-                      <PixelIcon name={item.icon} className="shrink-0" />
-                      {t(item.key)}
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </nav>
+          <div className="flex flex-col gap-3 px-5 pt-4 md:hidden">
+            {hasListenerAccount ? <AccountSwitch here="artist" /> : null}
+            <nav aria-label={t("settings")}>
+              <ul
+                className={cn(
+                  "grid gap-2",
+                  settingsItems.length === 4 ? "grid-cols-4" : "grid-cols-3",
+                )}
+              >
+                {settingsItems.map((item) => {
+                  const active = isActive(item.href);
+                  return (
+                    <li key={item.key}>
+                      <Link
+                        href={item.href}
+                        aria-current={active ? "page" : undefined}
+                        className={cn(
+                          "flex h-full min-h-11 items-center justify-center gap-2 pixel-box border px-2 py-1.5 font-pixel text-xs",
+                          "focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+                          active
+                            ? "bg-signal/15 text-signal"
+                            : "text-muted-foreground hover:text-foreground",
+                        )}
+                      >
+                        <PixelIcon name={item.icon} className="shrink-0" />
+                        {t(item.key)}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </nav>
+          </div>
         ) : null}
       </NavBars>
       <UploadWidget userId={userId} />

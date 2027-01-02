@@ -2,6 +2,8 @@
 
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { AccountSwitch } from "@/components/nav/account-switch";
+import { ARTIST_ACCOUNT, LISTENER_ACCOUNT } from "@/components/nav/accounts";
 import { NavBars, SidebarPlaces, type NavPlace } from "@/components/nav/nav-bars";
 import { useArtistPlaces } from "@/components/nav/use-artist-places";
 import { useIsActive } from "@/components/nav/use-place";
@@ -19,7 +21,7 @@ const PRIVATE: Place = { key: "private", href: "/pool/private", icon: "users" };
 const INBOX: Place = { key: "inbox", href: "/pool/inbox", icon: "chat" };
 const SENT_TO_YOU = `${INBOX.href}?show=sent`;
 const MINE: Place = { key: "mine", href: "/pool/mine", icon: "heart" };
-const YOU: Place = { key: "you", href: "/pool/settings", icon: "user" };
+const YOU: Place = { key: "you", href: LISTENER_ACCOUNT, icon: "user" };
 
 /** Which kinds of pool are there for somebody: the one for everybody, private ones, or both. */
 export interface PoolKinds {
@@ -60,7 +62,9 @@ export function PoolNav({
   const t = useTranslations("pool.nav");
   const pathname = usePathname();
   const isActive = useIsActive();
-  const artistPlaces = useArtistPlaces(hasArtistPage);
+  const hasListenerAccount = kinds !== null;
+  const artistPlaces = useArtistPlaces({ hasArtistPage, hasListenerAccount });
+  const inAccount = isActive(LISTENER_ACCOUNT) || isActive("/pool/security");
   const own = kinds ? placesOf(kinds) : [INBOX];
   const places = own.map(({ key, href, icon }): NavPlace => {
     const isHere = key === "feed" ? pathname === href : isActive(href);
@@ -85,14 +89,30 @@ export function PoolNav({
       person={{
         name,
         pictureId,
-        // An artist has the same menu on both sides, and their listener account in the bar.
+        // An artist has the same menu on both sides.
         places: isArtist
           ? artistPlaces
           : { own: [{ href: YOU.href, icon: YOU.icon, label: t("you") }] },
       }}
-      sidebar={<SidebarPlaces places={places} />}
+      sidebar={
+        <SidebarPlaces
+          places={[
+            ...places,
+            // The two accounts under each other, as the artist app has them.
+            ...(isArtist && hasListenerAccount
+              ? artistPlaces.own.filter(({ href }) => href === ARTIST_ACCOUNT)
+              : []),
+          ]}
+        />
+      }
       way={isArtist ? { href: "/dashboard", icon: "disc", label: t("artist") } : undefined}
       tabs={places}
-    />
+    >
+      {isArtist && inAccount ? (
+        <div className="px-5 pt-4 md:hidden">
+          <AccountSwitch here="listener" />
+        </div>
+      ) : null}
+    </NavBars>
   );
 }

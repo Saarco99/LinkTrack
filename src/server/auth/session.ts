@@ -182,6 +182,10 @@ async function listenerSide(signedIn: SignedIn): Promise<CurrentListener | null>
   return { ...signedIn, profile, open: isThere && blocked === null, inPrivatePools, blocked };
 }
 
+/** Whether an artist has a listener account, or could say who they are and have one. */
+export const hasListenerSide = async (signedIn: SignedIn): Promise<boolean> =>
+  (await listenerSide(signedIn)) !== null;
+
 /** Nothing under /pool is there for anybody: no reason to ask who somebody is. */
 const everyPoolIsOff = () => poolIsOff() && privatePoolsAreOff();
 

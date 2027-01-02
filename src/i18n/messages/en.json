@@ -1521,6 +1521,11 @@
     "admin": "Admin",
     "help": "Help",
     "menuOf": "Menu for {name}",
+    "accounts": {
+      "label": "Your accounts",
+      "artist": { "short": "Artist", "name": "Artist account" },
+      "listener": { "short": "Listener", "name": "Listener account" }
+    },
     "myPage": "My page",
     "theme": "Theme",
     "light": "Light",
@@ -2205,6 +2210,8 @@
       "save": "Save",
       "account": "Your account",
       "signedInAs": "Signed in as {email}",
+      "inArtistAccount": "Your password, two-step sign-in and notifications are in your artist account. They count for both sides.",
+      "openArtistAccount": "Open artist account",
       "security": "Password and two-step sign-in",
       "download": "Download my data",
       "learning": {
