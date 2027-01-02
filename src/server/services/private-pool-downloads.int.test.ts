@@ -17,6 +17,7 @@ import {
   poolChat,
   poolChatBlock,
   poolDownload,
+  poolEntry,
   privatePoolDownload,
   privatePoolTrack,
   workspace,
@@ -26,6 +27,7 @@ import type { PrivatePoolsMode } from "@/server/domain/private-pool";
 import { leakFiles } from "@/server/storage/leak-files";
 import { checkLeakedFile } from "./leak-checks";
 import { leavePool, listenerData } from "./listeners";
+import { sendPoolDownload } from "./pool-downloads";
 import {
   deleteOldPrivateDownloads,
   downloadersOfPrivateTrack,
@@ -196,6 +198,62 @@ describe("what the artist decides", () => {
   });
 });
 
+/** Takes the file, and changes something once it is on its way. */
+async function readToTheEnd(
+  location: string,
+  { listenerId, id }: PrivatePoolMade,
+  change: () => Promise<unknown>,
+) {
+  const reader = (await askFor(location, listenerId, id)).body!.getReader();
+  expect((await reader.read()).done).toBe(false);
+  await change();
+  const later = performance.now() + 60_000;
+  const clock = vi.spyOn(performance, "now").mockReturnValue(later);
+  try {
+    while (!(await reader.read()).done);
+  } finally {
+    clock.mockRestore();
+  }
+}
+
+describe("the address of a file", () => {
+  it("is for the person who pressed and for that place alone", async () => {
+    const [made, other] = [await createPool(), await createPool()];
+    const { listenerId, maker, id } = made;
+    await joinPool(other.pool, listenerId);
+    const location = await addressFor(listenerId, id);
+    // Both may download it themselves, and the same person may have the other track.
+    expect(await fileAt(location, maker.userId, id)).toBeNull();
+    expect(await fileAt(location, listenerId, other.id)).toBeNull();
+    expect(await fileAt(location, listenerId, id)).not.toBeNull();
+  });
+
+  it("is never one of the track pool, nor the other way round", async () => {
+    const made = await createPool();
+    const { friend, trackId, listenerId } = made;
+    const endsAt = new Date(Date.now() + 86_400_000);
+    const { workspaceId } = friend;
+    const [entry] = await db()
+      .insert(poolEntry)
+      .values({
+        workspaceId,
+        trackId,
+        title: "Not out yet",
+        genres: ["techno"],
+        endsAt,
+        downloads: "everybody",
+      })
+      .returning({ id: poolEntry.id });
+    const query = new URL(await addressFor(listenerId, made.id), "http://localhost").searchParams;
+    const grant = { expires: query.get("expires"), signature: query.get("signature"), range: null };
+    for (const entryId of [made.id, entry!.id]) {
+      const answer = await sendPoolDownload({ userId: listenerId, entryId, ...grant }, { tool });
+      expect(answer.status).toBe(404);
+    }
+    expect(await start(listenerId, entry!.id)).toEqual({ ok: false, reason: "unavailable" });
+  });
+});
+
 describe("a change of mind halfway", () => {
   it("gives nothing when it comes while the copy is made, and counts nothing", async () => {
     const made = await createPool();
@@ -223,18 +281,20 @@ describe("a change of mind halfway", () => {
     const long = Buffer.concat([COPY, Buffer.alloc(3_000_000, 0x55)]);
     const made = await createPool("mp3", long);
     const location = await addressFor(made.listenerId, made.id);
-    const response = await askFor(location, made.listenerId, made.id);
-    const reader = response.body!.getReader();
-    expect((await reader.read()).done).toBe(false);
-    await change(made);
-    const later = performance.now() + 60_000;
-    const clock = vi.spyOn(performance, "now").mockReturnValue(later);
-    await expect(
-      (async () => {
-        while (!(await reader.read()).done);
-      })(),
-    ).rejects.toThrow();
-    clock.mockRestore();
+    await expect(readToTheEnd(location, made, () => change(made))).rejects.toThrow();
+  });
+
+  it("ends the uploaded file when it is only the MP3 now, and no other way", async () => {
+    const long = Buffer.concat([COPY, Buffer.alloc(3_000_000, 0x55)]);
+    const made = await createPool("upload", long);
+    const location = await addressFor(made.listenerId, made.id);
+    const onlyMp3 = () => allow(made, "mp3");
+    await expect(readToTheEnd(location, made, onlyMp3)).rejects.toThrow();
+    // What they may have is the MP3 now, and it goes on when they may have more.
+    await expect(readToTheEnd(location, made, onlyMp3)).resolves.toBeUndefined();
+    await expect(readToTheEnd(location, made, () => allow(made, "upload"))).resolves.toBe(
+      undefined,
+    );
   });
 });
 

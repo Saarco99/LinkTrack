@@ -258,7 +258,10 @@ async function TrackDetail({
           <p className="text-sm wrap-anywhere text-muted-foreground">
             {t("privatePools.newFile", {
               pools: format.list(privatePlaces.map(({ name }) => name)),
-            })}
+            })}{" "}
+            {privatePlaces.some(({ downloadFile }) => downloadFile !== null)
+              ? t("privatePools.newFileDownloads")
+              : null}
           </p>
         ) : null}
       </section>

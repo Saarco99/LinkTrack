@@ -84,7 +84,7 @@ Somebody hears a track of a private pool when **all** of this is true at that mo
 - Somebody who leaves the listener side or deletes the account goes out of every pool, and the pools they made close. They read that before they confirm.
 - A track is added only by an artist, from their own workspace, after the same statement about rights and AI as in the track pool. Nothing else puts one in.
 - A track may be in the track pool and in private pools at the same time.
-- **A place in a private pool has no end**, so an artist forgets it. The track's page names the private pools it is in, each with "Take out". Replacing its file says who will hear the new one. Archiving a track takes it out of every private pool, so that restoring it a year later does not play it to an old circle.
+- **A place in a private pool has no end**, so an artist forgets it. The track's page names the private pools it is in, each with "Take out". Replacing its file says who will hear the new one, and that it can be downloaded where that is open. Archiving a track takes it out of every private pool, so that restoring it a year later does not play it to an old circle.
 
 ### 5. What each side learns
 

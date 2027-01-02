@@ -26,6 +26,7 @@ import {
 } from "@/server/db/schema";
 import { audioLimits, compactPeaks } from "@/server/domain/audio";
 import { STATEMENT_VERSION } from "@/server/domain/pool";
+import type { PoolDownloadFile } from "@/server/domain/pool-download";
 import { uploadVersion } from "@/server/domain/pool-full-track";
 import { PRIVATE_POOL_TRACKS, type PrivatePoolsMode } from "@/server/domain/private-pool";
 import { setTrackArchived } from "@/server/repositories/tracks";
@@ -169,6 +170,20 @@ describe("adding a track", () => {
         statementVersion: STATEMENT_VERSION,
       },
     ]);
+  });
+
+  it("counts the last answer about downloads when it is added once more", async () => {
+    const { pool, friend } = await createPool();
+    const trackId = await createUploaded(friend.workspaceId, "Night Drive");
+    const fileAfter = async (downloadFile?: PoolDownloadFile | null) => {
+      const input = { ...friend, poolId: pool.id, trackId, statementVersion: STATEMENT_VERSION };
+      expect(await addTrackToPrivatePool({ ...input, downloadFile })).toEqual({ ok: true });
+      return (await placesOfTrack(friend.workspaceId, trackId))[0]?.downloadFile;
+    };
+    expect(await fileAfter("upload")).toBe("upload");
+    expect(await fileAfter()).toBe("upload");
+    // They went back to the form and said "No".
+    expect(await fileAfter(null)).toBeNull();
   });
 
   it("is for somebody in the pool, with a track of their own", async () => {

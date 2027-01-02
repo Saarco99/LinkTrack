@@ -173,7 +173,9 @@ export async function sendCopy(
           downloads.find(db(), userId, id),
           downloads.isShutOut(userId),
         ]);
-        return still !== null && !isShutOut;
+        if (!still || isShutOut) return false;
+        // "Only the MP3" counts for the uploaded file that is on its way as well.
+        return downloadFile === "mp3" || still.downloadFile === "upload";
       },
     },
     deps,

@@ -243,6 +243,10 @@ test("somebody downloads it once the artist opens that for the pool", async () =
   await part.getByRole("button", { name: "Save for Night Crew" }).click();
   await expect(part.getByText("Saved. It counts from now on.")).toBeVisible();
   await expect(choice.locator("option:checked")).toHaveText("Yes, as an MP3");
+  // Said where a new file goes in, because they get that one too.
+  await expect(
+    artist.getByText("Where you allowed downloads, they can download it too."),
+  ).toBeVisible();
 
   await listener.goto(pool);
   await download().click();

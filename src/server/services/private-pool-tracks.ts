@@ -136,7 +136,7 @@ export type AddTrackResult =
 /**
  * Puts a track of somebody's own in a pool. They pressed the button and agreed
  * to the statement; nothing else ever calls this. One that is in there stays as
- * it is.
+ * it is, but for what people may download: the last answer counts.
  */
 export async function addTrackToPrivatePool(input: {
   workspaceId: string;
@@ -171,7 +171,15 @@ export async function addTrackToPrivatePool(input: {
       .select({ id: privatePoolTrack.id })
       .from(privatePoolTrack)
       .where(placeOf(poolId, trackId));
-    if (there) return { ok: true };
+    if (there) {
+      if (downloadFile !== undefined) {
+        await tx
+          .update(privatePoolTrack)
+          .set({ downloadFile })
+          .where(eq(privatePoolTrack.id, there.id));
+      }
+      return { ok: true };
+    }
     if (await poolRests(tx, pool, limits)) return { ok: false, code: "rests" };
     if ((await countTracks(tx, poolId)) >= PRIVATE_POOL_TRACKS) return { ok: false, code: "full" };
     await tx.insert(privatePoolTrack).values({
