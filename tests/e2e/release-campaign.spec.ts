@@ -45,7 +45,7 @@ const editorOrder = (page: Page) =>
 
 async function makeRelease(page: Page, title: string, tracks: readonly string[]): Promise<string> {
   await page.goto("/tracks/releases/new");
-  await page.getByLabel("Release title").fill(title);
+  await page.getByLabel("EP or album title").fill(title);
   for (const track of tracks) {
     await page.getByRole("combobox", { name: "Track to add" }).selectOption({ label: track });
     await page.getByRole("button", { name: "Add track" }).click();
@@ -108,8 +108,8 @@ test("a release campaign, from making the release to its results", async ({
     await makeRelease(page, "Harbour Lights EP", ["Night Drive", "Slow Tide"]);
     await page.getByRole("button", { name: "Move Slow Tide up" }).click();
     await expect.poll(() => editorOrder(page)).toEqual(["Slow Tide", "Night Drive"]);
-    await page.getByRole("button", { name: "Create release" }).click();
-    await expect(page.getByText("Your release is saved.")).toBeVisible();
+    await page.getByRole("button", { name: "Create EP or album" }).click();
+    await expect(page.getByText("Your EP or album is saved.")).toBeVisible();
 
     await makeRelease(page, "Night Ferry", TRACKS);
     const up = page.getByRole("button", { name: "Move Last Ferry up" });
@@ -118,7 +118,7 @@ test("a release campaign, from making the release to its results", async ({
     await expect
       .poll(() => editorOrder(page))
       .toEqual(["Night Drive", "Slow Tide", "Glass Harbour", "Last Ferry", "Low Sun"]);
-    await page.getByRole("button", { name: "Create release" }).click();
+    await page.getByRole("button", { name: "Create EP or album" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Night Ferry" })).toBeVisible();
   });
   const albumUrl = page.url().replace(/\?.*$/, "");
@@ -129,7 +129,7 @@ test("a release campaign, from making the release to its results", async ({
     await openSettings(page);
     await page.getByLabel("Allow downloads").check();
     await page.getByRole("button", { name: "Next: pick people" }).click();
-    await expect(page.getByRole("term").filter({ hasText: "Release:" })).toBeVisible();
+    await expect(page.getByRole("term").filter({ hasText: "EP or album:" })).toBeVisible();
     await page.getByLabel("Mara Example", { exact: true }).check();
     await page.getByLabel("Theo Example · DJ Theo", { exact: true }).check();
     await page.getByRole("button", { name: "Next: write the message" }).click();
@@ -142,7 +142,7 @@ test("a release campaign, from making the release to its results", async ({
     // A track's own details are not the release's: the message says so plainly.
     await body.fill("Hi {{nickname}},\n\n{{track}} ({{bpm}} BPM):\n{{listen_link}}");
     await expect(
-      page.getByText("“BPM” is about one track, and this campaign sends a release."),
+      page.getByText("“BPM” is about one track, and this campaign sends an EP or album."),
     ).toBeVisible();
     await shot(page, "20-release-track-field");
     await body.fill("Hi {{nickname}},\n\n{{track}} by {{artist}}:\n{{listen_link}}\n\n{{artist}}");
@@ -354,7 +354,7 @@ test("a release campaign, from making the release to its results", async ({
     await page.goto(albumUrl);
     await expect(
       page.getByText(
-        "1 person has a link to this release. They see your changes as soon as you save.",
+        "1 person has a link to this EP or album. They see your changes as soon as you save.",
       ),
     ).toBeVisible();
     await page.getByRole("button", { name: "Remove Night Drive" }).click();
@@ -377,7 +377,7 @@ test("a release campaign, from making the release to its results", async ({
     await page.getByRole("button", { name: "Use again: “Album promo”" }).click();
     const dialog = page.getByRole("alertdialog");
     await dialog
-      .getByRole("combobox", { name: "Track or release" })
+      .getByRole("combobox", { name: "Track, EP or album" })
       .selectOption({ label: "Harbour Lights EP" });
     await dialog.getByRole("button", { name: "Continue" }).click();
     await dialog.getByRole("button", { name: "Yes, make the copy" }).click();

@@ -11,6 +11,7 @@ One thing has one name: in the menu, on its page, in the guide, in messages and 
 | Normal page | Default page, standard page | The listening page of everyone who has no page version |
 | Your own questions | Custom questions, survey, poll | What an artist asks on a page version. People give an answer to a question and a comment in the comment box; feedback is all of it |
 | “Will you play it?” | The play question, main question | LinkTrack's own question, always in these words on a page version. Only its “yes” is “will play” |
+| EP or album | Release | 2 to 20 tracks sent as one private link. The list is "EPs and albums"; the address stays `/tracks/releases`. For an artist, a release is only music that is out or comes out: Release day, Release date, release link, and the Release on an artist page. A listening page still says "this release" to the people who listen |
 | App theme | Appearance | The theme and colour of LinkTrack itself. The address stays `/settings/appearance` |
 | Two-step sign-in | Two-factor authentication, 2FA | The code after the password. Apple's own setting keeps Apple's name |
 | Landing in the inbox | Deliverability | The email settings that help a message reach the inbox |

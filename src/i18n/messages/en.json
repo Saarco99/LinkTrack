@@ -674,7 +674,7 @@
           "Press Add a logo. A PNG with a see-through background works best.",
           "Press Save my look. All your listening pages change at once, also the links you already sent.",
           "To undo it, hold Back to the LinkTrack look.",
-          "To show DJs, labels, producers or press their own words and questions, press Page versions. There is a ready-made start for DJs, labels and producers, or start empty. The role on a contact decides which page they get, and everyone else gets your normal page. Releases and your catalog always show the normal page.",
+          "To show DJs, labels, producers or press their own words and questions, press Page versions. There is a ready-made start for DJs, labels and producers, or start empty. The role on a contact decides which page they get, and everyone else gets your normal page. EPs, albums and your catalog always show the normal page.",
           "Each page version can ask up to three questions of your own, such as “Would you like to sign it?”. People answer with a button or in their own words. You read the answers in the campaign results and on their contact page.",
           "Choose if the page asks “Will you play it?”. Only a “yes” to that question counts as “will play”. The stars are the same on every page version.",
           "On the review step of a campaign, open a message and press See or change to look at the page that person gets, or to pick another one for them.",
@@ -726,21 +726,21 @@
         "title": "Send an EP or album",
         "do": [
           "Add each track to your library first.",
-          "Open Tracks, press Releases, then New release.",
+          "Open Tracks, press EPs and albums, then New EP or album.",
           "Add the tracks and put them in order.",
-          "Press Create release, then Start a campaign."
+          "Press Create EP or album, then Start a campaign."
         ],
-        "alt": "The New release page, with the release title and the tracks in order.",
-        "intro": "A release puts 2 to 20 of your tracks together behind one private link.",
+        "alt": "The New EP or album page, with its title and the tracks in order.",
+        "intro": "An EP or album puts 2 to 20 of your tracks together behind one private link.",
         "steps": [
           "Add the tracks to your library first, one by one.",
-          "Open Tracks, press Releases, then New release.",
-          "Type the Release title. Under Track to add, choose a track and press Add track. Do the same for each track.",
-          "Put them in the order they should play: drag them or use the arrows. Then press Create release.",
+          "Open Tracks, press EPs and albums, then New EP or album.",
+          "Type the EP or album title. Under Track to add, choose a track and press Add track. Do the same for each track.",
+          "Put them in the order they should play: drag them or use the arrows. Then press Create EP or album.",
           "Press Start a campaign. Sending works the same as for one track.",
-          "Each person gets one private link with all the tracks. They can say for every track whether they will play it, and leave one rating and comment for the whole release.",
+          "Each person gets one private link with all the tracks. They can say for every track whether they will play it, and leave one rating and comment for the whole EP or album.",
           "The campaign’s results show every track: who played it, how much they heard and whether they will play it.",
-          "You can still change a release after you sent it. People who have the link see the change as soon as you save."
+          "You can still change an EP or album after you sent it. People who have the link see the change as soon as you save."
         ]
       },
       "contacts": {
@@ -774,9 +774,9 @@
           "Tick another way next to a person, like SoundCloud or WhatsApp. You can tick more than one."
         ],
         "alt": "The New campaign page, with the track, the name and the link settings.",
-        "intro": "A campaign sends one track, or one release, to the people you pick.",
+        "intro": "A campaign sends one track, EP or album to the people you pick.",
         "steps": [
-          "Open Campaigns and press New campaign. Pick the track or release. The campaign gets its name; you can type another one, and only you see it. No email connected? You can still make a campaign and send it by hand.",
+          "Open Campaigns and press New campaign. Pick the track, EP or album. The campaign gets its name; you can type another one, and only you see it. No email connected? You can still make a campaign and send it by hand.",
           "One line sums up how the listening links work. Press Change to set how many days they work, whether downloads are allowed (they are off until you turn them on), whether people must leave feedback before they can download, how many plays each person gets, and which email account sends. Your next campaign starts with the same settings.",
           "Press Next: pick people. Press one of your lists to pick everyone on it, or search and tap the people you want. Your picks stay when you search for someone else. LinkTrack uses each person's usual way to get the track. Someone you can reach in several ways has a box for each, and you can tick more than one: Email, which LinkTrack sends for you, or SoundCloud, Trackstack, Instagram or WhatsApp, which you send by hand. Each way gets its own private link. Press Next to add them and go on, or Add to stay and pick more.",
           "People who opted out or are marked do not contact can’t be added. LinkTrack also tells you if someone already got this track.",
@@ -913,10 +913,10 @@
         "intro": "Send your next track to the same people, or the same track to new people, without starting over.",
         "steps": [
           "Open Campaigns and press Use again on the campaign. The same button is on the campaign’s own page.",
-          "Pick the track or release. Under Who gets it, choose The same people again or Pick other people.",
+          "Pick the track, EP or album. Under Who gets it, choose The same people again or Pick other people.",
           "Press Continue, then Yes, make the copy.",
           "The copy keeps your message and link settings. Everyone gets a new private link.",
-          "On another track or release, a message you wrote for just one person is not copied. They get the shared message.",
+          "On another track, EP or album, a message you wrote for just one person is not copied. They get the shared message.",
           "People who opted out or are marked do not contact are left out.",
           "The copy is a draft. Nothing is sent until you check the messages and approve them."
         ]
@@ -953,7 +953,7 @@
         "alt": "The listening heat map of a track, drawn as bars.",
         "intro": "The listening heat map draws your track as bars. The brighter a part is, the more people heard it.",
         "steps": [
-          "Open a track and look for Where people listened. A campaign’s results have the same map for just that campaign. For a release, there is one for each track.",
+          "Open a track and look for Where people listened. A campaign’s results have the same map for just that campaign. For an EP or album, there is one for each track.",
           "The map appears once three people have listened. Until then, you see how many have.",
           "Point at a part, or tap it, to see its time and how many people heard it.",
           "A purple mark means someone played that part again.",
@@ -977,7 +977,7 @@
           "LinkTrack never guesses a play. The list holds only what you add.",
           "To share, press Share a report on the same page. Press See what it shows to look at the report first.",
           "Choose how long the link works and press Make a link. Then press Copy link right away, because the link is shown only once.",
-          "The report is about one track, not a whole release. It shows how many people got the track, played it, listened to the end and rated it. It also shows where it was played, and quotes.",
+          "The report is about one track, not a whole EP or album. It shows how many people got the track, played it, listened to the end and rated it. It also shows where it was played, and quotes.",
           "Names and quotes appear only for people who agreed to be credited. Everyone else is just a number.",
           "To stop a link, press Turn off beside it."
         ]
@@ -1649,8 +1649,8 @@
     },
     "bell": {
       "somebody": "Somebody with a bell",
-      "opened": "{name} opened the page of your {of, select, release {release} other {track}}",
-      "played": "{name} played your {of, select, release {release} other {track}}",
+      "opened": "{name} opened the page of your {of, select, release {EP or album} other {track}}",
+      "played": "{name} played your {of, select, release {EP or album} other {track}}",
       "body": "Press to see who."
     },
     "testNamed": {
@@ -1826,8 +1826,8 @@
       "allResults": "All results",
       "apply": "Apply",
       "clear": "Clear filters",
-      "trackOrRelease": "Track or release",
-      "releases": "Releases"
+      "trackOrRelease": "Track, EP or album",
+      "releases": "EPs and albums"
     },
     "results": {
       "not_opened": "Link not opened",
@@ -2428,7 +2428,7 @@
       "play": "Play {track}",
       "pause": "Pause {track}",
       "new": "New",
-      "release": "Release",
+      "release": "EP or album",
       "out": "Out now",
       "left": "{days, plural, =1 {last day} other {# days left}}",
       "said": "You said {rating}",
@@ -2973,8 +2973,8 @@
       "notFound": "This item no longer exists.",
       "notOwner": "Only the owner of this account can change this.",
       "tooFewTracks": "Add at least 2 tracks.",
-      "tooManyTracks": "A release can have up to 20 tracks.",
-      "duplicateTrack": "Each track can be on the release once.",
+      "tooManyTracks": "An EP or album can have up to 20 tracks.",
+      "duplicateTrack": "Add each track only once.",
       "noLinks": "Add at least one link.",
       "duplicateLink": "This link is already on another button. Use each link once.",
       "invalidLabel": "Use plain text on one line.",
@@ -3277,7 +3277,7 @@
       "description": "This is what people with one of this track's report links see.",
       "back": "Back to the track"
     },
-    "allReleases": "Releases",
+    "allReleases": "EPs and albums",
     "catalog": "Catalog",
     "releaseDay": {
       "title": "Release day",
@@ -3869,7 +3869,7 @@
       },
       "words": {
         "heading": "Words on this page",
-        "hint": "Leave a box empty to use the words of your normal page. Single tracks only: releases and your catalog always use the normal page.",
+        "hint": "Leave a box empty to use the words of your normal page. Single tracks only: EPs, albums and your catalog always use the normal page.",
         "limit": "Up to {max} characters.",
         "openingHint": "Under the greeting. Leave it empty to show no line.",
         "fields": {
@@ -3918,7 +3918,7 @@
         "links": "Your profile links"
       },
       "normal": {
-        "body": "Everyone without a page version gets this page. Releases and your catalog use it too.",
+        "body": "Everyone without a page version gets this page. EPs, albums and your catalog use it too.",
         "link": "Change the normal page"
       },
       "preview": "Preview",
@@ -4458,7 +4458,7 @@
     "title": "Campaigns",
     "nothingToPlay": {
       "track": "This track has nothing to play yet",
-      "release": "{count, plural, one {A track on this release has} other {# tracks on this release have}} nothing to play yet",
+      "release": "{count, plural, one {A track on this EP or album has} other {# tracks on this EP or album have}} nothing to play yet",
       "why": "Add the audio first. Until then nothing can be approved, so nobody gets an empty page.",
       "whyApproved": "Add the audio before the messages go out. A message whose turn comes without the audio is not sent, and needs your approval again.",
       "add": "Add audio",
@@ -4525,16 +4525,16 @@
       "playLimitHint": "Each visit where they listen for more than 5 seconds counts as one play. You can change it for one person later.",
       "noPlayLimit": "No limit",
       "playLimitOption": "{count, plural, one {# play} other {# plays}}",
-      "trackOrRelease": "Track or release",
-      "trackOrReleaseHint": "A release is an EP or album: one private link with all its tracks.",
+      "trackOrRelease": "Track, EP or album",
+      "trackOrReleaseHint": "An EP or album is one private link with all its tracks.",
       "tracksGroup": "Tracks",
-      "releasesGroup": "Releases",
+      "releasesGroup": "EPs and albums",
       "releaseOption": "{title} ({count, plural, one {# track} other {# tracks}})",
       "next": "Next: pick people",
       "nothingSent": "Nothing is sent until you approve it.",
       "fromList": "Next, you pick who gets it. The people on your list “{list}” will be ready to add.",
       "pickTrack": "Pick a track",
-      "pickTrackOrRelease": "Pick a track or release",
+      "pickTrackOrRelease": "Pick a track, EP or album",
       "nextReview": "Next: review",
       "change": "Change",
       "close": "Close",
@@ -4560,7 +4560,7 @@
       "title": "This file can’t be marked",
       "description": "People can download it, but a leaked copy can’t be traced to anyone. To get marked downloads, use a WAV, MP3, FLAC or AIFF for this track’s download.",
       "releaseTitle": "Some files can’t be marked",
-      "releaseDescription": "People can download every track, but a leaked copy of an unmarked one can’t be traced to anyone. To get marked downloads, use a WAV, MP3, FLAC or AIFF for the download of every track on this release."
+      "releaseDescription": "People can download every track, but a leaked copy of an unmarked one can’t be traced to anyone. To get marked downloads, use a WAV, MP3, FLAC or AIFF for the download of every track on this EP or album."
     },
     "header": {
       "track": "Track:",
@@ -4570,7 +4570,7 @@
       "plays": "Plays:",
       "noPlayLimit": "no limit",
       "playLimit": "up to {count, plural, one {# play} other {# plays}} each",
-      "release": "Release:",
+      "release": "EP or album:",
       "days": "{count, plural, one {# day} other {# days}}",
       "all": "All details"
     },
@@ -4639,8 +4639,8 @@
           "onItsWay": "This track is already on its way"
         },
         "release": {
-          "sent": "Already got this release on {date}",
-          "onItsWay": "This release is already on its way"
+          "sent": "Already got this EP or album on {date}",
+          "onItsWay": "This EP or album is already on its way"
         },
         "release_track": {
           "sent": "Already got a track of it on {date}",
@@ -4843,7 +4843,7 @@
       "missing_values": "No value for {fields}.",
       "unsafe_values": "These values cannot go into an email: {fields}.",
       "soundcloud_link_unavailable": "“{field}” needs a SoundCloud link on this track. Add one on the track's page, or take it out.",
-      "track_field_in_release": "“{field}” is about one track, and this campaign sends a release. Take it out of the message."
+      "track_field_in_release": "“{field}” is about one track, and this campaign sends an EP or album. Take it out of the message."
     },
     "runAgain": {
       "button": "Use again",
@@ -4881,7 +4881,7 @@
       "copyName": "{name} (copy)",
       "errors": {
         "not_found": "This campaign no longer exists.",
-        "track_unavailable": "That track or release is archived or was removed. Pick another one.",
+        "track_unavailable": "That track, EP or album is archived or was removed. Pick another one.",
         "nobody_left": "Nobody on this campaign can get it again."
       },
       "notice": {
@@ -4889,11 +4889,11 @@
         "copied": "{count, plural, one {# message needs your approval.} other {# messages need your approval.}} Check each one first.",
         "pickPeople": "Pick who gets it. Then write or check the message, and approve each one before anything is sent."
       },
-      "trackOrRelease": "Track or release",
-      "releases": "Releases",
-      "releaseArchived": "The release of this campaign is archived. Pick something else to send.",
-      "alreadyReceivedRelease": "{count, plural, one {# person on it already got this release or one of its tracks.} other {# people on it already got this release or one of its tracks.}} Their messages will say so when you review them.",
-      "otherSubject": "On another track or release, everyone gets your shared message. Personal messages are not copied."
+      "trackOrRelease": "Track, EP or album",
+      "releases": "EPs and albums",
+      "releaseArchived": "The EP or album of this campaign is archived. Pick something else to send.",
+      "alreadyReceivedRelease": "{count, plural, one {# person on it already got this EP or album, or one of its tracks.} other {# people on it already got this EP or album, or one of its tracks.}} Their messages will say so when you review them.",
+      "otherSubject": "On another track, EP or album, everyone gets your shared message. Personal messages are not copied."
     },
     "review": {
       "noRecipients": "This campaign has no recipients yet.",
@@ -5143,8 +5143,8 @@
         "seeBounced": "See which and why",
         "release": {
           "title": "Track by track",
-          "description": "How many people listened to each track of this release. Only music that really played counts. In the totals above, “Listened to the end” means every track.",
-          "removed": "No longer on the release",
+          "description": "How many people listened to each track of this EP or album. Only music that really played counts. In the totals above, “Listened to the end” means every track.",
+          "removed": "No longer on the EP or album",
           "counts": {
             "played": "Played",
             "completed": "Listened to the end",
@@ -5289,15 +5289,15 @@
         "onItsWay": "This track is already on its way to them by {channel}."
       },
       "release": {
-        "sent": "Already got this release by {channel} on {date}.",
-        "onItsWay": "This release is already on its way to them by {channel}."
+        "sent": "Already got this EP or album by {channel} on {date}.",
+        "onItsWay": "This EP or album is already on its way to them by {channel}."
       },
       "release_track": {
-        "sent": "Already got a track of this release by {channel} on {date}.",
-        "onItsWay": "A track of this release is already on its way to them by {channel}."
+        "sent": "Already got a track of this EP or album by {channel} on {date}.",
+        "onItsWay": "A track of this EP or album is already on its way to them by {channel}."
       }
     },
-    "releaseBadge": "Release",
+    "releaseBadge": "EP or album",
     "notice": {
       "created": "Saved as a draft. Now pick who gets it.",
       "added": "{added, plural, =0 {Nothing added} one {# message added} other {# messages added}}{skipped, plural, =0 {.} one {, # skipped because it cannot be sent.} other {, # skipped because they cannot be sent.}}",
@@ -6265,7 +6265,7 @@
     },
     "notifications": {
       "heading": "Notifications on your devices",
-      "body": "If you turn on notifications for a device, your browser gives us an address for it, and we send short notices there. They travel through the company that makes your browser: Apple, Google, Mozilla or Microsoft. Notices are encrypted, so that company cannot read them. It can see that LinkTrack sent something to your browser, and when. A notice has numbers only, unless you turn on names and track titles for a device. Then notices there about music you sent privately show the name of a person and the title of a track or release, and anyone who sees that screen can read them. A notice never has an email address. Besides the address, LinkTrack keeps what you want to be told about, for which of your contacts you want a notice of their own, whether a device shows names and titles, when it last sent you something, when you last opened LinkTrack in a browser with notifications, and when that was in each of these browsers. Notices go on when your sign-in has run out because you were away. Until the notifications end, LinkTrack also keeps that sign-in, with its IP address and the name of the browser. The address is deleted when you turn notifications off, when you sign out there, when you reset your password, when somebody else signs in there, when you have not been signed in there for 90 days, and with your account."
+      "body": "If you turn on notifications for a device, your browser gives us an address for it, and we send short notices there. They travel through the company that makes your browser: Apple, Google, Mozilla or Microsoft. Notices are encrypted, so that company cannot read them. It can see that LinkTrack sent something to your browser, and when. A notice has numbers only, unless you turn on names and track titles for a device. Then notices there about music you sent privately show the name of a person and the title of a track, EP or album, and anyone who sees that screen can read them. A notice never has an email address. Besides the address, LinkTrack keeps what you want to be told about, for which of your contacts you want a notice of their own, whether a device shows names and titles, when it last sent you something, when you last opened LinkTrack in a browser with notifications, and when that was in each of these browsers. Notices go on when your sign-in has run out because you were away. Until the notifications end, LinkTrack also keeps that sign-in, with its IP address and the name of the browser. The address is deleted when you turn notifications off, when you sign out there, when you reset your password, when somebody else signs in there, when you have not been signed in there for 90 days, and with your account."
     },
     "noThirdParties": {
       "heading": "No selling, no ads, no trackers",
@@ -7008,43 +7008,43 @@
     }
   },
   "releases": {
-    "title": "Releases",
-    "description": "A release is an EP or album: 2 to 20 of your tracks, sent as one private link. Your tracks stay as they are in your library.",
-    "new": "New release",
-    "empty": "No releases yet. Put tracks together to send an EP or album with one link.",
-    "emptyAdd": "Make your first release",
-    "emptyArchived": "No archived releases.",
-    "showArchived": "Show archived releases",
-    "showActive": "Show active releases",
-    "archivedHeading": "Archived releases",
+    "title": "EPs and albums",
+    "description": "Put 2 to 20 of your tracks together and send them as one private link. Your tracks stay as they are in your library.",
+    "new": "New EP or album",
+    "empty": "No EPs or albums yet. Put tracks together and send them with one link.",
+    "emptyAdd": "Make your first EP or album",
+    "emptyArchived": "No archived EPs or albums.",
+    "showArchived": "Show archived EPs and albums",
+    "showActive": "Show active EPs and albums",
+    "archivedHeading": "Archived EPs and albums",
     "trackCount": "{count, plural, one {# track} other {# tracks}}",
     "backToTracks": "All tracks",
-    "backToList": "All releases",
-    "createTitle": "New release",
-    "needTracks": "A release needs at least 2 tracks. Add your tracks first, then put them together here.",
+    "backToList": "All EPs and albums",
+    "createTitle": "New EP or album",
+    "needTracks": "An EP or album needs at least 2 tracks. Add your tracks first, then put them together here.",
     "addTrack": "Add a track",
-    "archive": "Archive release",
-    "unarchive": "Restore release",
-    "archivedNotice": "This release is archived. It cannot be used in new campaigns. Links you already sent keep working.",
-    "created": "Your release is saved. You can send it now.",
-    "createdWithoutAudio": "Your release is saved. Before you send it, add the audio of {tracks}: {count, plural, one {it has} other {they have}} nothing to play yet.",
+    "archive": "Archive this EP or album",
+    "unarchive": "Restore this EP or album",
+    "archivedNotice": "This EP or album is archived. It cannot be used in new campaigns. Links you already sent keep working.",
+    "created": "Your EP or album is saved. You can send it now.",
+    "createdWithoutAudio": "Your EP or album is saved. Before you send it, add the audio of {tracks}: {count, plural, one {it has} other {they have}} nothing to play yet.",
     "send": {
-      "heading": "Send this release",
+      "heading": "Send this EP or album",
       "start": "Start a campaign",
       "withPreset": "Send to {preset}",
       "hint": "Everyone gets one private link with all the tracks. Nothing is sent until you approve it."
     },
     "form": {
       "heading": "Title and tracks",
-      "title": "Release title",
+      "title": "EP or album title",
       "titleHint": "People see this title on the listening page. The “Track” field in your messages uses it too.",
       "tracks": "Tracks in the order they play ({count} of {max})",
-      "noTracks": "No tracks on this release yet. Add at least 2.",
+      "noTracks": "No tracks yet. Add at least 2.",
       "pick": "Track to add",
-      "pickHint": "A track can be on several releases.",
+      "pickHint": "A track can be on several EPs and albums.",
       "choose": "Choose a track",
-      "noneLeft": "All your tracks are on this release.",
-      "full": "This release is full: it has 20 tracks.",
+      "noneLeft": "All your tracks are on it.",
+      "full": "It has 20 tracks, so it is full.",
       "add": "Add track",
       "moveUp": "Move {title} up",
       "moveDown": "Move {title} down",
@@ -7055,14 +7055,14 @@
       "removed": "{title} was removed.",
       "archived": "Archived",
       "noAudio": "Nothing to play yet. Add its file or stream link.",
-      "live": "{count, plural, one {# person has} other {# people have}} a link to this release. They see your changes as soon as you save.",
-      "create": "Create release",
+      "live": "{count, plural, one {# person has} other {# people have}} a link to this EP or album. They see your changes as soon as you save.",
+      "create": "Create EP or album",
       "save": "Save changes",
       "saving": "Saving…",
       "saved": "Changes saved.",
       "ask": {
-        "question": "Save this release without the audio of {tracks}?",
-        "people": "{people, plural, one {# person is} other {# people are}} still waiting for a message about this release.",
+        "question": "Save this EP or album without the audio of {tracks}?",
+        "people": "{people, plural, one {# person is} other {# people are}} still waiting for a message about it.",
         "then": "Without the audio, those messages are not sent and need your approval again. People who already have their link cannot play {count, plural, one {this track} other {these tracks}}.",
         "addFirst": "Add the audio before you save, and the messages go out as planned.",
         "yes": "Save anyway",

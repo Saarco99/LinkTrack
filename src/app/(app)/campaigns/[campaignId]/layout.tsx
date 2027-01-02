@@ -71,7 +71,10 @@ async function CampaignHeader({ params }: Pick<LayoutProps<"/campaigns/[campaign
   const facts = (
     <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted-foreground">
       <div className="flex gap-1">
-        <dt>{t(campaign.releaseId === null ? "header.track" : "header.release")}</dt>
+        {/* Beside a long title, "EP or album:" would break over two lines. */}
+        <dt className="shrink-0">
+          {t(campaign.releaseId === null ? "header.track" : "header.release")}
+        </dt>
         <dd className="min-w-0 text-foreground">
           {trackLabel(campaign.trackTitle, campaign.trackVersion)}
         </dd>

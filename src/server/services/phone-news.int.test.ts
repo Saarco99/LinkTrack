@@ -854,7 +854,10 @@ describe("a contact with a bell", () => {
     await opens(release, { at: ago(500) });
     expect(await run()).toMatchObject([
       { title: "Somebody with a bell played your track", body: "Press to see who." },
-      { title: "Somebody with a bell opened the page of your release", body: "Press to see who." },
+      {
+        title: "Somebody with a bell opened the page of your EP or album",
+        body: "Press to see who.",
+      },
     ]);
   });
 

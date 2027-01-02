@@ -40,9 +40,9 @@ function heading(page: Page): Locator {
   return page.getByRole("heading", { level: 1 }).first();
 }
 
-/** "All campaigns" or "All releases" above the title, so the picture does not cut it in half. */
+/** "All campaigns" or "All EPs and albums" above the title, so no picture cuts it in half. */
 function backLink(page: Page): Locator {
-  return page.getByRole("link", { name: /All (campaigns|releases)/ }).first();
+  return page.getByRole("link", { name: /All (campaigns|EPs and albums)/ }).first();
 }
 
 /** The pictures show the screens, not the notice that the data is made up. */
@@ -255,7 +255,7 @@ test("capture the guide's pictures from fictional data", async ({ browser, page 
     height: 560,
   });
   await visit(page, "/tracks/releases/new");
-  await page.getByLabel("Release title").fill("Sorry Neighbours EP");
+  await page.getByLabel("EP or album title").fill("Sorry Neighbours EP");
   for (const title of ["Two Left Shoes (Extended Mix)", "Kiosk", "Sorry Neighbours"]) {
     await page.getByLabel("Track to add").selectOption({ label: title });
     await page.getByRole("button", { name: "Add track" }).click();

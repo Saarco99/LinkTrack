@@ -162,9 +162,9 @@ test("a link and a release ask the same question", async ({ page }) => {
   const save = page.getByRole("button", { name: "Save changes" });
   await save.click();
   const ask = page.getByRole("group", {
-    name: "Save this release without the audio of Night Drive?",
+    name: "Save this EP or album without the audio of Night Drive?",
   });
-  await expect(ask).toContainText("2 people are still waiting for a message about this release");
+  await expect(ask).toContainText("2 people are still waiting for a message about it");
   await expect(save).toBeDisabled();
   await shot(page, "audio-ask-release");
   // Without that track there is nothing to ask.
