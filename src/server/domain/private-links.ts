@@ -1,3 +1,5 @@
+import { withHttps } from "./artist-profile";
+import { isSoundCloudShortLink } from "./soundcloud-share";
 import { isAudioFileName } from "./track-assets";
 
 /**
@@ -60,7 +62,7 @@ export function isPrivateLink(value: string): boolean {
   if (!URL.canParse(value)) return false;
   const url = new URL(value);
   // SoundCloud's player, Google and Instagram have the address of a link in their own.
-  if ([...url.searchParams.values()].some(isPrivateLink)) return true;
+  if ([...url.searchParams.values()].some((text) => isPrivateLink(withHttps(text)))) return true;
   const host = hostOf(url);
   if (isDropbox(host)) return opensAudio(url);
   if (isHost(host, "soundcloud.com")) return opensOnSoundCloud(url);
@@ -71,13 +73,47 @@ export function isPrivateLink(value: string): boolean {
 }
 
 /** An address in a text, also as people type it: without https. */
-const ADDRESS = /(?:https?:\/\/)?(?:[a-z0-9-]+\.)+[a-z]{2,}\/[^\s<>"']+/gi;
+const ADDRESS = /(?:https?:\/\/)?(?:[a-z0-9-]+\.)+[a-z]{2,}(?::\d+)?\/[^\s<>"']+/gi;
+/** What a sentence or a chat puts behind an address. */
+const AFTER_ADDRESS = /[^\p{L}\p{N}/=&-]+$/u;
 
-/** Whether such a link stands in a text, where everybody can copy it. */
-export const hasPrivateLink = (text: string): boolean =>
-  (text.match(ADDRESS) ?? []).some((address) =>
-    isPrivateLink(/^https?:/i.test(address) ? address : `https://${address}`),
+export type LinkProblem = "privateLink" | "shortLink";
+
+/** What one address in a text may be: two can stand there with only a comma between them. */
+function problemOf(address: string): LinkProblem | null {
+  const links = [address, ...address.split(/[,;|]|(?=https?:\/\/)/i)].flatMap((link) =>
+    [link, link.replace(AFTER_ADDRESS, "")].map((typed) =>
+      /^https?:/i.test(typed) ? typed : `https://${typed}`,
+    ),
   );
+  if (links.some(isPrivateLink)) return "privateLink";
+  return links.some(isSoundCloudShortLink) ? "shortLink" : null;
+}
+
+/**
+ * What is wrong with the links in a text that everybody can read and copy. A
+ * short SoundCloud link does not show what it opens, so it has no place there.
+ */
+export function linkProblemIn(text: string): LinkProblem | null {
+  const problems = (text.match(ADDRESS) ?? []).map(problemOf);
+  return problems.find((problem) => problem === "privateLink") ?? problems.find(Boolean) ?? null;
+}
+
+/** A text from before its links were checked, without the ones that `linkProblemIn` finds. */
+export function withoutPrivateLinks(text: string): string {
+  const left = text.replace(ADDRESS, (address) => (problemOf(address) ? "" : address));
+  if (left === text) return text;
+  return left
+    .split("\n")
+    .map((line) =>
+      line
+        .replace(/[([_]+(?=\s|$)/g, "")
+        .replace(/\s{2,}/g, " ")
+        .trim(),
+    )
+    .join("\n")
+    .trim();
+}
 
 /**
  * Every link that is private or could hide such a one: a short SoundCloud link,

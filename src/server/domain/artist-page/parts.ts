@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { calendarDaySchema } from "../calendar-day";
-import { isPrivateLink } from "../private-links";
+import { isPrivateLink, withoutPrivateLinks } from "../private-links";
 import { isOutBy } from "../release-day";
 import type { TrackStatus } from "../tracks";
 
@@ -171,6 +171,10 @@ export function trackIsOut(
   );
 }
 
+/** Words as everybody may read them. They can be stored from before links were checked. */
+const publicWords = (text: string | null): string | null =>
+  text === null ? null : withoutPrivateLinks(text) || null;
+
 /** The parts visitors see now, with only what they may see of each. */
 export function shownParts(
   parts: readonly PagePart[],
@@ -178,7 +182,8 @@ export function shownParts(
 ): ShownPart[] {
   return parts.flatMap((part): ShownPart[] => {
     if (!isShownOn(part, today)) return [];
-    const { id, kind, title, note, url, picture, track } = part;
+    const { id, kind, url, picture, track } = part;
+    const [title, note] = [publicWords(part.title), publicWords(part.note)];
     switch (kind) {
       case "link":
         return title && isPublicUrl(url)
@@ -198,9 +203,11 @@ export function shownParts(
             ]
           : [];
       case "shows": {
-        const shows = comingShows(part.shows, now).map((show) =>
-          isPublicUrl(show.url) ? show : { ...show, url: null },
-        );
+        const shows = comingShows(part.shows, now).flatMap((show) => {
+          const place = publicWords(show.place);
+          const tickets = isPublicUrl(show.url) ? show.url : null;
+          return place ? [{ ...show, place, city: publicWords(show.city), url: tickets }] : [];
+        });
         return title && shows.length > 0 ? [{ id, kind, title, shows }] : [];
       }
       case "text":

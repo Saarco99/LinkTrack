@@ -229,7 +229,8 @@
       "invalidEmail": "Enter an email address, like name@example.com.",
       "endsBeforeStart": "The last day is before the first one.",
       "privateLink": "This link is private, and everybody can see your page. Paste a public link.",
-      "shortLink": "LinkTrack could not open this short link. Try again, or open it in a browser and copy the full link."
+      "shortLink": "LinkTrack could not open this short link. Try again, or open it in a browser and copy the full link.",
+      "shortLinkInWords": "Nobody can see what this short SoundCloud link opens. Open it in a browser and paste the full link."
     },
     "look": {
       "heading": "Choose a look",

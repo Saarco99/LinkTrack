@@ -88,6 +88,11 @@ describe("what an artist typed", () => {
       { ...text, note: "New: https://soundcloud.com/nova/slow-tide/s-SeCrEt42" },
       { note: "privateLink" },
     ],
+    [
+      "a short link in its words",
+      { ...text, note: "New: https://on.soundcloud.com/AbC123" },
+      { note: "shortLinkInWords" },
+    ],
     ["no track", { ...release, trackId: "" }, { trackId: "required" }],
     ["no address", { ...booking, email: "me@" }, { email: "invalidEmail" }],
     ["half a date", { ...link, showFrom: "0027-01-01" }, { showFrom: "invalidDate" }],

@@ -2,7 +2,7 @@ import { z } from "zod";
 import { withHttps } from "../artist-profile";
 import { calendarDaySchema } from "../calendar-day";
 import { isHexColor } from "../color";
-import { hasPrivateLink, isPrivateLink } from "../private-links";
+import { isPrivateLink, linkProblemIn } from "../private-links";
 import { PAGE_LOOKS } from "./looks";
 import {
   comingShows,
@@ -26,7 +26,13 @@ const atMost = (max: number) =>
   z
     .string()
     .max(max, { error: "tooLong", abort: true })
-    .refine((text) => !hasPrivateLink(text), { error: "privateLink" });
+    .superRefine((text, ctx) => {
+      const problem = linkProblemIn(text);
+      if (!problem) return;
+      // A link field is opened at the save. Here the artist has to paste the full one.
+      const message = problem === "shortLink" ? "shortLinkInWords" : problem;
+      ctx.addIssue({ code: "custom", message });
+    });
 const line = (max: number) =>
   z
     .string()

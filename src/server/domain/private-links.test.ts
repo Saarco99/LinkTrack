@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateListenToken } from "@/server/crypto/tokens";
-import { hasPrivateLink, isPrivateLink, mayBePrivate } from "./private-links";
+import { isPrivateLink, linkProblemIn, mayBePrivate, withoutPrivateLinks } from "./private-links";
 
 const PRIVATE = [
   "https://soundcloud.com/nova-lights/night-drive/s-SeCrEt42",
@@ -28,6 +28,7 @@ const PRIVATE = [
   "https://app.example.com/%6C/AbCdEfGhIjKl%2DnOpQrStUg",
   "https://app.example.com/l/AbCdEfGhIjKlMnOpQrStUg.",
   "https://app.example.com/music/l/AbCdEfGhIjKlMnOpQrStUg",
+  "https://w.soundcloud.com/player/?url=soundcloud.com/nova-lights/night-drive/s-SeCrEt42",
   // Google and Instagram put the address of a link into one of their own.
   "https://www.google.com/url?q=https://soundcloud.com/nova-lights/night-drive/s-SeCrEt42&sa=D",
   "https://l.instagram.com/?u=https%3A%2F%2Fapp.example.com%2Fl%2FAbCdEfGhIjKlMnOpQrStUg&e=x",
@@ -90,11 +91,39 @@ describe("a text with a private link in it", () => {
     `New: https://${secret}`,
     `New (${secret}), out soon.`,
     `Listen here:\nhttps://www.${secret}!`,
-  ])("is found in %j", (text) => expect(hasPrivateLink(text)).toBe(true));
+    `mixcloud.com/nova-lights,https://${secret}`,
+    `mixcloud.com/nova-lights,${secret}`,
+    "soundcloud.com:443/nova-lights/night-drive/s-SeCrEt42",
+    "_https://app.example.com/l/AbCdEfGhIjKlMnOpQrStUg_",
+    "(https://www.dropbox.com/s/abc/night-drive.wav)",
+    "Out now: dropbox.com/s/abc/night-drive.wav.",
+    "https://www.dropbox.com/s/abc/night-drive.wav, out soon",
+    "https://w.soundcloud.com/player/?url=https://api.soundcloud.com/tracks/42&secret_token=s-SeCrEt42",
+  ])("is found in %j", (text) => {
+    expect(linkProblemIn(text)).toBe("privateLink");
+    expect(withoutPrivateLinks(text)).not.toMatch(/SeCrEt42|AbCdEfGh|night-drive/);
+  });
+
+  it("has a word of its own for a short link, which hides what it opens", () => {
+    expect(linkProblemIn("Listen: https://on.soundcloud.com/AbC123.")).toBe("shortLink");
+    expect(linkProblemIn(`on.soundcloud.com/AbC123 and ${secret}`)).toBe("privateLink");
+    expect(withoutPrivateLinks("Listen: https://on.soundcloud.com/AbC123 now")).toBe("Listen: now");
+  });
+
+  it("keeps the other words and lines when the link is taken out", () => {
+    expect(withoutPrivateLinks(`Techno.\nNew: https://${secret}\n\nBookings below.`)).toBe(
+      "Techno.\nNew:\n\nBookings below.",
+    );
+    expect(withoutPrivateLinks(secret)).toBe("");
+  });
 
   it.each([
     "Techno from Rotterdam. Out 1/2/2027, s-SeCrEt42.",
     "Mixes on soundcloud.com/nova-lights, bookings@example.com",
     "",
-  ])("is not in %j", (text) => expect(hasPrivateLink(text)).toBe(false));
+    "Two  spaces stay, soundcloud.com/nova-lights, https://example.com/a.",
+  ])("is not in %j", (text) => {
+    expect(linkProblemIn(text)).toBeNull();
+    expect(withoutPrivateLinks(text)).toBe(text);
+  });
 });
