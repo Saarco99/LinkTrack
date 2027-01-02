@@ -46,6 +46,11 @@ test.beforeAll(async ({ browser }) => {
     "insert into listener_profile (user_id, public_name, role) values ($1, 'Nova Lights', 'producer')",
     [nova.userId],
   );
+  // A chat goes by this name, so a track under another one has no "Message".
+  await queryMail(
+    "insert into artist_profile (workspace_id, display_name) values ($1, 'Nova Lights')",
+    [workspaceId],
+  );
   // private-pools.spec.ts makes one and invites with the forms.
   const [made] = await queryMail<{ id: string }>(
     "insert into private_pool (workspace_id, maker_id, name) values ($1, $2, 'Night Crew') returning id",
@@ -121,6 +126,7 @@ test("an artist puts a track of their own in the pool", async () => {
   await artist.getByLabel("Which track?").selectOption({ label: "Short Goodbye" });
   await artist.getByRole("button", { name: "Add to the pool" }).click();
   await expect(artist.getByLabel("I own the rights to this track")).toBeFocused();
+  await expect(artist.getByText("This field is required.")).toBeVisible();
   await expect(artist.getByLabel("Which track?").locator("option:checked")).toHaveText(
     "Short Goodbye",
   );
@@ -168,6 +174,35 @@ test("somebody in the pool hears one track after the other, and likes one", asyn
   // And nothing comes after the last one.
   await expect.poll(() => soundAt(listener)).toBeNull();
   await expect(playing(listener)).toContainText("Short Goodbye");
+});
+
+test("they write to its artist while it plays, and the artist reads which track it is about", async () => {
+  await listener.goto(pool);
+  const first = row(listener, "Night Drive");
+  await first.getByRole("button", { name: "Play Night Drive (Dub)" }).click();
+  await expect.poll(() => soundAt(listener)).toBeGreaterThan(0);
+  const write = first.getByRole("button", { name: "Message about Night Drive (Dub)" });
+  await write.click();
+  const chat = listener.getByRole("dialog", { name: "Nova Lights" });
+  await chat.getByRole("textbox").fill("The break at the end!");
+  await chat.getByRole("button", { name: "Send" }).click();
+  await expect(chat.getByRole("list")).toContainText("The break at the end!");
+  await expect(chat.getByRole("list")).toContainText("Night Drive");
+  await shoot(listener, "private-chat");
+  const before = (await soundAt(listener))!;
+  await expect.poll(() => soundAt(listener)).toBeGreaterThan(before);
+  await listener.keyboard.press("Escape");
+  await expect(chat).toHaveCount(0);
+  await expect(write).toBeFocused();
+
+  await artist.goto("/pool/inbox");
+  await artist.getByRole("link", { name: /Mara Voss/ }).click();
+  await expect(artist.getByRole("main")).toContainText("The break at the end!");
+  await expect(artist.getByRole("main")).toContainText("Night Drive");
+  // Their own tracks have no such button.
+  await artist.goto(pool);
+  await expect(row(artist, "Night Drive")).toBeVisible();
+  await expect(artist.getByRole("button", { name: /^Message about/ })).toHaveCount(0);
 });
 
 test("the artist reads who listened, and nobody else does", async () => {

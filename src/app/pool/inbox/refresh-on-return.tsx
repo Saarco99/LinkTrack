@@ -4,8 +4,9 @@ import { useEffect, useRef } from "react";
 import { useRefresh } from "@/components/use-refresh";
 
 /**
- * Next.js keeps this page while somebody reads a chat, and "Back" in the
- * browser shows it as it was. What was read meanwhile must not be new there.
+ * Next.js keeps this page while somebody reads a chat or is in a private pool,
+ * and "Back" in the browser shows it as it was. What they saw meanwhile must
+ * not be new there.
  */
 export function RefreshOnReturn() {
   const refresh = useRefresh();

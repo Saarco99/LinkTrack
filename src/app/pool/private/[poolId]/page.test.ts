@@ -51,6 +51,8 @@ const yours: PrivatePoolTrack = {
   sound: "upload-0a1b2c3d",
   peaks: null,
   isYours: true,
+  isNew: false,
+  takesMessages: false,
   likedByYou: false,
   likedBy: [],
   listeners: 3,
@@ -112,4 +114,11 @@ it("leads only an artist who may add a track to the form", async () => {
   poolOf.mockResolvedValue({ id: "pool-1", role: "member", adders: "everybody" });
   session.membership = null;
   expect(await open()).not.toContain(link);
+});
+
+it("has a button under the words on it, for somebody who says them to their phone", () => {
+  const { like, likeLabel, write, writeLabel, takeOut, takeOutLabel } = messages.pool.private.track;
+  expect(likeLabel).toContain(like);
+  expect(writeLabel).toContain(write);
+  expect(takeOutLabel).toContain(takeOut);
 });

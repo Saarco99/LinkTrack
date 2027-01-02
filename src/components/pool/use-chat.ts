@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { ChatChange } from "@/app/pool/inbox/actions";
 import { mergeMessages, withNewest } from "@/server/domain/pool-chat";
 import type { ChatMessage, ChatView } from "@/server/services/pool-chats";
+import type { WhichChat } from "./chat-panel";
 import { useIsLookedAt } from "./use-is-looked-at";
 
 /** How often an open chat asks for new messages, while somebody looks at it. */
@@ -34,10 +35,7 @@ const chatIn = async (answer: Response) => (await answer.json()) as ChatView;
  * plain requests, because Server Actions wait for each other and would hold up
  * a press on something else.
  */
-export function useChat(
-  where: { chatId: string; entryId?: undefined } | { chatId?: undefined; entryId: string },
-  initial: ChatView | null,
-) {
+export function useChat(where: WhichChat, initial: ChatView | null) {
   const [known, setKnown] = useState<Known | null>(
     initial && { chat: initial, messages: initial.messages, hasOlder: initial.hasOlder },
   );
@@ -47,7 +45,11 @@ export function useChat(
   const isGone = trouble === "gone";
   const lookedAt = useIsLookedAt();
   const chatId = known?.chat.id ?? where.chatId ?? null;
-  const address = chatId ? `/pool/inbox/${chatId}/messages` : `/pool/tracks/${where.entryId}/chat`;
+  const address = chatId
+    ? `/pool/inbox/${chatId}/messages`
+    : where.placeId
+      ? `/pool/private/tracks/${where.placeId}/chat`
+      : `/pool/tracks/${where.entryId}/chat`;
   // Not started yet: there is nothing to ask for until the first message.
   const isWaiting = known !== null && chatId === null && !isUnsure;
 

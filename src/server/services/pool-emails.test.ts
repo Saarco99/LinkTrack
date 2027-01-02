@@ -52,7 +52,7 @@ describe("the daily email about the inbox", () => {
 
   it("has numbers, the way to the inbox, and a link that turns it off", () => {
     const { subject, body, headers } = inbox(3, 1);
-    expect(subject).toBe("3 new messages in the LinkTrack pool");
+    expect(subject).toBe("3 new messages in your LinkTrack inbox");
     expect(body).toContain("3 new messages wait for you");
     expect(body).toContain("There is 1 new notification, too.");
     expect(body).toMatch(/ https:\/\/app\.example\.com\/pool\/inbox$/m);
@@ -62,7 +62,7 @@ describe("the daily email about the inbox", () => {
 
   it("leaves out what is zero, and counts one in the singular", () => {
     const { subject, body } = inbox(1, 0);
-    expect(subject).toBe("1 new message in the LinkTrack pool");
+    expect(subject).toBe("1 new message in your LinkTrack inbox");
     expect(body).not.toContain("notification");
   });
 });

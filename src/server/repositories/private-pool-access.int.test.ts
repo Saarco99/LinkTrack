@@ -273,9 +273,12 @@ describe("a track", () => {
 
   it("is never in the pool for everybody", async () => {
     const made = await createPrivatePool();
+    // Other files leave tracks in the pool: this one has a title of its own.
+    const title = `Not out yet ${randomUUID()}`;
+    await db().update(track).set({ title }).where(eq(track.id, made.trackId));
     expect(await openEntry(made.id)).toBeNull();
     const feed = await inTheFeed();
-    expect(feed.map((entry) => entry.title)).not.toContain("Not out yet");
+    expect(feed.map((entry) => entry.title)).not.toContain(title);
   });
 
   it("can be only one of its workspace, added by somebody in the pool", async () => {

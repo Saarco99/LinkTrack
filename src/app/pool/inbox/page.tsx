@@ -65,8 +65,14 @@ async function Inbox({ searchParams }: Pick<PageProps<"/pool/inbox">, "searchPar
   // The address alone means the messages, as in every notification about one.
   const show = parts.find((part) => part === asked) ?? (hasChats ? "messages" : "sent");
   const who: ChatReader = { userId: user.id, workspaceId };
-  // Without the pool for everybody, there are no tracks to write from.
   const hasFeed = listener?.open ?? false;
+  // Without any pool, there are no tracks to write from.
+  const hasTracks = hasFeed || (listener?.inPrivatePools ?? false);
+  const none = !hasTracks
+    ? "noneYet"
+    : hasFeed && workspaceId !== null
+      ? "noneArtist"
+      : "noneListener";
   const [t, tSettings, count, emailIsOn] = await Promise.all([
     getTranslations("pool.inbox"),
     getTranslations("pool.settings"),
@@ -92,7 +98,7 @@ async function Inbox({ searchParams }: Pick<PageProps<"/pool/inbox">, "searchPar
                   )}
                 >
                   {t(part)}
-                  {part === "sent" ? null : <InboxBadge count={count} part={part} />}
+                  {part === "sent" ? null : <InboxBadge count={count} parts={[part]} />}
                 </Link>
               </li>
             ))}
@@ -102,7 +108,7 @@ async function Inbox({ searchParams }: Pick<PageProps<"/pool/inbox">, "searchPar
       {show === "sent" && workspaceId !== null ? (
         <Sent user={user} workspaceId={workspaceId} page={page} />
       ) : show === "messages" ? (
-        <Messages who={who} page={page} hasFeed={hasFeed} />
+        <Messages who={who} page={page} none={none} />
       ) : (
         <>
           {page === 1 ? <FollowNews page={count} /> : null}
@@ -181,11 +187,12 @@ async function PlanLine() {
 async function Messages({
   who,
   page,
-  hasFeed,
+  none,
 }: {
   who: ChatReader;
   page: number;
-  hasFeed: boolean;
+  /** What to say without any. */
+  none: "noneYet" | "noneListener" | "noneArtist";
 }) {
   const [t, { chats, hasMore }] = await Promise.all([
     getTranslations("pool.inbox"),
@@ -195,9 +202,7 @@ async function Messages({
     <>
       <AutoRefresh active intervalMs={30_000} />
       {chats.length === 0 ? (
-        <p className="max-w-xl text-muted-foreground">
-          {t(!hasFeed ? "noneYet" : who.workspaceId === null ? "noneListener" : "noneArtist")}
-        </p>
+        <p className="max-w-xl text-muted-foreground">{t(none)}</p>
       ) : (
         <ul aria-label={t("messages")} className="flex flex-col divide-y">
           {chats.map((chat) => (

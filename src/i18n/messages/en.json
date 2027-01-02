@@ -1572,14 +1572,16 @@
       "answersHint": "On your listening pages and to your emails.",
       "downloads": "Downloads",
       "downloadsHint": "From the private links you sent.",
-      "pool": "Track pool",
-      "poolHint": "Messages, and what is new in your inbox."
+      "pool": "Inbox",
+      "poolHint": "New messages and notifications.",
+      "privatePools": "Private pools",
+      "privatePoolsHint": "New tracks in the pools you are in."
     },
     "forAll": "These count for all your devices.",
     "bells": "A contact with a bell gives a notification of its own, whatever you choose here. The bell is on the page of each contact.",
     "showNames": "Show names and track titles",
     "showNamesHint": "Anyone who sees your screen can read this. It counts for this device only.",
-    "showNamesPool": "Notifications from the track pool always have numbers only.",
+    "showNamesPool": "Notifications from a pool always have numbers only.",
     "others": "{count, plural, one {Also on for # other device.} other {Also on for # other devices.}}",
     "turnOffAll": "Turn off on all devices",
     "blocked": {
@@ -1626,7 +1628,7 @@
       "body": "Press to see who."
     },
     "poolMessages": {
-      "title": "{messages, plural, one {# new message} other {# new messages}} in the track pool",
+      "title": "{messages, plural, one {# new message} other {# new messages}} in your inbox",
       "body": "Press to read."
     },
     "poolNotifications": {
@@ -1634,8 +1636,12 @@
       "body": "Press to read."
     },
     "poolBoth": {
-      "title": "{messages, plural, one {# new message} other {# new messages}} and {notifications, plural, one {# notification} other {# notifications}} in the track pool",
+      "title": "{messages, plural, one {# new message} other {# new messages}} and {notifications, plural, one {# notification} other {# notifications}} in your inbox",
       "body": "Press to read."
+    },
+    "privateTracks": {
+      "title": "{tracks, plural, one {# new track} other {# new tracks}} in your private pools",
+      "body": "Press to hear what is new."
     },
     "test": {
       "title": "Notifications work",
@@ -2399,7 +2405,7 @@
       "new": "{count, plural, one {# new} other {# new}}",
       "came": "{count, plural, one {# new notification} other {# new notifications}}",
       "noneYet": "No messages yet.",
-      "noneListener": "No messages yet. Press \"Message\" on a track in the pool to start a chat.",
+      "noneListener": "No messages yet. Press \"Message\" on a track in a pool to start a chat.",
       "noneArtist": "No messages yet. Listeners can write to you from your tracks in the pool, and you can write to artists from theirs.",
       "noneNew": "Nothing new. We tell you here when an artist lets you download a track, when a track you like leaves the pool soon or comes out, and how your own tracks do.",
       "nothingNew": "Nothing new.",
@@ -2463,11 +2469,11 @@
     },
     "emailOff": {
       "title": "Turn off the email about new messages?",
-      "text": "You get no more emails about messages waiting in the track pool. The messages stay in your inbox, and you can turn the email on again there.",
+      "text": "You get no more emails about messages waiting for you. The messages stay in your inbox, and you can turn the email on again there.",
       "confirm": "Turn it off",
       "error": "That did not work. Try again in a few minutes.",
       "doneTitle": "The email is off",
-      "doneText": "You get no more emails about new messages in the track pool. You can turn it on again in your inbox."
+      "doneText": "You get no more emails about new messages. You can turn it on again in your inbox."
     },
     "chart": {
       "place": "Place {place}",
@@ -2620,6 +2626,7 @@
       },
       "track": {
         "list": "Tracks in this pool",
+        "new": "New",
         "play": "Play {track}",
         "pause": "Pause {track}",
         "playing": "Playing",
@@ -2630,6 +2637,8 @@
         "you": "you",
         "more": "{count, plural, other {# more}}",
         "likeFailed": "That did not work. Try again.",
+        "write": "Message",
+        "writeLabel": "Message about {track}",
         "listeners": "{count, plural, =0 {Yours. Nobody played it yet} one {Yours. # person played it in private pools} other {Yours. # people played it in private pools}}",
         "takeOut": "Take out",
         "takeOutLabel": "Take out {track}",
@@ -7397,9 +7406,9 @@
       "body": "Hi {name},\n\nsomebody reported a message in the track pool. Read it and decide here:\n\n{adminUrl}"
     },
     "inbox": {
-      "subject": "{count, plural, one {# new message} other {# new messages}} in the LinkTrack pool",
+      "subject": "{count, plural, one {# new message} other {# new messages}} in your LinkTrack inbox",
       "greeting": "Hi {name},",
-      "messages": "{count, plural, one {# new message waits} other {# new messages wait}} for you in the track pool.",
+      "messages": "{count, plural, one {# new message waits} other {# new messages wait}} for you on LinkTrack.",
       "notifications": "There {count, plural, one {is # new notification} other {are # new notifications}}, too.",
       "read": "Read and answer here: {url}",
       "off": "You get this email once a day at most, and only when a message waits. Turn it off: {url}"

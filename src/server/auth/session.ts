@@ -65,6 +65,8 @@ export interface AccountHolder extends SignedIn {
   isArtist: boolean;
   /** The track pool is there for them now. */
   hasPool: boolean;
+  /** Private pools are. */
+  hasPrivatePools: boolean;
 }
 
 /**
@@ -160,7 +162,12 @@ export async function findAccount(): Promise<AccountHolder | null> {
     listenerSide(signedIn),
   ]);
   if (!membership && !listener) return null;
-  return { ...signedIn, isArtist: membership !== null, hasPool: listener?.open ?? false };
+  return {
+    ...signedIn,
+    isArtist: membership !== null,
+    hasPool: listener?.open ?? false,
+    hasPrivatePools: listener?.inPrivatePools ?? false,
+  };
 }
 
 /** The account's listener side, or null when it has none and no kind of pool is there for it. */

@@ -16,7 +16,7 @@ import { PixelIcon } from "@/components/pixel/icons";
 import { Button } from "@/components/ui/button";
 import { isIos } from "@/lib/home-screen";
 import { stopNotifications, turnOnNotifications } from "@/lib/phone-notifications";
-import type { PhoneNewsKind } from "@/server/domain/phone-news";
+import { canNameSomebody, type PhoneNewsKind } from "@/server/domain/phone-news";
 import type { NotificationSettings } from "@/server/services/phone-devices";
 import { useIsOnHere, useNotificationsHere } from "./use-notifications-here";
 
@@ -118,8 +118,8 @@ export function NotificationsCard({
       () => setShowNamesAction(on),
     );
 
-  // The track pool never names anybody, so who only listens has nothing to choose.
-  const hasNames = kinds.some((kind) => kind !== "pool");
+  // No pool names anybody, so who only listens has nothing to choose.
+  const hasNames = canNameSomebody(kinds);
   const isReady = here === "ready";
   const isOn = isReady && isOnHere;
   return (
@@ -199,7 +199,7 @@ export function NotificationsCard({
           id={`${id}-names`}
           label={t("showNames")}
           hint={
-            kinds.includes("pool")
+            kinds.includes("pool") || kinds.includes("privatePools")
               ? `${t("showNamesHint")} ${t("showNamesPool")}`
               : t("showNamesHint")
           }

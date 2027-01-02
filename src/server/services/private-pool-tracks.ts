@@ -30,6 +30,7 @@ import {
 import { compactPeaks } from "@/server/domain/audio";
 import type { ListenerRole } from "@/server/domain/listener-profile";
 import { STATEMENT_VERSION } from "@/server/domain/pool";
+import { namesTheProfile } from "@/server/domain/pool-chat";
 import { uploadVersion } from "@/server/domain/pool-full-track";
 import { PRIVATE_POOL_TRACKS, privatePoolRights } from "@/server/domain/private-pool";
 import { hasPlayableFile } from "@/server/repositories/playable-file";
@@ -37,8 +38,10 @@ import {
   findPrivatePool,
   findPrivateTrack,
   isOwnTrack,
+  listNewPrivateTracks,
   listPrivateTracks,
   wasTakenOutByAdmin,
+  type PrivateTrack,
 } from "@/server/repositories/private-pool-access";
 import { ownerShutOutOf } from "@/server/repositories/shut-out";
 import { fileProblem, type FileProblem } from "./pool";
@@ -167,9 +170,16 @@ export async function addTrackToPrivatePool(input: {
     if (there) return { ok: true };
     if (await poolRests(tx, pool, limits)) return { ok: false, code: "rests" };
     if ((await countTracks(tx, poolId)) >= PRIVATE_POOL_TRACKS) return { ok: false, code: "full" };
-    await tx
-      .insert(privatePoolTrack)
-      .values({ workspaceId, trackId, poolId, addedBy: userId, statementVersion });
+    await tx.insert(privatePoolTrack).values({
+      workspaceId,
+      trackId,
+      poolId,
+      addedBy: userId,
+      statementVersion,
+      // Not now(), which is when the transaction began: another one may have
+      // come in, and been seen, while this one waited for the lock.
+      addedAt: sql`clock_timestamp()`,
+    });
     return { ok: true };
   });
 }
@@ -330,6 +340,10 @@ export interface PrivatePoolTrack {
   /** For the small player. */
   peaks: readonly number[] | null;
   isYours: boolean;
+  /** It came in since they last had the pool in front of them. */
+  isNew: boolean;
+  /** Its artist can be written to from here. */
+  takesMessages: boolean;
   likedByYou: boolean;
   /** The listener names of everybody else who likes it, the first one at the front. */
   likedBy: string[];
@@ -404,12 +418,44 @@ export async function privatePoolTracks(
       sound: uploadVersion(one.audioId),
       peaks: compactPeaks(peaksOf.get(one.audioId) ?? null),
       isYours: one.isYours,
+      isNew: one.isNew,
+      takesMessages: takesMessages(one),
       likedByYou: theirs.some((like) => like.userId === userId),
       likedBy: theirs.filter((like) => like.userId !== userId).map((like) => like.name),
       listeners: one.isYours ? (peopleOf.get(one.trackId) ?? 0) : null,
     };
   });
   return { tracks: shown, window };
+}
+
+/** Not one's own, and not under a name that should not lead to the artist. */
+export const takesMessages = (
+  one: Pick<PrivateTrack, "isYours" | "artistOnTrack" | "artistInProfile">,
+): boolean => !one.isYours && namesTheProfile(one.artistOnTrack, one.artistInProfile);
+
+/** When each track came in that is new to somebody, by its pool. */
+export const newPrivateTracks = async (
+  userId: string,
+): Promise<{ poolId: string; addedAt: Date }[]> =>
+  (await listNewPrivateTracks(userId)).map(({ poolId, addedAt }) => ({ poolId, addedAt }));
+
+/**
+ * They had the list with this track as the newest one in front of them. One
+ * that came in meanwhile stays new.
+ */
+export async function markPrivateTracksSeen(input: {
+  userId: string;
+  poolId: string;
+  newestId: string;
+}): Promise<void> {
+  const { userId, poolId, newestId } = input;
+  const newest = sql`(select ${privatePoolTrack.addedAt} from ${privatePoolTrack}
+    where ${privatePoolTrack.id} = ${newestId} and ${privatePoolTrack.poolId} = ${poolId})`;
+  await db()
+    .update(privatePoolMember)
+    // Without such a track, `greatest` keeps what is there.
+    .set({ seenAt: sql`greatest(${privatePoolMember.seenAt}, ${newest})` })
+    .where(and(eq(privatePoolMember.poolId, poolId), eq(privatePoolMember.userId, userId)));
 }
 
 /** Likes a track, or takes it back. False when they cannot hear it now, and for a track of their own. */

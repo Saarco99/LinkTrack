@@ -5,8 +5,10 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { fieldErrorsOf, readForm, type FieldErrors } from "@/lib/form";
 import { findPrivatePools, requirePrivatePools } from "@/server/auth/session";
+import { countNew, type InboxCount } from "@/server/services/pool-news";
 import {
   addTrackToPrivatePool,
+  markPrivateTracksSeen,
   setPrivateLike,
   takeTrackOut,
   type AddTrackResult,
@@ -19,7 +21,7 @@ const addTrackSchema = z.object({
   track: z.uuid({ error: "required" }),
   // The version of the text they read. Whoever agreed to an older one is told so.
   rights: z
-    .string()
+    .string({ error: "required" })
     .regex(/^\d{1,5}$/, { error: "required" })
     .transform(Number),
 });
@@ -78,6 +80,18 @@ export async function takeTrackOutAction(poolId: string, placeId: string): Promi
     (await takeTrackOut({ userId: person.user.id, poolId, placeId }));
   refresh();
   return done;
+}
+
+/** They have the list in front of them, up to this track. Answers what is new now, without a new page. */
+export async function seenTracksAction(
+  poolId: string,
+  newestId: string,
+): Promise<InboxCount | null> {
+  const person = await findPrivatePools();
+  if (!person || !areIds(poolId, newestId)) return null;
+  const { user, membership } = person;
+  await markPrivateTracksSeen({ userId: user.id, poolId, newestId });
+  return countNew({ userId: user.id, workspaceId: membership?.workspaceId ?? null });
 }
 
 export async function likeTrackAction(placeId: string, liked: boolean): Promise<boolean> {

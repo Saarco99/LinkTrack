@@ -55,7 +55,14 @@ describe("what somebody did in private pools", () => {
   it("is in their data, with the titles of what they can hear now", async () => {
     const made = await createHeard();
     expect(await dataOf(made.listenerId)).toEqual({
-      pools: [{ name: "Night Crew", role: "member", joinedAt: expect.any(Date) }],
+      pools: [
+        {
+          name: "Night Crew",
+          role: "member",
+          joinedAt: expect.any(Date),
+          newTracksCountedFrom: expect.any(Date),
+        },
+      ],
       heard: [
         {
           day: "2027-01-04",

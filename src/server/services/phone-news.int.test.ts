@@ -4,6 +4,7 @@ import { eq, sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createListenFixture, createReleaseFixture } from "@tests/integration/listening-fixtures";
 import { createArtist, createListener, createUploaded } from "@tests/integration/pool";
+import { createPrivatePool, tries } from "@tests/integration/private-pools";
 import { createPushDevice } from "@tests/support/push-device";
 import { db } from "@/server/db/client";
 import {
@@ -16,6 +17,8 @@ import {
   poolBlock,
   poolEntry,
   poolNotification,
+  privatePoolMember,
+  privatePoolTrack,
   pushDevice,
   pushPreference,
   release,
@@ -35,6 +38,8 @@ import type { PhoneMessage, PhoneSender } from "./phone-sender";
 import { putInPool } from "./pool";
 import { recordOptOut } from "./suppression";
 import { markChatRead, readChat, sendMessage } from "./pool-chats";
+import { markPrivateTracksSeen } from "./private-pool-tracks";
+import { takeOutOfPrivatePool } from "./private-pools";
 
 let poolIsThere = true;
 beforeEach(async () => {
@@ -514,7 +519,7 @@ describe("the pool", () => {
     const { artist, entryId } = await talk();
     await phoneOf(artist.userId);
     expect(await run()).toMatchObject([
-      { kind: "pool", title: "1 new message in the track pool", path: "/pool/inbox" },
+      { kind: "pool", title: "1 new message in your inbox", path: "/pool/inbox" },
     ]);
     // Still unread, and told already.
     expect(await run()).toEqual([]);
@@ -531,7 +536,7 @@ describe("the pool", () => {
       });
     await told(artist.userId, 400);
     const [both] = await run();
-    expect(both!.title).toBe("1 new message and 1 notification in the track pool");
+    expect(both!.title).toBe("1 new message and 1 notification in your inbox");
     expect(JSON.stringify(both)).not.toMatch(/Mara|Nova|Night Drive|Great/);
   });
 
@@ -553,7 +558,7 @@ describe("the pool", () => {
     expect(await run()).toEqual([]);
     await db().delete(poolBlock).where(eq(poolBlock.userId, userId));
     await again();
-    expect(await titles()).toEqual(["1 new message in the track pool"]);
+    expect(await titles()).toEqual(["1 new message in your inbox"]);
 
     await again();
     const chat = await readChat({ userId, workspaceId }, chatId);
@@ -568,6 +573,98 @@ describe("the pool", () => {
         createdAt: ago(60),
         readAt: ago(30),
       });
+    expect(await run()).toEqual([]);
+  });
+});
+
+describe("private pools", () => {
+  /** A minute ago, in a pool where everybody tries private pools. */
+  async function trackComesIn() {
+    const made = await createPrivatePool();
+    for (const userId of [made.maker.userId, made.friend.userId, made.listenerId]) {
+      await tries(userId, "privatePools");
+    }
+    await db()
+      .update(privatePoolTrack)
+      .set({ addedAt: ago(60) })
+      .where(eq(privatePoolTrack.id, made.id));
+    await db()
+      .update(privatePoolMember)
+      .set({ seenAt: ago(3600) })
+      .where(eq(privatePoolMember.poolId, made.pool.id));
+    return made;
+  }
+
+  it("tells everybody but its artist of a new track, by number alone", async () => {
+    const { maker, friend, listenerId } = await trackComesIn();
+    const phones = await Promise.all([maker.userId, listenerId].map((userId) => phoneOf(userId)));
+    await phoneOf(friend.userId);
+    await setShowNames(phones[1]!, true);
+    const sent = await run();
+    expect(sent.map(({ to }) => to).sort()).toEqual(phones.map(({ endpoint }) => endpoint).sort());
+    for (const one of sent) {
+      expect(one).toMatchObject({
+        kind: "privatePools",
+        title: "1 new track in your private pools",
+        path: "/pool/private",
+      });
+      expect(JSON.stringify(one)).not.toMatch(/Night Crew|Not out yet|Ben|Nova/);
+    }
+    expect(await run()).toEqual([]);
+  });
+
+  it("tells of a message from there also without the track pool, whose own news stay silent", async () => {
+    const { friend, listenerId, id, trackId } = await trackComesIn();
+    poolIsThere = false;
+    const sent = await sendMessage(
+      { userId: listenerId, workspaceId: null },
+      { placeId: id, text: "Great track" },
+    );
+    if (!sent.ok) throw new Error(sent.code);
+    await db().execute(sql`update pool_message set created_at = now() - interval '1 minute'
+      where chat_id = ${sent.chatId}`);
+    const [entry] = await db()
+      .insert(poolEntry)
+      .values({
+        workspaceId: friend.workspaceId,
+        trackId,
+        title: "Not out yet",
+        genres: ["techno"],
+        startsAt: sql`now() - interval '14 days'`,
+        endsAt: sql`now()`,
+      })
+      .returning({ id: poolEntry.id });
+    await db()
+      .insert(poolNotification)
+      .values({
+        userId: friend.userId,
+        workspaceId: friend.workspaceId,
+        entryId: entry!.id,
+        kind: "time_over",
+        createdAt: ago(60),
+      });
+    await phoneOf(friend.userId);
+    expect(await titles()).toEqual(["1 new message in your inbox"]);
+  });
+
+  it("is silent when it is off, was seen, or they are not in the pool any more", async () => {
+    const { pool, maker, listenerId, id } = await trackComesIn();
+    await phoneOf(listenerId);
+    const again = () => opened(listenerId, ago(3600));
+    await setNewsSwitch(listenerId, "privatePools", false);
+    await again();
+    expect(await run()).toEqual([]);
+    await setNewsSwitch(listenerId, "privatePools", true);
+    await again();
+    expect(await titles()).toEqual(["1 new track in your private pools"]);
+    await again();
+    await markPrivateTracksSeen({ userId: listenerId, poolId: pool.id, newestId: id });
+    expect(await run()).toEqual([]);
+    await db()
+      .update(privatePoolMember)
+      .set({ seenAt: ago(3600) })
+      .where(eq(privatePoolMember.poolId, pool.id));
+    await takeOutOfPrivatePool({ userId: maker.userId, poolId: pool.id, otherId: listenerId });
     expect(await run()).toEqual([]);
   });
 });

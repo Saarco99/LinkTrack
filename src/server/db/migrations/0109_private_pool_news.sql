@@ -1,0 +1,2 @@
+ALTER TABLE "private_pool_member" ADD COLUMN "seen_at" timestamp with time zone DEFAULT now() NOT NULL;--> statement-breakpoint
+ALTER TABLE "push_preference" ADD COLUMN "private_pools" boolean DEFAULT true NOT NULL;

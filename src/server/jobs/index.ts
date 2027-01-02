@@ -189,7 +189,7 @@ export async function registerJobs(boss: PgBoss, deps: JobDeps): Promise<void> {
   // Not an hour without a Top 10 after the first start with the pool on.
   await boss.send(POOL_CHART_QUEUE, {});
 
-  // While the pool is off, a run only deletes old chats, downloads, notifications and reported words.
+  // While every pool is off, a run only deletes old chats, downloads, notifications and reported words.
   await boss.createQueue(POOL_NEWS_QUEUE, { policy: "stately" });
   await boss.schedule(POOL_NEWS_QUEUE, POOL_NEWS_SCHEDULE, {});
   await boss.work(POOL_NEWS_QUEUE, async ([job]) => {

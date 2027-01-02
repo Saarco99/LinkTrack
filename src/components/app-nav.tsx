@@ -10,7 +10,7 @@ import { NavBars, SidebarPlaces, type NavPlace } from "@/components/nav/nav-bars
 import { useArtistPlaces } from "@/components/nav/use-artist-places";
 import { useIsActive } from "@/components/nav/use-place";
 import { PixelIcon, type PixelIconName } from "@/components/pixel/icons";
-import { InboxBadge } from "@/components/pool/inbox-badge";
+import { ALL_NEWS, InboxBadge } from "@/components/pool/inbox-badge";
 import { UploadWidget } from "@/components/uploads/upload-widget";
 import { cn } from "@/lib/utils";
 
@@ -164,7 +164,7 @@ export function AppNav({
             </div>
           </>
         }
-        way={side && { ...placeOf(side), news: <InboxBadge /> }}
+        way={side && { ...placeOf(side), news: <InboxBadge parts={ALL_NEWS} /> }}
         tabs={TABS.map(({ key, href, icon }) => {
           const here = key === "settings" ? inSettings : isActive(href);
           return {

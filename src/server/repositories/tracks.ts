@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { pageWindow, type PageWindow } from "@/lib/pages";
 import { db } from "@/server/db/client";
 import { track, trackAsset } from "@/server/db/schema";
@@ -174,4 +174,17 @@ export async function setTrackArchived(
     if (archived && updated.length > 0) await takeOutOfAllPrivatePools(tx, workspaceId, trackId);
     return updated.length > 0;
   });
+}
+
+/** For a list that has only their ids. */
+export async function titlesOfOwnTracks(
+  workspaceId: string,
+  trackIds: readonly string[],
+): Promise<Map<string, string>> {
+  if (trackIds.length === 0) return new Map();
+  const rows = await db()
+    .select({ id: track.id, title: track.title })
+    .from(track)
+    .where(and(eq(track.workspaceId, workspaceId), inArray(track.id, [...trackIds])));
+  return new Map(rows.map(({ id, title }) => [id, title]));
 }

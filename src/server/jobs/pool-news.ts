@@ -6,7 +6,7 @@ export const POOL_NEWS_SCHEDULE = "10 * * * *";
 
 export interface PoolNewsRun {
   oldChats: number;
-  /** Null while the pool is off. */
+  /** Null while the track pool is off. */
   notifications: number | null;
   emails: number;
 }
@@ -14,13 +14,14 @@ export interface PoolNewsRun {
 /**
  * Looks after the inboxes of the pool. A second run adds nothing: a
  * notification is there once, and an email goes out once a day at most. The
- * emails are about messages, so they go out also when no notifications could be
- * made; the run fails after them.
+ * emails are about messages, so they go out also when there are no notifications,
+ * or none could be made; then the run fails after them.
  */
 export async function runPoolNews(deps: {
   /** Also while the pool is off. */
   tidy: () => Promise<number>;
   make: () => Promise<number | null>;
+  /** None while nobody has a pool: people in a private one write messages, too. */
   email: () => Promise<number>;
   logger: Logger;
 }): Promise<PoolNewsRun> {
@@ -36,8 +37,7 @@ export async function runPoolNews(deps: {
       error: error instanceof Error ? error.name : "unknown",
     });
   }
-  const poolIsOff = notifications === null && failure === null;
-  const emails = poolIsOff ? 0 : await deps.email();
+  const emails = await deps.email();
   const result = { oldChats, notifications, emails };
   deps.logger.info("pool inboxes looked after", { ...result });
   if (failure) throw failure.error;

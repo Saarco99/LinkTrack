@@ -84,8 +84,9 @@ export type SendAnswer =
 export type ChatChange = ChatView | "gone" | null;
 
 const sendSchema = z.union([
-  z.object({ id, chatId: id, entryId: id.nullable() }),
-  z.object({ id, chatId: z.null(), entryId: id }),
+  z.object({ id, chatId: id, entryId: id.nullable(), placeId: id.nullish() }),
+  z.object({ id, chatId: z.null(), entryId: id, placeId: z.null().optional() }),
+  z.object({ id, chatId: z.null(), entryId: z.null(), placeId: id }),
 ]);
 
 /** Writes in a chat, or to the artist of a track. */
@@ -93,8 +94,9 @@ export async function sendMessageAction(input: {
   /** Made by the page, and the same when it tries again: a message is there once. */
   id: string;
   chatId: string | null;
-  /** The track that somebody writes from. */
+  /** The track that somebody writes from, in the pool or in a private one. */
   entryId: string | null;
+  placeId?: string | null;
   text: string;
 }): Promise<SendAnswer> {
   const who = await whoAsks();

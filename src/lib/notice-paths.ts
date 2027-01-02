@@ -5,6 +5,7 @@ export const NOTICE_PATHS = [
   "/tracks/catalog/results",
   "/pool/inbox",
   "/pool/inbox?show=notifications",
+  "/pool/private",
   "/pool/settings",
   "/settings/profile",
 ] as const;

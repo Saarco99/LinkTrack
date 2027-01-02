@@ -56,6 +56,7 @@ export const pushPreference = pgTable("push_preference", {
   answers: boolean().notNull().default(true),
   downloads: boolean().notNull().default(true),
   pool: boolean().notNull().default(true),
+  privatePools: boolean().notNull().default(true),
   /**
    * When they last opened LinkTrack, in any browser with notifications on. The
    * number in a notification counts from here. This time and the next one are in

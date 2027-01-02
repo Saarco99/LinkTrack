@@ -31,6 +31,7 @@ import {
   workspaceMember,
 } from "@/server/db/schema";
 import { PLATFORM_ADMIN_ROLE } from "@/server/domain/admin-access";
+import { namesTheProfile } from "@/server/domain/pool-chat";
 import type { PrivatePoolRole } from "@/server/domain/private-pool";
 import { hasPlayableFile } from "./playable-file";
 import { ownerShutOutOf } from "./shut-out";
@@ -165,6 +166,10 @@ export const isOwnTrack = (userId: string | PgColumn) => sql<boolean>`exists (
   where ${workspaceMember.workspaceId} = ${privatePoolTrack.workspaceId}
     and ${workspaceMember.userId} = ${userId})`;
 
+/** It came in after what this person has seen of the pool, and is not their own. */
+const isNew = sql<boolean>`(${privatePoolTrack.addedAt} > ${privatePoolMember.seenAt}
+  and not ${isOwnTrack(privatePoolMember.userId)})`;
+
 /** What everybody in the pool may hear of it, in a query that has `track` and `track_audio`. */
 const canBeHeard = () =>
   and(
@@ -195,9 +200,13 @@ function tracksFor(userId: string, which?: SQL, reader: Reader = db()) {
       /** For that person alone: nobody else reads who added a track (ADR-0012, section 5). */
       isYours: isOwnTrack(privatePoolMember.userId),
       addedAt: privatePoolTrack.addedAt,
+      isNew,
       title: track.title,
       version: track.version,
       artist: sql<string | null>`coalesce(${track.artistDisplay}, ${artistProfile.displayName})`,
+      /** Both names, which only the server may compare (domain/pool-chat.ts). */
+      artistOnTrack: track.artistDisplay,
+      artistInProfile: artistProfile.displayName,
       bpm: track.bpm,
       musicalKey: track.musicalKey,
       genre: track.genre,
@@ -237,6 +246,30 @@ export const listPrivateTracks = (userId: string, poolId: string): Promise<Priva
 
 /** The same of every pool they are in, in no order. */
 export const listAllPrivateTracks = (userId: string): Promise<PrivateTrack[]> => tracksFor(userId);
+
+/** What is new to somebody in all their pools, in no order. */
+export const listNewPrivateTracks = async (userId: string): Promise<PrivateTrack[]> =>
+  // Every open page of LinkTrack asks this again and again.
+  privatePoolsAreOff() ? [] : tracksFor(userId, isNew);
+
+/**
+ * The titles of these tracks for a chat with their artist, as far as somebody
+ * hears them in a pool now. Once they do not, a title may have become one that
+ * nobody knows yet. A track that goes by another name since has none: the chat
+ * has the name of the profile.
+ */
+export async function titlesOfPrivateTracks(
+  userId: string,
+  trackIds: readonly string[],
+): Promise<Map<string, string>> {
+  if (trackIds.length === 0) return new Map();
+  const heard = await tracksFor(userId, inArray(privatePoolTrack.trackId, [...trackIds]));
+  return new Map(
+    heard
+      .filter((one) => namesTheProfile(one.artistOnTrack, one.artistInProfile))
+      .map(({ trackId, title }) => [trackId, title]),
+  );
+}
 
 /**
  * Takes a track out of every private pool it is in: it is being archived, and

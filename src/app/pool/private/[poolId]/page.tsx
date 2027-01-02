@@ -11,6 +11,7 @@ import { ListPager } from "@/components/list-pager";
 import { OwnList } from "../../own-list";
 import { PoolHead } from "../pool-head";
 import { poolOf } from "../pool-of";
+import { SeenTracks } from "./seen-tracks";
 import { TrackList, type PoolRow } from "./track-list";
 
 /** What is in a private pool: played where it is, like the promos that somebody was sent. */
@@ -26,6 +27,7 @@ export default async function PrivatePoolPage({
   ]);
   const { addTracks, takeOutTracks } = privatePoolRights(pool.role, pool.adders);
   const { tracks, window } = await privatePoolTracks(user.id, pool.id, Number(query.page ?? 1));
+  const [newest] = tracks;
   // Not any more once it is taken out again, with the same address.
   const isIn = tracks.some(({ trackId }) => trackId === query.added);
   const told = query.joined === "1" ? "joined" : isIn ? "added" : null;
@@ -58,6 +60,9 @@ export default async function PrivatePoolPage({
             rows={tracks.map((track) => rowOf(pool.id, track, takeOutTracks))}
           />
         )}
+        {newest && window.page === 1 ? (
+          <SeenTracks poolId={pool.id} newestId={newest.placeId} />
+        ) : null}
         <ListPager window={window} hrefFor={(page) => `/pool/private/${pool.id}?page=${page}`} />
       </OwnList>
     </>
@@ -82,6 +87,8 @@ function rowOf(poolId: string, track: PrivatePoolTrack, takesOutAny: boolean): P
     },
     own: track.trackId === null ? null : { id: track.trackId, listeners: track.listeners ?? 0 },
     canTakeOut: isYours || takesOutAny,
+    isNew: track.isNew,
+    takesMessages: track.takesMessages,
     likedByYou: track.likedByYou,
     likedBy: track.likedBy,
   };

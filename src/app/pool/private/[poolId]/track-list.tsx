@@ -12,6 +12,7 @@ import {
 } from "@/components/listen/listening-player";
 import { useBeacons } from "@/components/listen/use-beacons";
 import { PixelIcon } from "@/components/pixel/icons";
+import { ChatSheet } from "@/components/pool/chat-sheet";
 import { SmallCover } from "@/components/pool/small-cover";
 import { askServer } from "@/components/press-notice";
 import { Button } from "@/components/ui/button";
@@ -38,6 +39,10 @@ export interface PoolRow {
   /** Only for the artist of the track: its own page, and how many people played it. */
   own: { id: string; listeners: number } | null;
   canTakeOut: boolean;
+  /** It came in since their last visit. */
+  isNew: boolean;
+  /** Its artist can be written to from here. */
+  takesMessages: boolean;
   likedByYou: boolean;
   likedBy: string[];
 }
@@ -61,6 +66,8 @@ export function TrackList({
   const [chosen, setChosen] = useState<PoolRow | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const controls = useRef<PlayerControls>(null);
+  /** Whose artist they write to. It stays while the sheet closes, so that its words do not go first. */
+  const [writing, setWriting] = useState<{ placeId: string; isOpen: boolean } | null>(null);
   // Next.js keeps the page when they go on. Nothing may play on without its bar.
   useEffect(
     () => () => {
@@ -103,9 +110,17 @@ export function TrackList({
             isCurrent={row === current}
             isPlaying={isPlaying && row === current}
             onPress={() => press(row)}
+            onWrite={() => setWriting({ placeId: row.placeId, isOpen: true })}
           />
         ))}
       </ul>
+      {writing ? (
+        <ChatSheet
+          placeId={writing.placeId}
+          open={writing.isOpen}
+          onOpenChange={(isOpen) => setWriting({ ...writing, isOpen })}
+        />
+      ) : null}
       {current ? (
         <section
           aria-label={t("playing")}
@@ -145,15 +160,18 @@ function Row({
   isCurrent,
   isPlaying,
   onPress,
+  onWrite,
 }: {
   poolId: string;
   row: PoolRow;
   isCurrent: boolean;
   isPlaying: boolean;
   onPress: () => void;
+  onWrite: () => void;
 }) {
   const t = useTranslations("pool.private.track");
-  const { placeId, name, artist, bpm, about, artworkSrc, own, canTakeOut } = row;
+  const { placeId, name, artist, bpm, about, artworkSrc, own, canTakeOut, isNew } = row;
+  const { takesMessages } = row;
   const facts = [bpm === null ? null : t("bpm", { bpm }), ...about].filter((fact) => fact !== null);
   return (
     <li aria-current={isCurrent ? "true" : undefined} className="flex flex-col gap-2 py-4">
@@ -174,6 +192,13 @@ function Row({
         </button>
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <h3 className={cn("font-medium wrap-anywhere", isCurrent && "text-primary-ink")}>
+            {isNew ? (
+              <span
+                role="img"
+                aria-label={t("new")}
+                className="me-2 inline-block size-2.5 bg-signal"
+              />
+            ) : null}
             <bdi>{name}</bdi>
           </h3>
           {artist ? (
@@ -190,6 +215,19 @@ function Row({
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <Likes row={row} />
+        {takesMessages ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-label={t("writeLabel", { track: name })}
+            onClick={onWrite}
+            className={CLEAR_OF_BAR}
+          >
+            <PixelIcon name="chat" className="size-4" />
+            {t("write")}
+          </Button>
+        ) : null}
         {own ? (
           <Link
             href={`/tracks/${own.id}#private-pools`}

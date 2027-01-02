@@ -23,6 +23,7 @@ export async function privatePoolsData(userId: string) {
         name: privatePool.name,
         role: roleInPool,
         joinedAt: privatePoolMember.joinedAt,
+        newTracksCountedFrom: privatePoolMember.seenAt,
       })
       .from(privatePoolMember)
       .innerJoin(privatePool, eq(privatePool.id, privatePoolMember.poolId))
