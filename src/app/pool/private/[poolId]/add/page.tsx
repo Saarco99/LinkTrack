@@ -52,7 +52,11 @@ export default async function AddTrackPage({
               first={ready.some(({ trackId }) => trackId === asked) ? String(asked) : ""}
               rights={tStatement("rights")}
               rightsHint={tStatement("rightsHint")}
-              downloadsHint={tStatement(marksOn ? "downloads.marked" : "downloads.unmarked")}
+              downloadsHint={
+                marksOn
+                  ? `${tStatement("downloads.marked")} ${tStatement("downloads.uploadHint")}`
+                  : tStatement("downloads.unmarked")
+              }
             />
           </>
         ) : (

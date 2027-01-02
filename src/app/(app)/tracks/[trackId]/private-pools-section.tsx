@@ -85,7 +85,9 @@ export async function PrivatePoolsSection({
             )}
             {places.length > 0 ? (
               <p className="text-sm text-muted-foreground">
-                {tDownloads(marksOn ? "marked" : "unmarked")}
+                {marksOn
+                  ? `${tDownloads("marked")} ${tDownloads("uploadHint")}`
+                  : tDownloads("unmarked")}
               </p>
             ) : null}
           </OwnList>
