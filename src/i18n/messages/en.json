@@ -166,6 +166,7 @@
     "standing": {
       "off": "Off",
       "empty": "Choose a track",
+      "privateLink": "Private link, so not on your page",
       "notOut": "Not out, so not on your page",
       "noDates": "No dates to come, so not on your page",
       "noSound": "Nothing to hear yet, so not on your page",

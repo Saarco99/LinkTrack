@@ -6,7 +6,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTrack } from "@tests/integration/fixtures";
 import { createArtist } from "@tests/integration/pool";
 import { db } from "@/server/db/client";
-import { artistProfile, track, trackReleaseLink, user } from "@/server/db/schema";
+import { artistPagePart, artistProfile, track, trackReleaseLink, user } from "@/server/db/schema";
 import {
   pageInputSchema,
   partPictureLimits,
@@ -267,6 +267,28 @@ describe("saving", () => {
       ok: false,
       error: "trackGone",
     });
+  });
+});
+
+it("a private link from before stays in its field, off the page, until it is changed", async () => {
+  const { workspaceId } = await createPage();
+  const parts = [link("Secret"), text("Hello")];
+  await save(workspaceId, parts);
+  await turnPage(workspaceId, true, { emailVerified: true });
+  const secret = "https://soundcloud.com/nova/night-drive/s-SeCrEt42";
+  await db().update(artistPagePart).set({ url: secret }).where(eq(artistPagePart.id, parts[0]!.id));
+
+  const editor = await editorOf(workspaceId);
+  expect(editor.parts).toMatchObject([{ title: "Secret", url: secret }, { note: "Hello" }]);
+  expect(await findArtistPage(editor.page.address, now)).toMatchObject({
+    view: { parts: [{ text: "Hello" }] },
+  });
+  const changed = editor.parts.map((part) =>
+    part.kind === "link" ? { ...part, url: "https://soundcloud.com/nova" } : part,
+  );
+  expect(await save(workspaceId, changed)).toMatchObject({ ok: true });
+  expect(await findArtistPage(editor.page.address, now)).toMatchObject({
+    view: { parts: [{ url: "https://soundcloud.com/nova" }, { text: "Hello" }] },
   });
 });
 

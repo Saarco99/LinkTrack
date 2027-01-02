@@ -2,6 +2,7 @@ import { z } from "zod";
 import { withHttps } from "../artist-profile";
 import { calendarDaySchema } from "../calendar-day";
 import { isHexColor } from "../color";
+import { isPrivateLink } from "../private-links";
 import { PAGE_LOOKS } from "./looks";
 import {
   comingShows,
@@ -38,11 +39,8 @@ const words = (max: number) =>
     .pipe(atMost(max));
 const filled = z.string().min(1, { error: "required" });
 const emptyIsNull = (text: string): string | null => text || null;
-const url = z
-  .string()
-  .transform((typed) => withHttps(typed.trim()))
-  .pipe(filled)
-  .pipe(publicUrlSchema);
+const address = (typed: string): string => withHttps(typed.trim());
+const url = z.string().transform(address).pipe(filled).pipe(publicUrlSchema);
 const nothing = z.literal("").transform(() => null);
 /** What is wrong with it is the first thing that is wrong with the address. */
 const urlIfAny = z.string().transform((typed, ctx) => {
@@ -218,6 +216,10 @@ export interface ListenTrack {
   heard: HeardTrack | null;
 }
 
+/** Visitors do not get it. It can be stored from before links were checked. */
+const isPrivate = (draft: PartDraft): boolean =>
+  draft.kind === "link" && isPrivateLink(address(draft.url));
+
 /** Stands in the preview for a link that is not typed yet. Nobody can follow it there. */
 const NOT_TYPED_YET = "https://example.com/";
 
@@ -242,7 +244,10 @@ export function previewPart(
     showFrom: draft.showFrom || null,
     hideAfter: draft.hideAfter || null,
     ...typed,
-    url: draft.kind === "link" ? (url.safeParse(draft.url).data ?? NOT_TYPED_YET) : null,
+    url:
+      draft.kind === "link" && !isPrivate(draft)
+        ? (url.safeParse(draft.url).data ?? NOT_TYPED_YET)
+        : null,
     email: draft.kind === "booking" ? draft.email || "-" : null,
     shows: draft.kind === "shows" ? readyShows(draft) : [],
     picture: draft.kind === "release" ? (track?.artworkUrl ?? null) : picture,
@@ -251,16 +256,20 @@ export function previewPart(
   };
 }
 
-/** The dates of a draft that are complete. */
+/** The dates of a draft that are complete. As on the page, a wrong link for tickets hides no date. */
 const readyShows = (draft: PartDraftOf<"shows">) =>
   draft.shows.flatMap((typed) => {
-    const read = show.safeParse(typed);
+    const tickets = urlIfAny.safeParse(typed.url).success ? typed.url : "";
+    const read = show.safeParse({ ...typed, url: tickets });
     return read.success ? [read.data] : [];
   });
 
 /** Why a part is not on the page today, or what is special about it. */
 export type PartStanding =
-  | { is: "off" | "empty" | "notOut" | "noDates" | "noSound" | "standsOut" | "shown" }
+  | {
+      is:
+        "off" | "empty" | "privateLink" | "notOut" | "noDates" | "noSound" | "standsOut" | "shown";
+    }
   | { is: "waits" | "over" | "until"; day: string };
 
 export function standingOf(
@@ -273,6 +282,7 @@ export function standingOf(
   }: { track: EditorTrack | null; hasSound: boolean; today: string; now: Date },
 ): PartStanding {
   if (!draft.isOn) return { is: "off" };
+  if (isPrivate(draft)) return { is: "privateLink" };
   if (draft.kind === "release" && track === null) return { is: "empty" };
   if (draft.kind === "release" && !track?.isOut) return { is: "notOut" };
   if (draft.kind === "shows" && comingShows(readyShows(draft), now).length === 0) {

@@ -25,12 +25,8 @@ const link: PartDraftOf<"link"> = {
   picture: "keep",
 };
 const text: PartDraft = { ...every, kind: "text", title: "", note: "Hello" };
-const shows: PartDraftOf<"shows"> = {
-  ...every,
-  kind: "shows",
-  title: "Shows",
-  shows: [{ date: "2027-02-01", place: "Club Example", city: "", url: "" }],
-};
+const SHOW = { date: "2027-02-01", place: "Club Example", city: "", url: "" };
+const shows: PartDraftOf<"shows"> = { ...every, kind: "shows", title: "Shows", shows: [SHOW] };
 const release: PartDraft = { ...every, kind: "release", trackId: OTHER, note: "" };
 const booking: PartDraft = { ...every, kind: "booking", title: "Book me", email: "a@example.com" };
 const listen: PartDraft = { ...every, kind: "listen", title: "Listen" };
@@ -181,6 +177,13 @@ describe("the preview", () => {
     expect(shown({ ...shows, shows: two })).toMatchObject([{ shows: [{ date: "2027-02-01" }] }]);
   });
 
+  it("shows what visitors get while a private link is in a field", () => {
+    const secret = "https://soundcloud.com/nova/slow-tide/s-SeCrEt42";
+    expect(shown({ ...link, url: secret })).toEqual([]);
+    const tickets = { ...shows, shows: [{ ...SHOW, url: secret }] };
+    expect(shown(tickets)).toMatchObject([{ shows: [{ date: "2027-02-01", url: null }] }]);
+  });
+
   it("shows a release only while its track is out", () => {
     expect(shown(release, track)).toMatchObject([
       { title: "Night Drive", picture: track.artworkUrl },
@@ -209,6 +212,11 @@ describe("what the list says about a part", () => {
     [link, null, { is: "shown" }],
     [{ ...link, isOn: false, standsOut: true }, null, { is: "off" }],
     [{ ...link, standsOut: true }, null, { is: "standsOut" }],
+    [
+      { ...link, standsOut: true, url: "soundcloud.com/nova/slow-tide/s-SeCrEt42" },
+      null,
+      { is: "privateLink" },
+    ],
     [{ ...link, showFrom: "2027-01-11" }, null, { is: "waits", day: "2027-01-11" }],
     [{ ...link, showFrom: "2027-01-10" }, null, { is: "shown" }],
     [{ ...link, hideAfter: "2027-01-09" }, null, { is: "over", day: "2027-01-09" }],
@@ -217,6 +225,7 @@ describe("what the list says about a part", () => {
     [release, { ...track, isOut: false }, { is: "notOut" }],
     [release, null, { is: "empty" }],
     [shows, null, { is: "shown" }],
+    [{ ...shows, shows: [{ ...SHOW, url: "https://" }] }, null, { is: "shown" }],
     [{ ...shows, shows: [] }, null, { is: "noDates" }],
     [
       { ...shows, shows: [{ date: "2026-12-01", place: "Club", city: "", url: "" }] },
