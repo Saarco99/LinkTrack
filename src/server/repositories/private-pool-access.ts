@@ -31,6 +31,7 @@ import {
   workspaceMember,
 } from "@/server/db/schema";
 import { PLATFORM_ADMIN_ROLE } from "@/server/domain/admin-access";
+import { namesTheProfile } from "@/server/domain/pool-chat";
 import type { PrivatePoolRole } from "@/server/domain/private-pool";
 import { hasPlayableFile } from "./playable-file";
 import { ownerShutOutOf } from "./shut-out";
@@ -252,8 +253,10 @@ export const listNewPrivateTracks = async (userId: string): Promise<PrivateTrack
   privatePoolsAreOff() ? [] : tracksFor(userId, isNew);
 
 /**
- * The titles of these tracks, as far as somebody hears them in a pool now. Once
- * they do not, a title may have become one that nobody knows yet.
+ * The titles of these tracks for a chat with their artist, as far as somebody
+ * hears them in a pool now. Once they do not, a title may have become one that
+ * nobody knows yet. A track that goes by another name since has none: the chat
+ * has the name of the profile.
  */
 export async function titlesOfPrivateTracks(
   userId: string,
@@ -261,7 +264,11 @@ export async function titlesOfPrivateTracks(
 ): Promise<Map<string, string>> {
   if (trackIds.length === 0) return new Map();
   const heard = await tracksFor(userId, inArray(privatePoolTrack.trackId, [...trackIds]));
-  return new Map(heard.map(({ trackId, title }) => [trackId, title]));
+  return new Map(
+    heard
+      .filter((one) => namesTheProfile(one.artistOnTrack, one.artistInProfile))
+      .map(({ trackId, title }) => [trackId, title]),
+  );
 }
 
 /**

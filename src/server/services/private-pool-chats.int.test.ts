@@ -22,6 +22,7 @@ import {
 import type { PrivatePoolsMode } from "@/server/domain/private-pool";
 import { listenerData } from "./listeners";
 import {
+  askForDownload,
   chatFromPrivateTrack,
   chatFromTrack,
   readChat,
@@ -157,6 +158,20 @@ describe("a chat from a private track", () => {
     expect((await titles(friend))!.at(-1)).toBeNull();
   });
 
+  it("names a track no more once it goes by another name, with the title it has then", async () => {
+    const { friend, trackId, mara, titles } = await talk();
+    await db()
+      .update(track)
+      .set({ artistDisplay: "Kyo", title: "Kyo's Theme" })
+      .where(eq(track.id, trackId));
+    expect(await titles(mara)).toEqual([null]);
+    expect((await listenerData(mara.userId))?.chats[0]?.messages[0]?.track).toBeNull();
+    // Both names are the artist's own.
+    expect(await titles(friend)).toEqual(["Kyo's Theme"]);
+    await callIt(trackId, "Nova Lights & Juno");
+    expect(await titles(mara)).toEqual(["Kyo's Theme"]);
+  });
+
   it("does not name a track of somebody else", async () => {
     const made = await talk();
     const jo = await createMusician("Jo");
@@ -219,7 +234,7 @@ describe("a chat from a private track", () => {
   });
 });
 
-it("is no way to the artists of the track pool", async () => {
+it("is no way to the tracks of the track pool", async () => {
   const made = await createPrivatePool();
   const [entry] = await db()
     .insert(poolEntry)
@@ -237,9 +252,19 @@ it("is no way to the artists of the track pool", async () => {
     ok: false,
     code: "closed",
   });
+  // Nor with a chat that began in a private pool: the title would be in the answer.
+  const sent = await write(made.listenerId, made.id);
+  if (!sent.ok) throw new Error(sent.code);
+  const { chatId } = sent;
+  const closed = { ok: false, code: "closed" };
+  for (const there of [from, { ...from, chatId }]) {
+    expect(await sendMessage(listens(made.listenerId), { ...there, text: "Hi" })).toEqual(closed);
+  }
+  expect(await askForDownload(made.listenerId, { ...from, words: "" })).toEqual(closed);
   setting.track = "open";
-  expect(await sendMessage(listens(made.listenerId), { ...from, text: "Hi" })).toMatchObject({
+  expect(await sendMessage(listens(made.listenerId), { ...from, text: "Hi" })).toEqual({
     ok: true,
+    chatId,
   });
 });
 

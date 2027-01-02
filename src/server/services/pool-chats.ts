@@ -197,7 +197,14 @@ export const chatsAreThereFor = async (
 ): Promise<boolean> =>
   (await poolIsThereFor(account, reader)) || (await takesPartNow(account.userId, reader));
 
-/** Whether that is so for an account, and whether it is shut out, by the database. */
+/**
+ * What has to be there for somebody who writes from this stay in the track
+ * pool, or from none: a private pool is no way to the tracks of the other one.
+ */
+const thereToWriteFrom = (entryId: string | null) =>
+  entryId === null ? chatsAreThereFor : poolIsThereFor;
+
+/** Whether chats are there for an account, and whether it is shut out, by the database. */
 async function standingOf(
   reader: Executor,
   userId: string,
@@ -218,9 +225,12 @@ async function problemOf(
   reader: Executor,
   chat: Chat,
   who: ChatReader,
+  /** The stay in the track pool that they write from now. */
+  entryId: string | null = null,
 ): Promise<WriteProblem | null> {
   const side = sideOf(chat, who);
-  const { poolOpen, shutOut } = await standingOf(reader, who.userId);
+  const isThereFor = thereToWriteFrom(entryId);
+  const { poolOpen, shutOut } = await standingOf(reader, who.userId, isThereFor);
   const newest = await reader
     .select({ fromArtist: poolMessage.fromArtist, allowedAt: poolMessage.allowedAt })
     .from(poolMessage)
@@ -401,9 +411,7 @@ async function whyNotStartNow(
   userId: string,
   { workspaceId, takesMessages, entryId }: Omit<About, "trackId">,
 ): Promise<WriteProblem | StartProblem | null> {
-  // A private pool is no way to the tracks of the one for everybody.
-  const isThereFor = entryId === null ? chatsAreThereFor : poolIsThereFor;
-  const { poolOpen, shutOut } = await standingOf(reader, userId, isThereFor);
+  const { poolOpen, shutOut } = await standingOf(reader, userId, thereToWriteFrom(entryId));
   if (shutOut) return "shut_out";
   if (!poolOpen) return "closed";
   // The artist blocked them in a chat that is gone since.
@@ -647,7 +655,7 @@ export async function sendMessage(
     if (id !== undefined && (await isWritten(tx, { id, chatId, side }))) {
       return { ok: true, chatId };
     }
-    const problem = await problemOf(tx, chat, who);
+    const problem = await problemOf(tx, chat, who, about?.entryId);
     if (problem) return { ok: false, code: problem };
     const namesTrack = about?.workspaceId === chat.workspaceId && about.takesMessages;
     await addMessage(tx, chat, { id, side, about: namesTrack ? about : null, text });
@@ -691,7 +699,7 @@ export async function askForDownload(
       if (asked) return { ok: true, chatId: chat.id };
     }
     const problem = chat
-      ? await problemOf(tx, chat, who)
+      ? await problemOf(tx, chat, who, entryId)
       : await whyNotStartNow(tx, userId, { workspaceId, takesMessages: true, entryId });
     if (problem) return { ok: false, code: problem };
     const talk = chat ?? (await startChat(tx, userId, workspaceId));

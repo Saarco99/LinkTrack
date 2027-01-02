@@ -73,7 +73,11 @@ describe("a track that leads to a chat with the name of the profile", () => {
       ["NOVA  LIGHTS", "Nova Lights"],
       ["Nova Lights & Kyo", "Nova Lights"],
       ["Kyo (feat. Nova Lights)", "Nova Lights"],
-      ["נועה ואורי", "נועה"],
+      ["Kyo x Nova Lights", "Nova Lights"],
+      ["Juno, Kyo, and Nova Lights", "Nova Lights"],
+      ["Salt & Nova", "Salt & Nova"],
+      ["△", "△"],
+      ["נועה & אורי", "נועה"],
     ] as const) {
       expect([onTrack, profile, namesTheProfile(onTrack, profile)]).toEqual([
         onTrack,
@@ -90,6 +94,15 @@ describe("a track that leads to a chat with the name of the profile", () => {
       ["Supernova Lights", "Nova Lights"],
       ["Lights Nova", "Nova Lights"],
       ["Novalights", "Nova Lights"],
+      // The whole name as a part of a longer one.
+      ["Nova Dark", "Nova"],
+      ["DJ Nova", "Nova"],
+      ["X Nova", "Nova"],
+      ["Malcolm X", "Malcolm"],
+      ["Kyo (Nova Remix)", "Nova"],
+      // The same letters with other vowel signs, and the same words with another sign.
+      ["रीमा", "राम"],
+      ["Nova △", "Nova"],
       ["Kyo", null],
       ["Kyo", ""],
       ["Kyo", "!!!"],

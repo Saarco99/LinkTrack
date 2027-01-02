@@ -1,12 +1,18 @@
 import { beforeEach, expect, it, vi } from "vitest";
 
-const { findPrivatePools, streamPrivateTrack, streamPrivateArtwork, recordPrivateBeacon } =
-  vi.hoisted(() => ({
-    findPrivatePools: vi.fn(),
-    streamPrivateTrack: vi.fn(),
-    streamPrivateArtwork: vi.fn(),
-    recordPrivateBeacon: vi.fn(),
-  }));
+const {
+  findPrivatePools,
+  streamPrivateTrack,
+  streamPrivateArtwork,
+  recordPrivateBeacon,
+  chatFromPrivateTrack,
+} = vi.hoisted(() => ({
+  findPrivatePools: vi.fn(),
+  streamPrivateTrack: vi.fn(),
+  streamPrivateArtwork: vi.fn(),
+  recordPrivateBeacon: vi.fn(),
+  chatFromPrivateTrack: vi.fn(),
+}));
 vi.mock("@/lib/env", () => ({ env: () => ({ APP_URL: "https://pool.example.com" }) }));
 vi.mock("@/server/auth/session", () => ({ findPrivatePools }));
 vi.mock("@/server/services/private-pool-sound", () => ({
@@ -14,6 +20,7 @@ vi.mock("@/server/services/private-pool-sound", () => ({
   streamPrivateArtwork,
   recordPrivateBeacon,
 }));
+vi.mock("@/server/services/pool-chats", () => ({ chatFromPrivateTrack }));
 vi.mock("@/server/services/listening-media", () => ({
   unavailableResponse: () => new Response(null, { status: 404 }),
 }));
@@ -21,6 +28,7 @@ vi.mock("@/server/services/listening-media", () => ({
 const audio = await import("./[poolId]/tracks/[placeId]/audio/route");
 const artwork = await import("./[poolId]/tracks/[placeId]/artwork/route");
 const beacon = await import("./beacon/route");
+const chat = await import("./tracks/[placeId]/chat/route");
 
 const POOL = "7f1d1c4e-2f43-4a59-9d0a-0f4b8a2d6c11";
 const PLACE = "0b6f2a53-64a0-4d5e-8a13-5f0f9a4c7d22";
@@ -91,4 +99,19 @@ it("takes reports of our own pages, and answers the same to everybody", async ()
     expect(answer.status).toBe(204);
     expect(answer.headers.get("cache-control")).toBe("no-store");
   }
+});
+
+it("gives a chat to somebody with private pools, and one answer for what they cannot write from", async () => {
+  const from = (placeId = PLACE) => chat.GET(get(), { params: Promise.resolve({ placeId }) });
+  chatFromPrivateTrack.mockResolvedValue({ id: null, name: "Nova Lights" });
+  expect(await (await from()).json()).toEqual({ id: null, name: "Nova Lights" });
+  expect(chatFromPrivateTrack).toHaveBeenCalledExactlyOnceWith("mara", PLACE);
+  chatFromPrivateTrack.mockResolvedValue(null);
+  for (const answer of [await from(), await from("1 or 1=1")]) {
+    expect([answer.status, await answer.text()]).toEqual([404, ""]);
+  }
+  findPrivatePools.mockResolvedValue(null);
+  expect((await from()).status).toBe(401);
+  // Not for the address that is none, and not without private pools.
+  expect(chatFromPrivateTrack).toHaveBeenCalledTimes(2);
 });
