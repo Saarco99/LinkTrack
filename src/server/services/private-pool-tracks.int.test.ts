@@ -15,6 +15,7 @@ import {
 import { db } from "@/server/db/client";
 import {
   listenerProfile,
+  privatePool,
   privatePoolLike,
   privatePoolListen,
   privatePoolTrack,
@@ -108,12 +109,13 @@ async function heard(
     });
 }
 
-/** Runs a change that waits for a lock of ours, which ends with `before` committed. */
+type Transaction = Parameters<Parameters<ReturnType<typeof db>["transaction"]>[0]>[0];
+
+/** Runs a change that waits for a lock of ours, which ends with `before` and `meanwhile` committed. */
 async function whileHeld<Result>(
-  before: (
-    tx: Parameters<Parameters<ReturnType<typeof db>["transaction"]>[0]>[0],
-  ) => Promise<unknown>,
+  before: (tx: Transaction) => Promise<unknown>,
   change: () => Promise<Result>,
+  meanwhile: (tx: Transaction) => Promise<unknown> = async () => undefined,
 ): Promise<Result> {
   let waiting: Promise<Result> | undefined;
   await db().transaction(async (tx) => {
@@ -126,6 +128,7 @@ async function whileHeld<Result>(
       );
       expect(locks.rows.length).toBeGreaterThan(0);
     });
+    await meanwhile(tx);
   });
   return waiting!;
 }
@@ -498,6 +501,8 @@ describe("the list of a pool", () => {
       peaks: null,
       isYours: false,
       isNew: true,
+      // Not under another name.
+      takesMessages: false,
       likedByYou: false,
       likedBy: [],
       listeners: null,
@@ -590,6 +595,42 @@ describe("what is new", () => {
     const other = await createPrivatePool();
     await markPrivateTracksSeen({ userId: listenerId, poolId: pool.id, newestId: other.id });
     expect(await newPrivateTracks(other.listenerId)).toHaveLength(1);
+  });
+
+  it("is also a track that waited while another one went in and was seen", async () => {
+    const { pool, maker, friend, listenerId } = await createPool();
+    const [waits, first] = await Promise.all(
+      ["Waits", "First"].map((title) => createUploaded(maker.workspaceId, title)),
+    );
+    let newestId = "";
+    const added = await whileHeld(
+      (tx) =>
+        tx
+          .select({ id: privatePool.id })
+          .from(privatePool)
+          .where(eq(privatePool.id, pool.id))
+          .for("no key update"),
+      () => add(maker, pool.id, waits!),
+      async (tx) => {
+        const [place] = await tx
+          .insert(privatePoolTrack)
+          .values({
+            workspaceId: maker.workspaceId,
+            trackId: first!,
+            poolId: pool.id,
+            addedBy: maker.userId,
+            statementVersion: STATEMENT_VERSION,
+            addedAt: sql`clock_timestamp()`,
+          })
+          .returning({ id: privatePoolTrack.id });
+        newestId = place!.id;
+      },
+    );
+    expect(added).toEqual(OK);
+    for (const userId of [listenerId, friend.userId]) {
+      await markPrivateTracksSeen({ userId, poolId: pool.id, newestId });
+      expect(await newFor(userId, pool.id)).toEqual(["Waits"]);
+    }
   });
 
   it("begins when somebody joins, and a track that is taken out is not news", async () => {

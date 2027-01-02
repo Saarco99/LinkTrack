@@ -115,3 +115,10 @@ it("leads only an artist who may add a track to the form", async () => {
   session.membership = null;
   expect(await open()).not.toContain(link);
 });
+
+it("has a button under the words on it, for somebody who says them to their phone", () => {
+  const { like, likeLabel, write, writeLabel, takeOut, takeOutLabel } = messages.pool.private.track;
+  expect(likeLabel).toContain(like);
+  expect(writeLabel).toContain(write);
+  expect(takeOutLabel).toContain(takeOut);
+});

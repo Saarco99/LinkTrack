@@ -170,9 +170,16 @@ export async function addTrackToPrivatePool(input: {
     if (there) return { ok: true };
     if (await poolRests(tx, pool, limits)) return { ok: false, code: "rests" };
     if ((await countTracks(tx, poolId)) >= PRIVATE_POOL_TRACKS) return { ok: false, code: "full" };
-    await tx
-      .insert(privatePoolTrack)
-      .values({ workspaceId, trackId, poolId, addedBy: userId, statementVersion });
+    await tx.insert(privatePoolTrack).values({
+      workspaceId,
+      trackId,
+      poolId,
+      addedBy: userId,
+      statementVersion,
+      // Not now(), which is when the transaction began: another one may have
+      // come in, and been seen, while this one waited for the lock.
+      addedAt: sql`clock_timestamp()`,
+    });
     return { ok: true };
   });
 }

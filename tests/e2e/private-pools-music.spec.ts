@@ -175,7 +175,7 @@ test("they write to its artist while it plays, and the artist reads which track 
   const first = row(listener, "Night Drive");
   await first.getByRole("button", { name: "Play Night Drive (Dub)" }).click();
   await expect.poll(() => soundAt(listener)).toBeGreaterThan(0);
-  const write = first.getByRole("button", { name: "Write to the artist of Night Drive (Dub)" });
+  const write = first.getByRole("button", { name: "Message about Night Drive (Dub)" });
   await write.click();
   const chat = listener.getByRole("dialog", { name: "Nova Lights" });
   await chat.getByRole("textbox").fill("The break at the end!");
@@ -196,7 +196,7 @@ test("they write to its artist while it plays, and the artist reads which track 
   // Their own tracks have no such button.
   await artist.goto(pool);
   await expect(row(artist, "Night Drive")).toBeVisible();
-  await expect(artist.getByRole("button", { name: /^Write to/ })).toHaveCount(0);
+  await expect(artist.getByRole("button", { name: /^Message about/ })).toHaveCount(0);
 });
 
 test("the artist reads who listened, and nobody else does", async () => {

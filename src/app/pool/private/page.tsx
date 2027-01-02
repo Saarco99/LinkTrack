@@ -5,6 +5,7 @@ import { NewCount } from "@/components/pool/inbox-badge";
 import { buttonVariants } from "@/components/ui/button";
 import { requirePrivatePools } from "@/server/auth/session";
 import { myPrivatePools } from "@/server/services/private-pools";
+import { RefreshOnReturn } from "../inbox/refresh-on-return";
 
 /** The private pools somebody is in (ADR-0012), and the way to make one. */
 export default async function PrivatePoolsPage({ searchParams }: PageProps<"/pool/private">) {
@@ -17,6 +18,7 @@ export default async function PrivatePoolsPage({ searchParams }: PageProps<"/poo
   const ended = left === "1" ? "left" : closed === "1" ? "closed" : null;
   return (
     <>
+      <RefreshOnReturn />
       <PageTitle tagline="privatePools">{t("title")}</PageTitle>
       {ended ? (
         <p role="status" className="max-w-xl text-success">
