@@ -238,7 +238,7 @@ test("an artist turns them on, sees a test, chooses, and turns them off", async 
 
   // What they are about counts for the account, and lasts.
   const plays = card(page).getByRole("checkbox", { name: "Plays" });
-  await expect(card(page).getByRole("checkbox")).toHaveCount(5);
+  await expect(card(page).getByRole("checkbox")).toHaveCount(6);
   await plays.uncheck();
   await expect(card(page).getByRole("status")).toHaveText("Saved.");
   await page.reload();
@@ -702,14 +702,15 @@ test("old iPhones and browsers without notifications say so", async ({ browser }
   }
 });
 
-test("a listener has the switch in the pool, for the pool only", async ({ browser }) => {
+test("a listener has the switches in the pool, for the pools only", async ({ browser }) => {
   const { context, page } = await open(browser);
   const userId = await becomeListener(page, "Mara Voss");
   await page.goto("/pool/settings");
   await button(page, "Turn on notifications").click();
   await expect(card(page).getByText("On for this device.")).toBeVisible();
-  await expect(card(page).getByRole("checkbox")).toHaveCount(1);
-  await expect(card(page).getByRole("checkbox", { name: "Track pool" })).toBeChecked();
+  await expect(card(page).getByRole("checkbox")).toHaveCount(2);
+  await expect(card(page).getByRole("checkbox", { name: "Inbox" })).toBeChecked();
+  await expect(card(page).getByRole("checkbox", { name: "Private pools" })).toBeChecked();
   await shot(page, "8-listener-on");
   await fitsPhone(page);
   if (SHOTS) {

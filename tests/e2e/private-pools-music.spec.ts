@@ -46,6 +46,11 @@ test.beforeAll(async ({ browser }) => {
     "insert into listener_profile (user_id, public_name, role) values ($1, 'Nova Lights', 'producer')",
     [nova.userId],
   );
+  // A chat goes by this name, so a track under another one has no "Message".
+  await queryMail(
+    "insert into artist_profile (workspace_id, display_name) values ($1, 'Nova Lights')",
+    [workspaceId],
+  );
   // private-pools.spec.ts makes one and invites with the forms.
   const [made] = await queryMail<{ id: string }>(
     "insert into private_pool (workspace_id, maker_id, name) values ($1, $2, 'Night Crew') returning id",
