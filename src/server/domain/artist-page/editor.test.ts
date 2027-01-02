@@ -108,7 +108,7 @@ describe("what an artist typed", () => {
             date: "2027-02-01",
             place: "Club Example",
             city: "",
-            url: "https://app.example.com/l/AbCdEfGhIjKlMnOpQrStUv",
+            url: "https://app.example.com/l/AbCdEfGhIjKlMnOpQrStUg",
           },
         ],
       },

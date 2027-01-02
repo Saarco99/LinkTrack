@@ -1,7 +1,13 @@
 import { isAudioFileName } from "./track-assets";
 
-/** LinkTrack's pages for one person: a listening page, a catalog, a report, an invitation. */
-const PAGE_FOR_ONE = /^\/(?:l|c|r|join)\/[A-Za-z0-9_-]{22}(?:\/|$)/;
+/**
+ * LinkTrack's pages for one person: a listening page, a catalog, a report, an
+ * invitation. Their token is 16 random bytes (server/crypto/tokens.ts), so its
+ * last letter is one of four. A name of 22 letters rarely ends in one of them.
+ */
+const PAGE_FOR_ONE = /^\/(?:l|c|r|join)\/[A-Za-z0-9_-]{21}[AQgw](?:\/|$)/;
+/** Sites with a name in the same place, of a channel, an artist or something to buy. */
+const SAME_PATHS = ["youtube.com", "patreon.com", "gumroad.com"];
 const SOUNDCLOUD_SECRET = /^s-[A-Za-z0-9]+$/;
 
 function isHost(hostname: string, domain: string): boolean {
@@ -42,8 +48,7 @@ export function isPrivateLink(value: string): boolean {
   const host = url.hostname.toLowerCase();
   if (isDropbox(host)) return isAudioFileName(fileNameOf(url));
   if (isHost(host, "soundcloud.com")) return hasSoundCloudSecret(url);
-  // A channel on YouTube has an address of the same form.
-  return PAGE_FOR_ONE.test(url.pathname) && !isHost(host, "youtube.com");
+  return PAGE_FOR_ONE.test(url.pathname) && !SAME_PATHS.some((domain) => isHost(host, domain));
 }
 
 /**
