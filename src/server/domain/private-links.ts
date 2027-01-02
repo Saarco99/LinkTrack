@@ -70,8 +70,17 @@ export function isPrivateLink(value: string): boolean {
   );
 }
 
+/** An address in a text, also as people type it: without https. */
+const ADDRESS = /(?:https?:\/\/)?(?:[a-z0-9-]+\.)+[a-z]{2,}\/[^\s<>"']+/gi;
+
+/** Whether such a link stands in a text, where everybody can copy it. */
+export const hasPrivateLink = (text: string): boolean =>
+  (text.match(ADDRESS) ?? []).some((address) =>
+    isPrivateLink(/^https?:/i.test(address) ? address : `https://${address}`),
+  );
+
 /**
- * The same, and every link that could hide such a one: a short SoundCloud link,
+ * Every link that is private or could hide such a one: a short SoundCloud link,
  * and everything on Dropbox.
  */
 export function mayBePrivate(value: string): boolean {

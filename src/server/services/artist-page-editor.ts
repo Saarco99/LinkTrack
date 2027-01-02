@@ -203,7 +203,13 @@ async function keepPicture(workspaceId: string, file: Blob): Promise<PartPicture
 }
 
 export type SavePageResult =
-  | { ok: true; version: string; pictures: Record<string, string> }
+  | {
+      ok: true;
+      version: string;
+      pictures: Record<string, string>;
+      /** The full address that is stored now, for each short link. */
+      opened: Record<string, string>;
+    }
   | { ok: false; error: "changed" | "trackGone" | "picture" }
   /** What is wrong with the links of which part, as `readParts` says it. */
   | { ok: false; error: "links"; parts: Record<string, PartErrors> };
@@ -239,32 +245,38 @@ async function openShortLinks(
 async function withFullLinks(
   input: PageInput,
   openShort: typeof expandSoundCloudLink,
-): Promise<{ ok: true; input: PageInput } | { ok: false; parts: Record<string, PartErrors> }> {
-  const opened = await openShortLinks(input, openShort);
-  const wrong: Record<string, PartErrors> = {};
-  const full = <Url extends string | null>(url: Url, partId: string, field: string) => {
-    const address = url === null ? undefined : opened.get(url);
-    if (address === undefined) return url;
-    const read = publicUrlSchema.safeParse(address);
-    const isShort = isSoundCloudShortLink(address);
-    if (isShort || !read.success) {
-      wrong[partId] = { ...wrong[partId], [field]: isShort ? "shortLink" : "privateLink" };
-      return url;
+): Promise<
+  | { ok: true; input: PageInput; opened: Record<string, string> }
+  | { ok: false; parts: Record<string, PartErrors> }
+> {
+  const opened: Record<string, string> = {};
+  const refused = new Map<string, "shortLink" | "privateLink">();
+  for (const [short, address] of await openShortLinks(input, openShort)) {
+    if (isSoundCloudShortLink(address)) refused.set(short, "shortLink");
+    else if (!publicUrlSchema.safeParse(address).success) refused.set(short, "privateLink");
+    else {
+      // What follows the path says only who shared it.
+      const { origin, pathname } = new URL(address);
+      opened[short] = `${origin}${pathname}`;
     }
-    const { origin, pathname } = new URL(read.data);
-    return `${origin}${pathname}`;
+  }
+  const wrong: Record<string, PartErrors> = {};
+  const full = (url: string, partId: string, field: string): string => {
+    const why = refused.get(url);
+    if (why !== undefined) wrong[partId] = { ...wrong[partId], [field]: why };
+    return opened[url] ?? url;
   };
   const parts = input.parts.map((part): PageInput["parts"][number] => {
     if (part.kind === "link") return { ...part, url: full(part.url, part.id, "url") };
     if (part.kind !== "shows") return part;
     const shows = part.shows.map((show, index) => ({
       ...show,
-      url: full(show.url, part.id, `shows.${index}.url`),
+      url: show.url === null ? null : full(show.url, part.id, `shows.${index}.url`),
     }));
     return { ...part, shows };
   });
-  return Object.keys(wrong).length === 0
-    ? { ok: true, input: { ...input, parts } }
+  return refused.size === 0
+    ? { ok: true, input: { ...input, parts }, opened }
     : { ok: false, parts: wrong };
 }
 
@@ -277,7 +289,7 @@ export async function savePage(
 ): Promise<SavePageResult> {
   const links = await withFullLinks(typed, openShort);
   if (!links.ok) return { ok: false, error: "links", parts: links.parts };
-  const { input } = links;
+  const { input, opened } = links;
   const kept = new Map<string, PartPictureFile>();
   const dropKept = () =>
     Promise.all([...kept.values()].map((file) => removeImageFile(file.pictureStorageKey)));
@@ -307,6 +319,7 @@ export async function savePage(
     ok: true,
     version: stored.version,
     pictures: Object.fromEntries([...kept].map(([id, file]) => [id, file.pictureId])),
+    opened,
   };
 }
 

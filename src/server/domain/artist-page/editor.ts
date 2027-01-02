@@ -2,7 +2,7 @@ import { z } from "zod";
 import { withHttps } from "../artist-profile";
 import { calendarDaySchema } from "../calendar-day";
 import { isHexColor } from "../color";
-import { isPrivateLink } from "../private-links";
+import { hasPrivateLink, isPrivateLink } from "../private-links";
 import { PAGE_LOOKS } from "./looks";
 import {
   comingShows,
@@ -21,7 +21,12 @@ import {
  * browser to show what is wrong and on the server to decide.
  */
 
-const atMost = (max: number) => z.string().max(max, { error: "tooLong" });
+/** Words for everybody to read. */
+const atMost = (max: number) =>
+  z
+    .string()
+    .max(max, { error: "tooLong" })
+    .refine((text) => !hasPrivateLink(text), { error: "privateLink" });
 const line = (max: number) =>
   z
     .string()
@@ -196,6 +201,17 @@ export function draftOf(part: PagePart & { trackId: string | null }): PartDraft 
     case "listen":
       return { ...shared, kind: "listen", title };
   }
+}
+
+/** A draft after a save that opened short links: with the addresses that are stored now. */
+export function withOpenedLinks(
+  draft: PartDraft,
+  opened: Readonly<Record<string, string>>,
+): PartDraft {
+  const full = (typed: string): string => opened[address(typed)] ?? typed;
+  if (draft.kind === "link") return { ...draft, url: full(draft.url) };
+  if (draft.kind !== "shows") return draft;
+  return { ...draft, shows: draft.shows.map((show) => ({ ...show, url: full(show.url) })) };
 }
 
 /** A track the artist can put on the page, or one that is on it already. */

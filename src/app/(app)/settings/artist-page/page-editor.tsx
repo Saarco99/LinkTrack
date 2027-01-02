@@ -16,6 +16,7 @@ import {
   previewPart,
   readParts,
   standingOf,
+  withOpenedLinks,
   type PartDraft,
   type PartErrors,
 } from "@/server/domain/artist-page/editor";
@@ -294,14 +295,15 @@ export function PageEditor({
       return false;
     }
     for (const { src, blob } of Object.values(draft.pictures)) if (blob) URL.revokeObjectURL(src);
-    /** A draft after this save. A picture chosen while it ran is still to be saved. */
+    /** A draft after this save, as it is stored. A picture chosen while it ran is still to be saved. */
     const settled = (current: Draft): Draft => {
       const isSaved = (id: string) => current.pictures[id] === draft.pictures[id];
       return {
         ...current,
-        parts: current.parts.map((part) =>
-          part.kind === "link" && isSaved(part.id) ? { ...part, picture: "keep" } : part,
-        ),
+        parts: current.parts.map((draftPart) => {
+          const part = withOpenedLinks(draftPart, answer.opened);
+          return part.kind === "link" && isSaved(part.id) ? { ...part, picture: "keep" } : part;
+        }),
         pictures: Object.fromEntries(
           Object.entries(current.pictures).map(([id, picture]) => {
             const pictureId = answer.pictures[id];

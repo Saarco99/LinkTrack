@@ -6,6 +6,7 @@ import {
   previewPart,
   readParts,
   standingOf,
+  withOpenedLinks,
   type EditorTrack,
   type PartDraft,
   type PartDraftOf,
@@ -82,6 +83,11 @@ describe("what an artist typed", () => {
       { url: "privateLink" },
     ],
     ["no words", { ...text, note: "\n" }, { note: "required" }],
+    [
+      "a private link in its words",
+      { ...text, note: "New: https://soundcloud.com/nova/slow-tide/s-SeCrEt42" },
+      { note: "privateLink" },
+    ],
     ["no track", { ...release, trackId: "" }, { trackId: "required" }],
     ["no address", { ...booking, email: "me@" }, { email: "invalidEmail" }],
     ["half a date", { ...link, showFrom: "0027-01-01" }, { showFrom: "invalidDate" }],
@@ -235,4 +241,26 @@ describe("what the list says about a part", () => {
   ])("says of part %#", (draft, of, expected) => {
     expect(standing(draft, of)).toEqual(expected);
   });
+});
+
+it("a draft has the full address once a short link was opened", () => {
+  const short = "https://on.soundcloud.com/mix";
+  const full = "https://soundcloud.com/nova/mix";
+  const opened = { [short]: full };
+  expect(withOpenedLinks({ ...link, url: " on.soundcloud.com/mix" }, opened)).toEqual({
+    ...link,
+    url: full,
+  });
+  const dates = [
+    { date: "2027-02-01", place: "Club Example", city: "", url: short },
+    { date: "2027-02-02", place: "Club Example", city: "", url: "" },
+  ];
+  expect(withOpenedLinks({ ...shows, shows: dates }, opened)).toEqual({
+    ...shows,
+    shows: [{ ...dates[0], url: full }, dates[1]],
+  });
+  // Somebody typed on while the save ran.
+  const newer = { ...link, url: `${short}-2` };
+  expect(withOpenedLinks(newer, opened)).toEqual(newer);
+  expect(withOpenedLinks(text, opened)).toBe(text);
 });

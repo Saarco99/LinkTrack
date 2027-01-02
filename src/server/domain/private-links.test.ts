@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateListenToken } from "@/server/crypto/tokens";
-import { isPrivateLink, mayBePrivate } from "./private-links";
+import { hasPrivateLink, isPrivateLink, mayBePrivate } from "./private-links";
 
 const PRIVATE = [
   "https://soundcloud.com/nova-lights/night-drive/s-SeCrEt42",
@@ -81,4 +81,20 @@ describe("a link that opens something private", () => {
       expect(isPrivateLink(url), url).toBe(true);
     }
   });
+});
+
+describe("a text with a private link in it", () => {
+  const secret = "soundcloud.com/nova-lights/night-drive/s-SeCrEt42";
+
+  it.each([
+    `New: https://${secret}`,
+    `New (${secret}), out soon.`,
+    `Listen here:\nhttps://www.${secret}!`,
+  ])("is found in %j", (text) => expect(hasPrivateLink(text)).toBe(true));
+
+  it.each([
+    "Techno from Rotterdam. Out 1/2/2027, s-SeCrEt42.",
+    "Mixes on soundcloud.com/nova-lights, bookings@example.com",
+    "",
+  ])("is not in %j", (text) => expect(hasPrivateLink(text)).toBe(false));
 });

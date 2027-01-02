@@ -318,7 +318,13 @@ describe("a short SoundCloud link", () => {
       shows(short("tickets")),
       link("Shop", { url: "https://shop.example.com/?item=1" }),
     ];
-    expect(await save(workspaceId, parts, { openShort })).toMatchObject({ ok: true });
+    expect(await save(workspaceId, parts, { openShort })).toMatchObject({
+      ok: true,
+      opened: {
+        [short("mix")]: "https://soundcloud.com/nova/mix",
+        [short("tickets")]: "https://soundcloud.com/nova",
+      },
+    });
     expect((await editorOf(workspaceId)).parts).toMatchObject([
       { url: "https://soundcloud.com/nova/mix" },
       { shows: [{ url: "" }, { url: "https://soundcloud.com/nova" }] },
