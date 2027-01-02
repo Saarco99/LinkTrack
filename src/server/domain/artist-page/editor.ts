@@ -21,11 +21,11 @@ import {
  * browser to show what is wrong and on the server to decide.
  */
 
-/** Words for everybody to read. */
+/** Words for everybody to read. Looking for a link in very long ones would take minutes. */
 const atMost = (max: number) =>
   z
     .string()
-    .max(max, { error: "tooLong" })
+    .max(max, { error: "tooLong", abort: true })
     .refine((text) => !hasPrivateLink(text), { error: "privateLink" });
 const line = (max: number) =>
   z

@@ -243,6 +243,12 @@ describe("what the list says about a part", () => {
   });
 });
 
+it("looks for links only in words that are short enough", () => {
+  const note = `https://soundcloud.com/nova/slow-tide/s-SeCrEt42 ${"x".repeat(1000)}`;
+  const read = partInputSchema.safeParse({ ...text, note });
+  expect(read.error?.issues.map((issue) => issue.message)).toEqual(["tooLong"]);
+});
+
 it("a draft has the full address once a short link was opened", () => {
   const short = "https://on.soundcloud.com/mix";
   const full = "https://soundcloud.com/nova/mix";
