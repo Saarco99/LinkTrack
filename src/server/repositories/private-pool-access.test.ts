@@ -10,10 +10,13 @@ import { expect, it } from "vitest";
 const READERS = [
   "src/server/db/schema/private-pool.ts",
   "src/server/repositories/private-pool-access.ts",
+  "src/server/services/private-pool-data.ts",
+  "src/server/services/private-pool-sound.ts",
+  "src/server/services/private-pool-tracks.ts",
   "src/server/services/private-pools.ts",
 ];
 
-const TABLES = /\bprivatePool(?:Member|Invite|TakenOut|Track)?\b|\bprivate_pool/;
+const TABLES = /\bprivatePool(?:Member|Invite|TakenOut|Track|Listen|Like)?\b|\bprivate_pool/;
 
 const sources = ["src", "worker", "scripts"].flatMap((folder) =>
   readdirSync(join(process.cwd(), folder), { recursive: true, encoding: "utf8" })

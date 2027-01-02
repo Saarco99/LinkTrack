@@ -2562,6 +2562,7 @@
         "button": "Clear my history",
         "none": "Nothing to delete. What you play and swipe past is part of your history.",
         "text": "\"Clear my history\" deletes what you played and how far, and the tracks you swiped past. Artists keep their numbers, without anything about you. Your likes, the tracks you keep, messages and downloads stay: an artist still sees what you downloaded. How much sound you got today is kept for up to two days, for the daily limit.",
+        "private": "What you play in private pools is not part of it: the artist of a track there still sees your name and how far you listened.",
         "question": "Delete what you played, how far, and what you swiped past? This cannot be undone.",
         "done": "Your history is deleted."
       }
@@ -2590,7 +2591,51 @@
       "joined": "You are in. From now on you find this pool under Private.",
       "left": "You left the pool.",
       "closed": "The pool is closed.",
+      "added": "It is in. Everybody in this pool can hear it now.",
       "noTracks": "No tracks in here yet.",
+      "add": {
+        "button": "Add a track",
+        "title": "Add a track",
+        "text": "Everybody in this pool can hear it from then on, and everybody who joins later, until you take it out. You see by name who listened.",
+        "which": "Which track?",
+        "pick": "Choose one",
+        "submit": "Add to the pool",
+        "none": "All your tracks are in this pool already, or you have none yet.",
+        "noneReady": "None of your other tracks can go in yet. Under each one you read why.",
+        "newTrack": "Upload a new track",
+        "others": "{count, plural, one {# track cannot go in yet} other {# tracks cannot go in yet}}",
+        "problem": {
+          "no_file": "Upload its audio file first. A SoundCloud or Dropbox link is not enough for a pool.",
+          "preparing": "It is still being prepared for listening. Try again in a few minutes.",
+          "failed": "Its file could not be prepared for listening. Upload it again, or upload an MP3.",
+          "archived": "It is archived. Restore it first.",
+          "removed": "LinkTrack took it out of the pool for everybody, so it cannot go in a private pool either.",
+          "blocked": "Your account cannot use the pool.",
+          "rests": "This pool rests, because the plan it came with has fewer pools now. No track can be added. What is in it can still be heard.",
+          "full": "This pool is full: it has {count} tracks. Take one out first.",
+          "not_allowed": "You cannot add tracks to this pool any more.",
+          "not_found": "This track is not there any more.",
+          "statement": "The text about rights and AI is a new one. Read it and tick the box again."
+        }
+      },
+      "track": {
+        "list": "Tracks in this pool",
+        "play": "Play {track}",
+        "pause": "Pause {track}",
+        "playing": "Playing",
+        "bpm": "{bpm} BPM",
+        "like": "Like",
+        "likeLabel": "Like {track}",
+        "likedBy": "Liked by {names}",
+        "you": "you",
+        "more": "{count, plural, other {# more}}",
+        "likeFailed": "That did not work. Try again.",
+        "listeners": "{count, plural, =0 {Yours. Nobody played it yet} one {Yours. # person played it in private pools} other {Yours. # people played it in private pools}}",
+        "takeOut": "Take out",
+        "takeOutLabel": "Take out {track}",
+        "takeOutQuestion": "Take {track} out of this pool? Nobody here hears it any more, at once.",
+        "isOut": "{track} is out of this pool. Nobody here hears it any more."
+      },
       "make": {
         "name": "Name of the pool",
         "nameHint": "Everybody in it sees the name, and everybody you invite.",
@@ -2603,6 +2648,7 @@
           "title": "Only me and the managers",
           "text": "The others listen."
         },
+        "learn": "Everybody in the pool sees your listener name and which tracks you like. The artist of each track sees how far you listened.",
         "submit": "Make the pool",
         "later": "You can change this later, or close the pool.",
         "refused": "That did not work. Read this page again and try once more."
@@ -3426,6 +3472,26 @@
         "times": "{count, plural, one {Once} other {# times}}, last <date></date>",
         "left": "{count, plural, one {# person who downloaded it has left the pool since.} other {# people who downloaded it have left the pool since.}}"
       }
+    },
+    "privatePools": {
+      "title": "Private pools",
+      "note": "{pools, plural, =0 {In none now} one {In # private pool} other {In # private pools}}",
+      "in": "It is in",
+      "none": "It is in no private pool now.",
+      "people": "{count, plural, one {# person} other {# people}}",
+      "since": "since",
+      "takeOut": "Take out",
+      "takeOutLabel": "Take it out of {pool}",
+      "takeOutQuestion": "Take this track out of {pool}? Nobody there hears it any more, at once.",
+      "isOut": "It is out of {pool}. Nobody there hears it any more.",
+      "add": "Add it to a pool",
+      "listeners": "Who played it",
+      "listenersNote": "In all private pools together, also people who left since. The artist of a track is the only one who sees this.",
+      "nobody": "Nobody played it yet.",
+      "depth": "{depth, select, 0 {heard the beginning} 100 {got to the end} other {got to {depth}%}}",
+      "time": "listened for {time}",
+      "newFile": "This track is in {pools}. Whatever file you upload here, the people there can hear it.",
+      "archive": "Archiving takes it out of {pools, plural, one {its private pool} other {its # private pools}}."
     }
   },
   "uploads": {
@@ -6753,6 +6819,8 @@
       "artistPagesSignIn": "Artist page, with an artist account: they sign in and open <link>{address}</link>. Admins can do that without being on the list.",
       "sentToYouSignUp": "Sent to you, without an account: they sign up as an artist with exactly this address at <link>{address}</link>",
       "sentToYouSignIn": "Sent to you, with an artist account: they sign in and open <link>{address}</link>. Where LinkTrack has plans, they need Pro or Max too: open the person under Users to give it to them. Admins need no place on the list.",
+      "privatePoolsMake": "Private pools, to make one: they sign in as an artist and open <link>{address}</link>. Where LinkTrack has plans, they need Pro or Max too: open the person under Users to give it to them. Admins need no place on the list.",
+      "privatePoolsJoin": "Private pools, to join one: they open the invitation link that the artist sends them, with exactly the address on this list. Everybody they invite has to be on this list too.",
       "email": "Email address",
       "tries": "What they try",
       "features": {

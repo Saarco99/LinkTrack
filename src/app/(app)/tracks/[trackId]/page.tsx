@@ -6,7 +6,7 @@ import Link from "next/link";
 import { io } from "next/cache";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
-import { getTranslations } from "next-intl/server";
+import { getFormatter, getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { z } from "zod";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -28,6 +28,7 @@ import { storageUsage } from "@/server/services/track-audio";
 import { getTrack, type TrackDetails } from "@/server/repositories/tracks";
 import { getWorkspaceTimeZone } from "@/server/repositories/workspace-time-zone";
 import { listenersOffer } from "@/server/services/pool-out-now";
+import { placesOfTrack } from "@/server/services/private-pool-tracks";
 import { getReleaseDay } from "@/server/services/release-day";
 import {
   addTrackAssetAction,
@@ -43,6 +44,7 @@ import { marksAreOn } from "@/server/services/marked-downloads";
 import { AudioUpload } from "./audio-upload";
 import { RemoveLink } from "./remove-link";
 import { PoolSection } from "./pool-section";
+import { PrivatePoolsSection } from "./private-pools-section";
 import { ReleaseDaySection } from "./release-day-section";
 import { ReportLinksSection, SupportSection } from "./support-section";
 import { SampleBadge } from "../../sample-data/sample-badge";
@@ -97,6 +99,8 @@ async function TrackDetail({
     timeZone,
     poolIsThere,
     listeners,
+    privatePlaces,
+    format,
   ] = await Promise.all([
     getTrack(membership.workspaceId, trackId),
     listTrackAssets(membership.workspaceId, trackId),
@@ -110,6 +114,8 @@ async function TrackDetail({
     getWorkspaceTimeZone(membership.workspaceId),
     poolIsThereForSignedIn(user),
     listenersOffer(membership.workspaceId, trackId),
+    placesOfTrack(membership.workspaceId, trackId),
+    getFormatter(),
   ]);
   const drafted = Number(query.drafted);
   if (!track) notFound();
@@ -144,6 +150,11 @@ async function TrackDetail({
             </Button>
           </ActionForm>
         </div>
+        {privatePlaces.length > 0 ? (
+          <p className="text-sm text-muted-foreground sm:text-end">
+            {t("privatePools.archive", { pools: privatePlaces.length })}
+          </p>
+        ) : null}
       </div>
       {archived ? (
         <Alert>
@@ -242,6 +253,14 @@ async function TrackDetail({
           }
           hasStreamLink={assets.some((asset) => asset.purpose === "stream")}
         />
+        {/* A new file is heard at once, also when there is none now: removing one keeps the places. */}
+        {privatePlaces.length > 0 ? (
+          <p className="text-sm wrap-anywhere text-muted-foreground">
+            {t("privatePools.newFile", {
+              pools: format.list(privatePlaces.map(({ name }) => name)),
+            })}
+          </p>
+        ) : null}
       </section>
 
       {heatMap ? (
@@ -284,6 +303,14 @@ async function TrackDetail({
         audio={audio}
         open={poolIsThere}
         marksOn={marksOn}
+      />
+
+      <PrivatePoolsSection
+        workspaceId={membership.workspaceId}
+        userId={user.id}
+        trackId={track.id}
+        places={privatePlaces}
+        archived={archived}
       />
 
       <section aria-labelledby="assets-heading" className="flex flex-col gap-4">

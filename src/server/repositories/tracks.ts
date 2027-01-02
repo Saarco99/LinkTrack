@@ -5,6 +5,7 @@ import { db } from "@/server/db/client";
 import { track, trackAsset } from "@/server/db/schema";
 import type { TrackInput, TrackStatus } from "@/server/domain/tracks";
 import { matchesWords } from "./contains";
+import { takeOutOfAllPrivatePools } from "./private-pool-access";
 
 export const TRACKS_PAGE_SIZE = 50;
 
@@ -164,10 +165,13 @@ export async function setTrackArchived(
   trackId: string,
   archived: boolean,
 ): Promise<boolean> {
-  const updated = await db()
-    .update(track)
-    .set({ archivedAt: archived ? new Date() : null })
-    .where(and(eq(track.workspaceId, workspaceId), eq(track.id, trackId)))
-    .returning({ id: track.id });
-  return updated.length > 0;
+  return db().transaction(async (tx) => {
+    const updated = await tx
+      .update(track)
+      .set({ archivedAt: archived ? new Date() : null })
+      .where(and(eq(track.workspaceId, workspaceId), eq(track.id, trackId)))
+      .returning({ id: track.id });
+    if (archived && updated.length > 0) await takeOutOfAllPrivatePools(tx, workspaceId, trackId);
+    return updated.length > 0;
+  });
 }

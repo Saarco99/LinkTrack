@@ -31,6 +31,7 @@ import { forgetListenerMarks } from "@/server/repositories/download-marks";
 import { keepTotalsOf } from "@/server/repositories/pool-totals";
 import { forgetTester, isTester } from "@/server/repositories/testers";
 import { notificationData } from "./phone-devices";
+import { privatePoolsData } from "./private-pool-data";
 import { lockPoolsOf } from "./private-pools";
 
 type Transaction = Parameters<Parameters<ReturnType<typeof db>["transaction"]>[0]>[0];
@@ -110,7 +111,7 @@ export async function saveListenerProfile(
 }
 
 /**
- * The account, its listener side and what it did in the pool, for "Download my
+ * The account, its listener side and what it did in the pools, for "Download my
  * data". With the workspace of an artist, also what listeners and they wrote.
  */
 export async function listenerData(userId: string, workspaceId: string | null = null) {
@@ -276,6 +277,7 @@ export async function listenerData(userId: string, workspaceId: string | null = 
     notifications,
     inboxEmail: email,
     phoneNotifications: await notificationData(userId),
+    privatePools: await privatePoolsData(userId),
     reports,
   };
 }

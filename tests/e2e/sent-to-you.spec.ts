@@ -195,7 +195,7 @@ test("an admin lets an artist try it, and takes it back", async ({ page, browser
 
     await page.goto("/admin/testers");
     await expect(page.getByRole("checkbox", { name: "Sent to you" })).toBeChecked();
-    await expect(page.getByText("they need Pro or Max too")).toBeVisible();
+    await expect(page.getByText(/^Sent to you, .*they need Pro or Max too/)).toBeVisible();
     // With private pools as well, the way over would lead there, and to the inbox from there.
     await page.getByRole("checkbox", { name: "Private pools" }).uncheck();
     await page.getByLabel("Email address").fill(email);

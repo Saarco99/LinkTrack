@@ -36,7 +36,8 @@ import { hasPlayableFile } from "./playable-file";
 import { ownerShutOutOf } from "./shut-out";
 import { isTester, testerCondition } from "./testers";
 
-type Reader = Pick<ReturnType<typeof db>, "select">;
+type Transaction = Parameters<Parameters<ReturnType<typeof db>["transaction"]>[0]>[0];
+type Reader = Pick<Transaction, "select">;
 
 /*
  * Private pools (ADR-0012): who is in which one, and what they may hear there.
@@ -145,19 +146,31 @@ const adderIsOfTheArtist = sql`exists (
   where ${workspaceMember.workspaceId} = ${privatePoolTrack.workspaceId}
     and ${workspaceMember.userId} = ${privatePoolTrack.addedBy})`;
 
-/** An admin took the track out of the pool for everybody. That is about the track, not about one stay. */
-const wasTakenOutByAdmin = sql`exists (
+/**
+ * An admin took the track out of the pool for everybody, in a query that has
+ * `track`. That is about the track, not about one stay.
+ */
+export const wasTakenOutByAdmin = sql<boolean>`exists (
   select 1 from ${poolEntry}
-  where ${poolEntry.workspaceId} = ${privatePoolTrack.workspaceId}
-    and ${poolEntry.trackId} = ${privatePoolTrack.trackId}
+  where ${poolEntry.workspaceId} = ${track.workspaceId}
+    and ${poolEntry.trackId} = ${track.id}
     and ${poolEntry.removedAt} is not null)`;
+
+/**
+ * A track in a pool is one of this person's own: they belong to its artist.
+ * True as well when somebody else of the artist added it.
+ */
+export const isOwnTrack = (userId: string | PgColumn) => sql<boolean>`exists (
+  select 1 from ${workspaceMember}
+  where ${workspaceMember.workspaceId} = ${privatePoolTrack.workspaceId}
+    and ${workspaceMember.userId} = ${userId})`;
 
 /** What everybody in the pool may hear of it, in a query that has `track` and `track_audio`. */
 const canBeHeard = () =>
   and(
     takesPart(privatePoolTrack.addedBy),
     adderIsOfTheArtist,
-    not(ownerShutOutOf(privatePoolTrack.workspaceId)),
+    not(ownerShutOutOf(track.workspaceId)),
     isNull(track.archivedAt),
     hasPlayableFile,
     not(wasTakenOutByAdmin),
@@ -171,8 +184,8 @@ const joinAudio = and(
   eq(trackAudio.trackId, track.id),
 );
 
-function tracksFor(userId: string, which: SQL) {
-  return db()
+function tracksFor(userId: string, which?: SQL, reader: Reader = db()) {
+  return reader
     .select({
       id: privatePoolTrack.id,
       poolId: privatePoolTrack.poolId,
@@ -180,10 +193,16 @@ function tracksFor(userId: string, which: SQL) {
       workspaceId: privatePoolTrack.workspaceId,
       trackId: privatePoolTrack.trackId,
       /** For that person alone: nobody else reads who added a track (ADR-0012, section 5). */
-      isYours: sql<boolean>`${privatePoolTrack.addedBy} = ${privatePoolMember.userId}`,
+      isYours: isOwnTrack(privatePoolMember.userId),
       addedAt: privatePoolTrack.addedAt,
       title: track.title,
+      version: track.version,
       artist: sql<string | null>`coalesce(${track.artistDisplay}, ${artistProfile.displayName})`,
+      bpm: track.bpm,
+      musicalKey: track.musicalKey,
+      genre: track.genre,
+      /** Where the artist keeps the picture. It never leaves the server. */
+      artworkUrl: track.artworkUrl,
       audioId: trackAudio.id,
       durationMs: trackAudio.durationMs,
       /** What is sent: the lighter copy, or an upload that is as light. Never the original of another kind. */
@@ -200,8 +219,12 @@ function tracksFor(userId: string, which: SQL) {
 export type PrivateTrack = Awaited<ReturnType<typeof tracksFor>>[number];
 
 /** The track, for somebody who may hear it now. The same null for everything that may not be heard. */
-export async function findPrivateTrack(userId: string, id: string): Promise<PrivateTrack | null> {
-  const [found] = await tracksFor(userId, eq(privatePoolTrack.id, id));
+export async function findPrivateTrack(
+  userId: string,
+  id: string,
+  reader?: Reader,
+): Promise<PrivateTrack | null> {
+  const [found] = await tracksFor(userId, eq(privatePoolTrack.id, id), reader);
   return found ?? null;
 }
 
@@ -211,6 +234,25 @@ export const listPrivateTracks = (userId: string, poolId: string): Promise<Priva
     desc(privatePoolTrack.addedAt),
     desc(privatePoolTrack.id),
   );
+
+/** The same of every pool they are in, in no order. */
+export const listAllPrivateTracks = (userId: string): Promise<PrivateTrack[]> => tracksFor(userId);
+
+/**
+ * Takes a track out of every private pool it is in: it is being archived, and
+ * restoring it later must not play it to a circle from before.
+ */
+export async function takeOutOfAllPrivatePools(
+  tx: Transaction,
+  workspaceId: string,
+  trackId: string,
+): Promise<void> {
+  await tx
+    .delete(privatePoolTrack)
+    .where(
+      and(eq(privatePoolTrack.workspaceId, workspaceId), eq(privatePoolTrack.trackId, trackId)),
+    );
+}
 
 /**
  * What an open link leads to. Whoever made it is in the pool and may invite

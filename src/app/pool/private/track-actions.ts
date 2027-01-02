@@ -1,0 +1,95 @@
+"use server";
+
+import { refresh } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { fieldErrorsOf, readForm, type FieldErrors } from "@/lib/form";
+import { findPrivatePools, requirePrivatePools } from "@/server/auth/session";
+import {
+  addTrackToPrivatePool,
+  setPrivateLike,
+  takeTrackOut,
+  type AddTrackResult,
+} from "@/server/services/private-pool-tracks";
+
+const idSchema = z.uuid();
+const areIds = (...ids: string[]) => ids.every((id) => idSchema.safeParse(id).success);
+
+const addTrackSchema = z.object({
+  track: z.uuid({ error: "required" }),
+  // The version of the text they read. Whoever agreed to an older one is told so.
+  rights: z
+    .string()
+    .regex(/^\d{1,5}$/, { error: "required" })
+    .transform(Number),
+});
+
+export type AddTrackProblem = Extract<AddTrackResult, { ok: false }>["code"];
+export type AddTrackState =
+  | { status: "idle" }
+  | {
+      status: "error";
+      values: { track: string; rights: string };
+      fieldErrors: FieldErrors;
+      problem: AddTrackProblem | null;
+    };
+
+/** "Add to the pool": the artist chose one of their tracks and agreed to the statement. */
+export async function addTrackAction(
+  poolId: string,
+  _previous: AddTrackState,
+  formData: FormData,
+): Promise<AddTrackState> {
+  const { user, membership } = await requirePrivatePools();
+  const { values } = readForm(formData, ["track", "rights"]);
+  const refused = (problem: AddTrackProblem | null, fieldErrors: FieldErrors = {}) =>
+    ({
+      status: "error",
+      values: { track: values.track ?? "", rights: values.rights ?? "" },
+      fieldErrors,
+      problem,
+    }) as const;
+  const parsed = addTrackSchema.safeParse(values);
+  if (!parsed.success) return refused(null, fieldErrorsOf(parsed.error));
+  const result: AddTrackResult =
+    membership && areIds(poolId)
+      ? await addTrackToPrivatePool({
+          workspaceId: membership.workspaceId,
+          userId: user.id,
+          poolId,
+          trackId: parsed.data.track,
+          statementVersion: parsed.data.rights,
+        })
+      : { ok: false, code: "not_allowed" };
+  if (!result.ok) {
+    // What can be chosen has changed since the page came.
+    refresh();
+    return refused(result.code);
+  }
+  redirect(`/pool/private/${poolId}?added=${parsed.data.track}`);
+}
+
+/** Each of these answers false when it changed nothing, and the page is read again either way. */
+export async function takeTrackOutAction(poolId: string, placeId: string): Promise<boolean> {
+  const person = await findPrivatePools();
+  const done =
+    person !== null &&
+    areIds(poolId, placeId) &&
+    (await takeTrackOut({ userId: person.user.id, poolId, placeId }));
+  refresh();
+  return done;
+}
+
+export async function likeTrackAction(placeId: string, liked: boolean): Promise<boolean> {
+  const person = await findPrivatePools();
+  const done =
+    person !== null &&
+    areIds(placeId) &&
+    (await setPrivateLike({
+      userId: person.user.id,
+      placeId,
+      liked: z.boolean().parse(liked),
+    }));
+  refresh();
+  return done;
+}

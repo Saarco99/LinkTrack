@@ -757,6 +757,13 @@
       "when": 1798830285146,
       "tag": "0107_private_pools",
       "breakpoints": true
+    },
+    {
+      "idx": 108,
+      "version": "7",
+      "when": 1798831312525,
+      "tag": "0108_private_pool_music",
+      "breakpoints": true
     }
   ]
 }

@@ -44,7 +44,10 @@ export default async function MyTracksPage({ searchParams }: PageProps<"/pool/mi
 }
 
 async function MyTracks({ searchParams }: Pick<PageProps<"/pool/mine">, "searchParams">) {
-  const [{ user, profile, open }, query] = await Promise.all([requireListener(), searchParams]);
+  const [{ user, profile, open, inPrivatePools }, query] = await Promise.all([
+    requireListener(),
+    searchParams,
+  ]);
   if (!profile) redirect("/pool");
   const view = readMineView(query);
   const { show, q } = view;
@@ -85,6 +88,9 @@ async function MyTracks({ searchParams }: Pick<PageProps<"/pool/mine">, "searchP
       </OwnList>
       <OwnList id="history" title={t("clear.title")}>
         <p className="text-sm text-muted-foreground">{t(canClear ? "clear.text" : "clear.none")}</p>
+        {inPrivatePools ? (
+          <p className="text-sm text-muted-foreground">{t("clear.private")}</p>
+        ) : null}
         {canClear ? (
           <TakeBack
             action={clearHistoryAction}

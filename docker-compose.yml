@@ -96,7 +96,7 @@ services:
       # Public pages of artists at /@name (optional); only the web app shows them.
       ARTIST_PAGES: ${ARTIST_PAGES:-testers}
       SENT_TO_YOU: ${SENT_TO_YOU:-testers}
-      PRIVATE_POOLS: ${PRIVATE_POOLS:-off}
+      PRIVATE_POOLS: ${PRIVATE_POOLS:-testers}
       # The home page's launch video (optional), kept in the uploads volume,
       # for example /app/data/uploads/site/linktrack-launch.mp4 (docs/DEPLOY.md).
       LAUNCH_VIDEO_PATH: ${LAUNCH_VIDEO_PATH:-}

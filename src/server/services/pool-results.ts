@@ -11,14 +11,8 @@ import {
   trackAudio,
   workspaceMember,
 } from "@/server/db/schema";
-import {
-  beaconSchema,
-  depthPercent,
-  listeningWallClockMs,
-  planBeacon,
-  type ListenMilestone,
-} from "@/server/domain/listening/beacon";
-import { DEPTH_MILESTONES } from "@/server/domain/listening/depth";
+import { beaconSchema, listeningWallClockMs } from "@/server/domain/listening/beacon";
+import { addToDay, NOTHING_HEARD, type HeardOnDay } from "@/server/domain/listening/day";
 import { planHeard } from "@/server/domain/listening/heard";
 import { heardAnotherVersion } from "@/server/domain/listening/heat-map";
 import { countsAsPlay } from "@/server/domain/listening/play";
@@ -73,17 +67,6 @@ export async function lockForListener(tx: Transaction, userId: string, entryId: 
   return entry ? { ...entry, ...listener } : null;
 }
 
-/** The milestones that a stored day stands for, for the rules in planBeacon. */
-const recordedOf = (row: { played: boolean; depth: number }): Set<ListenMilestone> =>
-  new Set<ListenMilestone>([
-    // Opening the page says nothing about a track.
-    "page_view",
-    ...(row.played ? (["play_start"] as const) : []),
-    ...DEPTH_MILESTONES.map(([, milestone]) => milestone).filter(
-      (milestone) => depthPercent([milestone]) <= row.depth,
-    ),
-  ]);
-
 /**
  * Listening that the pool's page reports. The same rules as on a listening
  * page (planBeacon), with one row per listener, track and day in place of a
@@ -107,33 +90,19 @@ export async function recordPoolBeacon(input: {
     const entry = await lockForListener(tx, userId, entryId);
     if (!entry) return;
     /** What this report adds to a day, or null when that is nothing. */
-    const addedTo = (row: {
-      listenedMs: number;
-      played: boolean;
-      depth: number;
-      wentOn: boolean;
-      shown: boolean;
-    }) => {
-      const recorded = recordedOf(row);
-      const plan = planBeacon(report, {
-        sessionExists: true,
-        recorded,
-        sessionListenedMs: row.listenedMs,
+    const addedTo = (row: HeardOnDay & { wentOn: boolean; shown: boolean }) => {
+      const { isNew, ...heard } = addToDay(row, report, {
         issuedAt: claim.issuedAt,
         now,
         trackDurationMs: entry.durationMs,
       });
-      if (!plan.accepted) return null;
-      const reached = new Set([...recorded, ...plan.newEvents]);
-      const played = reached.has("play_start");
-      const wentOn = row.wentOn || (played && report.wentOn === true);
+      const wentOn = row.wentOn || (heard.played && report.wentOn === true);
       const wasShown =
         report.listenedMs >= SHOWN_FROM_MS &&
         report.listenedMs <= listeningWallClockMs(claim.issuedAt, now);
       const shown = row.shown || (entry.feedLearns && wasShown);
-      const nothingNew = plan.newEvents.length + plan.listenedDeltaMs === 0;
-      if (nothingNew && wentOn === row.wentOn && shown === row.shown) return null;
-      return { listenedMs: plan.listenedMs, played, depth: depthPercent(reached), wentOn, shown };
+      if (!isNew && wentOn === row.wentOn && shown === row.shown) return null;
+      return { ...heard, wentOn, shown };
     };
     const thatDay = and(
       eq(poolListen.entryId, entryId),
@@ -144,8 +113,7 @@ export async function recordPoolBeacon(input: {
       (await tx.select().from(poolListen).where(thatDay).for("update")).at(0);
     let row = await lockRow();
     if (!row) {
-      const nothing = { listenedMs: 0, played: false, depth: 0, wentOn: false, shown: false };
-      if (!addedTo(nothing)) return;
+      if (!addedTo({ ...NOTHING_HEARD, wentOn: false, shown: false })) return;
       await tx
         .insert(poolListen)
         .values({ entryId, workspaceId: entry.workspaceId, userId, day })

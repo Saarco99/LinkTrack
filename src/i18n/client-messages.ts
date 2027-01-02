@@ -77,8 +77,10 @@ export const CLIENT_MESSAGES = {
     "pool.forYou",
     "pool.leave",
     "pool.nav",
+    "pool.private.add",
     "pool.private.invite",
     "pool.private.make",
+    "pool.private.track",
     "pool.profile",
     "pool.report",
     "pool.sent",
@@ -143,6 +145,7 @@ export const CLIENT_MESSAGES = {
     "player",
     // The number on the Feed button.
     "pool.inbox",
+    "pool.takeBack",
     "profile",
     "queue",
     "releases.form",

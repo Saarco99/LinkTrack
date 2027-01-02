@@ -42,6 +42,7 @@ export default async function NewPrivatePoolPage() {
       ) : (
         <>
           <p className="max-w-xl text-sm text-muted-foreground">{t("intro")}</p>
+          <p className="max-w-xl text-sm text-muted-foreground">{t("make.learn")}</p>
           <PoolForm
             action={makePoolAction}
             initial={{ name: "", adders: "everybody" }}

@@ -1,0 +1,25 @@
+"use server";
+
+import { refresh } from "next/cache";
+import { z } from "zod";
+import { requireMember } from "@/server/auth/session";
+import { takeOwnTrackOut } from "@/server/services/private-pool-tracks";
+
+const idsSchema = z.object({ trackId: z.uuid(), poolId: z.uuid() });
+
+/**
+ * Takes a track out of a private pool from its own page. It asks for nothing
+ * but the workspace, so it also works for a pool that the artist cannot open
+ * any more, and while private pools are off. False when it was out already.
+ */
+export async function takeOutOfPrivatePoolAction(
+  trackId: string,
+  poolId: string,
+): Promise<boolean> {
+  const { membership } = await requireMember();
+  const ids = idsSchema.safeParse({ trackId, poolId });
+  const done =
+    ids.success && (await takeOwnTrackOut({ workspaceId: membership.workspaceId, ...ids.data }));
+  refresh();
+  return done;
+}
