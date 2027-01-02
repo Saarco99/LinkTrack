@@ -1,4 +1,5 @@
 import { contrast, type HexColor } from "../color";
+import { withoutPrivateLinks } from "../private-links";
 
 /*
  * The looks an artist can choose for their page (ADR-0010). A new one is a
@@ -35,7 +36,9 @@ const LINES_MAX = 4;
  * be 2,000 characters long: then its beginning, up to a sentence or a word.
  */
 export function shortLine(bio: string | null): string | null {
-  const lines = (bio ?? "").split("\n").map((line) => line.trim());
+  const lines = withoutPrivateLinks(bio ?? "")
+    .split("\n")
+    .map((line) => line.trim());
   const filled = lines.filter((line) => line !== "");
   if (filled.length === 0) return null;
   const whole = filled.slice(0, LINES_MAX).join("\n");

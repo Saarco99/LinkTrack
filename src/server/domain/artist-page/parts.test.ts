@@ -172,6 +172,42 @@ describe("shownParts", () => {
     expect(shownOf(part({ url: null }))).toEqual([]);
   });
 
+  it("never leads to something private, whatever is stored", () => {
+    const secret = "https://soundcloud.com/nova/night-drive/s-SeCrEt42";
+    expect(shownOf(part({ url: secret }))).toEqual([]);
+    const stores = [
+      { name: "SoundCloud", url: secret },
+      { name: "Beatport", url: "https://www.beatport.com/track/night-drive/1" },
+    ];
+    expect(shownOf(part({ kind: "release", track: track({ stores }) }))).toMatchObject([
+      { stores: [stores[1]] },
+    ]);
+    const shows = [{ ...show("2027-02-05"), url: secret }];
+    expect(showsSchema.parse(shows)).toEqual(shows);
+    expect(shownOf(part({ kind: "shows", title: "Shows", shows }))).toMatchObject([
+      { shows: [{ date: "2027-02-05", url: null }] },
+    ]);
+  });
+
+  it("has no private link in its words either, whatever is stored", () => {
+    const secret = "https://soundcloud.com/nova/night-drive/s-SeCrEt42";
+    expect(shownOf(part({ note: `New: ${secret}` }))).toMatchObject([{ note: "New:" }]);
+    expect(shownOf(part({ title: secret }))).toEqual([]);
+    expect(shownOf(part({ kind: "release", note: secret, track: track() }))).toMatchObject([
+      { note: null },
+    ]);
+    expect(shownOf(part({ kind: "text", title: secret, note: `One\n${secret}` }))).toEqual([
+      { id: "1", kind: "text", title: null, text: "One" },
+    ]);
+    const shows = [
+      show("2027-02-05", { place: `Halle Nord ${secret}`, city: secret }),
+      show("2027-02-06", { place: secret }),
+    ];
+    expect(shownOf(part({ kind: "shows", title: "Shows", shows }))).toMatchObject([
+      { shows: [{ date: "2027-02-05", place: "Halle Nord", city: null }] },
+    ]);
+  });
+
   it("lets one link stand out", () => {
     expect(shownOf(part({ standsOut: true }))).toMatchObject([{ kind: "link", standsOut: true }]);
   });

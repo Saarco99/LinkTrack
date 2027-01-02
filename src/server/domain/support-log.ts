@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { mayBePrivate } from "./private-links";
 
 /** Where a track was played. The order is the order of the form's choices. */
 export const SUPPORT_KINDS = ["radio", "dj_set", "chart", "playlist", "other"] as const;
@@ -15,29 +16,11 @@ export const SUPPORT_ENTRY_FIELDS = [
 
 const text = (max: number) => z.string().max(max, { error: "tooLong" });
 
-const LISTENING_PAGE = /\/l\/[A-Za-z0-9_-]{22}(?![A-Za-z0-9_-])/;
-
-function isHost(hostname: string, domain: string): boolean {
-  return hostname === domain || hostname.endsWith(`.${domain}`);
-}
-
-/**
- * Links that open private audio: SoundCloud secret links, Dropbox files and
- * LinkTrack's own listening pages. They must not reach a shared report. A short
- * SoundCloud link can hide a secret one, so it is refused as well.
- */
-function mayBePrivate(value: string): boolean {
+/** A name or a password in front of the host. */
+function hasLogin(value: string): boolean {
   if (!URL.canParse(value)) return false;
-  const url = new URL(value);
-  if (url.username || url.password || LISTENING_PAGE.test(url.pathname)) return true;
-  const host = url.hostname.toLowerCase();
-  if (isHost(host, "dropbox.com") || isHost(host, "dropboxusercontent.com")) return true;
-  if (!isHost(host, "soundcloud.com")) return false;
-  return (
-    host === "on.soundcloud.com" ||
-    url.searchParams.has("secret_token") ||
-    url.pathname.split("/").some((segment) => /^s-[A-Za-z0-9]+$/.test(segment))
-  );
+  const { username, password } = new URL(value);
+  return username !== "" || password !== "";
 }
 
 /**
@@ -59,7 +42,8 @@ export const supportEntryInputSchema = z
       .string()
       .max(2000, { error: "tooLong" })
       .pipe(z.url({ protocol: /^https?$/, error: "invalidUrl" }))
-      .refine((url) => !mayBePrivate(url), { error: "privateLink" })
+      // The link is shown on shared reports.
+      .refine((url) => !hasLogin(url) && !mayBePrivate(url), { error: "privateLink" })
       .optional(),
   })
   .superRefine((entry, ctx) => {

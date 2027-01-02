@@ -28,6 +28,8 @@ describe("a line or two about the artist", () => {
     );
     expect(shortLine("  ")).toBeNull();
     expect(shortLine(null)).toBeNull();
+    const secret = "https://soundcloud.com/nova/night-drive/s-SeCrEt42";
+    expect(shortLine(`${secret}\nTechno. ${secret}`)).toBe("Techno.");
   });
 
   it("is its first lines when that is long, and ends at a word", () => {

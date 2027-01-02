@@ -6,6 +6,7 @@ import {
   previewPart,
   readParts,
   standingOf,
+  withOpenedLinks,
   type EditorTrack,
   type PartDraft,
   type PartDraftOf,
@@ -25,12 +26,8 @@ const link: PartDraftOf<"link"> = {
   picture: "keep",
 };
 const text: PartDraft = { ...every, kind: "text", title: "", note: "Hello" };
-const shows: PartDraftOf<"shows"> = {
-  ...every,
-  kind: "shows",
-  title: "Shows",
-  shows: [{ date: "2027-02-01", place: "Club Example", city: "", url: "" }],
-};
+const SHOW = { date: "2027-02-01", place: "Club Example", city: "", url: "" };
+const shows: PartDraftOf<"shows"> = { ...every, kind: "shows", title: "Shows", shows: [SHOW] };
 const release: PartDraft = { ...every, kind: "release", trackId: OTHER, note: "" };
 const booking: PartDraft = { ...every, kind: "booking", title: "Book me", email: "a@example.com" };
 const listen: PartDraft = { ...every, kind: "listen", title: "Listen" };
@@ -80,7 +77,22 @@ describe("what an artist typed", () => {
     ["http", { ...link, url: "http://example.com" }, { url: "invalidUrl" }],
     ["a script", { ...link, url: "javascript:alert(1)" }, { url: "invalidUrl" }],
     ["a name in the link", { ...link, url: "https://a:b@example.com" }, { url: "invalidUrl" }],
+    [
+      "a link that opens something private",
+      { ...link, url: "soundcloud.com/nova/slow-tide/s-SeCrEt42" },
+      { url: "privateLink" },
+    ],
     ["no words", { ...text, note: "\n" }, { note: "required" }],
+    [
+      "a private link in its words",
+      { ...text, note: "New: https://soundcloud.com/nova/slow-tide/s-SeCrEt42" },
+      { note: "privateLink" },
+    ],
+    [
+      "a short link in its words",
+      { ...text, note: "New: https://on.soundcloud.com/AbC123" },
+      { note: "shortLinkInWords" },
+    ],
     ["no track", { ...release, trackId: "" }, { trackId: "required" }],
     ["no address", { ...booking, email: "me@" }, { email: "invalidEmail" }],
     ["half a date", { ...link, showFrom: "0027-01-01" }, { showFrom: "invalidDate" }],
@@ -93,6 +105,21 @@ describe("what an artist typed", () => {
       "a show without a day and a place",
       { ...shows, shows: [{ date: "", place: "", city: "", url: "tickets" }] },
       { "shows.0.date": "required", "shows.0.place": "required", "shows.0.url": "invalidUrl" },
+    ],
+    [
+      "a private link for tickets",
+      {
+        ...shows,
+        shows: [
+          {
+            date: "2027-02-01",
+            place: "Club Example",
+            city: "",
+            url: "https://app.example.com/l/AbCdEfGhIjKlMnOpQrStUg",
+          },
+        ],
+      },
+      { "shows.0.url": "privateLink" },
     ],
   ])("is refused with %s", (_name, draft, errors) => {
     expect(errorsOf(draft)).toEqual(errors);
@@ -161,6 +188,13 @@ describe("the preview", () => {
     expect(shown({ ...shows, shows: two })).toMatchObject([{ shows: [{ date: "2027-02-01" }] }]);
   });
 
+  it("shows what visitors get while a private link is in a field", () => {
+    const secret = "https://soundcloud.com/nova/slow-tide/s-SeCrEt42";
+    expect(shown({ ...link, url: secret })).toEqual([]);
+    const tickets = { ...shows, shows: [{ ...SHOW, url: secret }] };
+    expect(shown(tickets)).toMatchObject([{ shows: [{ date: "2027-02-01", url: null }] }]);
+  });
+
   it("shows a release only while its track is out", () => {
     expect(shown(release, track)).toMatchObject([
       { title: "Night Drive", picture: track.artworkUrl },
@@ -189,6 +223,11 @@ describe("what the list says about a part", () => {
     [link, null, { is: "shown" }],
     [{ ...link, isOn: false, standsOut: true }, null, { is: "off" }],
     [{ ...link, standsOut: true }, null, { is: "standsOut" }],
+    [
+      { ...link, standsOut: true, url: "soundcloud.com/nova/slow-tide/s-SeCrEt42" },
+      null,
+      { is: "privateLink" },
+    ],
     [{ ...link, showFrom: "2027-01-11" }, null, { is: "waits", day: "2027-01-11" }],
     [{ ...link, showFrom: "2027-01-10" }, null, { is: "shown" }],
     [{ ...link, hideAfter: "2027-01-09" }, null, { is: "over", day: "2027-01-09" }],
@@ -197,6 +236,7 @@ describe("what the list says about a part", () => {
     [release, { ...track, isOut: false }, { is: "notOut" }],
     [release, null, { is: "empty" }],
     [shows, null, { is: "shown" }],
+    [{ ...shows, shows: [{ ...SHOW, url: "https://" }] }, null, { is: "shown" }],
     [{ ...shows, shows: [] }, null, { is: "noDates" }],
     [
       { ...shows, shows: [{ date: "2026-12-01", place: "Club", city: "", url: "" }] },
@@ -206,4 +246,32 @@ describe("what the list says about a part", () => {
   ])("says of part %#", (draft, of, expected) => {
     expect(standing(draft, of)).toEqual(expected);
   });
+});
+
+it("looks for links only in words that are short enough", () => {
+  const note = `https://soundcloud.com/nova/slow-tide/s-SeCrEt42 ${"x".repeat(1000)}`;
+  const read = partInputSchema.safeParse({ ...text, note });
+  expect(read.error?.issues.map((issue) => issue.message)).toEqual(["tooLong"]);
+});
+
+it("a draft has the full address once a short link was opened", () => {
+  const short = "https://on.soundcloud.com/mix";
+  const full = "https://soundcloud.com/nova/mix";
+  const opened = { [short]: full };
+  expect(withOpenedLinks({ ...link, url: " on.soundcloud.com/mix" }, opened)).toEqual({
+    ...link,
+    url: full,
+  });
+  const dates = [
+    { date: "2027-02-01", place: "Club Example", city: "", url: short },
+    { date: "2027-02-02", place: "Club Example", city: "", url: "" },
+  ];
+  expect(withOpenedLinks({ ...shows, shows: dates }, opened)).toEqual({
+    ...shows,
+    shows: [{ ...dates[0], url: full }, dates[1]],
+  });
+  // Somebody typed on while the save ran.
+  const newer = { ...link, url: `${short}-2` };
+  expect(withOpenedLinks(newer, opened)).toEqual(newer);
+  expect(withOpenedLinks(text, opened)).toBe(text);
 });

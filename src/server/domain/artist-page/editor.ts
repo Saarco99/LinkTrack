@@ -2,6 +2,7 @@ import { z } from "zod";
 import { withHttps } from "../artist-profile";
 import { calendarDaySchema } from "../calendar-day";
 import { isHexColor } from "../color";
+import { isPrivateLink, linkProblemIn } from "../private-links";
 import { PAGE_LOOKS } from "./looks";
 import {
   comingShows,
@@ -20,7 +21,18 @@ import {
  * browser to show what is wrong and on the server to decide.
  */
 
-const atMost = (max: number) => z.string().max(max, { error: "tooLong" });
+/** Words for everybody to read. Looking for a link in very long ones would take minutes. */
+const atMost = (max: number) =>
+  z
+    .string()
+    .max(max, { error: "tooLong", abort: true })
+    .superRefine((text, ctx) => {
+      const problem = linkProblemIn(text);
+      if (!problem) return;
+      // A link field is opened at the save. Here the artist has to paste the full one.
+      const message = problem === "shortLink" ? "shortLinkInWords" : problem;
+      ctx.addIssue({ code: "custom", message });
+    });
 const line = (max: number) =>
   z
     .string()
@@ -38,12 +50,17 @@ const words = (max: number) =>
     .pipe(atMost(max));
 const filled = z.string().min(1, { error: "required" });
 const emptyIsNull = (text: string): string | null => text || null;
-const url = z
-  .string()
-  .transform((typed) => withHttps(typed.trim()))
-  .pipe(filled)
-  .pipe(publicUrlSchema);
+const address = (typed: string): string => withHttps(typed.trim());
+const url = z.string().transform(address).pipe(filled).pipe(publicUrlSchema);
 const nothing = z.literal("").transform(() => null);
+/** What is wrong with it is the first thing that is wrong with the address. */
+const urlIfAny = z.string().transform((typed, ctx) => {
+  if (typed.trim() === "") return null;
+  const read = url.safeParse(typed);
+  if (read.success) return read.data;
+  ctx.addIssue({ code: "custom", message: read.error.issues[0]?.message ?? "invalidUrl" });
+  return z.NEVER;
+});
 
 const isDay = (text: string) => calendarDaySchema.safeParse(text).success;
 const day = z.string().refine(isDay, { error: "invalidDate" });
@@ -52,7 +69,7 @@ const show = z.object({
   date: filled.pipe(day),
   place: line(partLimits.place).pipe(filled),
   city: line(partLimits.place).transform(emptyIsNull),
-  url: z.union([nothing, url], { error: "invalidUrl" }),
+  url: urlIfAny,
 });
 
 const dayIfAny = z.union([nothing, day], { error: "invalidDate" });
@@ -192,6 +209,17 @@ export function draftOf(part: PagePart & { trackId: string | null }): PartDraft 
   }
 }
 
+/** A draft after a save that opened short links: with the addresses that are stored now. */
+export function withOpenedLinks(
+  draft: PartDraft,
+  opened: Readonly<Record<string, string>>,
+): PartDraft {
+  const full = (typed: string): string => opened[address(typed)] ?? typed;
+  if (draft.kind === "link") return { ...draft, url: full(draft.url) };
+  if (draft.kind !== "shows") return draft;
+  return { ...draft, shows: draft.shows.map((show) => ({ ...show, url: full(show.url) })) };
+}
+
 /** A track the artist can put on the page, or one that is on it already. */
 export interface EditorTrack extends PartTrack {
   trackId: string;
@@ -209,6 +237,10 @@ export interface ListenTrack {
   missing: "notOut" | "otherName" | null;
   heard: HeardTrack | null;
 }
+
+/** Visitors do not get it. It can be stored from before links were checked. */
+const isPrivate = (draft: PartDraft): boolean =>
+  draft.kind === "link" && isPrivateLink(address(draft.url));
 
 /** Stands in the preview for a link that is not typed yet. Nobody can follow it there. */
 const NOT_TYPED_YET = "https://example.com/";
@@ -234,7 +266,10 @@ export function previewPart(
     showFrom: draft.showFrom || null,
     hideAfter: draft.hideAfter || null,
     ...typed,
-    url: draft.kind === "link" ? (url.safeParse(draft.url).data ?? NOT_TYPED_YET) : null,
+    url:
+      draft.kind === "link" && !isPrivate(draft)
+        ? (url.safeParse(draft.url).data ?? NOT_TYPED_YET)
+        : null,
     email: draft.kind === "booking" ? draft.email || "-" : null,
     shows: draft.kind === "shows" ? readyShows(draft) : [],
     picture: draft.kind === "release" ? (track?.artworkUrl ?? null) : picture,
@@ -243,16 +278,20 @@ export function previewPart(
   };
 }
 
-/** The dates of a draft that are complete. */
+/** The dates of a draft that are complete. As on the page, a wrong link for tickets hides no date. */
 const readyShows = (draft: PartDraftOf<"shows">) =>
   draft.shows.flatMap((typed) => {
-    const read = show.safeParse(typed);
+    const tickets = urlIfAny.safeParse(typed.url).success ? typed.url : "";
+    const read = show.safeParse({ ...typed, url: tickets });
     return read.success ? [read.data] : [];
   });
 
 /** Why a part is not on the page today, or what is special about it. */
 export type PartStanding =
-  | { is: "off" | "empty" | "notOut" | "noDates" | "noSound" | "standsOut" | "shown" }
+  | {
+      is:
+        "off" | "empty" | "privateLink" | "notOut" | "noDates" | "noSound" | "standsOut" | "shown";
+    }
   | { is: "waits" | "over" | "until"; day: string };
 
 export function standingOf(
@@ -265,6 +304,7 @@ export function standingOf(
   }: { track: EditorTrack | null; hasSound: boolean; today: string; now: Date },
 ): PartStanding {
   if (!draft.isOn) return { is: "off" };
+  if (isPrivate(draft)) return { is: "privateLink" };
   if (draft.kind === "release" && track === null) return { is: "empty" };
   if (draft.kind === "release" && !track?.isOut) return { is: "notOut" };
   if (draft.kind === "shows" && comingShows(readyShows(draft), now).length === 0) {

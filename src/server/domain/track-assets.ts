@@ -148,6 +148,11 @@ function extensionOf(fileName: string): string | undefined {
   return dot > 0 ? fileName.slice(dot + 1).toLowerCase() : undefined;
 }
 
+export function isAudioFileName(fileName: string): boolean {
+  const extension = extensionOf(fileName);
+  return extension !== undefined && AUDIO_EXTENSIONS.has(extension);
+}
+
 /**
  * SoundCloud links only stream. A Dropbox stream must look like an audio file;
  * a download may be anything (a stems archive, for example).
@@ -159,11 +164,8 @@ export function checkAssetPurpose(
   if (link.kind !== "dropbox") {
     return purpose === "stream" ? { ok: true } : { ok: false, error: "soundcloud_download" };
   }
-  if (purpose === "stream") {
-    const extension = link.fileName ? extensionOf(link.fileName) : undefined;
-    if (!extension || !AUDIO_EXTENSIONS.has(extension)) {
-      return { ok: false, error: "not_an_audio_file" };
-    }
+  if (purpose === "stream" && !isAudioFileName(link.fileName ?? "")) {
+    return { ok: false, error: "not_an_audio_file" };
   }
   return { ok: true };
 }

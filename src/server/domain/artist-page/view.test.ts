@@ -14,6 +14,16 @@ describe("publicProfiles", () => {
     ]);
     expect(publicProfiles({})).toEqual([]);
   });
+
+  it("leaves out what was meant for a few people", () => {
+    expect(
+      publicProfiles({
+        soundcloud: "https://soundcloud.com/nova/night-drive/s-SeCrEt42",
+        bandcamp: "https://nova.bandcamp.com",
+        website: "https://www.dropbox.com/scl/fi/abc/night-drive.wav?rlkey=key",
+      }),
+    ).toEqual([{ name: "bandcamp", url: "https://nova.bandcamp.com" }]);
+  });
 });
 
 describe("directionOf", () => {

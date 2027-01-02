@@ -6,7 +6,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTrack } from "@tests/integration/fixtures";
 import { createArtist } from "@tests/integration/pool";
 import { db } from "@/server/db/client";
-import { artistProfile, track, trackReleaseLink, user } from "@/server/db/schema";
+import { artistPagePart, artistProfile, track, trackReleaseLink, user } from "@/server/db/schema";
 import {
   pageInputSchema,
   partPictureLimits,
@@ -90,12 +90,20 @@ const text = (note: string): PartDraft => ({ ...every(), kind: "text", title: ""
 async function save(
   workspaceId: string,
   parts: PartDraft[],
-  { files = {}, version }: { files?: Record<string, Blob>; version?: string } = {},
+  {
+    files = {},
+    version,
+    openShort,
+  }: {
+    files?: Record<string, Blob>;
+    version?: string;
+    openShort?: (link: string) => Promise<string>;
+  } = {},
 ) {
   const { page } = await editorOf(workspaceId);
   const { look, accent } = page;
   const input = pageInputSchema.parse({ version: version ?? page.version, look, accent, parts });
-  return savePage(workspaceId, input, new Map(Object.entries(files)));
+  return savePage(workspaceId, input, new Map(Object.entries(files)), openShort);
 }
 
 describe("a new page", () => {
@@ -259,6 +267,119 @@ describe("saving", () => {
       ok: false,
       error: "trackGone",
     });
+  });
+});
+
+it("a private link from before stays in its field, off the page, until it is changed", async () => {
+  const { workspaceId } = await createPage();
+  const parts = [link("Secret"), text("Hello")];
+  await save(workspaceId, parts);
+  await turnPage(workspaceId, true, { emailVerified: true });
+  const secret = "https://soundcloud.com/nova/night-drive/s-SeCrEt42";
+  await db().update(artistPagePart).set({ url: secret }).where(eq(artistPagePart.id, parts[0]!.id));
+
+  const editor = await editorOf(workspaceId);
+  expect(editor.parts).toMatchObject([{ title: "Secret", url: secret }, { note: "Hello" }]);
+  expect(await findArtistPage(editor.page.address, now)).toMatchObject({
+    view: { parts: [{ text: "Hello" }] },
+  });
+  const changed = editor.parts.map((part) =>
+    part.kind === "link" ? { ...part, url: "https://soundcloud.com/nova" } : part,
+  );
+  expect(await save(workspaceId, changed)).toMatchObject({ ok: true });
+  expect(await findArtistPage(editor.page.address, now)).toMatchObject({
+    view: { parts: [{ url: "https://soundcloud.com/nova" }, { text: "Hello" }] },
+  });
+});
+
+describe("a short SoundCloud link", () => {
+  const short = (code: string) => `https://on.soundcloud.com/${code}`;
+  const opensTo: Record<string, string> = {
+    [short("mix")]: "https://soundcloud.com/nova/mix?si=abc&utm_source=clipboard",
+    [short("tickets")]: "https://soundcloud.com/nova",
+    [short("secret")]: "https://soundcloud.com/nova/night-drive/s-SeCrEt42?si=abc",
+  };
+  const openShort = vi.fn((link: string) => Promise.resolve(opensTo[link] ?? link));
+  beforeEach(() => openShort.mockClear());
+  const shows = (url: string): PartDraft => ({
+    ...every(),
+    kind: "shows",
+    title: "Shows",
+    shows: [
+      { date: "2026-07-01", place: "Club Example", city: "", url: "" },
+      { date: "2026-07-02", place: "Club Example", city: "", url },
+    ],
+  });
+
+  it("is stored as the full address, without what says who shared it", async () => {
+    const { workspaceId } = await createPage();
+    const parts = [
+      link("Mix", { url: short("mix") }),
+      shows(short("tickets")),
+      link("Shop", { url: "https://shop.example.com/?item=1" }),
+    ];
+    expect(await save(workspaceId, parts, { openShort })).toMatchObject({
+      ok: true,
+      opened: {
+        [short("mix")]: "https://soundcloud.com/nova/mix",
+        [short("tickets")]: "https://soundcloud.com/nova",
+      },
+    });
+    expect((await editorOf(workspaceId)).parts).toMatchObject([
+      { url: "https://soundcloud.com/nova/mix" },
+      { shows: [{ url: "" }, { url: "https://soundcloud.com/nova" }] },
+      { url: "https://shop.example.com/?item=1" },
+    ]);
+    expect(openShort).toHaveBeenCalledTimes(2);
+  });
+
+  it("is refused when it opens something private, or nothing, and nothing is saved", async () => {
+    const { workspaceId } = await createPage();
+    const before = text("Before");
+    await save(workspaceId, [before]);
+    const secret = link("Secret", { url: short("secret"), picture: "new" });
+    const gone = shows(short("gone"));
+    const answer = await save(workspaceId, [link("Mix", { url: short("mix") }), secret, gone], {
+      files: { [secret.id]: webp() },
+      openShort,
+    });
+    expect(answer).toEqual({
+      ok: false,
+      error: "links",
+      parts: {
+        [secret.id]: { url: "privateLink" },
+        [gone.id]: { "shows.1.url": "shortLink" },
+      },
+    });
+    expect((await editorOf(workspaceId)).parts).toEqual([before]);
+    expect(await filesOf(workspaceId)).toEqual([]);
+  });
+
+  it("is opened once however often it is on the page, and with a few others at a time", async () => {
+    const { workspaceId } = await createPage();
+    let open = 0;
+    let most = 0;
+    const slowly = vi.fn(async (link: string) => {
+      most = Math.max(most, ++open);
+      await new Promise((done) => setTimeout(done, 1));
+      open -= 1;
+      return link.replace("on.soundcloud.com", "soundcloud.com/nova");
+    });
+    const codes = Array.from({ length: 30 }, (_, index) => `mix-${index}`);
+    const parts = [
+      ...codes.map((code) => link(code, { url: short(code) })),
+      shows(short("mix-1")),
+      shows(short("mix-1")),
+    ];
+    expect(await save(workspaceId, parts, { openShort: slowly })).toMatchObject({ ok: true });
+    expect(slowly).toHaveBeenCalledTimes(codes.length);
+    expect(most).toBeLessThanOrEqual(8);
+    const full = (code: string) => `https://soundcloud.com/nova/${code}`;
+    expect((await editorOf(workspaceId)).parts).toMatchObject([
+      ...codes.map((code) => ({ url: full(code) })),
+      { shows: [{ url: "" }, { url: full("mix-1") }] },
+      { shows: [{ url: "" }, { url: full("mix-1") }] },
+    ]);
   });
 });
 
