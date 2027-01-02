@@ -71,6 +71,7 @@ const {
   findMember,
   findPoolListener,
   findPrivatePools,
+  hasListenerSide,
   requireInbox,
   requireListener,
   requireMember,
@@ -228,6 +229,15 @@ describe("somebody in private pools, to whom the feed is not open", () => {
     expect(await findPrivatePools()).toMatchObject({ membership: null });
     expect(await findPoolListener()).toBeNull();
     expect(takesPartNow).toHaveBeenCalledWith("user");
+  });
+
+  it("has a listener account to switch to, until there is no pool and no profile", async () => {
+    const signedIn = await requireListener();
+    expect(await hasListenerSide(signedIn)).toBe(true);
+    takesPartNow.mockResolvedValue(false);
+    expect(await hasListenerSide(signedIn)).toBe(true);
+    getListenerProfile.mockResolvedValue(null);
+    expect(await hasListenerSide(signedIn)).toBe(false);
   });
 
   it("says who they are first", async () => {
