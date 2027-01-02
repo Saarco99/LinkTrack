@@ -34,6 +34,7 @@ import { titlesOfOwnTracks } from "@/server/repositories/tracks";
 import { forgetTester, isTester } from "@/server/repositories/testers";
 import { notificationData } from "./phone-devices";
 import { privatePoolsData } from "./private-pool-data";
+import { privateDownloadsOf } from "./private-pool-downloads";
 import { lockPoolsOf } from "./private-pools";
 
 type Transaction = Parameters<Parameters<ReturnType<typeof db>["transaction"]>[0]>[0];
@@ -262,6 +263,8 @@ export async function listenerData(userId: string, workspaceId: string | null = 
   const chats = await chatsWithArtists(userId);
   const chatsWithListeners = workspaceId === null ? [] : await chatsWithListenersOf(workspaceId);
   const downloadedByListeners = workspaceId === null ? [] : await downloadsOf(workspaceId);
+  const downloadedInPrivatePools =
+    workspaceId === null ? [] : await privateDownloadsOf(workspaceId);
   const blockedWithoutChat = workspaceId === null ? [] : await blocksWithoutChat(workspaceId);
   const email = inboxEmail ?? { turnedOffAt: null, lastSentAt: null };
   return {
@@ -275,6 +278,7 @@ export async function listenerData(userId: string, workspaceId: string | null = 
     chats,
     chatsWithListeners,
     downloadedByListeners,
+    downloadedInPrivatePools,
     blockedWithoutChat,
     notifications,
     inboxEmail: email,

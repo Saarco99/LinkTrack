@@ -4,6 +4,7 @@ import { getTranslations } from "next-intl/server";
 import { Disclosure } from "@/components/disclosure";
 import { buttonVariants } from "@/components/ui/button";
 import { requirePrivatePools } from "@/server/auth/session";
+import { marksAreOn } from "@/server/services/marked-downloads";
 import { PRIVATE_POOL_TRACKS } from "@/server/domain/private-pool";
 import { trackName } from "@/server/domain/tracks";
 import { tracksToAdd } from "@/server/services/private-pool-tracks";
@@ -18,12 +19,13 @@ export default async function AddTrackPage({
   searchParams,
 }: PageProps<"/pool/private/[poolId]/add">) {
   const { user, membership } = await requirePrivatePools();
-  const [pool, { track: asked }, t, tStatement] = await Promise.all([
+  const [pool, { track: asked }, t, tStatement, marksOn] = await Promise.all([
     poolOf(user.id, params),
     searchParams,
     getTranslations("pool.private.add"),
     // The same statement as for the track pool, in the same words.
     getTranslations("tracks.pool"),
+    marksAreOn(),
   ]);
   const offered = membership && (await tracksToAdd(membership.workspaceId, user.id, pool.id));
   if (!offered) notFound();
@@ -50,6 +52,7 @@ export default async function AddTrackPage({
               first={ready.some(({ trackId }) => trackId === asked) ? String(asked) : ""}
               rights={tStatement("rights")}
               rightsHint={tStatement("rightsHint")}
+              downloadsHint={tStatement(marksOn ? "downloads.marked" : "downloads.unmarked")}
             />
           </>
         ) : (

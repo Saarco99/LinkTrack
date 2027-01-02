@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { becomeListener } from "./support/listener";
 import { queryMail } from "./support/mail-database";
@@ -225,6 +226,61 @@ test("the artist reads who listened, and nobody else does", async () => {
   await expect(artist.getByText("Archiving takes it out of its private pool.")).toBeVisible();
   await fitsSmallPhone(artist, "private-track-page");
   await shoot(artist, "private-track-page");
+});
+
+test("somebody downloads it once the artist opens that for the pool", async () => {
+  const download = () =>
+    row(listener, "Night Drive").getByRole("button", { name: "Download Night Drive (Dub)" });
+  await listener.goto(pool);
+  await expect(row(listener, "Night Drive")).toBeVisible();
+  await expect(download()).toHaveCount(0);
+
+  await artist.goto(`/tracks/${nightDrive}#private-pools`);
+  const part = artist.getByRole("region", { name: "Private pools" });
+  const choice = part.getByLabel("May people in Night Crew download it?");
+  await expect(choice.locator("option:checked")).toHaveText("No, they can only listen");
+  await choice.selectOption({ label: "Yes, as an MP3" });
+  await part.getByRole("button", { name: "Save for Night Crew" }).click();
+  await expect(part.getByText("Saved. It counts from now on.")).toBeVisible();
+  await expect(choice.locator("option:checked")).toHaveText("Yes, as an MP3");
+
+  await listener.goto(pool);
+  await download().click();
+  const sheet = listener.getByRole("dialog", { name: "Download Night Drive (Dub)" });
+  await expect(sheet.getByText(/your name \(Mara Voss\), your role, and when/)).toBeVisible();
+  await shoot(listener, "private-download");
+  const file = listener.waitForEvent("download");
+  await sheet.getByRole("button", { name: "Download", exact: true }).click();
+  const got = await file;
+  expect(got.suggestedFilename()).toMatch(/\.mp3$/);
+  expect((await readFile(await got.path())).length).toBeGreaterThan(1000);
+  await expect(sheet.getByText("Starting the download.")).toBeFocused();
+  await listener.keyboard.press("Escape");
+  await expect(download()).toBeFocused();
+  await fitsSmallPhone(listener, "private-download-row");
+
+  // The artist reads who has it, and has no such button on their own track.
+  await artist.reload();
+  await expect(part.getByRole("heading", { name: "Who downloaded it" })).toBeVisible();
+  await expect(part.getByRole("listitem").filter({ hasText: "Once, last" })).toContainText(
+    "Mara Voss",
+  );
+  await fitsSmallPhone(artist, "private-track-downloads");
+  await shoot(artist, "private-track-downloads");
+  await artist.goto(pool);
+  await expect(row(artist, "Night Drive")).toBeVisible();
+  await expect(artist.getByRole("button", { name: /^Download/ })).toHaveCount(0);
+
+  // A no counts at once, also for an address from before.
+  await artist.goto(`/tracks/${nightDrive}#private-pools`);
+  await choice.selectOption({ label: "No, they can only listen" });
+  await part.getByRole("button", { name: "Save for Night Crew" }).click();
+  await expect(part.getByText("Saved. It counts from now on.")).toBeVisible();
+  const again = await listener.request.get(got.url());
+  expect(again.status()).toBe(404);
+  await listener.goto(pool);
+  await expect(row(listener, "Night Drive")).toBeVisible();
+  await expect(download()).toHaveCount(0);
 });
 
 test("the keyboard alone plays, stops and takes a track out", async () => {

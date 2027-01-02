@@ -38,6 +38,7 @@ import { tidyPrivateListens } from "@/server/services/private-pool-sound";
 import { tidyPrivatePools } from "@/server/services/private-pools";
 import { clearOldReportedWords } from "@/server/services/pool-message-reports";
 import { deleteOldDownloads } from "@/server/services/pool-downloads";
+import { deleteOldPrivateDownloads } from "@/server/services/private-pool-downloads";
 import { deleteOldNews, makePoolNews, sendInboxEmails } from "@/server/services/pool-news";
 import { tellListenersOfReleases } from "@/server/services/pool-out-now";
 import { switchDueReleases } from "@/server/services/release-day";
@@ -196,7 +197,12 @@ export async function registerJobs(boss: PgBoss, deps: JobDeps): Promise<void> {
     if (!job) return;
     await runPoolNews({
       tidy: async () => {
-        await Promise.all([deleteOldNews(), clearOldReportedWords(), deleteOldDownloads()]);
+        await Promise.all([
+          deleteOldNews(),
+          clearOldReportedWords(),
+          deleteOldDownloads(),
+          deleteOldPrivateDownloads(),
+        ]);
         return deleteOldChats();
       },
       make: makePoolNews,

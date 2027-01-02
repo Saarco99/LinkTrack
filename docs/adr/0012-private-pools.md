@@ -25,11 +25,11 @@ A track in a private pool is **not** a row of `pool_entry` with a mark on it. It
 | `private_pool_member` | the user, in a pool | one row while they are in it, whether they are a manager, who invited them and for whom that link was |
 | `private_pool_invite` | the pool | one open link: its hash, who made it, for whom, and until when it works. Joining deletes it |
 | `private_pool_taken_out` | the user, for a pool | that somebody was taken out, and when. Only joining reads it |
-| `private_pool_track` | the workspace of the track | which pool, who added it and when, and the statement they agreed to |
+| `private_pool_track` | the workspace of the track | which pool, who added it and when, the statement they agreed to, and which file people there may download |
 
-Two more come with the steps that need them:
+Three more come with the steps that need them:
 
-- **Plays** hang on the **artist's track** and on the listener, not on the track's place in the pool. Any manager can take a track out, and would delete the proof that they heard it.
+- **Plays** and **downloads** hang on the **artist's track** and on the listener, not on the track's place in the pool. Any manager can take a track out, and would delete the proof that they heard it.
 - **Likes** hang on the **place of the person** and on the track's place, both with the same pool id: `(pool_id, user_id)` and `(pool_id, track_id)`. They go when either of them goes, so nobody stays on show in a pool they left.
 
 **The written exception to "every reference carries its workspace".** `private_pool_track.workspace_id` is the workspace of the **track**, so an artist's own queries stay scoped as everywhere. The pool can be another workspace's. One reference, from the track to the member who added it, goes by pool and user alone, and leads to the pool as well. `schema.int.test.ts` names it. The two references of a like will be the only others.
@@ -49,7 +49,7 @@ Somebody hears a track of a private pool when **all** of this is true at that mo
 - `private-pool-access.test.ts` names the files that may touch the tables, and fails for any other.
 - It is asked for every request, and again every 2 seconds while sound runs. Nothing about it is kept in the session or in an address.
 - The id of a pool or a track is no secret and opens nothing. **Everybody else gets the answer of a pool that never was**, with the same status and words.
-- The address of a file is never given out. What is sent is what a listening page sends: the lighter copy of a WAV, FLAC or AIFF, never the file itself, and an MP3 as it was uploaded.
+- The address of a file is never given out. What is sent to listen is what a listening page sends: the lighter copy of a WAV, FLAC or AIFF, never the file itself, and an MP3 as it was uploaded. A download is a permission of its own (section 5).
 - **Limits from the first sound on.** The step that sends sound also counts what each person got of each track on a day (UTC), and stops at two daily amounts for that person: of one track, and of all of them together. The track pool also has one for a track over all people; a private pool has at most 200 of them, and each has their own limits. Its first day with shorts alone does not apply either: the person was invited.
 - Two things never ask the rule, because nobody may be kept from them: leaving a pool, and taking out a track of one's own.
 
@@ -94,6 +94,7 @@ Somebody hears a track of a private pool when **all** of this is true at that mo
 - **Before they join, a person reads both**: what the people in the pool see, and that the artist of each track sees by name how far they listened, also after they left.
 - "Download my data" has what somebody heard in a pool they are in. For one they are not in any more it says the day and how far, without the track: the title may have changed since to one that nobody knows yet.
 - **What is new** is told by number alone: at "Private", at each pool in the list, and on a phone with notifications on, which has a switch of its own for it. A track is new until somebody has the pool in front of them.
+- **Downloads are off, and the artist opens them for one pool at a time**: nobody, the MP3, or the file they uploaded. They say it when they add the track, and change it on the track's page, also for a pool they cannot open any more. It counts for everybody in that pool. Nobody asks for a download there, and there is no first day to wait for, as in the track pool: these people were invited by name, and gave the promise when they joined. What is the same: a copy of their own with its mark, 20 a day, none for somebody on either side of a block, and the rule of section 2 is asked when the copy is ordered, when it is counted, and while the file goes out. The numbers of the two kinds of pool stay apart, also that of the day. Before the press a person reads that the artist sees their name. The artist reads who downloaded, when and how often, for 12 months, and nobody else in the pool does.
 - **People write to the artist of a track from a private pool.** It is the same chat as from the track pool, one for each listener and artist, with the same limits, blocks and reports, and it needs no track pool. A chat shows the name of the artist's profile, so **a track under another name has no "Message"**: it would lead from one name to the other. A longer name with the profile's in it is another one. With a second artist beside it the name still counts here, unlike for the window in ADR-0008, section 1c, because it is on the track in full. A message keeps the track it was written from, not the pool. A listener reads the title only while they hear the track in some pool, as in "Download my data", and while it still has that name.
 - Nobody outside learns that a pool exists: not from the track pool's numbers, not from an artist page, not from a notice on another person's screen.
 

@@ -8,11 +8,16 @@ import { formatPlayTime } from "@/server/domain/audio";
 import { privatePoolRights } from "@/server/domain/private-pool";
 import { listPrivatePools } from "@/server/repositories/private-pool-access";
 import {
+  downloadersOfPrivateTrack,
+  type PrivateDownloader,
+} from "@/server/services/private-pool-downloads";
+import {
   listenersOfPrivateTrack,
   type PlaceOfTrack,
   type PrivateTrackListener,
 } from "@/server/services/private-pool-tracks";
-import { takeOutOfPrivatePoolAction } from "./private-pool-actions";
+import { PrivateDownloadsForm } from "./private-downloads-form";
+import { savePrivateDownloadsAction, takeOutOfPrivatePoolAction } from "./private-pool-actions";
 
 /**
  * The private pools of a track on its own page (ADR-0012): a place in one has
@@ -25,17 +30,22 @@ export async function PrivatePoolsSection({
   trackId,
   places,
   archived,
+  marksOn,
 }: {
   workspaceId: string;
   userId: string;
   trackId: string;
   places: PlaceOfTrack[];
   archived: boolean;
+  /** This server can put a mark into a copy. */
+  marksOn: boolean;
 }) {
-  const [t, pools, listeners] = await Promise.all([
+  const [t, tDownloads, pools, listeners, downloaders] = await Promise.all([
     getTranslations("tracks.privatePools"),
+    getTranslations("tracks.pool.downloads"),
     listPrivatePools(userId),
     listenersOfPrivateTrack(workspaceId, trackId),
+    downloadersOfPrivateTrack(workspaceId, trackId),
   ]);
   const canOpen = new Set(pools.map(({ id }) => id));
   const isIn = new Set(places.map(({ poolId }) => poolId));
@@ -44,7 +54,8 @@ export async function PrivatePoolsSection({
     : pools.filter(
         ({ id, role, adders }) => privatePoolRights(role, adders).addTracks && !isIn.has(id),
       );
-  if (places.length + others.length + listeners.length === 0) return null;
+  const was = listeners.length + downloaders.length;
+  if (places.length + others.length + was === 0) return null;
   return (
     <section aria-labelledby="private-pools">
       <Disclosure
@@ -72,6 +83,11 @@ export async function PrivatePoolsSection({
                 ))}
               </ul>
             )}
+            {places.length > 0 ? (
+              <p className="text-sm text-muted-foreground">
+                {tDownloads(marksOn ? "marked" : "unmarked")}
+              </p>
+            ) : null}
           </OwnList>
           {others.length > 0 ? (
             <div className="flex flex-col gap-3">
@@ -90,7 +106,8 @@ export async function PrivatePoolsSection({
               </ul>
             </div>
           ) : null}
-          {places.length + listeners.length > 0 ? <Listeners listeners={listeners} /> : null}
+          {places.length + was > 0 ? <Listeners listeners={listeners} /> : null}
+          {downloaders.length > 0 ? <Downloaders downloaders={downloaders} /> : null}
         </div>
       </Disclosure>
     </section>
@@ -99,7 +116,7 @@ export async function PrivatePoolsSection({
 
 async function Place({
   trackId,
-  place: { poolId, name, people, addedAt },
+  place: { poolId, name, people, addedAt, downloadFile },
   canOpen,
 }: {
   trackId: string;
@@ -136,6 +153,13 @@ async function Place({
       >
         {t("takeOut")}
       </TakeBack>
+      <PrivateDownloadsForm
+        action={savePrivateDownloadsAction.bind(null, trackId, poolId)}
+        poolId={poolId}
+        label={t("downloads", { pool: name })}
+        saveLabel={t("saveDownloads", { pool: name })}
+        downloadFile={downloadFile}
+      />
     </li>
   );
 }
@@ -170,6 +194,38 @@ async function Listeners({ listeners }: { listeners: PrivateTrackListener[] }) {
           ))}
         </ul>
       ) : null}
+    </div>
+  );
+}
+
+/** By name too, as they read before they press Download. */
+async function Downloaders({ downloaders }: { downloaders: PrivateDownloader[] }) {
+  const [t, tDownloads, tRoles] = await Promise.all([
+    getTranslations("tracks.privatePools"),
+    getTranslations("tracks.pool.downloads"),
+    getTranslations("pool.roles"),
+  ]);
+  return (
+    <div className="flex max-w-xl flex-col gap-3">
+      <h3 className="font-pixel text-base">{tDownloads("downloaded")}</h3>
+      <p className="text-sm text-muted-foreground">{t("downloadsNote")}</p>
+      <ul className="flex flex-col divide-y border-y">
+        {downloaders.map(({ name, work, times, lastAt }, index) => (
+          // As in the list of who played it.
+          <li key={index} className="flex flex-col gap-1 py-3">
+            <p className="wrap-anywhere">
+              <bdi>{name}</bdi>{" "}
+              <span className="text-sm text-muted-foreground">{tRoles(work)}</span>
+            </p>
+            <p className="text-sm text-muted-foreground">
+              {tDownloads.rich("times", {
+                count: times,
+                date: () => <DeviceTime at={lastAt} dayOnly />,
+              })}
+            </p>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

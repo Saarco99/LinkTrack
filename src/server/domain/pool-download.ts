@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { AudioFormat } from "./audio";
 import { fullTrackAccess, type FullTrackAccess } from "./pool-full-track";
 
 /*
@@ -13,6 +14,20 @@ export type PoolDownloads = (typeof POOL_DOWNLOADS)[number];
 /** The MP3 is what listeners hear. The upload leaves only when the artist picks it. */
 export const POOL_DOWNLOAD_FILES = ["mp3", "upload"] as const;
 export type PoolDownloadFile = (typeof POOL_DOWNLOAD_FILES)[number];
+
+/** What somebody reads before they download. */
+export interface DownloadOffer {
+  /** What the file will be. */
+  format: AudioFormat;
+  /** It will carry the listener's own mark. No page may say so otherwise. */
+  marked: boolean;
+}
+
+/** In a private pool the artist says it for everybody there, and nobody asks. Off at first. */
+export const PRIVATE_DOWNLOADS = ["nobody", ...POOL_DOWNLOAD_FILES] as const;
+export const privateDownloadsSchema = z
+  .enum(PRIVATE_DOWNLOADS, { error: "invalidChoice" })
+  .transform((choice) => (choice === "nobody" ? null : choice));
 
 export const poolDownloadsSchema = z.object({
   downloads: z.enum(POOL_DOWNLOADS, { error: "invalidChoice" }),

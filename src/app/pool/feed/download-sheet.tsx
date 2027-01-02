@@ -4,9 +4,8 @@ import { useTranslations } from "next-intl";
 import { useEffect, useRef } from "react";
 import { DeviceTime } from "@/components/device-time";
 import { Button } from "@/components/ui/button";
+import type { DownloadOffer } from "@/server/domain/pool-download";
 import type { FullTrackAccess } from "@/server/domain/pool-full-track";
-import type { DownloadOffer } from "@/server/services/pool-downloads";
-import type { FeedTrack } from "@/server/services/pool-feed";
 import { CopyProgress } from "./copy-progress";
 import { FeedSheet } from "./feed-sheet";
 import { Promised } from "./promise";
@@ -18,7 +17,7 @@ import { copyInMaking, type DownloadStep } from "./use-downloads";
  * still comes (`useDownloads`).
  */
 export function DownloadSheet({
-  track,
+  title,
   offer,
   listenerName,
   access: accessBefore,
@@ -28,7 +27,8 @@ export function DownloadSheet({
   onClose,
   onAgreed,
 }: {
-  track: FeedTrack;
+  /** Of the track. */
+  title: string;
   offer: DownloadOffer;
   listenerName: string;
   /** What the page knew about full tracks; the first day and the promise are the same here. */
@@ -38,8 +38,8 @@ export function DownloadSheet({
   onStart: () => void;
   open: boolean;
   onClose: () => void;
-  /** They gave the promise, which opens full tracks too. */
-  onAgreed: () => void;
+  /** They gave the promise, which opens full tracks too. A private pool asks for none. */
+  onAgreed?: () => void;
 }) {
   const t = useTranslations("pool.feed.download");
   const file = typeof step === "object" && "file" in step ? step.file : null;
@@ -57,9 +57,9 @@ export function DownloadSheet({
   }, [isDone]);
 
   return (
-    <FeedSheet open={open} onClose={onClose} title={t("title", { track: track.title })}>
+    <FeedSheet open={open} onClose={onClose} title={t("title", { track: title })}>
       {access.state === "promise" ? (
-        <Promised onAgreed={onAgreed} />
+        onAgreed && <Promised onAgreed={onAgreed} />
       ) : (
         <>
           {access.state === "open" && step !== "gone" ? (

@@ -19,7 +19,7 @@ export default async function PrivatePoolPage({
   params,
   searchParams,
 }: PageProps<"/pool/private/[poolId]">) {
-  const { user, membership } = await requirePrivatePools();
+  const { user, profile, membership } = await requirePrivatePools();
   const [pool, query, t] = await Promise.all([
     poolOf(user.id, params),
     searchParams,
@@ -57,6 +57,7 @@ export default async function PrivatePoolPage({
             key={window.page}
             poolId={pool.id}
             sessionId={signListenSession(user.id, new Date())}
+            listenerName={profile.publicName}
             rows={tracks.map((track) => rowOf(pool.id, track, takeOutTracks))}
           />
         )}
@@ -89,6 +90,7 @@ function rowOf(poolId: string, track: PrivatePoolTrack, takesOutAny: boolean): P
     canTakeOut: isYours || takesOutAny,
     isNew: track.isNew,
     takesMessages: track.takesMessages,
+    download: track.download,
     likedByYou: track.likedByYou,
     likedBy: track.likedBy,
   };

@@ -31,6 +31,7 @@ import { compactPeaks } from "@/server/domain/audio";
 import type { ListenerRole } from "@/server/domain/listener-profile";
 import { STATEMENT_VERSION } from "@/server/domain/pool";
 import { namesTheProfile } from "@/server/domain/pool-chat";
+import type { DownloadOffer, PoolDownloadFile } from "@/server/domain/pool-download";
 import { uploadVersion } from "@/server/domain/pool-full-track";
 import { PRIVATE_POOL_TRACKS, privatePoolRights } from "@/server/domain/private-pool";
 import { hasPlayableFile } from "@/server/repositories/playable-file";
@@ -45,6 +46,7 @@ import {
 } from "@/server/repositories/private-pool-access";
 import { ownerShutOutOf } from "@/server/repositories/shut-out";
 import { fileProblem, type FileProblem } from "./pool";
+import { privateDownloadOffers } from "./private-pool-downloads";
 import { limitsOf, lockPool, poolRests, type Transaction } from "./private-pools";
 
 /*
@@ -142,8 +144,10 @@ export async function addTrackToPrivatePool(input: {
   poolId: string;
   trackId: string;
   statementVersion: number;
+  /** What people there may download. Nothing when it is left out. */
+  downloadFile?: PoolDownloadFile | null;
 }): Promise<AddTrackResult> {
-  const { workspaceId, userId, poolId, trackId, statementVersion } = input;
+  const { workspaceId, userId, poolId, trackId, statementVersion, downloadFile } = input;
   const seen = await poolToAddTo(input);
   if (!seen) return { ok: false, code: "not_allowed" };
   if (statementVersion !== STATEMENT_VERSION) return { ok: false, code: "statement" };
@@ -176,6 +180,7 @@ export async function addTrackToPrivatePool(input: {
       poolId,
       addedBy: userId,
       statementVersion,
+      downloadFile,
       // Not now(), which is when the transaction began: another one may have
       // come in, and been seen, while this one waited for the lock.
       addedAt: sql`clock_timestamp()`,
@@ -299,6 +304,8 @@ export interface PlaceOfTrack {
   /** With whoever made the pool and the artist. */
   people: number;
   addedAt: Date;
+  /** The file that people there may download. */
+  downloadFile: PoolDownloadFile | null;
 }
 
 /** The private pools a track is in, for its own page. By its workspace alone, as with taking it out. */
@@ -309,6 +316,7 @@ export async function placesOfTrack(workspaceId: string, trackId: string): Promi
       name: privatePool.name,
       people: count(privatePoolMember.userId),
       addedAt: privatePoolTrack.addedAt,
+      downloadFile: privatePoolTrack.downloadFile,
     })
     .from(privatePoolTrack)
     .innerJoin(privatePool, eq(privatePool.id, privatePoolTrack.poolId))
@@ -344,6 +352,8 @@ export interface PrivatePoolTrack {
   isNew: boolean;
   /** Its artist can be written to from here. */
   takesMessages: boolean;
+  /** The file they may have. Null while they may only listen. */
+  download: DownloadOffer | null;
   likedByYou: boolean;
   /** The listener names of everybody else who likes it, the first one at the front. */
   likedBy: string[];
@@ -368,7 +378,8 @@ export async function privatePoolTracks(
   const tracks = all.slice(window.offset, window.to);
   if (tracks.length === 0) return { tracks: [], window };
   const own = tracks.filter((one) => one.isYours).map((one) => one.trackId);
-  const [waveforms, likes, listened] = await Promise.all([
+  const [offers, waveforms, likes, listened] = await Promise.all([
+    privateDownloadOffers(userId, tracks),
     db()
       .select({ audioId: trackAudio.id, peaks: trackAudio.peaks })
       .from(trackAudio)
@@ -420,6 +431,7 @@ export async function privatePoolTracks(
       isYours: one.isYours,
       isNew: one.isNew,
       takesMessages: takesMessages(one),
+      download: offers.get(one.id) ?? null,
       likedByYou: theirs.some((like) => like.userId === userId),
       likedBy: theirs.filter((like) => like.userId !== userId).map((like) => like.name),
       listeners: one.isYours ? (peopleOf.get(one.trackId) ?? 0) : null,

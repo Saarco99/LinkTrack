@@ -311,6 +311,7 @@ async function TrackDetail({
         trackId={track.id}
         places={privatePlaces}
         archived={archived}
+        marksOn={marksOn}
       />
 
       <section aria-labelledby="assets-heading" className="flex flex-col gap-4">

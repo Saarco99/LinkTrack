@@ -429,7 +429,13 @@ describe("taking a track out", () => {
     const { pool, maker, friend, trackId, listenerId } = await createPool();
     const { workspaceId } = friend;
     expect(await placesOfTrack(workspaceId, trackId)).toEqual([
-      { poolId: pool.id, name: "Night Crew", people: 3, addedAt: expect.any(Date) },
+      {
+        poolId: pool.id,
+        name: "Night Crew",
+        people: 3,
+        addedAt: expect.any(Date),
+        downloadFile: null,
+      },
     ]);
     // Another workspace neither reads nor changes it, the one of the pool included.
     expect(await placesOfTrack(maker.workspaceId, trackId)).toEqual([]);
@@ -503,6 +509,7 @@ describe("the list of a pool", () => {
       isNew: true,
       // Not under another name.
       takesMessages: false,
+      download: null,
       likedByYou: false,
       likedBy: [],
       listeners: null,

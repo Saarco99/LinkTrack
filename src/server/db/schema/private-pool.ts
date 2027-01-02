@@ -20,7 +20,7 @@ import { PRIVATE_POOL_ADDERS } from "../../domain/private-pool";
 import { user } from "./auth";
 import { workspaceIdColumn } from "./columns";
 import { track } from "./library";
-import { listenerProfile } from "./pool";
+import { listenerProfile, poolDownloadFile } from "./pool";
 
 /*
  * Private pools (ADR-0012). Nothing of the track pool reads these tables, and
@@ -169,6 +169,8 @@ export const privatePoolTrack = pgTable(
     addedBy: uuid().notNull(),
     /** Which text about rights and AI they agreed to (domain/pool.ts). */
     statementVersion: smallint().notNull(),
+    /** The file that people in this pool may download. Null while they may only listen. */
+    downloadFile: poolDownloadFile(),
     addedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
@@ -232,6 +234,33 @@ export const privatePoolListen = pgTable(
       "private_pool_listen_played_check",
       sql`not ${table.played} or ${table.heardAt} is not null`,
     ),
+  ],
+);
+
+/**
+ * One download by somebody in a private pool, whichever pool it was: it hangs
+ * on the artist's track for the same reason as what was heard. Deleted after a
+ * year (domain/pool-download.ts).
+ */
+export const privatePoolDownload = pgTable(
+  "private_pool_download",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    workspaceId: workspaceIdColumn(),
+    trackId: uuid().notNull(),
+    userId: uuid()
+      .notNull()
+      .references(() => listenerProfile.userId, { onDelete: "cascade" }),
+    downloadedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    foreignKey({
+      name: "private_pool_download_track_fk",
+      columns: [table.workspaceId, table.trackId],
+      foreignColumns: [track.workspaceId, track.id],
+    }).onDelete("cascade"),
+    index("private_pool_download_workspace_id_track_id_idx").on(table.workspaceId, table.trackId),
+    index("private_pool_download_user_id_downloaded_at_idx").on(table.userId, table.downloadedAt),
   ],
 );
 

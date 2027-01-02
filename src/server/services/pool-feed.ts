@@ -36,7 +36,7 @@ import {
   type RoleCount,
 } from "@/server/domain/pool-feed";
 import { canBeHeard, inChartOrder, poolTracks, type PoolTrack } from "./pool";
-import { downloadOffers, type DownloadOffer } from "./pool-downloads";
+import { downloadOffers, type PoolDownloadOffer } from "./pool-downloads";
 import { inOrderForYou } from "./pool-for-you";
 import { openReportsOf } from "./pool-reports";
 import { isOwn, stayNumbers, type PoolResults } from "./pool-results";
@@ -173,7 +173,7 @@ export interface FeedTrack extends PoolTrack {
   /** They reported it and wait for a decision. */
   reported: boolean;
   /** What there is to download, or to ask for. Null: nothing, as on their own track. */
-  download: DownloadOffer | null;
+  download: PoolDownloadOffer | null;
   /** Their own track: nothing to press, and all of its numbers. */
   own: OwnTrackNumbers | null;
 }

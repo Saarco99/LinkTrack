@@ -17,7 +17,11 @@ vi.mock("next-intl/server", () => ({
     createTranslator({ locale: "en", messages, namespace }),
 }));
 vi.mock("@/server/auth/session", () => ({
-  requirePrivatePools: async () => ({ user: { id: "nova" }, membership: session.membership }),
+  requirePrivatePools: async () => ({
+    user: { id: "nova" },
+    profile: { publicName: "Nova" },
+    membership: session.membership,
+  }),
 }));
 vi.mock("@/server/crypto/listening", () => ({ signListenSession: () => "signed" }));
 vi.mock("@/server/services/private-pool-tracks", () => ({ privatePoolTracks }));
@@ -53,6 +57,7 @@ const yours: PrivatePoolTrack = {
   isYours: true,
   isNew: false,
   takesMessages: false,
+  download: null,
   likedByYou: false,
   likedBy: [],
   listeners: 3,

@@ -5,6 +5,8 @@ import {
   downloadState,
   POOL_DOWNLOADS,
   poolDownloadsSchema,
+  PRIVATE_DOWNLOADS,
+  privateDownloadsSchema,
 } from "./pool-download";
 import { PROMISE_VERSION } from "./pool-full-track";
 import { questionSchema } from "./pool-message";
@@ -70,4 +72,15 @@ it("takes a question without words, and none that is too long", () => {
   expect(questionSchema.parse("  \n ")).toBe("");
   expect(questionSchema.parse(" For my show ")).toBe("For my show");
   expect(questionSchema.safeParse("a".repeat(501)).success).toBe(false);
+});
+
+it("reads the choice for a private pool, and takes nothing else for one", () => {
+  expect(PRIVATE_DOWNLOADS.map((choice) => privateDownloadsSchema.parse(choice))).toEqual([
+    null,
+    "mp3",
+    "upload",
+  ]);
+  for (const wrong of ["", "everybody", null, undefined]) {
+    expect(privateDownloadsSchema.safeParse(wrong).success).toBe(false);
+  }
 });

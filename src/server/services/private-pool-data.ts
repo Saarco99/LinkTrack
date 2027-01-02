@@ -3,6 +3,7 @@ import { and, asc, eq, gt, sql } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import {
   privatePool,
+  privatePoolDownload,
   privatePoolInvite,
   privatePoolLike,
   privatePoolListen,
@@ -17,7 +18,7 @@ import { listAllPrivateTracks, roleInPool } from "@/server/repositories/private-
  * have been given a title since that nobody knows yet.
  */
 export async function privatePoolsData(userId: string) {
-  const [pools, heard, liked, openInvitations, tracks] = await Promise.all([
+  const [pools, heard, liked, downloaded, openInvitations, tracks] = await Promise.all([
     db()
       .select({
         name: privatePool.name,
@@ -49,6 +50,14 @@ export async function privatePoolsData(userId: string) {
       .orderBy(asc(privatePoolLike.likedAt)),
     db()
       .select({
+        trackId: privatePoolDownload.trackId,
+        downloadedAt: privatePoolDownload.downloadedAt,
+      })
+      .from(privatePoolDownload)
+      .where(eq(privatePoolDownload.userId, userId))
+      .orderBy(asc(privatePoolDownload.downloadedAt), asc(privatePoolDownload.id)),
+    db()
+      .select({
         pool: privatePool.name,
         forWhom: privatePoolInvite.forWhom,
         createdAt: privatePoolInvite.createdAt,
@@ -72,6 +81,10 @@ export async function privatePoolsData(userId: string) {
       return named ? { day, heardPercent, ...named, ...more } : { day, heardPercent };
     }),
     liked: liked.map(({ trackId, likedAt }) => ({ ...canHear.get(trackId), likedAt })),
+    downloaded: downloaded.map(({ trackId, downloadedAt }) => ({
+      ...canHear.get(trackId),
+      downloadedAt,
+    })),
     openInvitations,
   };
 }
