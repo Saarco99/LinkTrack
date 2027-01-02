@@ -12,6 +12,7 @@ import {
   type ListenerProfile,
 } from "@/server/services/listeners";
 import { workspaceHasChat } from "@/server/services/pool-chats";
+import { privatePoolsAreOff, takesPartNow } from "@/server/repositories/private-pool-access";
 import {
   sentToYouIsOff,
   sentToYouStanding,
@@ -46,8 +47,17 @@ export interface CurrentListener extends SignedIn {
    * still reaches their settings, their data and the button that deletes it.
    */
   open: boolean;
-  /** Why an admin shut the account out of the pool; `open` is false then. */
+  /** Private pools are there for them now (ADR-0012), with or without the pool for everybody. */
+  inPrivatePools: boolean;
+  /** Why an admin shut the account out of the pool; `open` and `inPrivatePools` are false then. */
   blocked: string | null;
+}
+
+/** Somebody who takes part in private pools and has said who they are. */
+export interface PrivatePoolsPerson extends SignedIn {
+  profile: ListenerProfile;
+  /** Null for somebody who only listens: they join pools, and make none. */
+  membership: Membership | null;
 }
 
 /** Anybody who is signed in and has a side of LinkTrack, whichever it is. */
@@ -110,6 +120,7 @@ const loadListenerProfile = cache(getListenerProfile);
 const loadPoolBlock = cache(poolBlockReason);
 const loadHasChat = cache(workspaceHasChat);
 const loadSentToYou = cache(sentToYouStanding);
+const loadInPrivatePools = cache((userId: string) => takesPartNow(userId));
 
 /**
  * The security boundary for authenticated pages and actions: checks the session
@@ -128,6 +139,10 @@ export async function requireMember(): Promise<CurrentMember> {
 /** Whether the pool is there for the signed-in account. Asked once for each page, however many parts need it. */
 export const poolIsThereForSignedIn = (user: SignedIn["user"]): Promise<boolean> =>
   loadPoolIsThere(user.email, user.emailVerified);
+
+/** The same for private pools, which an artist may have without the pool for everybody. */
+export const privatePoolsAreThereForSignedIn = (user: SignedIn["user"]): Promise<boolean> =>
+  loadInPrivatePools(user.id);
 
 /** The same check for route handlers, which answer 401 instead of redirecting. */
 export async function findMember(): Promise<CurrentMember | null> {
@@ -148,16 +163,20 @@ export async function findAccount(): Promise<AccountHolder | null> {
   return { ...signedIn, isArtist: membership !== null, hasPool: listener?.open ?? false };
 }
 
-/** The account's listener side, or null when it has none and the pool is not open to it. */
+/** The account's listener side, or null when it has none and no kind of pool is there for it. */
 async function listenerSide(signedIn: SignedIn): Promise<CurrentListener | null> {
-  const [isThere, profile, blocked] = await Promise.all([
+  const [isThere, inPrivatePools, profile, blocked] = await Promise.all([
     poolIsThereForSignedIn(signedIn.user),
+    loadInPrivatePools(signedIn.user.id),
     loadListenerProfile(signedIn.user.id),
     loadPoolBlock(signedIn.user.id),
   ]);
-  if (!isThere && !profile) return null;
-  return { ...signedIn, profile, open: isThere && blocked === null, blocked };
+  if (!isThere && !inPrivatePools && !profile) return null;
+  return { ...signedIn, profile, open: isThere && blocked === null, inPrivatePools, blocked };
 }
+
+/** Nothing under /pool is there for anybody: no reason to ask who somebody is. */
+const everyPoolIsOff = () => poolIsOff() && privatePoolsAreOff();
 
 /**
  * The security boundary for everything under /pool. Its queries are scoped by
@@ -166,8 +185,8 @@ async function listenerSide(signedIn: SignedIn): Promise<CurrentListener | null>
  */
 export async function requireListener(): Promise<CurrentListener> {
   const signedIn = await loadSession();
-  // While the pool is off there is nothing to sign in for.
-  if (!signedIn) return poolIsOff() ? notFound() : redirect("/sign-in");
+  // While every pool is off there is nothing to sign in for.
+  if (!signedIn) return everyPoolIsOff() ? notFound() : redirect("/sign-in");
   return (await listenerSide(signedIn)) ?? notFound();
 }
 
@@ -187,7 +206,49 @@ export async function findPoolListener(): Promise<CurrentListener | null> {
 }
 
 /**
- * The inbox is there for everybody whom the pool is there for, and for an
+ * The security boundary for private pools (ADR-0012): who takes part at all.
+ * Which pool somebody is in, each query asks by itself
+ * (repositories/private-pool-access.ts).
+ */
+export async function requirePrivatePools(): Promise<PrivatePoolsPerson> {
+  const listener = await requireListener();
+  if (!listener.inPrivatePools) notFound();
+  // They say who they are first, where every listener does.
+  return (await privatePoolsPerson(listener)) ?? redirect("/pool");
+}
+
+/** The same check for actions and route handlers, which answer instead of redirecting. */
+export async function findPrivatePools(): Promise<PrivatePoolsPerson | null> {
+  const listener = await findListener();
+  return listener && privatePoolsPerson(listener);
+}
+
+/**
+ * Who opened an invitation (/join/[token]), when they are signed in. That page
+ * is there for everybody, so nobody is sent away.
+ */
+export async function findInvited(): Promise<Pick<
+  CurrentListener,
+  "user" | "profile" | "inPrivatePools"
+> | null> {
+  const signedIn = await loadSession();
+  if (!signedIn) return null;
+  const { user } = signedIn;
+  const [profile, inPrivatePools] = await Promise.all([
+    loadListenerProfile(user.id),
+    loadInPrivatePools(user.id),
+  ]);
+  return { user, profile, inPrivatePools };
+}
+
+async function privatePoolsPerson(listener: CurrentListener): Promise<PrivatePoolsPerson | null> {
+  const { user, sessionId, signedInAt, profile, inPrivatePools } = listener;
+  if (!inPrivatePools || !profile) return null;
+  return { user, sessionId, signedInAt, profile, membership: await loadMembership(user.id) };
+}
+
+/**
+ * The inbox is there for everybody whom a pool is there for, and for an
  * artist who has a chat although it is not: what people wrote to them stays
  * readable. "Sent to you" needs no pool. Neither of the two gets anything else
  * of it.
@@ -211,7 +272,7 @@ async function inboxOf(signedIn: SignedIn): Promise<InboxOwner | null> {
 /** The security boundary for /pool/inbox alone. Its queries take the user and the workspace. */
 export async function requireInbox(): Promise<InboxOwner> {
   const signedIn = await loadSession();
-  if (!signedIn) return poolIsOff() && sentToYouIsOff() ? notFound() : redirect("/sign-in");
+  if (!signedIn) return everyPoolIsOff() && sentToYouIsOff() ? notFound() : redirect("/sign-in");
   return (await inboxOf(signedIn)) ?? notFound();
 }
 

@@ -26,6 +26,7 @@ import {
   type PricedPlanId,
 } from "@/server/domain/plan-settings";
 import { listedBenefits } from "@/server/domain/plans";
+import { privatePoolLimits } from "@/server/domain/private-pool";
 import { recordAdminAudit } from "@/server/repositories/admin-audit";
 import {
   deleteSandboxSubscriptions,
@@ -164,7 +165,7 @@ export async function connectBilling(
           description: t("product.description", {
             storage: byteSizeLabel(storageMb * 1024 * 1024),
             benefits: listedBenefits(plan, openToArtists())
-              .map((benefit) => plans(`benefits.${benefit}`))
+              .map((benefit) => plans(`benefits.${benefit}`, { ...privatePoolLimits(plan) }))
               .join(". "),
             description: description ?? input.ownText[plan].description,
           }),

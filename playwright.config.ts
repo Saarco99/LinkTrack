@@ -39,7 +39,7 @@ const external = process.env.E2E_EXTERNAL_BASE_URL;
 // Connect Gmail on against a fake Google, Connect SoundCloud on against a fake
 // SoundCloud, and without the programs that mark downloads. They run only against the instances this config starts.
 const SECOND_INSTANCE_SPECS =
-  /(?:account-emails|artist-page-admins|artist-page-player|billing|catalog|listener-account|listening-look|listening-pro-extras|page-versions|phone-notifications|plans|server-alerts|without-marks|gmail-connect|soundcloud-connect|guide-pictures-second|pool-artist|pool-downloads|pool-feed|pool-full-track|pool-inbox|pool-line|pool-links|pool-live|pool-mine|pool-navigation|pool-offline|pool-out-now|sent-to-you-plans|testers|track-pool)\.spec\.ts/;
+  /(?:account-emails|artist-page-admins|artist-page-player|billing|catalog|listener-account|listening-look|listening-pro-extras|page-versions|phone-notifications|plans|server-alerts|without-marks|gmail-connect|soundcloud-connect|guide-pictures-second|pool-artist|pool-downloads|pool-feed|pool-full-track|pool-inbox|pool-line|pool-links|pool-live|pool-mine|pool-navigation|pool-offline|pool-out-now|private-pools|sent-to-you-plans|testers|track-pool)\.spec\.ts/;
 
 // Runs only against the personal-copy instance this config starts.
 const PERSONAL_COPY_SPECS = /personal-copy\.spec\.ts/;
@@ -99,6 +99,7 @@ const serverEnv = {
   ARTIST_PAGES: "off",
   // The other way round: testers on the main instance, open on the second.
   SENT_TO_YOU: "off",
+  PRIVATE_POOLS: "off",
 };
 
 export default defineConfig({
@@ -151,6 +152,7 @@ export default defineConfig({
                 POOL_MODE: "open",
                 ARTIST_PAGES: "testers",
                 SENT_TO_YOU: "open",
+                PRIVATE_POOLS: "open",
                 SUPPORT_EMAIL: "support@example.com",
                 POLAR_ACCESS_TOKEN: "e2e-only-polar-key",
                 POLAR_FAKE_URL: E2E_FAKE_POLAR_URL,
@@ -217,6 +219,7 @@ export default defineConfig({
           ALLOW_SIGNUP: "false",
           ARTIST_PAGES: "open",
           SENT_TO_YOU: "testers",
+          PRIVATE_POOLS: "testers",
           BACKUP_STATUS_FILE: E2E_BACKUP_STATUS_FILE,
           LAUNCH_VIDEO_PATH: fileURLToPath(
             new URL("./tests/e2e/fixtures/launch-video.mp4", import.meta.url),

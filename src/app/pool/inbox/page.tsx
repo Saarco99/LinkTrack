@@ -65,6 +65,8 @@ async function Inbox({ searchParams }: Pick<PageProps<"/pool/inbox">, "searchPar
   // The address alone means the messages, as in every notification about one.
   const show = parts.find((part) => part === asked) ?? (hasChats ? "messages" : "sent");
   const who: ChatReader = { userId: user.id, workspaceId };
+  // Without the pool for everybody, there are no tracks to write from.
+  const hasFeed = listener?.open ?? false;
   const [t, tSettings, count, emailIsOn] = await Promise.all([
     getTranslations("pool.inbox"),
     getTranslations("pool.settings"),
@@ -100,11 +102,11 @@ async function Inbox({ searchParams }: Pick<PageProps<"/pool/inbox">, "searchPar
       {show === "sent" && workspaceId !== null ? (
         <Sent user={user} workspaceId={workspaceId} page={page} />
       ) : show === "messages" ? (
-        <Messages who={who} page={page} />
+        <Messages who={who} page={page} hasFeed={hasFeed} />
       ) : (
         <>
           {page === 1 ? <FollowNews page={count} /> : null}
-          <Notifications user={user} page={page} />
+          <Notifications user={user} page={page} hasFeed={hasFeed} />
         </>
       )}
       {sentToYou === "plan" ? <PlanLine /> : null}
@@ -176,7 +178,15 @@ async function PlanLine() {
   );
 }
 
-async function Messages({ who, page }: { who: ChatReader; page: number }) {
+async function Messages({
+  who,
+  page,
+  hasFeed,
+}: {
+  who: ChatReader;
+  page: number;
+  hasFeed: boolean;
+}) {
   const [t, { chats, hasMore }] = await Promise.all([
     getTranslations("pool.inbox"),
     listChats(who, page),
@@ -186,7 +196,7 @@ async function Messages({ who, page }: { who: ChatReader; page: number }) {
       <AutoRefresh active intervalMs={30_000} />
       {chats.length === 0 ? (
         <p className="max-w-xl text-muted-foreground">
-          {t(who.workspaceId === null ? "noneListener" : "noneArtist")}
+          {t(!hasFeed ? "noneYet" : who.workspaceId === null ? "noneListener" : "noneArtist")}
         </p>
       ) : (
         <ul aria-label={t("messages")} className="flex flex-col divide-y">
@@ -263,13 +273,23 @@ async function ChatRow({ chat }: { chat: ChatSummary }) {
   );
 }
 
-async function Notifications({ user, page }: { user: InboxOwner["user"]; page: number }) {
+async function Notifications({
+  user,
+  page,
+  hasFeed,
+}: {
+  user: InboxOwner["user"];
+  page: number;
+  hasFeed: boolean;
+}) {
   const [t, { news, hasMore }, isOpen] = await Promise.all([
     getTranslations("pool.inbox"),
     listNews(user.id, page),
     poolIsThereFor(user),
   ]);
-  if (news.length === 0) return <p className="text-muted-foreground">{t("noneNew")}</p>;
+  if (news.length === 0) {
+    return <p className="text-muted-foreground">{t(hasFeed ? "noneNew" : "nothingNew")}</p>;
+  }
   return (
     <>
       <NewsList news={news} isOpen={isOpen} />

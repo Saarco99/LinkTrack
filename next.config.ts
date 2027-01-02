@@ -23,13 +23,13 @@ const nextConfig: NextConfig = {
   // (src/server/licence/keys.ts).
   env: { LINKTRACK_TEST_BUILD: process.env.LINKTRACK_TEST_BUILD === "1" ? "1" : "" },
   // Defence in depth for every app page.
-  // Listening pages and shared reports (src/proxy.ts) and artist pages
+  // Listening pages, shared reports and invitations (src/proxy.ts) and artist pages
   // (src/app/artist-page) are skipped: they send their own stricter set, and a
   // header set twice would reach the browser twice. HSTS comes from Caddy.
   async headers() {
     return [
       {
-        source: "/((?!l/|r/|@|%40).*)",
+        source: "/((?!l/|r/|join/|@|%40).*)",
         headers: [
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "X-Frame-Options", value: "DENY" },

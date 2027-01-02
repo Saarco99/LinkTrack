@@ -47,6 +47,8 @@ export const CLIENT_MESSAGES = {
   ],
   /** Signing in and up. */
   auth: ["auth", "pool.emailOff"],
+  /** An invitation to a private pool, `/join/[token]`. */
+  join: ["errorPage", "forms.errors", "join", "pool.profile", "pool.roles"],
   /** The listener side, `/pool`. */
   pool: [
     "addToHome",
@@ -75,6 +77,8 @@ export const CLIENT_MESSAGES = {
     "pool.forYou",
     "pool.leave",
     "pool.nav",
+    "pool.private.invite",
+    "pool.private.make",
     "pool.profile",
     "pool.report",
     "pool.sent",

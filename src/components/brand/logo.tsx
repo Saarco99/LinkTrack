@@ -103,7 +103,8 @@ export function LogoMark({ className }: { className?: string }) {
               key={stop.part}
               offset={stop.offset}
               // The app's theme sets these (domain/app-theme.ts); without one it is the brand's.
-              style={{ stopColor: `var(--logo-${stop.part}, ${stop.color})` }}
+              // Attributes and no style: pages with a strict CSP refuse a style of an element.
+              stopColor={`var(--logo-${stop.part}, ${stop.color})`}
             />
           ))}
         </radialGradient>
@@ -117,7 +118,7 @@ export function LogoMark({ className }: { className?: string }) {
           ref={lineRef}
           d={KICK_LINE}
           fill="none"
-          style={{ stroke: `var(--logo-ink, ${MARK_INK})` }}
+          stroke={`var(--logo-ink, ${MARK_INK})`}
           strokeWidth={KICK_LINE_WIDTH}
           strokeLinejoin="round"
           strokeLinecap="round"

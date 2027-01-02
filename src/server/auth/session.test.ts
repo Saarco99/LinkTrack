@@ -12,6 +12,7 @@ const {
   workspaceHasChat,
   isTester,
   sentToYouStanding,
+  takesPartNow,
   pool,
 } = vi.hoisted(() => ({
   io: vi.fn(),
@@ -22,8 +23,14 @@ const {
   workspaceHasChat: vi.fn(),
   isTester: vi.fn(),
   sentToYouStanding: vi.fn(),
+  takesPartNow: vi.fn(),
   /** Who the pool is open to is asked for real, with these settings. */
-  pool: { POOL_MODE: "off", POOL_TESTERS: [] as string[], SENT_TO_YOU: "off" },
+  pool: {
+    POOL_MODE: "off",
+    POOL_TESTERS: [] as string[],
+    SENT_TO_YOU: "off",
+    PRIVATE_POOLS: "off",
+  },
 }));
 vi.mock("@/lib/env", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/env")>()),
@@ -40,6 +47,10 @@ vi.mock("@/server/services/listeners", async (importOriginal) => ({
 }));
 vi.mock("@/server/services/pool-chats", () => ({ workspaceHasChat }));
 vi.mock("@/server/repositories/testers", () => ({ isTester }));
+vi.mock("@/server/repositories/private-pool-access", () => ({
+  takesPartNow,
+  privatePoolsAreOff: () => pool.PRIVATE_POOLS === "off",
+}));
 vi.mock("@/server/services/sent-to-you", () => ({
   sentToYouStanding,
   sentToYouIsOff: () => pool.SENT_TO_YOU === "off",
@@ -55,12 +66,15 @@ vi.mock("next/navigation", () => ({
 
 const {
   findInbox,
+  findInvited,
   findListener,
   findMember,
   findPoolListener,
+  findPrivatePools,
   requireInbox,
   requireListener,
   requireMember,
+  requirePrivatePools,
 } = await import("./session");
 
 const someTime = () => new Promise((resolve) => setTimeout(resolve, 20));
@@ -71,6 +85,8 @@ const open = (mode: string, testers: string[] = []) =>
 beforeEach(() => {
   vi.resetAllMocks();
   open("off");
+  pool.PRIVATE_POOLS = "off";
+  takesPartNow.mockResolvedValue(false);
   poolBlockReason.mockResolvedValue(null);
   workspaceHasChat.mockResolvedValue(false);
   isTester.mockResolvedValue(false);
@@ -192,6 +208,53 @@ describe("an account without a workspace", () => {
     await expect(requireListener()).rejects.toThrow("not found");
     expect(await findListener()).toBeNull();
     expect(getListenerProfile).not.toHaveBeenCalled();
+  });
+});
+
+describe("somebody in private pools, to whom the feed is not open", () => {
+  const profile = { publicName: "Mara", role: "dj", genres: [] };
+  beforeEach(() => {
+    io.mockResolvedValue(undefined);
+    getActiveMembership.mockResolvedValue(null);
+    getListenerProfile.mockResolvedValue(profile);
+    pool.PRIVATE_POOLS = "open";
+    takesPartNow.mockResolvedValue(true);
+  });
+
+  it("has a listener side and the private pools, and hears nothing of the feed", async () => {
+    await expect(requireMember()).rejects.toThrow("redirect /pool");
+    expect(await requireListener()).toMatchObject({ open: false, inPrivatePools: true });
+    expect(await requirePrivatePools()).toMatchObject({ user: { id: "user" }, profile });
+    expect(await findPrivatePools()).toMatchObject({ membership: null });
+    expect(await findPoolListener()).toBeNull();
+    expect(takesPartNow).toHaveBeenCalledWith("user");
+  });
+
+  it("says who they are first", async () => {
+    getListenerProfile.mockResolvedValue(null);
+    await expect(requirePrivatePools()).rejects.toThrow("redirect /pool");
+    expect(await findPrivatePools()).toBeNull();
+    expect(await findInvited()).toMatchObject({ profile: null, inPrivatePools: true });
+  });
+
+  it("gets nothing of them when they are not there for the account, whatever the feed is", async () => {
+    takesPartNow.mockResolvedValue(false);
+    open("open");
+    expect(await requireListener()).toMatchObject({ open: true, inPrivatePools: false });
+    await expect(requirePrivatePools()).rejects.toThrow("not found");
+    expect(await findPrivatePools()).toBeNull();
+    // The page of an invitation says so, and sends nobody away.
+    expect(await findInvited()).toMatchObject({ inPrivatePools: false });
+  });
+
+  it("has to sign in first, unless there are none on this server", async () => {
+    getSession.mockResolvedValue(null);
+    await expect(requirePrivatePools()).rejects.toThrow("redirect /sign-in");
+    await expect(requireInbox()).rejects.toThrow("redirect /sign-in");
+    expect(await findPrivatePools()).toBeNull();
+    expect(await findInvited()).toBeNull();
+    pool.PRIVATE_POOLS = "off";
+    await expect(requirePrivatePools()).rejects.toThrow("not found");
   });
 });
 

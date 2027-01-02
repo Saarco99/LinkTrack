@@ -31,6 +31,7 @@ import { forgetListenerMarks } from "@/server/repositories/download-marks";
 import { keepTotalsOf } from "@/server/repositories/pool-totals";
 import { forgetTester, isTester } from "@/server/repositories/testers";
 import { notificationData } from "./phone-devices";
+import { lockPoolsOf } from "./private-pools";
 
 type Transaction = Parameters<Parameters<ReturnType<typeof db>["transaction"]>[0]>[0];
 
@@ -408,6 +409,7 @@ export async function leavePool(input: {
     return { ok: false, code: "sign_in_again" };
   }
   return db().transaction(async (tx) => {
+    await lockPoolsOf(tx, input.userId);
     // A new workspace needs this row, so none can be added in between.
     await tx.select({ id: user.id }).from(user).where(eq(user.id, input.userId)).for("update");
     // Listening or a press that is being saved now is waited for, and then counted.

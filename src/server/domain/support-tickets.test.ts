@@ -27,6 +27,7 @@ describe("cleanPagePath", () => {
   it("hides the secret part of listening and report links", () => {
     expect(cleanPagePath("/l/Zm9vYmFyYmF6cXV4cXV1eA/feedback")).toBe("/l/…");
     expect(cleanPagePath("/r/Zm9vYmFyYmF6cXV4cXV1eA")).toBe("/r/…");
+    expect(cleanPagePath("/join/Zm9vYmFyYmF6cXV4cXV1eA")).toBe("/join/…");
     expect(cleanPagePath("https://app.example.com/l/abc?x=1")).toBe("/l/…");
   });
 

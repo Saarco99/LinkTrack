@@ -218,7 +218,7 @@ export function NavBars({
         <ul
           className={cn(
             "grid grid-flow-col",
-            tabs.length > 4 ? "auto-cols-fr" : "auto-cols-[minmax(max-content,1fr)]",
+            tabs.length > 5 ? "auto-cols-fr" : "auto-cols-[minmax(max-content,1fr)]",
           )}
         >
           {tabs.map((place) => (

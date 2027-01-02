@@ -14,7 +14,7 @@ vi.mock("@/server/repositories/plan-settings", () => ({ loadPlanCatalog, savePla
 vi.mock("@/server/services/plans", () => ({
   workspacesOverLimit,
   listedPlans: (catalog: PlanCatalog) =>
-    shownPlans(catalog, { artistPages: false, sentToYou: false }),
+    shownPlans(catalog, { artistPages: false, sentToYou: false, privatePools: false }),
 }));
 vi.mock("@/server/services/plan-names", () => ({
   ownPlanText: async () => ({

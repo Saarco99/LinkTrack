@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  joinPageUrl,
   mayTakeOut,
+  privatePoolInputSchema,
   privatePoolLimits,
-  privatePoolNameSchema,
   privatePoolRights,
   type PrivatePoolRole,
 } from "./private-pool";
@@ -15,11 +16,18 @@ it("lets Pro make one pool of 50 people and Max five of 200, and Basic none", ()
   expect(privatePoolLimits("unlimited")).toEqual(privatePoolLimits("max"));
 });
 
-it("takes a name of 1 to 40 characters, without the space around it", () => {
-  expect(privatePoolNameSchema.parse("  Night Crew ")).toBe("Night Crew");
-  expect(privatePoolNameSchema.safeParse("   ").success).toBe(false);
-  expect(privatePoolNameSchema.safeParse("x".repeat(40)).success).toBe(true);
-  expect(privatePoolNameSchema.safeParse("x".repeat(41)).success).toBe(false);
+it("takes a name of 1 to 40 characters on one line, without the space around it", () => {
+  const read = (name: string) => privatePoolInputSchema.safeParse({ name, adders: "managers" });
+  expect(read("  Night Crew ").data).toEqual({ name: "Night Crew", adders: "managers" });
+  for (const name of ["   ", "x".repeat(41), "Night\nCrew"]) expect(read(name).success).toBe(false);
+  expect(read("x".repeat(40)).success).toBe(true);
+  expect(
+    privatePoolInputSchema.safeParse({ name: "Night Crew", adders: "strangers" }).success,
+  ).toBe(false);
+});
+
+it("makes the address of an invitation", () => {
+  expect(joinPageUrl("https://app.example.com/", "abc")).toBe("https://app.example.com/join/abc");
 });
 
 describe("who may do what", () => {

@@ -2,6 +2,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import { useId, type ReactNode } from "react";
 import { byteSizeLabel } from "@/lib/byte-size";
 import { priceDisplay, type ShownPlan } from "@/server/domain/plan-settings";
+import { privatePoolLimits } from "@/server/domain/private-pool";
 
 const MB = 1024 * 1024;
 
@@ -49,7 +50,9 @@ export function PlanCard({
                 <span aria-hidden className="text-primary">
                   ▸
                 </span>
-                <span className="min-w-0">{t(`benefits.${benefit}`)}</span>
+                <span className="min-w-0">
+                  {t(`benefits.${benefit}`, { ...privatePoolLimits(plan.id) })}
+                </span>
               </li>
             ))}
           </ul>

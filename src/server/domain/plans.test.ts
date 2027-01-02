@@ -121,7 +121,7 @@ describe("planEndOfDay", () => {
 });
 
 describe("benefits", () => {
-  it("gives the look, page words, the catalog, email buttons, an address of one's own and the list Sent to you to Pro and Max, not to Basic", () => {
+  it("gives the look, page words, the catalog, email buttons, an address of one's own, the list Sent to you and private pools to Pro and Max, not to Basic", () => {
     const paid = [
       "ownLook",
       "pageStyle",
@@ -131,6 +131,7 @@ describe("benefits", () => {
       "emailButtons",
       "ownAddress",
       "sentToYou",
+      "privatePools",
     ];
     expect(benefitsOf("basic")).toEqual([]);
     expect(benefitsOf("pro")).toEqual(paid);
@@ -138,19 +139,14 @@ describe("benefits", () => {
   });
 
   it("lists nothing that this server does not have", () => {
-    expect(listedBenefits("pro", { artistPages: false, sentToYou: false })).not.toContain(
-      "ownAddress",
-    );
-    expect(listedBenefits("pro", { artistPages: true, sentToYou: false })).not.toContain(
-      "sentToYou",
-    );
-    expect(listedBenefits("pro", { artistPages: false, sentToYou: false })).toContain(
-      "emailButtons",
-    );
-    expect(listedBenefits("pro", { artistPages: true, sentToYou: true })).toEqual(
-      benefitsOf("pro"),
-    );
-    expect(listedBenefits("basic", { artistPages: true, sentToYou: true })).toEqual([]);
+    const all = { artistPages: true, sentToYou: true, privatePools: true };
+    const without = (part: keyof typeof all) => listedBenefits("pro", { ...all, [part]: false });
+    expect(without("artistPages")).not.toContain("ownAddress");
+    expect(without("sentToYou")).not.toContain("sentToYou");
+    expect(without("privatePools")).not.toContain("privatePools");
+    expect(without("artistPages")).toContain("emailButtons");
+    expect(listedBenefits("pro", all)).toEqual(benefitsOf("pro"));
+    expect(listedBenefits("basic", all)).toEqual([]);
   });
 
   it("locks nothing on a server without plans", () => {

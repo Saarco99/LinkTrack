@@ -12,6 +12,8 @@ const APP = fileURLToPath(new URL(".", import.meta.url));
 const ASKS = /\b(?:requireMember|findMember|requireAdmin)\(/;
 /** The pool belongs to listeners, with or without a workspace. */
 const ASKS_LISTENER = /\b(?:requireListener|findListener|findPoolListener)\(/;
+/** Private pools are not there for every listener (ADR-0012). */
+const ASKS_PRIVATE = /\b(?:requirePrivatePools|findPrivatePools)\(/;
 /** The inbox, and the file with what is in it, are also there for an artist without a listener side (ADR-0008). */
 const ASKS_INBOX = /\b(?:requireInbox|findInbox)\(/;
 /** Both an artist and a listener have notifications (ADR-0009) and a theme. */
@@ -20,11 +22,13 @@ const isInbox = (file: string) => /^pool\/(?:inbox|my-data)\//.test(file);
 const asksOf = (file: string) =>
   isInbox(file)
     ? ASKS_INBOX
-    : file.startsWith("pool/")
-      ? ASKS_LISTENER
-      : /^(?:notifications|theme\.css)\//.test(file)
-        ? ASKS_ACCOUNT
-        : ASKS;
+    : file.startsWith("pool/private/")
+      ? ASKS_PRIVATE
+      : file.startsWith("pool/")
+        ? ASKS_LISTENER
+        : /^(?:notifications|theme\.css)\//.test(file)
+          ? ASKS_ACCOUNT
+          : ASKS;
 
 /** What people without an account reach, and what guards it instead. */
 const PUBLIC = [
@@ -34,6 +38,7 @@ const PUBLIC = [
   /^api\/auth\//, // Better Auth: signing in and up
   /^api\/billing\/webhook\//, // the payment company's signature
   /^api\/health\//, // up or not, nothing else
+  /^join\/\[token\]\//, // the secret in an invitation: joining also asks who is signed in
   /^artist-page\//, // a page that an artist turned on for everybody (services/artist-pages.ts)
   /^artist-(?:background|logo|picture)\//, // pictures on listening pages
   /^notifications\/browser\//, // the secret address of a browser: it only keeps or ends its own notifications

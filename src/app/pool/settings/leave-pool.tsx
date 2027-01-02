@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { HoldButton } from "@/components/hold-button";
 import { authClient } from "@/lib/auth-client";
@@ -9,8 +9,19 @@ import { stopNotifications } from "@/lib/phone-notifications";
 import { leavePoolAction } from "../actions";
 
 /** An artist only leaves the pool; for everybody else the account goes too. */
-export function LeavePool({ isArtist }: { isArtist: boolean }) {
+export function LeavePool({
+  isArtist,
+  closes,
+  leaves,
+}: {
+  isArtist: boolean;
+  /** The private pools they made, which close for everybody in them (ADR-0012). */
+  closes: readonly string[];
+  /** Whether they are in private pools of others. */
+  leaves: boolean;
+}) {
   const t = useTranslations("pool.leave");
+  const format = useFormatter();
   const [message, setMessage] = useState<"hint" | "signInAgain" | "failed" | null>(null);
   const [pending, startTransition] = useTransition();
   const kind = isArtist ? "artist" : "listener";
@@ -33,6 +44,12 @@ export function LeavePool({ isArtist }: { isArtist: boolean }) {
         {t(`${kind}.title`)}
       </h2>
       <p className="text-sm text-muted-foreground">{t(`${kind}.text`)}</p>
+      {closes.length > 0 ? (
+        <p className="text-sm wrap-anywhere">
+          {t("closes", { count: closes.length, names: format.list(closes) })}
+        </p>
+      ) : null}
+      {leaves ? <p className="text-sm">{t("leaves")}</p> : null}
       <HoldButton
         variant="outline"
         pending={pending}

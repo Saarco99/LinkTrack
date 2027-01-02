@@ -10,8 +10,10 @@ import {
 } from "@/lib/artist-page-security";
 import { clientIpFrom } from "@/lib/client-ip";
 import { env } from "@/lib/env";
+import { JOIN_PATH_PREFIX, joinLinkResponse } from "@/lib/join-link";
 import {
   CATALOG_PATH_PREFIX,
+  joinPageCsp,
   LISTEN_PATH_PREFIX,
   LISTEN_RATE_LIMITS,
   listeningPageCsp,
@@ -66,12 +68,16 @@ function listeningRequest(request: NextRequest): NextResponse {
 }
 
 /**
- * Shared track reports get the same treatment, with a CSP that allows no
- * third party at all. They count against the same per-IP page budget.
+ * Shared track reports and invitations to a private pool get the same
+ * treatment, with a CSP that allows no third party at all. They count against
+ * the same per-IP budgets.
  */
-function reportRequest(request: NextRequest): NextResponse {
+function ownPageRequest(
+  request: NextRequest,
+  cspFor: typeof reportPageCsp | typeof joinPageCsp,
+): NextResponse {
   const reading = request.method === "GET" || request.method === "HEAD";
-  return recipientRequest(request, reading ? "page" : "action", reportPageCsp);
+  return recipientRequest(request, reading ? "page" : "action", cspFor);
 }
 
 function recipientRequest(
@@ -122,8 +128,13 @@ export function proxy(request: NextRequest) {
   if (path.startsWith(LISTEN_PATH_PREFIX) || path.startsWith(CATALOG_PATH_PREFIX)) {
     return listeningRequest(request);
   }
-  if (request.nextUrl.pathname.startsWith(REPORT_PATH_PREFIX)) return reportRequest(request);
+  if (path.startsWith(REPORT_PATH_PREFIX)) return ownPageRequest(request, reportPageCsp);
+  if (path.startsWith(JOIN_PATH_PREFIX)) return ownPageRequest(request, joinPageCsp);
   const signedIn = Boolean(getSessionCookie(request, { cookiePrefix: AUTH_COOKIE_PREFIX }));
+  if (signedIn && (path === "/pool" || path === "/dashboard")) {
+    const invited = joinLinkResponse(request);
+    if (invited) return invited;
+  }
   // The pool's pages check who may be there, and whether there is a pool.
   if (path === "/pool") return poolLinkResponse(request, signedIn) ?? NextResponse.next();
   // Cheap redirect for signed-out visitors. It only checks that a session cookie
@@ -149,6 +160,7 @@ export const config = {
     "/l/:path*",
     "/c/:path*",
     "/r/:path*",
+    "/join/:path*",
     "/(@|%40)(.*)",
     "/artist-page/:path*",
   ],

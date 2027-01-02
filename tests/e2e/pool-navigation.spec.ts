@@ -16,7 +16,7 @@ const SMALL_PHONE = { width: 320, height: 568 };
 const COMPUTER = { width: 1280, height: 900 };
 /** Set to a folder to keep pictures of the screens. */
 const SHOTS = process.env.POOL_SCREENSHOTS;
-const PLACES = ["Feed", "Inbox", "Saved", "Listener account"];
+const PLACES = ["Feed", "Private", "Inbox", "Saved", "Listener account"];
 
 /** An artist who also listens, on a phone and on a computer. */
 let phone: Page;
@@ -291,6 +291,7 @@ test("who has no artist side sees no way to one, and an artist who never listene
   await openFeed(onlyListener);
   await expect(tabBar(onlyListener).getByRole("link")).toHaveText([
     /^Feed/,
+    /^Private/,
     /^Inbox/,
     /^Saved/,
     /^Listener account/,
@@ -401,7 +402,7 @@ test("the keyboard goes through the bars in their order", async () => {
   await computer.goto("/pool/mine");
   await side(computer).getByRole("link").first().focus();
   const seen: string[] = [];
-  for (let step = 0; step < 7; step += 1) {
+  for (let step = 0; step < PLACES.length + 3; step += 1) {
     await computer.keyboard.press("Tab");
     seen.push(
       await computer.evaluate(() => {

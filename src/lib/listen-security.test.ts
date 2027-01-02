@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { sentKeyOf } from "@/server/domain/sent-to-you";
 import {
+  joinPageCsp,
   listeningPageCsp,
   listenResponseHeaders,
   listenRouteKind,
@@ -48,6 +49,10 @@ describe("listenResponseHeaders", () => {
       }
     }
     expect(policy(`/r/${TOKEN}/opt-out`)).toBe("no-referrer");
+    expect(policy(`/r/${TOKEN}`)).toBe("no-referrer");
+    // An invitation has a form as well.
+    expect(policy(`/join/${TOKEN}`)).toBe("same-origin");
+    expect(policy(`/join/${TOKEN}/more`)).toBe("no-referrer");
     // Opened from "Sent to you", where the id of the link stands for the token (ADR-0011).
     const sent = `/l/${sentKeyOf("3f0c9a52-7d1e-4b86-9a40-5c2b8e6f1d73")}`;
     expect(policy(`${sent}/opt-out`)).toBe("same-origin");
@@ -114,5 +119,13 @@ describe("reportPageCsp", () => {
     const csp = directives(reportPageCsp("bm9uY2U=", { dev: true }));
     expect(csp.get("script-src")).toContain("'unsafe-eval'");
     expect(csp.get("style-src")).toContain("'unsafe-inline'");
+  });
+});
+
+describe("joinPageCsp", () => {
+  it("is the one of reports with its own form, and still no third party", () => {
+    const report = reportPageCsp("bm9uY2U=", { dev: false }).split("; ");
+    const join = joinPageCsp("bm9uY2U=", { dev: false }).split("; ");
+    expect(join.filter((directive) => !report.includes(directive))).toEqual(["form-action 'self'"]);
   });
 });

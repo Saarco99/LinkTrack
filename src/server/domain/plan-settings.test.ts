@@ -57,8 +57,9 @@ const PAID_BENEFITS = [
   "emailButtons",
   "ownAddress",
   "sentToYou",
+  "privatePools",
 ];
-const everything = { artistPages: true, sentToYou: true };
+const everything = { artistPages: true, sentToYou: true, privatePools: true };
 
 describe("the defaults", () => {
   it("give 1, 10 and 50 GB, the app's own names and no price", () => {

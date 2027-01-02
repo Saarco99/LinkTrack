@@ -108,6 +108,12 @@ Somebody hears a track of a private pool when **all** of this is true at that mo
 
 Turning it off closes every private pool at once, through the same rule. Nothing is deleted.
 
+### 8. Where it is
+
+**Private** is a place of its own in the bar of the pool, next to the feed, with a list of somebody's pools and the way to make one. The first drawing had a strip on top of the feed instead ("Everybody", then the names of the pools). The feed fills the whole screen of a phone, so the strip would take its height from the picture of every track, also for people without a private pool. A private pool also has people and settings, which a feed has no room for.
+
+Somebody who has private pools without the track pool finds them where others find the pool, and `/pool` leads there.
+
 ## Consequences
 
 - A track of a private pool cannot show up in the track pool, because nothing there reads these tables. The price is that some things are built twice, such as a list of tracks with a player. Parts that know nothing about who may hear are shared: the player, the sending of a file, the counting of a play.

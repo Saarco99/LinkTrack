@@ -2,12 +2,10 @@
 
 import { useServerAction } from "@/components/use-server-action";
 import { useTranslations } from "next-intl";
-import { FormField, SelectField } from "@/components/form-field";
+import { ListenerNameFields } from "@/components/pool/listener-name-fields";
 import { Button } from "@/components/ui/button";
-import { useErrorText } from "@/components/use-error-text";
 import { useFirstError } from "@/components/use-first-error";
 import { GENRES } from "@/server/domain/genres";
-import { LISTENER_ROLES, listenerLimits } from "@/server/domain/listener-profile";
 import { saveListenerAction, type ListenerFormState } from "./actions";
 
 export interface ListenerFormValues {
@@ -19,10 +17,8 @@ export interface ListenerFormValues {
 /** Who somebody is in the pool: asked on the first visit, changed in the settings. */
 export function ListenerForm({ initial, submit }: { initial: ListenerFormValues; submit: string }) {
   const t = useTranslations("pool.profile");
-  const tRoles = useTranslations("pool.roles");
   const tGenres = useTranslations("genres");
   const tForms = useTranslations("forms");
-  const errorText = useErrorText();
   const [state, action, pending, notReached] = useServerAction<ListenerFormState>(
     saveListenerAction,
     {
@@ -31,33 +27,12 @@ export function ListenerForm({ initial, submit }: { initial: ListenerFormValues;
   );
   const form = useFirstError(state);
   const values = state.status === "error" ? state.values : initial;
-  const error = (name: "publicName" | "role") =>
-    state.status === "error" ? errorText(state.fieldErrors[name]) : undefined;
 
   return (
     <form ref={form} action={action} className="flex max-w-xl flex-col gap-6" noValidate>
-      <FormField
-        id="publicName"
-        label={t("publicName")}
-        hint={t("publicNameHint")}
-        defaultValue={values.publicName}
-        maxLength={listenerLimits.publicName}
-        autoComplete="nickname"
-        required
-        error={error("publicName")}
-      />
-      <SelectField
-        // React's reset after an action puts a select back to its first option.
-        key={`role-${values.role}`}
-        id="role"
-        label={t("role")}
-        defaultValue={values.role}
-        required
-        options={[
-          { value: "", label: t("pickRole") },
-          ...LISTENER_ROLES.map((role) => ({ value: role, label: tRoles(role) })),
-        ]}
-        error={error("role")}
+      <ListenerNameFields
+        values={values}
+        fieldErrors={state.status === "error" ? state.fieldErrors : {}}
       />
       <fieldset aria-describedby="genres-hint">
         <legend className="text-sm font-medium">{t("genres")}</legend>

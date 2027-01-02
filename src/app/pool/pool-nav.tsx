@@ -9,12 +9,31 @@ import type { PixelIconName } from "@/components/pixel/icons";
 import { InboxBadge } from "@/components/pool/inbox-badge";
 import type { InboxCount } from "@/server/services/pool-news";
 
-type Place = { key: "feed" | "inbox" | "mine" | "you"; href: string; icon: PixelIconName };
+type Place = {
+  key: "feed" | "private" | "inbox" | "mine" | "you";
+  href: string;
+  icon: PixelIconName;
+};
 const FEED: Place = { key: "feed", href: "/pool", icon: "headphones" };
+const PRIVATE: Place = { key: "private", href: "/pool/private", icon: "users" };
 const INBOX: Place = { key: "inbox", href: "/pool/inbox", icon: "chat" };
 const SENT_TO_YOU = `${INBOX.href}?show=sent`;
+const MINE: Place = { key: "mine", href: "/pool/mine", icon: "heart" };
 const YOU: Place = { key: "you", href: "/pool/settings", icon: "user" };
-const PLACES: Place[] = [FEED, INBOX, { key: "mine", href: "/pool/mine", icon: "heart" }, YOU];
+
+/** Which kinds of pool are there for somebody: the one for everybody, private ones, or both. */
+export interface PoolKinds {
+  hasFeed: boolean;
+  hasPrivate: boolean;
+}
+const placesOf = ({ hasFeed, hasPrivate }: PoolKinds): Place[] => [
+  ...(hasFeed ? [FEED] : []),
+  ...(hasPrivate ? [PRIVATE] : []),
+  INBOX,
+  // What somebody kept and liked in the feed.
+  ...(hasFeed ? [MINE] : []),
+  YOU,
+];
 
 /** The bars of the artist app with the pool's places in them (ADR-0008). */
 export function PoolNav({
@@ -23,7 +42,7 @@ export function PoolNav({
   pictureId,
   count,
   isArtist,
-  isListener,
+  kinds,
   hasArtistPage,
   hasSentToYou,
 }: {
@@ -32,8 +51,8 @@ export function PoolNav({
   pictureId: string | null;
   count: InboxCount;
   isArtist: boolean;
-  /** Without a listener side, an artist has only the inbox here. */
-  isListener: boolean;
+  /** Null for an artist without a listener side, who has only the inbox here. */
+  kinds: PoolKinds | null;
   hasArtistPage: boolean;
   /** The inbox then opens on the promos, its first part. */
   hasSentToYou: boolean;
@@ -42,7 +61,8 @@ export function PoolNav({
   const pathname = usePathname();
   const isActive = useIsActive();
   const artistPlaces = useArtistPlaces(hasArtistPage);
-  const places = (isListener ? PLACES : [INBOX]).map(({ key, href, icon }): NavPlace => {
+  const own = kinds ? placesOf(kinds) : [INBOX];
+  const places = own.map(({ key, href, icon }): NavPlace => {
     const isHere = key === "feed" ? pathname === href : isActive(href);
     return {
       href: key === "inbox" && hasSentToYou ? SENT_TO_YOU : href,
@@ -55,8 +75,8 @@ export function PoolNav({
   return (
     <NavBars
       userId={userId}
-      label={t(isListener || !hasSentToYou ? "label" : "inbox")}
-      home={isListener ? FEED.href : INBOX.href}
+      label={t(kinds || !hasSentToYou ? "label" : "inbox")}
+      home={own[0]?.href ?? INBOX.href}
       person={{
         name,
         pictureId,

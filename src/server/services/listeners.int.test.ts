@@ -41,6 +41,7 @@ Object.assign(process.env, {
   ALLOW_SIGNUP: "true",
   POOL_MODE: "testers",
   POOL_TESTERS: `${TESTER},${LIGHT_TESTER},${THROWAWAY}`,
+  PRIVATE_POOLS: "testers",
   SYSTEM_SMTP_HOST: "127.0.0.1",
   SYSTEM_SMTP_PORT: "9",
   SYSTEM_SMTP_SECURITY: "none",
@@ -147,6 +148,15 @@ describe("listener accounts", () => {
       await expect(signUp(email, { side: "listener" })).rejects.toThrow();
       expect(await db().select().from(user).where(eq(user.email, email))).toEqual([]);
     }
+  });
+
+  it("are there for somebody who tries private pools alone, and the pool stays closed to them", async () => {
+    const { userId: adminUserId } = await listenerOnly();
+    const email = `invited-${randomUUID()}@example.com`;
+    await addTester({ email, features: ["privatePools"], adminUserId });
+    const userId = await signUp(email, { side: "listener" });
+    expect(await workspacesOf(userId)).toEqual([]);
+    expect(await poolIsThereFor({ email, emailVerified: true })).toBe(false);
   });
 
   it("an artist gets a workspace as before, and keeps it after leaving the pool", async () => {
