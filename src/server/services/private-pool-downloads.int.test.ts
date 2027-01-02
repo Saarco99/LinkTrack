@@ -375,6 +375,27 @@ describe("what is kept", () => {
     ]);
   });
 
+  it("names a marked copy of theirs only as long as they hear the track", async () => {
+    const made = await createPool();
+    const { listenerId, friend, trackId, pool } = made;
+    await addressFor(listenerId, made.id);
+    const copies = async () => (await listenerData(listenerId))?.markedCopies;
+    expect(await copies()).toEqual([{ track: "Not out yet" }]);
+    await leavePrivatePool({ userId: listenerId, poolId: pool.id });
+    await db()
+      .insert(poolEntry)
+      .values({
+        workspaceId: friend.workspaceId,
+        trackId,
+        title: "Nobody knows this title yet",
+        genres: ["techno"],
+        startsAt: new Date(Date.now() + 1000),
+        endsAt: new Date(Date.now() + 86_400_000),
+      });
+    // There is a copy that leads to them, which they have to know. Its title is not theirs any more.
+    expect(await copies()).toEqual([{ track: null }]);
+  });
+
   it("goes with the listener side and with the workspace", async () => {
     const made = await createPool();
     await addressFor(made.listenerId, made.id);
